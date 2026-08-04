@@ -16,6 +16,21 @@ function identity(req: Request): { uid: string; role: string } | null {
   return null;
 }
 
+/**
+ * Surgeon listings belonging to a veterinarian's auth account.
+ *
+ * A vet may only see and act on appointments booked with their own listing.
+ * Appointments were unfiltered for staff, so every vet saw every booking on the
+ * platform — including other clinics' — along with the owner's name and phone
+ * number, which are resolved for staff callers below.
+ *
+ * Inquiries already worked this way; appointments were missed.
+ */
+async function surgeonIdsForVet(uid: string): Promise<string[]> {
+  const surgeons = await SurgeonModel.find({ userId: uid }).select("_id").lean();
+  return surgeons.map((surgeon) => String(surgeon._id));
+}
+
 function mapAppointment(appointment: any) {
   return {
     id: appointment._id.toString(),
@@ -123,14 +138,21 @@ async function bookSlot(slotId: string) {
 
 appointmentRouter.get("/", async (req, res, next) => {
   try {
-    const filter: Record<string, string> = {};
+    const filter: Record<string, unknown> = {};
     if (req.query.ownerId) filter.ownerId = String(req.query.ownerId);
     if (req.query.clinicId) filter.clinicId = String(req.query.clinicId);
     if (req.query.petId) filter.petId = String(req.query.petId);
 
-    // Owners can only see their own appointments
+    // Owners see only their own; vets only bookings made with their own surgeon
+    // listing. Fail closed: a vet with no linked listing sees nothing.
     const user = identity(req);
-    if (user?.role === "owner") filter.ownerId = user.uid;
+    if (user?.role === "owner") {
+      filter.ownerId = user.uid;
+    } else if (user?.role === "vet") {
+      const mine = await surgeonIdsForVet(user.uid);
+      if (!mine.length) return res.json({ success: true, data: [] });
+      filter.surgeonId = { $in: mine };
+    }
 
     const appointments = await AppointmentModel.find(filter).sort({ createdAt: -1 }).lean();
     const rows = appointments.map(mapAppointment);
@@ -248,6 +270,14 @@ appointmentRouter.delete("/:appointmentId", async (req, res, next) => {
     if (user?.role === "owner" && appointment.ownerId !== user.uid) {
       return res.status(403).json({ success: false, message: "You can only cancel your own appointments" });
     }
+    // Scoping the list alone would be cosmetic — a vet could still remove
+    // another clinic's booking by id.
+    if (user?.role === "vet") {
+      const mine = await surgeonIdsForVet(user.uid);
+      if (!mine.includes(String(appointment.surgeonId))) {
+        return res.status(403).json({ success: false, message: "This appointment was not booked with you" });
+      }
+    }
 
     await releaseSlot(appointment.slotId);
     await AppointmentModel.findByIdAndDelete(appointment._id);
@@ -283,6 +313,13 @@ appointmentRouter.patch("/:appointmentId", async (req, res, next) => {
     const user = identity(req);
     if (user?.role === "owner" && appointment.ownerId !== user.uid) {
       return res.status(403).json({ success: false, message: "You can only modify your own appointments" });
+    }
+    // Same rule as the list and delete: a vet may only act on their own bookings.
+    if (user?.role === "vet") {
+      const mine = await surgeonIdsForVet(user.uid);
+      if (!mine.includes(String(appointment.surgeonId))) {
+        return res.status(403).json({ success: false, message: "This appointment was not booked with you" });
+      }
     }
 
     const previousStatus = appointment.status;

@@ -222,9 +222,12 @@ export function VeterinarianDashboardPage() {
         appts.map((appt) => ({
           id: appt.id,
           petId: appt.petId,
-          petName: petById.get(appt.petId)?.name ?? appt.petId,
+          // Never fall back to the raw id — that surfaced a 24-character
+          // ObjectId where the animal's name belongs. The pet is missing only
+          // when there is no active access grant for it, so say that instead.
+          petName: petById.get(appt.petId)?.name ?? tr("petNameUnavailable"),
           species: petById.get(appt.petId)?.species ?? "",
-          clinicName: clinicById.get(appt.clinicId)?.name ?? appt.clinicId,
+          clinicName: clinicById.get(appt.clinicId)?.name ?? "—",
           surgeonName: surgeonById.get(appt.surgeonId)?.name ?? "—",
           datetime: slotById.get(appt.slotId)?.datetime ?? null,
           status: appt.status,

@@ -1,5 +1,5 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
-import { ClinicModel, SurgeonModel, TimeSlotModel } from "../models/clinic.models";
+import { AppointmentModel, ClinicModel, SurgeonModel, TimeSlotModel, grantAccessForAppointment } from "../models/clinic.models";
 
 export const clinicRouter = Router();
 
@@ -475,6 +475,35 @@ clinicRouter.patch("/surgeons/:surgeonId", requireStaff, async (req, res, next) 
     if (Object.keys(unset).length) update.$unset = unset;
     const surgeon = await SurgeonModel.findByIdAndUpdate(req.params.surgeonId, update, { new: true }).lean();
     if (!surgeon) return res.status(404).json({ success: false, message: "Surgeon not found" });
+
+    /**
+     * Linking is retroactive.
+     *
+     * grantAccessForAppointment() runs at booking time and needs the listing to
+     * already carry a userId; it silently does nothing otherwise. So every
+     * appointment booked before an admin linked the account produced no grant,
+     * and the vet then saw the booking with the patient's name replaced by a
+     * "not shared" placeholder — the record existed but was unreadable.
+     *
+     * Backfill on link so the vet inherits the patients they were already
+     * treating. Cancelled bookings are skipped: they establish no care
+     * relationship. Best-effort — a grant failure must not fail the link.
+     */
+    if (set.userId) {
+      const existing = await AppointmentModel.find({
+        surgeonId: req.params.surgeonId,
+        status: { $ne: "cancelled" },
+      }).lean();
+      for (const appointment of existing) {
+        await grantAccessForAppointment({
+          petId: appointment.petId,
+          ownerId: appointment.ownerId,
+          surgeonId: req.params.surgeonId,
+          appointmentId: String(appointment._id),
+        }).catch((err) => console.warn("[clinic-service] backfill grant failed", err));
+      }
+    }
+
     const slots = await TimeSlotModel.find({ surgeonId: req.params.surgeonId }).lean();
     res.json({ success: true, data: mapSurgeon(surgeon, slots) });
   } catch (err) {
