@@ -49,6 +49,9 @@ async function cascadeDeletePetData(petId: string): Promise<void> {
   const targets: Array<[string, string]> = [
     ["vaccination-service", `${VACCINATION_SERVICE_URL}/api/vaccinations/pet/${encodeURIComponent(petId)}`],
     ["clinic-service", `${CLINIC_SERVICE_URL}/api/appointments/pet/${encodeURIComponent(petId)}`],
+    // Inquiries were missed here, so a deleted pet left its threads in the
+    // vet's queue as awaiting_vet about an animal that no longer exists.
+    ["clinic-service", `${CLINIC_SERVICE_URL}/api/inquiries/pet/${encodeURIComponent(petId)}`],
   ];
   for (const [name, url] of targets) {
     try {

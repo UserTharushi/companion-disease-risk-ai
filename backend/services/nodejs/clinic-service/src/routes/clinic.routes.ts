@@ -23,6 +23,19 @@ function mapSlot(slot: any) {
   };
 }
 
+/**
+ * A slot whose time has passed is not offerable. Slots were previously returned
+ * regardless of date, so a clinic that stopped adding availability kept showing
+ * last week's times as bookable.
+ *
+ * An unparseable datetime is treated as upcoming: hiding a row because its
+ * format is unexpected loses real availability, and bookSlot re-checks anyway.
+ */
+export function isUpcomingSlot(slot: { datetime: string }): boolean {
+  const at = Date.parse(slot.datetime);
+  return Number.isNaN(at) || at > Date.now();
+}
+
 function mapSurgeon(surgeon: any, slots: any[]) {
   return {
     id: surgeon._id.toString(),
@@ -32,7 +45,9 @@ function mapSurgeon(surgeon: any, slots: any[]) {
     qualifications: surgeon.qualifications,
     photoURL: surgeon.photoURL,
     userId: surgeon.userId,
-    availableSlots: slots.filter((slot) => slot.surgeonId === surgeon._id.toString()).map(mapSlot),
+    availableSlots: slots
+      .filter((slot) => slot.surgeonId === surgeon._id.toString() && isUpcomingSlot(slot))
+      .map(mapSlot),
   };
 }
 
@@ -73,6 +88,15 @@ clinicRouter.get("/surgeons/:surgeonId/slots", async (req, res, next) => {
 
 clinicRouter.post("/surgeons/:surgeonId/slots", requireStaff, async (req, res, next) => {
   try {
+    // Reject the mistake at the source rather than creating availability that
+    // the listing then has to hide.
+    const at = Date.parse(String(req.body.datetime ?? ""));
+    if (Number.isNaN(at)) {
+      return res.status(400).json({ success: false, message: "A valid datetime is required" });
+    }
+    if (at <= Date.now()) {
+      return res.status(400).json({ success: false, message: "Slot time must be in the future" });
+    }
     const slot = await TimeSlotModel.create({
       surgeonId: req.params.surgeonId,
       datetime: req.body.datetime,

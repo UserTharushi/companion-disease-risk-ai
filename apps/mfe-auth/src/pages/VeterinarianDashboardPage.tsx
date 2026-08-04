@@ -15,7 +15,7 @@ import { cn } from "../lib/utils";
 import { toast } from "../lib/use-toast";
 import { useTabRoute } from "../lib/use-tab-route";
 import { BackButton } from "../components/BackButton";
-import { listAllAppointments, listClinics, updateAppointment, listInquiries, sendInquiryMessage } from "../lib/clinic-api";
+import { cancelAppointment, deleteInquiry, listAllAppointments, listClinics, updateAppointment, listInquiries, sendInquiryMessage } from "../lib/clinic-api";
 import { listAllPets, type BackendPet } from "../lib/pet-api";
 import { listVaccinations } from "../lib/vaccination-api";
 import { getPrediction, getPredictionHistory, recordVetDiagnosis, type StoredPrediction } from "../lib/prediction-api";
@@ -39,6 +39,7 @@ import {
   Sparkles,
   Stethoscope,
   Syringe,
+  Trash2,
   User,
   X,
 } from "lucide-react";
@@ -130,6 +131,11 @@ export function VeterinarianDashboardPage() {
   const [patients, setPatients] = useState<PatientRow[]>([]);
   const [inquiries, setInquiries] = useState<SurgeonInquiry[]>([]);
   const [viewingAssessmentFor, setViewingAssessmentFor] = useState<PatientRow | null>(null);
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const [deletingAppointment, setDeletingAppointment] = useState<AppointmentRow | null>(null);
+  const [deletingAppointmentId, setDeletingAppointmentId] = useState<string | null>(null);
+  const [clearingInquiry, setClearingInquiry] = useState<SurgeonInquiry | null>(null);
+  const [clearingInquiryId, setClearingInquiryId] = useState<string | null>(null);
   const [viewedAssessment, setViewedAssessment] = useState<StoredPrediction | null>(null);
   const [assessmentLoading, setAssessmentLoading] = useState(false);
   const [replyByInquiry, setReplyByInquiry] = useState<Record<string, string>>({});
@@ -351,6 +357,27 @@ export function VeterinarianDashboardPage() {
     );
   }, [patients, searchQuery]);
 
+  /**
+   * Clear a cancelled booking off the list for good.
+   *
+   * Only offered for cancelled rows — a live booking should be cancelled first
+   * so the owner sees the status change, never deleted out from under them.
+   * The slot was already released on cancellation; this just drops the record.
+   */
+  async function deleteCancelledAppointment(appt: AppointmentRow) {
+    setDeletingAppointmentId(appt.id);
+    try {
+      await cancelAppointment(appt.id);
+      setAppointments((prev) => prev.filter((row) => row.id !== appt.id));
+      setDeletingAppointment(null);
+      toast({ title: tr("bookingRemoved"), variant: "success" });
+    } catch (err) {
+      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+    } finally {
+      setDeletingAppointmentId(null);
+    }
+  }
+
   async function setAppointmentStatus(id: string, status: BackendAppointment["status"]) {
     try {
       await updateAppointment(id, { status });
@@ -358,6 +385,21 @@ export function VeterinarianDashboardPage() {
       toast({ title: tr("appointmentUpdated"), variant: "success" });
     } catch {
       toast({ title: tr("actionFailed"), variant: "error" });
+    }
+  }
+
+  /** Clear a thread out of the queue — the service checks it was addressed here. */
+  async function clearInquiry(inq: SurgeonInquiry) {
+    setClearingInquiryId(inq.id);
+    try {
+      await deleteInquiry(inq.id);
+      setInquiries((prev) => prev.filter((row) => row.id !== inq.id));
+      setClearingInquiry(null);
+      toast({ title: tr("inquiryCleared"), variant: "success" });
+    } catch (err) {
+      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+    } finally {
+      setClearingInquiryId(null);
     }
   }
 
@@ -418,9 +460,14 @@ export function VeterinarianDashboardPage() {
     }
   }
 
-  function handleLogout() {
+  // Confirm first — a vet mid-triage should not lose the queue to a stray tap.
+  function performLogout() {
     logout();
     navigate("/auth/login", { replace: true });
+  }
+
+  function handleLogout() {
+    setConfirmingSignOut(true);
   }
 
   const sidebarItems: Array<{ id: VetSection; label: string; icon: typeof User; badge?: number }> = [
@@ -562,6 +609,19 @@ export function VeterinarianDashboardPage() {
     }
     if (appt.status === "confirmed") {
       return <Button size="sm" variant="secondary" onClick={() => setAppointmentStatus(appt.id, "completed")}><Check className="h-3.5 w-3.5" />{tr("completeAction")}</Button>;
+    }
+    if (appt.status === "cancelled") {
+      return (
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"
+          onClick={() => setDeletingAppointment(appt)}
+          disabled={deletingAppointmentId === appt.id}
+        >
+          <Trash2 className="h-3.5 w-3.5" />{tr("delete")}
+        </Button>
+      );
     }
     return null;
   }
@@ -987,6 +1047,14 @@ export function VeterinarianDashboardPage() {
                         <Badge variant={inq.status === "awaiting_vet" ? "warning" : inq.status === "answered" ? "success" : "info"}>
                           {inquiryStatusLabel(inq.status)}
                         </Badge>
+                        <button
+                          onClick={() => setClearingInquiry(inq)}
+                          disabled={clearingInquiryId === inq.id}
+                          className="shrink-0 rounded-md p-1.5 text-accent-faint transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/30"
+                          aria-label={tr("clearAction")}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
 
                       {/* The whole exchange, so a follow-up question is read in
@@ -1179,6 +1247,73 @@ export function VeterinarianDashboardPage() {
               </p>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Clearing a thread removes it for the owner too, so it asks first. */}
+      <Dialog open={Boolean(clearingInquiry)} onOpenChange={(open) => { if (!open) setClearingInquiry(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tr("clearInquiryTitle")}</DialogTitle>
+            <DialogDescription>{tr("clearInquiryBody")}</DialogDescription>
+          </DialogHeader>
+          {clearingInquiry ? (
+            <p className="mt-2 text-[13px] text-accent-subtle">
+              {clearingInquiry.petName || "—"}
+              {clearingInquiry.clinicName ? ` · ${clearingInquiry.clinicName}` : ""}
+            </p>
+          ) : null}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setClearingInquiry(null)}>{tr("cancel")}</Button>
+            <Button
+              className="bg-red-600 hover:bg-red-700"
+              onClick={() => { if (clearingInquiry) void clearInquiry(clearingInquiry); }}
+              disabled={clearingInquiryId === clearingInquiry?.id}
+            >
+              {tr("clearAction")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Removing a booking is not recoverable, so it asks first and names the
+          animal being removed. */}
+      <Dialog open={Boolean(deletingAppointment)} onOpenChange={(open) => { if (!open) setDeletingAppointment(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tr("deleteBookingTitle")}</DialogTitle>
+            <DialogDescription>{tr("deleteBookingBody")}</DialogDescription>
+          </DialogHeader>
+          {deletingAppointment ? (
+            <p className="mt-2 text-[13px] text-accent-subtle">
+              {deletingAppointment.petName} &middot; {deletingAppointment.surgeonName}
+              {deletingAppointment.datetime ? ` · ${new Date(deletingAppointment.datetime).toLocaleString()}` : ""}
+            </p>
+          ) : null}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setDeletingAppointment(null)}>{tr("cancel")}</Button>
+            <Button
+              className="bg-red-600 hover:bg-red-700"
+              onClick={() => { if (deletingAppointment) void deleteCancelledAppointment(deletingAppointment); }}
+              disabled={deletingAppointmentId === deletingAppointment?.id}
+            >
+              {tr("delete")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Sign out asks first rather than firing on the click. */}
+      <Dialog open={confirmingSignOut} onOpenChange={setConfirmingSignOut}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tr("signOutConfirmTitle")}</DialogTitle>
+            <DialogDescription>{tr("signOutConfirmBody")}</DialogDescription>
+          </DialogHeader>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmingSignOut(false)}>{tr("cancel")}</Button>
+            <Button onClick={performLogout}>{tr("signOut")}</Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

@@ -110,6 +110,13 @@ async function bookSlot(slotId: string) {
   if (slot.isBooked) {
     throw new Error("Time slot already booked");
   }
+  // Filtering past slots out of the listing is presentation; this is the rule.
+  // Without it a stale page, a cached response or a direct API call could still
+  // book yesterday, and reschedule reuses this same path.
+  const slotAt = Date.parse(slot.datetime);
+  if (!Number.isNaN(slotAt) && slotAt <= Date.now()) {
+    throw new Error("Time slot is in the past");
+  }
   slot.isBooked = true;
   await slot.save();
 }

@@ -33,7 +33,7 @@ import {
   updateOwnerPet,
   type BackendPet,
 } from "../lib/pet-api";
-import { cancelAppointment, createAppointment, listAppointments, listClinics, listNearbyClinics, updateAppointment, listInquiries, createInquiry, sendInquiryMessage, type NearbyClinic } from "../lib/clinic-api";
+import { cancelAppointment, createAppointment, deleteInquiry, listAppointments, listClinics, listNearbyClinics, updateAppointment, listInquiries, createInquiry, sendInquiryMessage, type NearbyClinic } from "../lib/clinic-api";
 import { getPredictionHistory, deletePrediction, type PredictionHistoryItem } from "../lib/prediction-api";
 import { listUpcomingVaccinations } from "../lib/vaccination-api";
 import { listAnnouncements, type Announcement } from "../lib/admin-api";
@@ -47,6 +47,15 @@ const PET_OWNER_PROFILE_KEY = "companion_ai_pet_owner_profile";
 const PET_OWNER_APPOINTMENTS_KEY = "companion_ai_pet_owner_appointments";
 const PET_OWNER_SURGEON_INQUIRIES_KEY = "companion_ai_pet_owner_surgeon_inquiries";
 const DISMISSED_ANNOUNCEMENTS_KEY = "companion_ai_dismissed_announcements";
+
+/**
+ * How close a vaccination has to be before it counts as "due".
+ *
+ * Mirrors VACCINE_DUE_SOON_DAYS in agent-service monitoring.py — the dashboard
+ * must not warn about something the reminder agent is not yet chasing, or the
+ * two disagree about what is urgent. Change both together.
+ */
+const VACCINE_DUE_SOON_DAYS = 14;
 
 // ── Types ──
 interface ClinicDirectoryRecord {
@@ -279,6 +288,9 @@ export function PetOwnerDashboardPage() {
   const [pets, setPets] = useState<PetRecord[]>(() => removeLegacySeedPets(loadJson<PetRecord[]>(petsStorageKey, [])));
   const [predictions, setPredictions] = useState<PredictionDisplay[]>([]);
   const [deletingAssessment, setDeletingAssessment] = useState<PredictionDisplay | null>(null);
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const [clearingInquiry, setClearingInquiry] = useState<SurgeonInquiryRecord | null>(null);
+  const [clearingInquiryId, setClearingInquiryId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
@@ -335,6 +347,12 @@ export function PetOwnerDashboardPage() {
   // Soonest upcoming vaccination across the owner's pets, or null when none is
   // due. This banner used to render a hardcoded "due in 3 days" for everyone,
   // including owners with no vaccination records at all.
+  //
+  // Only shown inside the reminder window. It previously took the soonest
+  // record whatever its date, so a booster eleven months out sat on the
+  // dashboard permanently and the warning stopped meaning anything. Same
+  // 14-day threshold the monitoring agent uses (VACCINE_DUE_SOON_DAYS) and the
+  // pet profile's "Due Soon" badge, so all three agree on what "due" means.
   const [dueVaccination, setDueVaccination] = useState<{ petName: string; vaccineName: string; days: number } | null>(null);
   const petIdKey = useMemo(() => pets.map((pet) => pet.id).join(","), [pets]);
 
@@ -358,7 +376,7 @@ export function PetOwnerDashboardPage() {
             vaccineName: record.vaccineName,
             days: Math.ceil((new Date(record.nextDueAt).getTime() - now) / 86_400_000),
           }))
-          .filter((item) => Number.isFinite(item.days))
+          .filter((item) => Number.isFinite(item.days) && item.days <= VACCINE_DUE_SOON_DAYS)
           .sort((a, b) => a.days - b.days)[0];
         setDueVaccination(soonest ?? null);
       })
@@ -751,7 +769,11 @@ export function PetOwnerDashboardPage() {
       setProfileSaving(false);
     }
   }
-  function handleLogout() { logout(); navigate("/auth/login", { replace: true }); }
+  // Signing out is one tap away in the sidebar, so it asks first rather than
+  // dropping the owner on the login screen mid-task. performLogout is the
+  // unconditional path, kept for callers that have already confirmed.
+  function performLogout() { logout(); navigate("/auth/login", { replace: true }); }
+  function handleLogout() { setConfirmingSignOut(true); }
   function isSlotBooked(clinicId: string, surgeonId: string, slot: string) { return appointments.some((a) => a.status !== "cancelled" && a.clinicId === clinicId && a.surgeonId === surgeonId && a.slot === slot); }
   /**
    * Tapping a slot used to create the appointment immediately - no review, no
@@ -870,6 +892,21 @@ export function PetOwnerDashboardPage() {
       toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
     } finally {
       setDeletingId(null);
+    }
+  }
+
+  /** Clear a thread the owner started. The service checks it is theirs. */
+  async function clearInquiryThread(inq: SurgeonInquiryRecord) {
+    setClearingInquiryId(inq.id);
+    try {
+      await deleteInquiry(inq.id);
+      setSurgeonInquiries((prev) => prev.filter((row) => row.id !== inq.id));
+      setClearingInquiry(null);
+      toast({ title: tr("inquiryCleared"), variant: "success" });
+    } catch (err) {
+      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+    } finally {
+      setClearingInquiryId(null);
     }
   }
 
@@ -1229,47 +1266,6 @@ export function PetOwnerDashboardPage() {
                       ))}
                     </div>
 
-                    {/* Announcements published by an administrator */}
-                    {visibleAnnouncements.map((a) => (
-                      <div
-                        key={a.id}
-                        className={cn(
-                          "mt-4 w-full max-w-[560px] rounded-xl border px-4 py-3",
-                          a.severity === "warning"
-                            ? "border-red-200/60 bg-red-50/60"
-                            : "border-sky-200/60 bg-sky-50/60",
-                        )}
-                      >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-3">
-                            <div className={cn(
-                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-                              a.severity === "warning" ? "bg-red-100" : "bg-sky-100",
-                            )}>
-                              <Megaphone className={cn("h-4 w-4", a.severity === "warning" ? "text-red-600" : "text-sky-600")} />
-                            </div>
-                            <div>
-                              <p className={cn(
-                                "text-[13px] font-medium",
-                                a.severity === "warning" ? "text-red-900" : "text-sky-900",
-                              )}>{a.title}</p>
-                              <p className={cn(
-                                "text-[12px]",
-                                a.severity === "warning" ? "text-red-700/80" : "text-sky-700/80",
-                              )}>{a.body}</p>
-                            </div>
-                          </div>
-                          <button
-                            onClick={() => dismissAnnouncement(a.id)}
-                            className="shrink-0 rounded-md p-1 text-accent-faint transition hover:bg-white/60 hover:text-accent"
-                            aria-label={tr("dismissLabel")}
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-
                     {/* Vaccination banner — only when a record is actually due */}
                     {dueVaccination ? (
                       <div className="mt-4 w-full max-w-[560px] rounded-xl border border-amber-200/60 bg-amber-50/60 px-4 py-3">
@@ -1417,6 +1413,53 @@ export function PetOwnerDashboardPage() {
                         })}
                       </div>
                     </div>
+
+                    {/* Announcements published by an administrator. They sit
+                        under the calendar so the right column fills the space
+                        the taller left column would otherwise leave blank. */}
+                    {visibleAnnouncements.length > 0 && (
+                      <div className="space-y-3">
+                        {visibleAnnouncements.map((a) => (
+                          <div
+                            key={a.id}
+                            className={cn(
+                              "w-full rounded-xl border px-4 py-3",
+                              a.severity === "warning"
+                                ? "border-red-200/60 bg-red-50/60"
+                                : "border-sky-200/60 bg-sky-50/60",
+                            )}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-start gap-3">
+                                <div className={cn(
+                                  "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
+                                  a.severity === "warning" ? "bg-red-100" : "bg-sky-100",
+                                )}>
+                                  <Megaphone className={cn("h-4 w-4", a.severity === "warning" ? "text-red-600" : "text-sky-600")} />
+                                </div>
+                                <div className="min-w-0">
+                                  <p className={cn(
+                                    "text-[13px] font-medium",
+                                    a.severity === "warning" ? "text-red-900" : "text-sky-900",
+                                  )}>{a.title}</p>
+                                  <p className={cn(
+                                    "text-[12px] break-words",
+                                    a.severity === "warning" ? "text-red-700/80" : "text-sky-700/80",
+                                  )}>{a.body}</p>
+                                </div>
+                              </div>
+                              <button
+                                onClick={() => dismissAnnouncement(a.id)}
+                                className="shrink-0 rounded-md p-1 text-accent-faint transition hover:bg-white/60 hover:text-accent"
+                                aria-label={tr("dismissLabel")}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1769,6 +1812,14 @@ export function PetOwnerDashboardPage() {
                             <Badge variant={inq.status === "answered" ? "success" : inq.status === "closed" ? "info" : "warning"}>
                               {statusLabel(inq.status)}
                             </Badge>
+                            <button
+                              onClick={() => setClearingInquiry(inq)}
+                              disabled={clearingInquiryId === inq.id}
+                              className="shrink-0 rounded-md p-1 text-accent-faint transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/30"
+                              aria-label={tr("clearAction")}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           </div>
 
                           <div className="mt-2 space-y-2">
@@ -1893,7 +1944,7 @@ export function PetOwnerDashboardPage() {
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => { localStorage.removeItem(profileStorageKey); localStorage.removeItem(petsStorageKey); localStorage.removeItem(appointmentsStorageKey); localStorage.removeItem(inquiriesStorageKey); handleLogout(); }} className="text-red-500 hover:text-red-600 hover:bg-red-50">
+                      <Button size="sm" variant="ghost" onClick={() => { localStorage.removeItem(profileStorageKey); localStorage.removeItem(petsStorageKey); localStorage.removeItem(appointmentsStorageKey); localStorage.removeItem(inquiriesStorageKey); performLogout(); }} className="text-red-500 hover:text-red-600 hover:bg-red-50">
                         <Trash2 className="h-3.5 w-3.5" />Delete account
                       </Button>
                     </div>
@@ -1961,6 +2012,46 @@ export function PetOwnerDashboardPage() {
             >
               {tr("delete")}
             </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Clearing a thread removes it for the vet too, so it asks first. */}
+      <Dialog open={Boolean(clearingInquiry)} onOpenChange={(open) => { if (!open) setClearingInquiry(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tr("clearInquiryTitle")}</DialogTitle>
+            <DialogDescription>{tr("clearInquiryBody")}</DialogDescription>
+          </DialogHeader>
+          {clearingInquiry ? (
+            <p className="mt-2 text-[13px] text-accent-subtle">
+              {clearingInquiry.surgeonName}{clearingInquiry.petName ? ` · ${clearingInquiry.petName}` : ""}
+            </p>
+          ) : null}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setClearingInquiry(null)}>{tr("cancel")}</Button>
+            <Button
+              className="bg-red-600 hover:bg-red-700"
+              onClick={() => { if (clearingInquiry) void clearInquiryThread(clearingInquiry); }}
+              disabled={clearingInquiryId === clearingInquiry?.id}
+            >
+              {tr("clearAction")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Sign out is a single tap in the sidebar and on mobile, so confirm
+          before dropping the owner back on the login screen. */}
+      <Dialog open={confirmingSignOut} onOpenChange={setConfirmingSignOut}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tr("signOutConfirmTitle")}</DialogTitle>
+            <DialogDescription>{tr("signOutConfirmBody")}</DialogDescription>
+          </DialogHeader>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmingSignOut(false)}>{tr("cancel")}</Button>
+            <Button onClick={performLogout}>{tr("signOut")}</Button>
           </div>
         </DialogContent>
       </Dialog>

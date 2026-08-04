@@ -22,6 +22,7 @@ function identity(req: Request): { uid: string; role: string } | null {
 }
 
 const NOTIFICATION_SERVICE_URL = process.env.NOTIFICATION_SERVICE_URL || "http://localhost:4004";
+const SERVICE_KEY = process.env.SERVICE_KEY || "internal-dev-key";
 
 /**
  * Surgeon listings belonging to a veterinarian's auth account.
@@ -115,6 +116,58 @@ inquiryRouter.get("/", async (req, res, next) => {
 
     const inquiries = await InquiryModel.find(filter).sort({ updatedAt: -1 }).lean();
     res.json({ success: true, data: inquiries.map(mapInquiry) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * DELETE /api/inquiries/pet/:petId — clean up after a deleted pet.
+ *
+ * Called by pet-service when a pet is removed. Without it a thread outlives its
+ * animal: deleting a pet left its questions sitting in the vet's queue as
+ * awaiting_vet forever, about a patient that no longer exists and can no longer
+ * be opened.
+ *
+ * Service-key guarded — internal cleanup, not a user action.
+ */
+inquiryRouter.delete("/pet/:petId", async (req, res, next) => {
+  try {
+    if (req.headers["x-service-key"] !== SERVICE_KEY) {
+      return res.status(403).json({ success: false, message: "Service key required" });
+    }
+    const result = await InquiryModel.deleteMany({ petId: req.params.petId });
+    res.json({ success: true, data: { deleted: result.deletedCount ?? 0 } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * DELETE /api/inquiries/:inquiryId — clear a thread.
+ *
+ * Scoped exactly like reading one: an owner may clear their own, a vet only a
+ * thread addressed to their own surgeon listing, an admin any. A vet with no
+ * linked listing fails closed.
+ */
+inquiryRouter.delete("/:inquiryId", async (req, res, next) => {
+  try {
+    const inquiry = await InquiryModel.findById(req.params.inquiryId);
+    if (!inquiry) return res.status(404).json({ success: false, message: "Inquiry not found" });
+
+    const user = identity(req);
+    if (user?.role === "owner" && inquiry.ownerId !== user.uid) {
+      return res.status(403).json({ success: false, message: "You can only clear your own inquiries" });
+    }
+    if (user?.role === "vet") {
+      const mine = await surgeonIdsForVet(user.uid);
+      if (!mine.includes(String(inquiry.surgeonId))) {
+        return res.status(403).json({ success: false, message: "This inquiry was not addressed to you" });
+      }
+    }
+
+    await InquiryModel.findByIdAndDelete(inquiry._id);
+    res.json({ success: true, message: "Inquiry cleared" });
   } catch (err) {
     next(err);
   }

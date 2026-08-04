@@ -44,15 +44,30 @@ vaccinationRouter.get("/", async (req, res, next) => {
   }
 });
 
-// GET /api/vaccinations/due?withinDays=14 — service-to-service (monitoring agent)
+/**
+ * GET /api/vaccinations/due?withinDays=14&overdueDays=14 — the reminder window.
+ *
+ * Service-to-service (monitoring agent). Bounded at BOTH ends. The query used
+ * to be `nextDueAt <= cutoff` with no floor, which returned every record ever
+ * missed; since the agent's dedupe key is per-day, a shot missed in January was
+ * still generating a fresh notification every day in December. Reminders now
+ * run from `overdueDays` before to `withinDays` after and then stop.
+ *
+ * Pass overdueDays=0 to exclude overdue records, or a large value to restore
+ * the old unbounded sweep.
+ */
 vaccinationRouter.get("/due", async (req, res, next) => {
   try {
     if (!isServiceCall(req.headers["x-service-key"])) {
       return res.status(403).json({ success: false, message: "Service key required" });
     }
+    const dayMs = 24 * 60 * 60 * 1000;
     const withinDays = Math.max(0, Number(req.query.withinDays ?? 14));
-    const cutoff = new Date(Date.now() + withinDays * 24 * 60 * 60 * 1000).toISOString();
-    const docs = await VaccinationModel.find({ nextDueAt: { $lte: cutoff } }).sort({ nextDueAt: 1 });
+    const overdueDays = Math.max(0, Number(req.query.overdueDays ?? 14));
+    const now = Date.now();
+    const cutoff = new Date(now + withinDays * dayMs).toISOString();
+    const floor = new Date(now - overdueDays * dayMs).toISOString();
+    const docs = await VaccinationModel.find({ nextDueAt: { $gte: floor, $lte: cutoff } }).sort({ nextDueAt: 1 });
     res.json({ success: true, data: docs.map(toRecord) });
   } catch (err) {
     next(err);

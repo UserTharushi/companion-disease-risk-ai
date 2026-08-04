@@ -46,6 +46,7 @@ import { BackButton } from "../components/BackButton";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Separator } from "../components/ui/separator";
@@ -124,6 +125,16 @@ function relativeTime(iso: string): string {
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours}h`;
   return `${Math.floor(hours / 24)}d`;
+}
+
+/**
+ * Now, as the local `YYYY-MM-DDTHH:mm` that <input type="datetime-local">
+ * expects, for use as the picker's `min`. toISOString() alone would be wrong —
+ * it is UTC, so it shifts the floor by the timezone offset.
+ */
+function minSlotDateTime(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
 export function AdminDashboardPage() {
@@ -307,6 +318,7 @@ export function AdminDashboardPage() {
   }, []);
 
   const [broadcastMessage, setBroadcastMessage] = useState("");
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
 
   // ── Derived, real stats ──
   const activeClinicCount = clinics.filter((clinic) => clinic.isOpen !== false).length;
@@ -372,9 +384,15 @@ export function AdminDashboardPage() {
     setMobileNavOpen(false);
   }
 
-  function handleLogout() {
+  // Confirm first — an unsaved approval or ticket reply should not be lost to a
+  // stray click on the sidebar.
+  function performLogout() {
     logout();
     navigate("/auth/login", { replace: true });
+  }
+
+  function handleLogout() {
+    setConfirmingSignOut(true);
   }
 
   // ── Approvals / tickets / broadcast ──
@@ -1455,6 +1473,9 @@ export function AdminDashboardPage() {
                               <div className="mt-2 flex flex-wrap items-center gap-2">
                                 <input
                                   type="datetime-local"
+                                  // The picker greys out past times; the service
+                                  // rejects them regardless.
+                                  min={minSlotDateTime()}
                                   className={cn(inputClass, "h-8 w-auto")}
                                   value={slotDraftBySurgeon[surgeon.id] || ""}
                                   onChange={(e) => setSlotDraftBySurgeon((prev) => ({ ...prev, [surgeon.id]: e.target.value }))}
@@ -1716,6 +1737,20 @@ export function AdminDashboardPage() {
           </div>
         </main>
       </div>
+
+      {/* Sign out asks first rather than firing on the click. */}
+      <Dialog open={confirmingSignOut} onOpenChange={setConfirmingSignOut}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tr("signOutConfirmTitle")}</DialogTitle>
+            <DialogDescription>{tr("signOutConfirmBody")}</DialogDescription>
+          </DialogHeader>
+          <div className="mt-4 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setConfirmingSignOut(false)}>{tr("cancel")}</Button>
+            <Button onClick={performLogout}>{tr("signOut")}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

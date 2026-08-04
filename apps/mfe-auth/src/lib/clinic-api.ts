@@ -170,6 +170,14 @@ export async function createInquiry(payload: InquiryWritePayload): Promise<Surge
  * Throws when the thread has hit its message cap (the owner is told to book an
  * appointment instead).
  */
+/**
+ * Clear a thread. Scoped server-side: an owner may clear their own, a vet only
+ * one addressed to their listing, an admin any.
+ */
+export async function deleteInquiry(inquiryId: string): Promise<void> {
+  await request<unknown>(`/api/inquiries/${encodeURIComponent(inquiryId)}`, { method: "DELETE" });
+}
+
 export async function sendInquiryMessage(inquiryId: string, body: string): Promise<SurgeonInquiry> {
   return request<SurgeonInquiry>(`/api/inquiries/${inquiryId}/messages`, {
     method: "POST",

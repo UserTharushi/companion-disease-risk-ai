@@ -7,7 +7,7 @@ import { Label } from "../components/ui/label";
 import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { t, useLanguageStore } from "../lib/language";
-import { getOwnerId, listOwnerPets, type BackendPet } from "../lib/pet-api";
+import { getOwnerId, listOwnerPets, updateOwnerPet, type BackendPet } from "../lib/pet-api";
 import { createAppointment, listClinics } from "../lib/clinic-api";
 import { submitPrediction, getPrediction, submitPredictionFeedback, type PredictionResult } from "../lib/prediction-api";
 import { analyzeCase, getRecommendations, type AgentResponse } from "../lib/agent-api";
@@ -262,6 +262,17 @@ type PetProfilePageProps = {
   onBack?: () => void;
 };
 
+/**
+ * The vaccination the owner typed on the "add pet" form lives on the pet
+ * document, not in vaccination-service. The history list shows it as a single
+ * placeholder row under this id so the pet does not look unvaccinated.
+ *
+ * It is not a real record, so edit and delete cannot go to /api/vaccinations
+ * with it: editing promotes it into a real record, deleting clears the fields
+ * on the pet. Both are handled explicitly below.
+ */
+const LEGACY_VACCINE_ID = "v1";
+
 export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetProfilePageProps = {}) {
   const { petId } = useParams();
   const navigate = useNavigate();
@@ -277,6 +288,9 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
   const [savingVaccine, setSavingVaccine] = useState(false);
   const [editingVaccineId, setEditingVaccineId] = useState<string | null>(null);
   const [editVaccineDraft, setEditVaccineDraft] = useState({ vaccineName: "", administeredAt: "", nextDueAt: "" });
+  // The cached pet list this page reads from is not re-fetched after clearing
+  // the legacy fields, so drop the placeholder locally too.
+  const [legacyVaccineCleared, setLegacyVaccineCleared] = useState(false);
 
   const pickLang = (en: string, si: string, ta: string) =>
     (language === "si" ? si : language === "ta" ? ta : en);
@@ -369,6 +383,17 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
   }
 
   function startVaccineEdit(recordId: string) {
+    // The placeholder row has no server record behind it — seed the draft from
+    // the pet document instead, and let save create the real record.
+    if (recordId === LEGACY_VACCINE_ID) {
+      setEditVaccineDraft({
+        vaccineName: pet.vaccinationName ?? "",
+        administeredAt: (pet.vaccinationDate ?? "").slice(0, 10),
+        nextDueAt: (pet.nextVaccinationDate ?? "").slice(0, 10),
+      });
+      setEditingVaccineId(recordId);
+      return;
+    }
     const record = vaccineRecords.find((r) => r.id === recordId);
     if (!record) return;
     setEditVaccineDraft({
@@ -387,11 +412,20 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
     }
     setSavingVaccine(true);
     try {
-      const updated = await updateVaccination(recordId, {
+      const fields = {
         vaccineName: editVaccineDraft.vaccineName.trim(),
         administeredAt: new Date(editVaccineDraft.administeredAt).toISOString(),
         nextDueAt: new Date(editVaccineDraft.nextDueAt).toISOString(),
-      });
+      };
+      // Editing the placeholder promotes it into a real record. Once one
+      // exists the placeholder is no longer rendered, so it is not duplicated.
+      if (recordId === LEGACY_VACCINE_ID) {
+        const created = await createVaccination({ petId: pet.id, ...fields });
+        setVaccineRecords((prev) => [created, ...prev]);
+        setEditingVaccineId(null);
+        return;
+      }
+      const updated = await updateVaccination(recordId, fields);
       setVaccineRecords((prev) => prev.map((r) => (r.id === recordId ? updated : r)));
       setEditingVaccineId(null);
     } catch (err) {
@@ -404,6 +438,18 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
   async function removeVaccineRecord(recordId: string, name: string) {
     if (!window.confirm(`${pickLang("Delete", "මකන්න", "நீக்கு")}: "${name}"?`)) return;
     try {
+      // Nothing exists in vaccination-service for the placeholder — clearing the
+      // fields on the pet is what actually removes it.
+      if (recordId === LEGACY_VACCINE_ID) {
+        await updateOwnerPet(pet.id, {
+          vaccinationName: "",
+          vaccinationDate: "",
+          vaccinationFrequency: "",
+          nextVaccinationDate: "",
+        });
+        setLegacyVaccineCleared(true);
+        return;
+      }
       await deleteVaccination(recordId);
       setVaccineRecords((prev) => prev.filter((r) => r.id !== recordId));
     } catch (err) {
@@ -419,8 +465,8 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
         freq: `${language === "si" ? "ඊළඟ" : language === "ta" ? "அடுத்தது" : "Next"}: ${new Date(record.nextDueAt).toLocaleDateString()}`,
         status: new Date(record.nextDueAt).getTime() < Date.now() + 14 * 24 * 60 * 60 * 1000 ? ("due" as const) : ("active" as const),
       }))
-    : pet.vaccinationName
-      ? [{ id: "v1", name: pet.vaccinationName, date: pet.vaccinationDate || "Not provided", freq: pet.vaccinationFrequency || "Annual", status: pet.nextVaccinationDate ? "due" as const : "active" as const }]
+    : pet.vaccinationName && !legacyVaccineCleared
+      ? [{ id: LEGACY_VACCINE_ID, name: pet.vaccinationName, date: pet.vaccinationDate || "Not provided", freq: pet.vaccinationFrequency || "Annual", status: pet.nextVaccinationDate ? "due" as const : "active" as const }]
       : [];
 
   const latestBooking = safeRead<BookingSummary | null>(LAST_BOOKING_KEY, null);

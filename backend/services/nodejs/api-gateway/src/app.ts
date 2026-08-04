@@ -62,10 +62,6 @@ app.use(
 );
 app.use(morgan("combined"));
 
-// ── Rate Limiting ─────────────────────────────
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 200 });
-app.use(limiter);
-
 // ── Health Check ──────────────────────────────
 app.get("/health", (_req, res) => {
   res.json({ status: "ok", service: "api-gateway", timestamp: new Date().toISOString() });
@@ -83,6 +79,30 @@ const AGENT_URL        = process.env.AGENT_SERVICE_URL        || "http://localho
 
 // Verify JWTs and stamp identity headers before proxying
 app.use(authenticate);
+
+// ── Rate Limiting ─────────────────────────────
+// Keyed on the verified user, not the address. Every browser reaches a
+// containerised gateway from the same NAT address (::ffff:172.18.0.1 here), so
+// an IP-keyed limiter is one shared bucket for the entire platform: the owner
+// dashboard alone polls clinics + appointments every 15s while the Clinics tab
+// is open, which exhausted the old 200/15min ceiling for everyone — logins and
+// bookings started failing for users who had done nothing.
+//
+// Pre-login traffic has no uid and still falls back to the address, so the
+// window has to be wide enough for several people demoing from one network.
+//
+// The default 429 body is plain text, which made every caller throw
+// "Unexpected token 'T'" out of response.json(). An object is sent as JSON in
+// the envelope the API clients already understand.
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => (req as AuthenticatedRequest).user?.uid || req.ip || "unknown",
+  message: { success: false, message: "Too many requests, please try again in a few minutes." },
+});
+app.use(limiter);
 
 function identityHeaders<T extends { headers: OutgoingHttpHeaders }>(proxyReqOpts: T, srcReq: Request): T {
   const user = (srcReq as AuthenticatedRequest).user;

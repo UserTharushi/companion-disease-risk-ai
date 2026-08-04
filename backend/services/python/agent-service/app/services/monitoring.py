@@ -20,6 +20,11 @@ logger = logging.getLogger("agent-service.monitoring")
 
 RISK_LOOKBACK_DAYS = 7
 VACCINE_DUE_SOON_DAYS = 14
+# How long a missed vaccination keeps being chased. Symmetric with the pre-due
+# window, so the whole reminder period is 14 days either side of the due date
+# and then stops. Without a floor the per-day dedupe key meant an overdue shot
+# generated a fresh notification every day indefinitely.
+VACCINE_OVERDUE_GRACE_DAYS = 14
 
 _last_run: Optional[dict] = None
 
@@ -60,11 +65,11 @@ def _list_all_pets() -> list[dict]:
         return []
 
 
-def _due_vaccinations(within_days: int) -> list[dict]:
+def _due_vaccinations(within_days: int, overdue_days: int = VACCINE_OVERDUE_GRACE_DAYS) -> list[dict]:
     try:
         response = httpx.get(
             f"{os.getenv('VACCINATION_SERVICE_URL', 'http://localhost:4005').rstrip('/')}/api/vaccinations/due",
-            params={"withinDays": within_days},
+            params={"withinDays": within_days, "overdueDays": overdue_days},
             headers=_service_headers(),
             timeout=5.0,
         )
