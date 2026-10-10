@@ -1,3 +1,8 @@
+import { AppShell } from "../components/AppShell";
+import { PhotoPicker } from "../components/PhotoPicker";
+import { OpenStatusPill, OpeningHoursEditor } from "../components/OpeningHours";
+import type { OpeningHours } from "../lib/opening-hours";
+import { EmptyState, FilterChips, GreetingHeader, Panel, ProfileCover, SearchInput, SectionHeader, SegmentedTabs, StatTile } from "../components/ui/page";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -7,8 +12,10 @@ import {
   logout,
   saveProfileName,
 } from "../lib/session";
-import { ThemeSwitcher } from "../components/ThemeSwitcher";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { NotificationCenter } from "../components/NotificationCenter";
+import { AdminBoardingSection, boardingAttentionCount } from "../components/boarding/AdminBoardingSection";
+import { PhotoListInput } from "../components/boarding/BoardingUI";
+import { makeThumbnail } from "../lib/image";
 import { deleteManagedUser, getMyProfile, listUsersByRole, registerUser, updateManagedUser, updateMyProfile, type ManagedUser } from "../lib/auth-api";
 import {
   addSurgeon,
@@ -17,6 +24,7 @@ import {
   deleteClinic,
   deleteSurgeon,
   geocodeAddress,
+  getClinic,
   listAllAppointments,
   listClinics,
   updateClinic,
@@ -42,45 +50,62 @@ import {
 } from "../lib/admin-api";
 import { toast } from "../lib/use-toast";
 import { useTabRoute } from "../lib/use-tab-route";
-import { BackButton } from "../components/BackButton";
 import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { Separator } from "../components/ui/separator";
 import { Dropzone } from "../components/ui/dropzone";
+import { SelectField } from "../components/ui/select-field";
+import { DateField } from "../components/ui/date-field";
 import { cn } from "../lib/utils";
 import { t, useLanguageStore } from "../lib/language";
 import type { Appointment, VetClinic } from "@companion-ai/shared-types";
 import {
-  Activity,
+  BadgeCheck,
+  Brain,
   Building2,
   Calendar,
+  Camera,
   Check,
+  ChevronRight,
   ClipboardCheck,
   Clock,
+  Eye,
+  History,
   LayoutDashboard,
-  LogOut,
-  Megaphone,
-  Menu,
-  Pencil,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
+  LifeBuoy,
+  Luggage,
+  Mail,
   MapPin,
-  Sparkles,
+  Megaphone,
+  Pencil,
+  Phone,
+  Plus,
+  ShieldCheck,
   Stethoscope,
+  ThumbsUp,
   Trash2,
   User,
-  UserPlus,
   X,
 } from "lucide-react";
 
 const ADMIN_PROFILE_KEY = "companion_ai_admin_profile";
 
-const ADMIN_SECTIONS = ["overview", "approvals", "operations", "clinics", "veterinarians", "add-veterinarian", "governance", "profile"] as const;
+/**
+ * Admin workspace.
+ *
+ *   Dashboard      platform KPIs, one "needs attention" queue, capacity, activity
+ *   Approvals      veterinarian sign-ups and clinic requests (Pending / Decided)
+ *   Veterinarians  the roster; "Add veterinarian" opens a form in place
+ *   Clinics        clinics, their doctors and bookable slots
+ *   Support        tickets raised by owners and vets
+ *   Announcements  broadcast messages shown on dashboards
+ *   AI & audit     live model metrics, prediction feedback, audit trail
+ *   Profile        the admin's own account
+ */
+const ADMIN_SECTIONS = ["overview", "approvals", "veterinarians", "clinics", "stays", "support", "announcements", "ai-insights", "profile"] as const;
 type AdminSection = (typeof ADMIN_SECTIONS)[number];
 
 // ApprovalItem, Ticket and AuditEntry now come from ../lib/admin-api — the
@@ -103,9 +128,18 @@ interface ClinicDraft {
   specializations: string;
   latitude: string;
   longitude: string;
+  /** Gallery shown to owners on the clinic page; the first is the cover. */
+  photos: string[];
+  /** Weekly opening hours; null = not given. */
+  openingHours: OpeningHours | null;
 }
 
-const EMPTY_CLINIC_DRAFT: ClinicDraft = { name: "", address: "", phone: "", email: "", specializations: "", latitude: "", longitude: "" };
+const EMPTY_CLINIC_DRAFT: ClinicDraft = { name: "", address: "", phone: "", email: "", specializations: "", latitude: "", longitude: "", photos: [], openingHours: null };
+
+/** Photos plus the small list thumbnail derived from the cover ("" clears it). */
+async function photoFields(photos: string[]): Promise<{ photos: string[]; thumbnail: string }> {
+  return { photos, thumbnail: photos[0] ? await makeThumbnail(photos[0]) : "" };
+}
 
 function loadJson<T>(key: string, fallback: T): T {
   try {
@@ -154,7 +188,9 @@ export function AdminDashboardPage() {
     level === "high" ? tr("levelHigh") : level === "medium" ? tr("levelMedium") : tr("levelLow");
 
   const [activeSection, setActiveSection] = useState<AdminSection>("overview");
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  // Pet-stay listings awaiting approval + reported reviews, for the nav badge.
+  const [boardingAttention, setBoardingAttention] = useState(0);
+  useEffect(() => { boardingAttentionCount().then(setBoardingAttention).catch(() => undefined); }, []);
 
   // ── Live platform data ──
   const [clinics, setClinics] = useState<VetClinic[]>([]);
@@ -186,7 +222,7 @@ export function AdminDashboardPage() {
   // fetched because the operational snapshot's "AI Systems" tile reports
   // online/degraded from whether both models actually loaded.
   useEffect(() => {
-    if (activeSection !== "governance" && activeSection !== "overview") return;
+    if (activeSection !== "ai-insights" && activeSection !== "overview") return;
     getModelInfo()
       .then((data) => setModelInfo((data as typeof modelInfo) ?? null))
       .catch(() => undefined);
@@ -239,6 +275,9 @@ export function AdminDashboardPage() {
   const [veterinarians, setVeterinarians] = useState<ManagedUser[]>([]);
   const [editingVetId, setEditingVetId] = useState<string | null>(null);
   const [editingVetDraft, setEditingVetDraft] = useState<ManagedUser | null>(null);
+  // Vet whose photo is being changed from the card's camera button.
+  const [photoVetId, setPhotoVetId] = useState<string | null>(null);
+  const [savingVetPhoto, setSavingVetPhoto] = useState(false);
   const [vetDraft, setVetDraft] = useState({
     doctorRegistrationNumber: "", name: "", age: "", email: "", phone: "",
     gender: "", dateOfBirth: "", specialization: "", address: "", photoDataUrl: "", initialPassword: "",
@@ -256,6 +295,7 @@ export function AdminDashboardPage() {
   const [clinicDraft, setClinicDraft] = useState<ClinicDraft>(EMPTY_CLINIC_DRAFT);
   const [editingClinicId, setEditingClinicId] = useState<string | null>(null);
   const [editingClinicDraft, setEditingClinicDraft] = useState<ClinicDraft & { isOpen: boolean }>({ ...EMPTY_CLINIC_DRAFT, isOpen: true });
+  const [editingPhotosLoading, setEditingPhotosLoading] = useState(false);
   const [surgeonDraftByClinic, setSurgeonDraftByClinic] = useState<Record<string, { name: string; specialization: string; userId: string }>>({});
   const [editingSurgeonId, setEditingSurgeonId] = useState<string | null>(null);
   const [editingSurgeonDraft, setEditingSurgeonDraft] = useState({ name: "", specialization: "" });
@@ -318,6 +358,12 @@ export function AdminDashboardPage() {
   }, []);
 
   const [broadcastMessage, setBroadcastMessage] = useState("");
+  const [broadcastTitle, setBroadcastTitle] = useState("");
+  const [broadcastAudience, setBroadcastAudience] = useState<"all" | "owner" | "vet">("all");
+  const [broadcastSeverity, setBroadcastSeverity] = useState<"info" | "warning">("info");
+  // Announcements are time-bound: default to two weeks, never open-ended.
+  const twoWeeksAhead = () => new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const [broadcastUntil, setBroadcastUntil] = useState<string>(twoWeeksAhead);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
 
   // ── Derived, real stats ──
@@ -332,7 +378,6 @@ export function AdminDashboardPage() {
     return Math.round((cancelled / appointments.length) * 1000) / 10;
   }, [appointments]);
   const openApprovals = approvals.filter((item) => item.status === "pending").length;
-  const openHighPriorityTickets = tickets.filter((ticket) => ticket.priority === "high" && ticket.status !== "resolved").length;
   const aiOnline = Boolean(modelInfo?.condition_model_loaded && modelInfo?.risk_model_loaded);
 
   const clinicUtilization = useMemo(
@@ -345,33 +390,27 @@ export function AdminDashboardPage() {
     [clinics],
   );
 
-  if (role !== "admin") {
-    navigate("/pets");
-    return null;
-  }
-
   const displayName = adminProfile.name.trim() || defaultAdminName;
   const firstName = displayName.trim().split(/\s+/)[0] || "Admin";
-  const adminInitial = displayName.trim().charAt(0).toUpperCase() || "A";
 
-  const sidebarItems: Array<{ id: AdminSection; label: string; icon: typeof User; badge?: number }> = [
-    { id: "overview", label: t(language, "overview"), icon: LayoutDashboard },
-    { id: "approvals", label: t(language, "approvals"), icon: ClipboardCheck, badge: openApprovals },
-    { id: "operations", label: t(language, "operations"), icon: Activity },
-    { id: "clinics", label: t(language, "clinics"), icon: Building2 },
-    { id: "veterinarians", label: t(language, "veterinarians"), icon: UserPlus },
-    { id: "governance", label: language === "si" ? "පාලනය" : language === "ta" ? "ஆளுகை" : "Governance", icon: ShieldCheck },
-    { id: "profile", label: t(language, "profile"), icon: User },
+  const openTicketCount = tickets.filter((ticket) => ticket.status !== "resolved").length;
+  const sidebarItems: Array<{ id: AdminSection; label: string; shortLabel?: string; icon: typeof User; badge?: number }> = [
+    { id: "overview", label: tr("navOverview"), icon: LayoutDashboard },
+    { id: "approvals", label: tr("approvals"), icon: ClipboardCheck, badge: openApprovals },
+    { id: "veterinarians", label: tr("veterinarians"), shortLabel: tr("vetsShort"), icon: Stethoscope },
+    { id: "clinics", label: tr("clinics"), icon: Building2 },
+    { id: "stays", label: tr("navStays"), icon: Luggage, badge: boardingAttention },
+    { id: "support", label: tr("navSupport"), icon: LifeBuoy, badge: openTicketCount },
+    { id: "announcements", label: tr("navAnnouncements"), icon: Megaphone },
+    { id: "ai-insights", label: tr("navAiAudit"), icon: Brain },
+    { id: "profile", label: tr("profile"), icon: User },
   ];
 
-  const headerTitle =
-    activeSection === "add-veterinarian"
-      ? tr("addVet")
-      : sidebarItems.find((item) => item.id === activeSection)?.label ?? t(language, "overview");
+  const headerTitle = sidebarItems.find((item) => item.id === activeSection)?.label ?? tr("navOverview");
 
   // Section lives in the URL so the PWA's back gesture walks sections rather
   // than dropping the admin out of the dashboard entirely.
-  const { selectTab, canGoBack, goBack } = useTabRoute<AdminSection>({
+  const { selectTab } = useTabRoute<AdminSection>({
     basePath: "/admin-dashboard",
     tabs: ADMIN_SECTIONS,
     defaultTab: "overview",
@@ -381,7 +420,7 @@ export function AdminDashboardPage() {
 
   function handleSelectSection(section: AdminSection) {
     selectTab(section);
-    setMobileNavOpen(false);
+    
   }
 
   // Confirm first — an unsaved approval or ticket reply should not be lost to a
@@ -396,12 +435,38 @@ export function AdminDashboardPage() {
   }
 
   // ── Approvals / tickets / broadcast ──
+  // The vet sign-up whose full details are open for review.
+  const [reviewingApprovalId, setReviewingApprovalId] = useState<string | null>(null);
+  const [approvalTab, setApprovalTab] = useState<"pending" | "decided">("pending");
+  const [ticketTab, setTicketTab] = useState<Ticket["status"]>("open");
+  const [vetFilter, setVetFilter] = useState<"all" | "active" | "pending" | "inactive">("all");
+  const [vetSearch, setVetSearch] = useState("");
+  const [addingVet, setAddingVet] = useState(false);
+  const reviewingApproval = approvals.find((a) => a.id === reviewingApprovalId) ?? null;
+  const reviewingVet = reviewingApproval?.subjectUid
+    ? veterinarians.find((vet) => vet.id === reviewingApproval.subjectUid) ?? null
+    : null;
+
+  function openApprovalDetails(id: string) {
+    setReviewingApprovalId(id);
+    // The roster loads once on mount; a vet who signed up since isn't in it yet.
+    void refreshVeterinarians();
+  }
+
+  async function decideFromDetails(decision: "approved" | "rejected") {
+    if (!reviewingApproval) return;
+    await handleApprovalDecision(reviewingApproval.id, decision);
+    setReviewingApprovalId(null);
+  }
+
   async function handleApprovalDecision(id: string, decision: "approved" | "rejected") {
     const item = approvals.find((a) => a.id === id);
     try {
       const updated = await decideApproval(id, decision);
       setApprovals((prev) => prev.map((a) => (a.id === id ? updated : a)));
       if (item) audit(decision === "approved" ? tr("approve") : tr("reject"), item.name);
+      // A vet sign-up decision changes that account's status in the roster.
+      if (item?.type === "veterinarian") void refreshVeterinarians();
     } catch (err) {
       toast({ title: (err as Error).message || "Could not save decision", variant: "error" });
     }
@@ -427,9 +492,20 @@ export function AdminDashboardPage() {
     const body = broadcastMessage.trim();
     if (!body) return;
     try {
-      await createAnnouncement({ body, audience: "owner", severity: "info" });
-      audit(tr("broadcastNotice"), body.slice(0, 60));
+      // The audience used to be hard-coded to "owner" while the form promised
+      // "all clinics and vets" — vets never received a single announcement.
+      await createAnnouncement({
+        title: broadcastTitle.trim() || undefined,
+        body,
+        audience: broadcastAudience,
+        severity: broadcastSeverity,
+        // End of the chosen day, so "until 12 Oct" includes 12 Oct.
+        expiresAt: broadcastUntil ? new Date(`${broadcastUntil}T23:59:59`).toISOString() : undefined,
+      });
+      audit(tr("broadcastNotice"), (broadcastTitle.trim() || body).slice(0, 60));
       setBroadcastMessage("");
+      setBroadcastTitle("");
+      setBroadcastUntil(twoWeeksAhead());
       await refreshAnnouncements();
       toast({ title: tr("broadcastSent"), variant: "success" });
     } catch (err) {
@@ -546,14 +622,16 @@ export function AdminDashboardPage() {
         latitude: Number.parseFloat(clinicDraft.latitude) || undefined,
         longitude: Number.parseFloat(clinicDraft.longitude) || undefined,
         isOpen: true,
+        openingHours: clinicDraft.openingHours,
+        ...(await photoFields(clinicDraft.photos)),
       });
       audit(tr("addClinic"), clinicDraft.name.trim());
       toast({ title: tr("clinicCreated"), variant: "success" });
       setClinicDraft(EMPTY_CLINIC_DRAFT);
       setShowAddClinic(false);
       refreshClinics();
-    } catch {
-      toast({ title: tr("actionFailed"), variant: "error" });
+    } catch (err) {
+      toast({ title: err instanceof Error && err.message !== "Request failed" ? err.message : tr("actionFailed"), variant: "error" });
     } finally {
       setSavingClinic(false);
     }
@@ -570,7 +648,15 @@ export function AdminDashboardPage() {
       latitude: String(clinic.latitude ?? ""),
       longitude: String(clinic.longitude ?? ""),
       isOpen: clinic.isOpen !== false,
+      photos: [],
+      openingHours: clinic.openingHours ?? null,
     });
+    // Lists carry only the thumbnail; load the gallery for editing.
+    setEditingPhotosLoading(true);
+    getClinic(clinic.id)
+      .then((full) => setEditingClinicDraft((d) => ({ ...d, photos: full.photos ?? [] })))
+      .catch(() => undefined)
+      .finally(() => setEditingPhotosLoading(false));
   }
 
   async function saveClinicEdit() {
@@ -586,13 +672,16 @@ export function AdminDashboardPage() {
         latitude: Number.parseFloat(editingClinicDraft.latitude) || undefined,
         longitude: Number.parseFloat(editingClinicDraft.longitude) || undefined,
         isOpen: editingClinicDraft.isOpen,
+        openingHours: editingClinicDraft.openingHours,
+        // Never overwrite the gallery with an empty list if it had not finished loading.
+        ...(editingPhotosLoading ? {} : await photoFields(editingClinicDraft.photos)),
       });
       audit(tr("editClinic"), editingClinicDraft.name);
       toast({ title: tr("clinicSaved"), variant: "success" });
       setEditingClinicId(null);
       refreshClinics();
-    } catch {
-      toast({ title: tr("actionFailed"), variant: "error" });
+    } catch (err) {
+      toast({ title: err instanceof Error && err.message !== "Request failed" ? err.message : tr("actionFailed"), variant: "error" });
     } finally {
       setSavingClinic(false);
     }
@@ -736,8 +825,8 @@ export function AdminDashboardPage() {
     void sendNotification({
       type: "vet_credentials",
       recipientEmail: normalizedEmail,
-      subject: "Your PetCare AI veterinarian account",
-      message: `Hello Dr. ${vetDraft.name.trim()}, an administrator created your PetCare AI account. Sign in with username ${normalizedEmail} and your temporary password, then set a new password when prompted.`,
+      subject: "Your SathSuwā veterinarian account",
+      message: `Hello Dr. ${vetDraft.name.trim()}, an administrator created your SathSuwā account. Sign in with username ${normalizedEmail} and your temporary password, then set a new password when prompted.`,
       metadata: { username: normalizedEmail, registrationNumber: normalizedRegNo },
     }).catch(() => undefined);
     // Re-read the roster from auth-service rather than optimistically pushing a
@@ -748,8 +837,8 @@ export function AdminDashboardPage() {
       doctorRegistrationNumber: "", name: "", age: "", email: "", phone: "",
       gender: "", dateOfBirth: "", specialization: "", address: "", photoDataUrl: "", initialPassword: "",
     });
-    toast({ title: `${tr("addVet")} ✓`, description: normalizedEmail, variant: "success" });
-    handleSelectSection("veterinarians");
+    toast({ title: tr("addVet"), description: normalizedEmail, variant: "success" });
+    setAddingVet(false);
   }
 
   async function saveVetEdit() {
@@ -759,13 +848,32 @@ export function AdminDashboardPage() {
       return;
     }
     try {
-      const updated = await updateManagedUser(editingVetId, editingVetDraft);
+      // Status changes go through the activate toggle or the Approvals queue,
+      // never a details edit (the server refuses to activate a pending vet here).
+      const { status: _status, ...details } = editingVetDraft;
+      const updated = await updateManagedUser(editingVetId, details);
       setVeterinarians((prev) => prev.map((vet) => (vet.id === editingVetId ? updated : vet)));
       audit(tr("edit"), updated.name);
       setEditingVetId(null);
       setEditingVetDraft(null);
     } catch (error: unknown) {
       toast({ title: error instanceof Error ? error.message : tr("actionFailed"), variant: "error" });
+    }
+  }
+
+  // Saves (or, with "", removes) a vet's profile photo straight from the card.
+  // It is the same photoURL the vet sets on their own Profile page.
+  async function saveVetPhoto(id: string, dataUrl: string) {
+    setSavingVetPhoto(true);
+    try {
+      const updated = await updateManagedUser(id, { photoDataUrl: dataUrl });
+      setVeterinarians((prev) => prev.map((vet) => (vet.id === id ? updated : vet)));
+      audit(dataUrl ? tr("changePhoto") : tr("removePhoto"), updated.name);
+      setPhotoVetId(null);
+    } catch (error: unknown) {
+      toast({ title: error instanceof Error ? error.message : tr("actionFailed"), variant: "error" });
+    } finally {
+      setSavingVetPhoto(false);
     }
   }
 
@@ -779,7 +887,7 @@ export function AdminDashboardPage() {
       await deleteManagedUser(id);
       setVeterinarians((prev) => prev.filter((vet) => vet.id !== id));
       audit(tr("delete"), name);
-      toast({ title: `${tr("delete")} ✓`, description: name, variant: "success" });
+      toast({ title: tr("delete"), description: name, variant: "success" });
     } catch (error: unknown) {
       toast({ title: error instanceof Error ? error.message : tr("actionFailed"), variant: "error" });
     }
@@ -850,401 +958,342 @@ export function AdminDashboardPage() {
   }
 
   // ── Shared UI helpers ──
-  const card = "rounded-xl border border-border/80 bg-surface p-4 dark:border-neutral-800 dark:bg-neutral-900";
-  const inputClass = "h-9 w-full rounded-lg border border-border bg-surface px-3 text-[13px] text-accent outline-none transition focus:border-primary dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100";
+  const card = "rounded-2xl border border-border bg-surface p-5 shadow-xs";
+  const inputClass = "h-10 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+  const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
+  const formatDate = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+  };
+  const hour = new Date().getHours();
+  const greeting = tr(hour < 12 ? "goodMorning" : hour < 17 ? "goodAfternoon" : "goodEvening");
+  const pendingApprovalItems = approvals.filter((item) => item.status === "pending");
+  const decidedApprovalItems = approvals.filter((item) => item.status !== "pending");
+  const vetQuery = vetSearch.trim().toLowerCase();
+  const visibleVets = veterinarians.filter((vet) => {
+    if (vetFilter !== "all" && vet.status !== vetFilter) return false;
+    return !vetQuery || [vet.name, vet.email, vet.doctorRegistrationNumber].some((v) => (v || "").toLowerCase().includes(vetQuery));
+  });
+  const approvalFor = (vetId: string) => approvals.find((a) => a.subjectUid === vetId && a.status === "pending");
 
-  function StatTile({ label, value, icon: Icon, tone }: { label: string; value: string | number; icon: typeof User; tone?: "danger" | "success" }) {
-    return (
-      <div className={card}>
-        <div className="flex items-center justify-between">
-          <p className="text-[12px] font-medium text-accent-subtle">{label}</p>
-          <span className={cn(
-            "flex h-7 w-7 items-center justify-center rounded-lg",
-            tone === "danger" ? "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400"
-              : tone === "success" ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
-              : "bg-surface-tertiary text-accent-subtle dark:bg-neutral-800",
-          )}>
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-        </div>
-        <p className="mt-2 text-2xl font-semibold tracking-tight text-accent dark:text-white">{value}</p>
-      </div>
-    );
-  }
 
-  function SectionHeader({ title, subtitle, action }: { title: string; subtitle?: string; action?: React.ReactNode }) {
-    return (
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold text-accent dark:text-white">{title}</h2>
-          {subtitle ? <p className="mt-0.5 text-sm text-accent-subtle dark:text-accent-faint">{subtitle}</p> : null}
-        </div>
-        {action}
-      </div>
-    );
-  }
 
   const priorityVariant = (priority: Ticket["priority"]) => (priority === "high" ? "danger" : priority === "medium" ? "warning" : "outline");
-  const ticketStatusVariant = (status: Ticket["status"]) => (status === "resolved" ? "success" : status === "in-progress" ? "info" : "warning");
+
+  if (role !== "admin") {
+    navigate("/pets");
+    return null;
+  }
 
   return (
-    <div className="flex min-h-dvh w-full overflow-hidden bg-surface-secondary dark:bg-neutral-950">
-      {/* ─── Sidebar ─── */}
-      <aside className="hidden w-[220px] shrink-0 flex-col border-r border-border/80 bg-surface lg:flex dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex h-14 items-center gap-2.5 px-5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-fg dark:bg-surface">
-            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-white dark:fill-neutral-900">
-              <ellipse cx="12" cy="17.5" rx="3.5" ry="3" />
-              <circle cx="8.2" cy="11.2" r="1.8" />
-              <circle cx="15.8" cy="11.2" r="1.8" />
-              <circle cx="6.5" cy="14.8" r="1.6" />
-              <circle cx="17.5" cy="14.8" r="1.6" />
-            </svg>
-          </div>
-          <span className="text-[13px] font-semibold tracking-tight text-accent dark:text-white">PetCare AI</span>
-        </div>
+    <>
+      <AppShell
+        navItems={sidebarItems}
+        activeId={activeSection}
+        onNavigate={handleSelectSection}
+        title={headerTitle}
+        user={{ name: displayName, roleLabel: tr("administrator"), photoUrl: adminProfile.photoDataUrl || undefined }}
+        onOpenProfile={() => handleSelectSection("profile")}
+        onSignOut={handleLogout}
+        headerActions={<NotificationCenter />}
+      >
 
-        <Separator className="dark:bg-neutral-800" />
-
-        <nav className="flex-1 px-3 py-3">
-          <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-widest text-accent-faint dark:text-accent-subtle">{tr("menu")}</p>
-          <div className="space-y-0.5">
-            {sidebarItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleSelectSection(item.id)}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13px] font-medium transition-all duration-100",
-                  activeSection === item.id
-                    ? "bg-primary text-primary-fg shadow-sm"
-                    : "text-accent-subtle hover:bg-surface-tertiary hover:text-accent-muted dark:text-accent-faint dark:hover:bg-primary dark:hover:text-neutral-200",
-                )}
-              >
-                <item.icon className="h-[15px] w-[15px]" />
-                <span className="flex-1 text-left">{item.label}</span>
-                {item.badge && item.badge > 0 ? (
-                  <span className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                    activeSection === item.id ? "bg-white/20 text-current" : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
-                  )}>{item.badge}</span>
-                ) : null}
-              </button>
-            ))}
-          </div>
-        </nav>
-
-        <div className="px-3 pb-2">
-          <LanguageSwitcher />
-          <ThemeSwitcher compact />
-        </div>
-
-        <div className="border-t border-border/80 p-3 dark:border-neutral-800">
-          <button
-            type="button"
-            onClick={() => handleSelectSection("profile")}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-surface-tertiary dark:hover:bg-primary"
-          >
-            <Avatar className="h-7 w-7">
-              {adminProfile.photoDataUrl ? <AvatarImage src={adminProfile.photoDataUrl} alt={tr("adminProfileAlt")} /> : null}
-              <AvatarFallback className="text-[11px]">{adminInitial}</AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[12px] font-medium text-accent dark:text-white">{displayName}</p>
-              <p className="text-[10px] text-accent-faint dark:text-accent-subtle">{tr("administrator")}</p>
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-[7px] text-[12px] font-medium text-accent-faint transition hover:bg-surface-tertiary hover:text-accent-muted dark:hover:bg-primary dark:hover:text-neutral-300"
-          >
-            <LogOut className="h-3.5 w-3.5" />{tr("signOut")}
-          </button>
-        </div>
-      </aside>
-
-      {/* ─── Main ─── */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border/80 bg-surface px-4 lg:px-8 dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="flex items-center gap-3">
-            {canGoBack && <BackButton onClick={goBack} label={tr("goBack")} />}
-            <button
-              onClick={() => setMobileNavOpen(!mobileNavOpen)}
-              className="rounded-md p-1.5 text-accent-subtle hover:bg-surface-tertiary lg:hidden dark:hover:bg-primary"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="hidden h-5 w-px bg-neutral-200 lg:block dark:bg-neutral-700" />
-            <h1 className="text-[13px] font-semibold text-accent dark:text-white">{headerTitle}</h1>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <LanguageSwitcher compact />
-            <ThemeSwitcher compact />
-            <Badge variant={aiOnline ? "success" : "warning"} className="hidden gap-1 sm:inline-flex">
-              <Sparkles className="h-3 w-3" />{aiOnline ? tr("online") : tr("degradedStatus")}
-            </Badge>
-            <Avatar className="h-7 w-7 cursor-pointer" onClick={() => handleSelectSection("profile")}>
-              {adminProfile.photoDataUrl ? <AvatarImage src={adminProfile.photoDataUrl} alt={tr("adminProfileAlt")} /> : null}
-              <AvatarFallback className="text-[11px]">{adminInitial}</AvatarFallback>
-            </Avatar>
-          </div>
-        </header>
-
-        {mobileNavOpen && (
-          <div className="animate-slide-down border-b border-border bg-surface p-2 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
-            {sidebarItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => handleSelectSection(item.id)}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium",
-                  activeSection === item.id
-                    ? "bg-surface-tertiary text-accent dark:bg-neutral-800 dark:text-white"
-                    : "text-accent-subtle dark:text-accent-faint",
-                )}
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-                {item.badge ? <Badge variant="warning" className="ml-auto">{item.badge}</Badge> : null}
-              </button>
-            ))}
-            <Separator className="my-1 dark:bg-neutral-800" />
-            <button onClick={handleLogout} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-accent-faint">
-              <LogOut className="h-4 w-4" />{tr("signOut")}
-            </button>
-          </div>
-        )}
-
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1200px] px-4 py-6 lg:px-8 lg:py-8">
-
-            {/* ─── Overview ─── */}
+            {/* ─── Dashboard ─── */}
             {activeSection === "overview" && (
-              <div className="space-y-6 animate-in">
-                <div>
-                  <h2 className="text-2xl font-semibold tracking-tight text-accent dark:text-white">{tr("welcomeBack")} {firstName}</h2>
-                  <p className="mt-1 text-sm text-accent-subtle dark:text-accent-faint">{tr("platformGlance")}</p>
-                </div>
+              <div className="space-y-8 animate-in">
+                <GreetingHeader
+                  eyebrow={new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
+                  greeting={greeting}
+                  name={firstName}
+                  subtitle={tr("adminDashSubtitle")}
+                />
 
                 {/* Vet accounts and clinic doctors are different things — an
                     account can log in and record diagnoses, a clinic listing is
-                    who patients book with. Showing only one made the other look
-                    wrong, so both are surfaced. */}
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                  <StatTile label={tr("activeClinics")} value={clinicsLoading ? "…" : activeClinicCount} icon={Building2} />
-                  <StatTile label={tr("activeVeterinarians")} value={activeVetCount} icon={Stethoscope} />
-                  <StatTile label={tr("clinicDoctors")} value={clinicsLoading ? "…" : clinicDoctorCount} icon={Stethoscope} />
-                  <StatTile label={tr("totalBookings")} value={appointments.length} icon={Calendar} />
-                  <StatTile label={tr("cancellationRate")} value={`${cancellationRate}%`} icon={Activity} tone={cancellationRate > 15 ? "danger" : "success"} />
+                    who patients book with — so both are surfaced. */}
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+                  <StatTile label={tr("pendingApprovals")} value={openApprovals} icon={ClipboardCheck} tone={openApprovals ? "warning" : "default"} onClick={() => handleSelectSection("approvals")} />
+                  <StatTile label={tr("activeVeterinarians")} value={activeVetCount} icon={Stethoscope} tone="primary" onClick={() => handleSelectSection("veterinarians")} />
+                  <StatTile label={tr("activeClinics")} value={clinicsLoading ? "…" : activeClinicCount} icon={Building2} hint={`${clinicDoctorCount} ${tr("clinicDoctors").toLowerCase()}`} onClick={() => handleSelectSection("clinics")} />
+                  <StatTile label={tr("totalBookings")} value={appointments.length} icon={Calendar} hint={`${cancellationRate}% ${tr("cancellationRate").toLowerCase()}`} />
                 </div>
 
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-                  <div className={card}>
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("operationalSnapshot")}</h3>
-                      <button onClick={() => { refreshClinics(); listAllAppointments().then(setAppointments).catch(() => undefined); }} className="rounded-md p-1.5 text-accent-subtle transition hover:bg-surface-tertiary dark:hover:bg-neutral-800">
-                        <RefreshCw className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                      <button onClick={() => handleSelectSection("approvals")} className="rounded-lg border border-border/80 p-3 text-left transition hover:border-primary dark:border-neutral-800">
-                        <p className="text-[11px] font-medium text-accent-subtle">{tr("pendingApprovals")}</p>
-                        <p className="mt-1 text-xl font-semibold text-accent dark:text-white">{openApprovals}</p>
-                      </button>
-                      <button onClick={() => handleSelectSection("operations")} className="rounded-lg border border-border/80 p-3 text-left transition hover:border-primary dark:border-neutral-800">
-                        <p className="text-[11px] font-medium text-accent-subtle">{tr("highPriorityTickets")}</p>
-                        <p className="mt-1 text-xl font-semibold text-accent dark:text-white">{openHighPriorityTickets}</p>
-                      </button>
-                      <button onClick={() => handleSelectSection("governance")} className="rounded-lg border border-border/80 p-3 text-left transition hover:border-primary dark:border-neutral-800">
-                        <p className="text-[11px] font-medium text-accent-subtle">{tr("aiSystems")}</p>
-                        <p className="mt-1 flex items-center gap-1.5 text-xl font-semibold text-accent dark:text-white">
-                          <span className={cn("h-2 w-2 rounded-full", aiOnline ? "bg-emerald-500" : "bg-amber-500")} />
-                          {aiOnline ? tr("online") : tr("degradedStatus")}
-                        </p>
-                      </button>
-                    </div>
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                  <Panel title={tr("needsAttention")} bodyClassName="p-0">
+                    {pendingApprovalItems.length === 0 && openTicketCount === 0 && (aiOnline || !modelInfo) ? (
+                      <EmptyState icon={Check} title={tr("allCaughtUp")} description={tr("allCaughtUpDesc")} />
+                    ) : (
+                      <ul className="divide-y divide-border">
+                        {/* Only when it needs someone: a healthy AI service is not news. */}
+                        {modelInfo && !aiOnline && (
+                          <li>
+                            <button type="button" onClick={() => handleSelectSection("ai-insights")} className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-surface-secondary">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning-light text-warning-fg"><Brain className="h-[18px] w-[18px]" /></span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-medium text-accent">{tr("aiSystems")}</span>
+                                <span className="block truncate text-sm text-accent-subtle">{tr("degradedStatus")}</span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint" />
+                            </button>
+                          </li>
+                        )}
+                        {pendingApprovalItems.slice(0, 5).map((item) => (
+                          <li key={item.id}>
+                            <button
+                              type="button"
+                              onClick={() => (item.type === "veterinarian" && item.subjectUid ? openApprovalDetails(item.id) : handleSelectSection("approvals"))}
+                              className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-surface-secondary"
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                {item.type === "clinic" ? <Building2 className="h-[18px] w-[18px]" /> : <Stethoscope className="h-[18px] w-[18px]" />}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate font-medium text-accent">{item.name}</span>
+                                <span className="block truncate text-sm text-accent-subtle">{item.type === "clinic" ? tr("clinic") : tr("attnVetSignup")} · {formatDate(item.submittedAt)}</span>
+                              </span>
+                              <span className="hidden shrink-0 text-sm font-medium text-primary sm:inline">{tr("reviewAction")}</span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint" />
+                            </button>
+                          </li>
+                        ))}
+                        {tickets
+                          .filter((ticket) => ticket.status !== "resolved")
+                          .sort((a, b) => (a.priority === "high" ? -1 : 0) - (b.priority === "high" ? -1 : 0))
+                          .slice(0, 3)
+                          .map((ticket) => (
+                            <li key={ticket.id}>
+                              <button type="button" onClick={() => handleSelectSection("support")} className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-surface-secondary">
+                                <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", ticket.priority === "high" ? "bg-danger-light text-danger-fg" : "bg-warning-light text-warning-fg")}>
+                                  <LifeBuoy className="h-[18px] w-[18px]" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate font-medium text-accent">{ticket.subject}</span>
+                                  <span className="block truncate text-sm text-accent-subtle">{tr("attnTicket")} · {levelLabel(ticket.priority)}</span>
+                                </span>
+                                <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint" />
+                              </button>
+                            </li>
+                          ))}
+                      </ul>
+                    )}
+                  </Panel>
 
-                    <h4 className="mt-5 text-[12px] font-semibold uppercase tracking-wide text-accent-subtle">{tr("auditTrail")}</h4>
-                    <div className="mt-2 divide-y divide-border/60 dark:divide-neutral-800">
-                      {auditLog.length === 0 && (
-                        <p className="py-3 text-[13px] text-accent-subtle">{tr("noAuditEntries")}</p>
-                      )}
-                      {auditLog.slice(0, 8).map((entry) => (
-                        <div key={entry.id} className="flex items-center justify-between gap-2 py-2">
-                          <div className="min-w-0">
-                            <p className="truncate text-[13px] font-medium text-accent dark:text-white">{entry.action}</p>
-                            <p className="truncate text-[11px] text-accent-subtle">{entry.target}</p>
-                          </div>
-                          <span className="shrink-0 text-[11px] text-accent-faint">{relativeTime(entry.at)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <div className={card}>
-                      <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("clinicSlotUtilization")}</h3>
-                      <div className="mt-3 space-y-3">
-                        {clinicUtilization.length === 0 && <p className="text-[13px] text-accent-subtle">{clinicsLoading ? tr("loadingData") : tr("noClinicsYet")}</p>}
+                  <div className="space-y-6">
+                    <Panel title={tr("clinicCapacity")}>
+                      <div className="space-y-4">
+                        {clinicUtilization.length === 0 && <p className="text-sm text-accent-subtle">{clinicsLoading ? tr("loadingData") : tr("noClinicsYet")}</p>}
                         {clinicUtilization.map((clinic) => {
                           const pct = clinic.total ? Math.round((clinic.booked / clinic.total) * 100) : 0;
                           return (
                             <div key={clinic.id}>
-                              <div className="flex items-center justify-between text-[12px]">
-                                <span className="font-medium text-accent dark:text-white">{clinic.name}</span>
-                                <span className="text-accent-subtle">{clinic.booked}/{clinic.total} {tr("slotsBooked")}</span>
+                              <div className="flex items-center justify-between gap-3 text-sm">
+                                <span className="truncate font-medium text-accent">{clinic.name}</span>
+                                <span className="shrink-0 tabular-nums text-accent-subtle">{clinic.booked}/{clinic.total} {tr("slotsBooked")}</span>
                               </div>
-                              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary dark:bg-neutral-800">
-                                <div className={cn("h-full rounded-full", pct >= 85 ? "bg-red-500" : pct >= 60 ? "bg-amber-500" : "bg-primary")} style={{ width: `${pct}%` }} />
+                              <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-surface-tertiary">
+                                <div className={cn("h-full rounded-full", pct >= 85 ? "bg-danger" : pct >= 60 ? "bg-warning" : "bg-primary")} style={{ width: `${pct}%` }} />
                               </div>
                             </div>
                           );
                         })}
                       </div>
-                    </div>
-
+                    </Panel>
                   </div>
                 </div>
+
               </div>
             )}
 
             {/* ─── Approvals ─── */}
             {activeSection === "approvals" && (
               <div className="animate-in">
-                <SectionHeader title={tr("approvalQueue")} subtitle={`${openApprovals} ${tr("pendingApprovals").toLowerCase()}`} />
-                <div className="overflow-hidden rounded-xl border border-border/80 bg-surface dark:border-neutral-800 dark:bg-neutral-900">
-                  {approvals.length === 0 || approvals.every((a) => a.status !== "pending") ? (
-                    <p className="p-6 text-center text-[13px] text-accent-subtle">{tr("noPendingApprovals")}</p>
-                  ) : null}
-                  <div className="divide-y divide-border/60 dark:divide-neutral-800">
-                    {approvals.map((item) => (
-                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className={cn(
-                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-                            item.type === "clinic" ? "bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400" : "bg-violet-50 text-violet-600 dark:bg-violet-950/40 dark:text-violet-400",
-                          )}>
-                            {item.type === "clinic" ? <Building2 className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-[13px] font-semibold text-accent dark:text-white">{item.name}</p>
-                            <p className="text-[11px] text-accent-subtle">{item.type} · {item.submittedAt}</p>
+                <SectionHeader icon={ClipboardCheck} title={tr("approvals")} subtitle={tr("approvalsSubtitle")} />
+                <SegmentedTabs
+                  value={approvalTab}
+                  onChange={setApprovalTab}
+                  className="mb-4"
+                  options={[
+                    { value: "pending", label: tr("tabPending"), count: pendingApprovalItems.length },
+                    { value: "decided", label: tr("tabDecided"), count: decidedApprovalItems.length },
+                  ]}
+                />
+                <Panel bodyClassName="p-0">
+                  {(approvalTab === "pending" ? pendingApprovalItems : decidedApprovalItems).length === 0 ? (
+                    approvalTab === "pending"
+                      ? <EmptyState icon={ClipboardCheck} title={tr("noPendingApprovals")} description={tr("noPendingApprovalsDesc")} />
+                      : <EmptyState icon={ClipboardCheck} title={tr("noDecidedApprovals")} />
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {(approvalTab === "pending" ? pendingApprovalItems : decidedApprovalItems).map((item) => (
+                        <li key={item.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+                          <div className="flex min-w-0 flex-1 items-center gap-4">
+                            <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", item.type === "clinic" ? "bg-info-light text-info-fg" : "bg-primary/10 text-primary")}>
+                              {item.type === "clinic" ? <Building2 className="h-5 w-5" /> : <Stethoscope className="h-5 w-5" />}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="truncate font-semibold text-accent">{item.name}</p>
+                                <Badge variant="outline">{item.type === "clinic" ? tr("clinic") : tr("veterinarian")}</Badge>
+                                {item.status !== "pending" && <Badge variant={item.status === "approved" ? "success" : "danger"}>{statusLabel(item.status)}</Badge>}
+                              </div>
+                              <p className="mt-0.5 text-sm text-accent-subtle">{tr("submittedOnLabel")}: {formatDate(item.submittedAt)}</p>
+                              {/* Vet sign-ups carry email + registration number for verification */}
+                              {item.notes && <p className="mt-0.5 truncate text-sm text-accent-faint">{item.notes}</p>}
+                            </div>
                           </div>
-                        </div>
-                        {item.status === "pending" ? (
-                          <div className="flex items-center gap-2">
-                            <Button size="sm" onClick={() => handleApprovalDecision(item.id, "approved")}><Check className="h-3.5 w-3.5" />{tr("approve")}</Button>
-                            <Button size="sm" variant="secondary" onClick={() => handleApprovalDecision(item.id, "rejected")}><X className="h-3.5 w-3.5" />{tr("reject")}</Button>
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            {item.type === "veterinarian" && item.subjectUid && (
+                              <Button size="sm" variant="secondary" onClick={() => openApprovalDetails(item.id)}><Eye />{tr("viewDetails")}</Button>
+                            )}
+                            {item.status === "pending" && (
+                              <>
+                                <Button size="sm" variant="dangerOutline" onClick={() => handleApprovalDecision(item.id, "rejected")}><X />{tr("reject")}</Button>
+                                <Button size="sm" variant="success" onClick={() => handleApprovalDecision(item.id, "approved")}><Check />{tr("approve")}</Button>
+                              </>
+                            )}
                           </div>
-                        ) : (
-                          <Badge variant={item.status === "approved" ? "success" : "danger"}>{statusLabel(item.status)}</Badge>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Panel>
               </div>
             )}
 
-            {/* ─── Operations ─── */}
-            {activeSection === "operations" && (
-              <div className="space-y-6 animate-in">
-                <SectionHeader title={tr("bookingOperations")} subtitle={tr("liveDirectory")} />
-
-                <div className="grid gap-4 lg:grid-cols-2">
-                  <div className={card}>
-                    <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("clinicSlotUtilization")}</h3>
-                    <div className="mt-3 space-y-3">
-                      {clinicUtilization.length === 0 && <p className="text-[13px] text-accent-subtle">{clinicsLoading ? tr("loadingData") : tr("noClinicsYet")}</p>}
-                      {clinicUtilization.map((clinic) => {
-                        const pct = clinic.total ? Math.round((clinic.booked / clinic.total) * 100) : 0;
-                        return (
-                          <div key={clinic.id}>
-                            <div className="flex items-center justify-between text-[13px]">
-                              <span className="font-medium text-accent dark:text-white">{clinic.name}</span>
-                              <span className="text-accent-subtle">{pct}%</span>
-                            </div>
-                            <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-surface-tertiary dark:bg-neutral-800">
-                              <div className={cn("h-full rounded-full transition-all", pct >= 85 ? "bg-red-500" : pct >= 60 ? "bg-amber-500" : "bg-primary")} style={{ width: `${pct}%` }} />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className={card}>
-                    <div className="flex items-center gap-2">
-                      <Megaphone className="h-4 w-4 text-primary" />
-                      <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("broadcastNotice")}</h3>
-                    </div>
-                    <p className="mt-1 text-[12px] text-accent-subtle">{tr("sendUpdatesAll")}</p>
-                    <textarea
-                      value={broadcastMessage}
-                      onChange={(e) => setBroadcastMessage(e.target.value)}
-                      placeholder={tr("broadcastPlaceholder")}
-                      className="mt-3 h-24 w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] text-accent outline-none transition focus:border-primary dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
-                    />
-                    <Button className="mt-2 w-full" onClick={handleBroadcastSend} disabled={!broadcastMessage.trim()}>
-                      {tr("sendBroadcast")}
-                    </Button>
-
-                    {/* Published announcements, so an admin can see what is
-                        currently live and withdraw it. */}
-                    <div className="mt-4 space-y-2">
-                      <p className="text-[12px] font-semibold uppercase tracking-wide text-accent-subtle">{tr("publishedAnnouncements")}</p>
-                      {announcements.length === 0 && (
-                        <p className="text-[12px] text-accent-faint">{tr("noAnnouncements")}</p>
-                      )}
-                      {announcements.slice(0, 5).map((a) => (
-                        <div key={a.id} className="flex items-start justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 dark:border-neutral-800">
-                          <div className="min-w-0">
-                            <p className="truncate text-[13px] text-accent dark:text-white">{a.body}</p>
-                            <p className="text-[11px] text-accent-subtle">
-                              {new Date(a.publishedAt).toLocaleDateString()} · {a.active ? tr("statusActive") : tr("withdrawn")}
-                            </p>
-                          </div>
-                          {a.active && (
-                            <Button size="sm" variant="secondary" onClick={() => handleWithdrawAnnouncement(a.id, a.body.slice(0, 40))}>
-                              {tr("withdraw")}
-                            </Button>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="mb-3 text-[15px] font-semibold text-accent dark:text-white">{tr("disputeTickets")}</h3>
-                  <div className="overflow-hidden rounded-xl border border-border/80 bg-surface dark:border-neutral-800 dark:bg-neutral-900">
-                    {tickets.length === 0 && (
-                      <p className="p-6 text-center text-[13px] text-accent-subtle">{tr("noOpenTickets")}</p>
-                    )}
-                    <div className="divide-y divide-border/60 dark:divide-neutral-800">
-                      {tickets.map((ticket) => (
-                        <div key={ticket.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <p className="truncate text-[13px] font-semibold text-accent dark:text-white">{ticket.subject}</p>
+            {/* ─── Support tickets ─── */}
+            {activeSection === "support" && (
+              <div className="animate-in">
+                <SectionHeader icon={LifeBuoy} title={tr("navSupport")} subtitle={tr("supportSubtitle")} />
+                <SegmentedTabs
+                  value={ticketTab}
+                  onChange={setTicketTab}
+                  className="mb-4"
+                  options={(["open", "in-progress", "resolved"] as const).map((status) => ({
+                    value: status, label: statusLabel(status), count: tickets.filter((ticket) => ticket.status === status).length,
+                  }))}
+                />
+                <Panel bodyClassName="p-0">
+                  {tickets.filter((ticket) => ticket.status === ticketTab).length === 0 ? (
+                    <EmptyState icon={LifeBuoy} title={tr("noTicketsInView")} />
+                  ) : (
+                    <ul className="divide-y divide-border">
+                      {tickets.filter((ticket) => ticket.status === ticketTab).map((ticket) => (
+                        <li key={ticket.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="truncate font-semibold text-accent">{ticket.subject}</p>
                               <Badge variant={priorityVariant(ticket.priority)}>{levelLabel(ticket.priority)}</Badge>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-accent-subtle">{ticket.raisedBy} · {ticket.category}</p>
+                            <p className="mt-0.5 text-sm text-accent-subtle">{ticket.raisedBy} · {ticket.category}</p>
+                            {ticket.body && <p className="mt-1 line-clamp-2 text-sm text-accent-muted">{ticket.body}</p>}
                           </div>
-                          <div className="flex items-center gap-2">
-                            <Badge variant={ticketStatusVariant(ticket.status)}>{statusLabel(ticket.status)}</Badge>
-                            {ticket.status !== "resolved" && (
-                              <Button size="sm" variant="secondary" onClick={() => advanceTicket(ticket.id)}>
-                                {ticket.status === "open" ? tr("markInProgress") : tr("resolveTicket")}
-                              </Button>
-                            )}
-                          </div>
-                        </div>
+                          {ticket.status !== "resolved" && (
+                            <Button size="sm" variant={ticket.status === "open" ? "secondary" : "default"} onClick={() => advanceTicket(ticket.id)}>
+                              {ticket.status === "open" ? tr("markInProgress") : tr("resolveTicket")}
+                            </Button>
+                          )}
+                        </li>
                       ))}
+                    </ul>
+                  )}
+                </Panel>
+              </div>
+            )}
+
+            {/* ─── Announcements ─── */}
+            {activeSection === "stays" && <AdminBoardingSection onAttentionChange={setBoardingAttention} />}
+
+            {activeSection === "announcements" && (
+              <div className="animate-in">
+                <SectionHeader icon={Megaphone} title={tr("navAnnouncements")} subtitle={tr("announcementsSubtitle")} />
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                  <Panel title={tr("newAnnouncement")} className="h-fit">
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <Label>{tr("annAudience")}</Label>
+                        <SegmentedTabs
+                          value={broadcastAudience}
+                          onChange={setBroadcastAudience}
+                          className="w-full"
+                          options={[
+                            { value: "all", label: tr("annAudienceAll") },
+                            { value: "owner", label: tr("annAudienceOwners") },
+                            { value: "vet", label: tr("annAudienceVets") },
+                          ]}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="ann-title">{tr("annTitle")}</Label>
+                        <Input id="ann-title" value={broadcastTitle} onChange={(e) => setBroadcastTitle(e.target.value)} placeholder={tr("annTitlePlaceholder")} maxLength={80} />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="ann-body">{tr("annMessage")}</Label>
+                        <textarea
+                          id="ann-body"
+                          value={broadcastMessage}
+                          onChange={(e) => setBroadcastMessage(e.target.value)}
+                          placeholder={tr("broadcastPlaceholder")}
+                          className="h-28 w-full rounded-lg border border-border-strong bg-surface px-3 py-2.5 text-sm text-accent shadow-xs outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="ann-until">{tr("annShowUntil")}</Label>
+                        <DateField
+                          id="ann-until"
+                          value={broadcastUntil}
+                          min={new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10)}
+                          onChange={setBroadcastUntil}
+                          clearable={false}
+                        />
+                        <p className="text-xs text-accent-subtle">{tr("annShowUntilHint")}</p>
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-2.5 text-sm text-accent-muted">
+                        <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--color-warning))]" checked={broadcastSeverity === "warning"} onChange={(e) => setBroadcastSeverity(e.target.checked ? "warning" : "info")} />
+                        {tr("annImportant")}
+                      </label>
+                      <div className="flex justify-end">
+                        <Button onClick={handleBroadcastSend} disabled={!broadcastMessage.trim()}><Megaphone />{tr("sendBroadcast")}</Button>
+                      </div>
                     </div>
-                  </div>
+                  </Panel>
+
+                  {/* Published announcements, so an admin can see what is
+                      currently live and withdraw it. */}
+                  <Panel title={tr("publishedAnnouncements")} bodyClassName="p-0">
+                    {announcements.length === 0 ? (
+                      <EmptyState icon={Megaphone} title={tr("noAnnouncements")} />
+                    ) : (
+                      <ul className="divide-y divide-border">
+                        {announcements.map((a) => (
+                          <li key={a.id} className="flex items-start gap-3.5 px-5 py-4">
+                            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", !a.active ? "bg-surface-tertiary text-accent-faint" : a.severity === "warning" ? "bg-[#fde9c8] text-[#b45309]" : "bg-primary/10 text-primary")}>
+                              <Megaphone className="h-[18px] w-[18px]" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              {a.title && a.title !== "Announcement" ? <p className="font-semibold text-accent">{a.title}</p> : null}
+                              <p className="text-sm text-accent-muted">{a.body}</p>
+                              <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-accent-faint">
+                                <span className="inline-flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{formatDate(a.publishedAt)}</span>
+                                {(() => {
+                                  const expired = Boolean(a.expiresAt && a.expiresAt <= new Date().toISOString());
+                                  return !a.active
+                                    ? <Badge variant="outline">{tr("withdrawn")}</Badge>
+                                    : expired
+                                      ? <Badge variant="default">{tr("annExpired")}</Badge>
+                                      : <Badge variant="success">{tr("statusActive")}{a.expiresAt ? ` · ${tr("annUntil")} ${formatDate(a.expiresAt)}` : ""}</Badge>;
+                                })()}
+                                <Badge variant="outline">{a.audience === "vet" ? tr("annAudienceVets") : a.audience === "owner" ? tr("annAudienceOwners") : tr("annAudienceAll")}</Badge>
+                                {a.severity === "warning" ? <Badge variant="warning">{tr("annImportantShort")}</Badge> : null}
+                              </p>
+                            </div>
+                            {a.active && !(a.expiresAt && a.expiresAt <= new Date().toISOString()) && (
+                              <Button size="sm" variant="dangerOutline" onClick={() => handleWithdrawAnnouncement(a.id, a.body.slice(0, 40))}>{tr("withdraw")}</Button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </Panel>
                 </div>
               </div>
             )}
@@ -1252,9 +1301,9 @@ export function AdminDashboardPage() {
             {/* ─── Clinics (live directory) ─── */}
             {activeSection === "clinics" && (
               <div className="space-y-4 animate-in">
-                <SectionHeader
-                  title={tr("manageExistingClinics")}
-                  subtitle={tr("liveDirectory")}
+                <SectionHeader icon={Building2}
+                  title={tr("clinics")}
+                  subtitle={tr("clinicsSubtitle")}
                   action={
                     <Button size="sm" onClick={() => setShowAddClinic((v) => !v)}>
                       {showAddClinic ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
@@ -1266,19 +1315,19 @@ export function AdminDashboardPage() {
                 {showAddClinic && (
                   <div className={cn(card, "border-primary/40")}>
                     <p className="text-[13px] font-semibold text-accent dark:text-white">{tr("addClinic")}</p>
-                    <p className="mt-0.5 text-[12px] text-accent-subtle">{tr("newClinicHint")}</p>
+                    <p className="mt-0.5 text-xs text-accent-subtle">{tr("newClinicHint")}</p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <div><Label className="text-[11px]">{tr("name")} *</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.name} onChange={(e) => setClinicDraft((d) => ({ ...d, name: e.target.value }))} /></div>
-                      <div><Label className="text-[11px]">{tr("address")} *</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.address} onChange={(e) => setClinicDraft((d) => ({ ...d, address: e.target.value }))} /></div>
-                      <div><Label className="text-[11px]">{tr("phone")}</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.phone} onChange={(e) => setClinicDraft((d) => ({ ...d, phone: e.target.value }))} /></div>
-                      <div><Label className="text-[11px]">{tr("email")}</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.email} onChange={(e) => setClinicDraft((d) => ({ ...d, email: e.target.value }))} /></div>
-                      <div><Label className="text-[11px]">{tr("specialization")}</Label><input className={cn(inputClass, "mt-1")} placeholder={tr("specializationPlaceholder")} value={clinicDraft.specializations} onChange={(e) => setClinicDraft((d) => ({ ...d, specializations: e.target.value }))} /></div>
+                      <div><Label className="text-xs">{tr("name")} *</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.name} onChange={(e) => setClinicDraft((d) => ({ ...d, name: e.target.value }))} /></div>
+                      <div><Label className="text-xs">{tr("address")} *</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.address} onChange={(e) => setClinicDraft((d) => ({ ...d, address: e.target.value }))} /></div>
+                      <div><Label className="text-xs">{tr("phone")}</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.phone} onChange={(e) => setClinicDraft((d) => ({ ...d, phone: e.target.value }))} /></div>
+                      <div><Label className="text-xs">{tr("email")}</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.email} onChange={(e) => setClinicDraft((d) => ({ ...d, email: e.target.value }))} /></div>
+                      <div><Label className="text-xs">{tr("specialization")}</Label><input className={cn(inputClass, "mt-1")} placeholder={tr("specializationPlaceholder")} value={clinicDraft.specializations} onChange={(e) => setClinicDraft((d) => ({ ...d, specializations: e.target.value }))} /></div>
                       <div className="grid grid-cols-2 gap-2">
                         {/* Placeholders are marked as examples: they previously
                             showed bare Colombo coordinates, which were copied in
                             verbatim and put a Kurunegala clinic 93 km away. */}
-                        <div><Label className="text-[11px]">{tr("latitude")}</Label><input className={cn(inputClass, "mt-1")} placeholder="e.g. 7.4863" value={clinicDraft.latitude} onChange={(e) => setClinicDraft((d) => ({ ...d, latitude: e.target.value }))} /></div>
-                        <div><Label className="text-[11px]">{tr("longitude")}</Label><input className={cn(inputClass, "mt-1")} placeholder="e.g. 80.3647" value={clinicDraft.longitude} onChange={(e) => setClinicDraft((d) => ({ ...d, longitude: e.target.value }))} /></div>
+                        <div><Label className="text-xs">{tr("latitude")}</Label><input className={cn(inputClass, "mt-1")} placeholder="e.g. 7.4863" value={clinicDraft.latitude} onChange={(e) => setClinicDraft((d) => ({ ...d, latitude: e.target.value }))} /></div>
+                        <div><Label className="text-xs">{tr("longitude")}</Label><input className={cn(inputClass, "mt-1")} placeholder="e.g. 80.3647" value={clinicDraft.longitude} onChange={(e) => setClinicDraft((d) => ({ ...d, longitude: e.target.value }))} /></div>
                       </div>
                       <div className="col-span-full">
                         <div className="flex flex-wrap gap-2">
@@ -1294,20 +1343,29 @@ export function AdminDashboardPage() {
                         </div>
                         {geocodeTarget === "create" && geocodeMatches.length > 0 && (
                           <div className="mt-2 space-y-1 rounded-lg border border-border/70 bg-surface-secondary p-2 dark:border-neutral-800 dark:bg-neutral-900/50">
-                            <p className="text-[11px] font-medium text-accent-subtle">{tr("pickCorrectPlace")}</p>
+                            <p className="text-xs font-medium text-accent-subtle">{tr("pickCorrectPlace")}</p>
                             {geocodeMatches.map((match) => (
                               <button
                                 key={`${match.latitude},${match.longitude}`}
                                 type="button"
                                 onClick={() => applyGeocodeMatch(match)}
-                                className="block w-full rounded-md px-2 py-1.5 text-left text-[11px] text-accent transition hover:bg-surface-tertiary dark:text-neutral-200 dark:hover:bg-neutral-800"
+                                className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-accent transition hover:bg-surface-tertiary dark:text-neutral-200 dark:hover:bg-neutral-800"
                               >
                                 {match.label}
                               </button>
                             ))}
                           </div>
                         )}
-                        <p className="mt-1 text-[11px] text-accent-faint">{tr("coordsMustMatchAddress")}</p>
+                        <p className="mt-1 text-xs text-accent-faint">{tr("coordsMustMatchAddress")}</p>
+                      </div>
+                      <div className="col-span-full">
+                        <Label className="text-xs">{tr("clinicPhotos")}</Label>
+                        <p className="mb-2 text-xs text-accent-subtle">{tr("clinicPhotosHint")}</p>
+                        <PhotoListInput value={clinicDraft.photos} onChange={(photos) => setClinicDraft((d) => ({ ...d, photos }))} max={6} cover />
+                      </div>
+                      <div className="col-span-full">
+                        <Label className="text-xs">{tr("openingHours")}</Label>
+                        <div className="mt-1"><OpeningHoursEditor value={clinicDraft.openingHours} onChange={(openingHours) => setClinicDraft((d) => ({ ...d, openingHours }))} /></div>
                       </div>
                     </div>
                     <Button className="mt-3" onClick={handleCreateClinic} disabled={savingClinic}>{savingClinic ? "..." : tr("save")}</Button>
@@ -1326,21 +1384,32 @@ export function AdminDashboardPage() {
                       {isEditing ? (
                         <div>
                           <div className="grid gap-3 sm:grid-cols-2">
-                            <div><Label className="text-[11px]">{tr("name")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.name} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, name: e.target.value }))} /></div>
-                            <div><Label className="text-[11px]">{tr("address")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.address} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, address: e.target.value }))} /></div>
-                            <div><Label className="text-[11px]">{tr("phone")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.phone} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, phone: e.target.value }))} /></div>
-                            <div><Label className="text-[11px]">{tr("email")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.email} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, email: e.target.value }))} /></div>
-                            <div><Label className="text-[11px]">{tr("specialization")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.specializations} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, specializations: e.target.value }))} /></div>
+                            <div><Label className="text-xs">{tr("name")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.name} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, name: e.target.value }))} /></div>
+                            <div><Label className="text-xs">{tr("address")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.address} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, address: e.target.value }))} /></div>
+                            <div><Label className="text-xs">{tr("phone")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.phone} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, phone: e.target.value }))} /></div>
+                            <div><Label className="text-xs">{tr("email")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.email} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, email: e.target.value }))} /></div>
+                            <div><Label className="text-xs">{tr("specialization")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.specializations} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, specializations: e.target.value }))} /></div>
                             {/* Coordinates were not editable at all, so a clinic
                                 saved at the wrong position could never be
                                 corrected through the interface. */}
-                            <div><Label className="text-[11px]">{tr("latitude")}</Label><input className={cn(inputClass, "mt-1")} placeholder="e.g. 7.4863" value={editingClinicDraft.latitude} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, latitude: e.target.value }))} /></div>
-                            <div><Label className="text-[11px]">{tr("longitude")}</Label><input className={cn(inputClass, "mt-1")} placeholder="e.g. 80.3647" value={editingClinicDraft.longitude} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, longitude: e.target.value }))} /></div>
+                            <div><Label className="text-xs">{tr("latitude")}</Label><input className={cn(inputClass, "mt-1")} placeholder="e.g. 7.4863" value={editingClinicDraft.latitude} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, latitude: e.target.value }))} /></div>
+                            <div><Label className="text-xs">{tr("longitude")}</Label><input className={cn(inputClass, "mt-1")} placeholder="e.g. 80.3647" value={editingClinicDraft.longitude} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, longitude: e.target.value }))} /></div>
                             <div className="flex items-end gap-2 pb-0.5">
                               <label className="flex items-center gap-2 text-[13px] text-accent">
                                 <input type="checkbox" className="h-4 w-4" checked={editingClinicDraft.isOpen} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, isOpen: e.target.checked }))} />
                                 {tr("active")}
                               </label>
+                            </div>
+                            <div className="sm:col-span-2">
+                              <Label className="text-xs">{tr("clinicPhotos")}</Label>
+                              <p className="mb-2 text-xs text-accent-subtle">{tr("clinicPhotosHint")}</p>
+                              {editingPhotosLoading
+                                ? <p className="text-xs text-accent-faint">{tr("loadingData")}</p>
+                                : <PhotoListInput value={editingClinicDraft.photos} onChange={(photos) => setEditingClinicDraft((d) => ({ ...d, photos }))} max={6} cover />}
+                            </div>
+                            <div className="sm:col-span-2">
+                              <Label className="text-xs">{tr("openingHours")}</Label>
+                              <div className="mt-1"><OpeningHoursEditor value={editingClinicDraft.openingHours} onChange={(openingHours) => setEditingClinicDraft((d) => ({ ...d, openingHours }))} /></div>
                             </div>
                           </div>
                           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1358,13 +1427,13 @@ export function AdminDashboardPage() {
                           </div>
                           {geocodeTarget === "edit" && geocodeMatches.length > 0 && (
                             <div className="mt-2 space-y-1 rounded-lg border border-border/70 bg-surface-secondary p-2 dark:border-neutral-800 dark:bg-neutral-900/50">
-                              <p className="text-[11px] font-medium text-accent-subtle">{tr("pickCorrectPlace")}</p>
+                              <p className="text-xs font-medium text-accent-subtle">{tr("pickCorrectPlace")}</p>
                               {geocodeMatches.map((match) => (
                                 <button
                                   key={`${match.latitude},${match.longitude}`}
                                   type="button"
                                   onClick={() => applyGeocodeMatch(match)}
-                                  className="block w-full rounded-md px-2 py-1.5 text-left text-[11px] text-accent transition hover:bg-surface-tertiary dark:text-neutral-200 dark:hover:bg-neutral-800"
+                                  className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-accent transition hover:bg-surface-tertiary dark:text-neutral-200 dark:hover:bg-neutral-800"
                                 >
                                   {match.label}
                                 </button>
@@ -1374,28 +1443,41 @@ export function AdminDashboardPage() {
                         </div>
                       ) : (
                         <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="flex min-w-0 items-start gap-3">
+                          {clinic.thumbnail ? (
+                            <img src={clinic.thumbnail} alt="" className="h-16 w-20 shrink-0 rounded-lg object-cover" />
+                          ) : (
+                            <span className="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg bg-surface-tertiary text-accent-faint"><Building2 className="h-6 w-6" /></span>
+                          )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <h3 className="text-[15px] font-semibold text-accent dark:text-white">{clinic.name}</h3>
+                              <h3 className="text-[14px] font-semibold text-accent dark:text-white">{clinic.name}</h3>
                               <Badge variant={clinic.isOpen !== false ? "success" : "outline"}>{clinic.isOpen !== false ? tr("active") : tr("inactive")}</Badge>
                             </div>
-                            <p className="mt-0.5 text-[12px] text-accent-subtle">{clinic.address}{clinic.phone ? ` · ${clinic.phone}` : ""}</p>
-                            {(clinic.specializations ?? []).length > 0 && (
+                            <p className="mt-0.5 text-xs text-accent-subtle">{clinic.address}{clinic.phone ? ` · ${clinic.phone}` : ""}</p>
+                            {((clinic.specializations ?? []).length > 0 || clinic.openingHours) && (
                               <div className="mt-1.5 flex flex-wrap gap-1">
-                                {clinic.specializations.map((spec) => <Badge key={spec} variant="outline">{spec}</Badge>)}
+                                {(clinic.specializations ?? []).map((spec) => <Badge key={spec} variant="outline">{spec}</Badge>)}
+                                <OpenStatusPill hours={clinic.openingHours} />
                               </div>
                             )}
                           </div>
+                          </div>
                           <div className="flex items-center gap-2">
                             <Button size="sm" variant="secondary" onClick={() => startClinicEdit(clinic)}><Pencil className="h-3.5 w-3.5" />{tr("edit")}</Button>
-                            <Button size="sm" variant="ghost" className="text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30" onClick={() => handleDeleteClinic(clinic)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                            <Button size="sm" variant="dangerGhost" onClick={() => handleDeleteClinic(clinic)}><Trash2 className="h-3.5 w-3.5" /></Button>
                           </div>
                         </div>
                       )}
 
-                      {/* Surgeons & slots */}
-                      <div className="mt-4 border-t border-border/60 pt-3 dark:border-neutral-800">
-                        <p className="text-[12px] font-semibold uppercase tracking-wide text-accent-subtle">{tr("surgeonsSlots")}</p>
+                      {/* Doctors & slots, collapsed: every clinic showing every doctor,
+                          slot and inline form at once made this the densest
+                          screen in the app. */}
+                      <details className="group mt-4 border-t border-border pt-3">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden">
+                          <span className="flex items-center gap-2">{tr("surgeonsSlots")}<Badge>{clinic.surgeons.length}</Badge></span>
+                          <ChevronRight className="h-4 w-4 text-accent-faint transition-transform group-open:rotate-90" />
+                        </summary>
                         {clinic.surgeons.length === 0 && <p className="mt-2 text-[13px] text-accent-subtle">{tr("noSurgeonsAssigned")}</p>}
                         <div className="mt-2 space-y-2">
                           {clinic.surgeons.map((surgeon) => (
@@ -1424,45 +1506,46 @@ export function AdminDashboardPage() {
                                 ) : (
                                   <div>
                                     <p className="text-[13px] font-medium text-accent dark:text-white">{surgeon.name}</p>
-                                    <p className="text-[11px] text-accent-subtle">{surgeon.specialization}</p>
+                                    <p className="text-xs text-accent-subtle">{surgeon.specialization}</p>
                                   </div>
                                 )}
                                 <div className="flex items-center gap-2">
                                   {/* Which login account this clinic listing belongs to */}
-                                  <select
-                                    className={cn(inputClass, "h-8 w-52")}
+                                  <SelectField
+                                    size="sm"
+                                    className="w-56"
+                                    aria-label={tr("noLinkedAccount")}
                                     value={surgeon.userId || ""}
-                                    onChange={(e) => handleLinkSurgeonAccount(surgeon.id, surgeon.name, e.target.value)}
-                                  >
-                                    <option value="">{tr("noLinkedAccount")}</option>
-                                    {veterinarians.filter((vet) => vet.status === "active" || vet.id === surgeon.userId).map((vet) => (
-                                      <option key={vet.id} value={vet.id}>{vet.name} ({vet.email})</option>
-                                    ))}
-                                  </select>
+                                    onValueChange={(v) => handleLinkSurgeonAccount(surgeon.id, surgeon.name, v)}
+                                    options={[
+                                      { value: "", label: tr("noLinkedAccount") },
+                                      ...veterinarians.filter((vet) => vet.status === "active" || vet.id === surgeon.userId).map((vet) => ({ value: vet.id, label: vet.name, hint: vet.email })),
+                                    ]}
+                                  />
                                   {editingSurgeonId !== surgeon.id && (
                                     <button
                                       onClick={() => {
                                         setEditingSurgeonId(surgeon.id);
                                         setEditingSurgeonDraft({ name: surgeon.name, specialization: surgeon.specialization || "" });
                                       }}
-                                      className="rounded-md p-1.5 text-accent-faint transition hover:bg-surface-tertiary hover:text-accent dark:hover:bg-neutral-800"
+                                      className="rounded-lg p-2.5 text-accent-faint transition hover:bg-surface-tertiary hover:text-accent dark:hover:bg-neutral-800"
                                       title={tr("edit")}
                                     >
                                       <Pencil className="h-3.5 w-3.5" />
                                     </button>
                                   )}
-                                  <button onClick={() => handleRemoveSurgeon(surgeon.id, surgeon.name)} className="rounded-md p-1.5 text-accent-faint transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30">
+                                  <button onClick={() => handleRemoveSurgeon(surgeon.id, surgeon.name)} className="rounded-lg p-2.5 text-danger-fg transition hover:bg-danger-light">
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
                                 </div>
                               </div>
                               <div className="mt-2 flex flex-wrap gap-1.5">
-                                {(surgeon.availableSlots ?? []).length === 0 && <span className="text-[11px] text-accent-faint">{tr("noSlotsSpecified")}</span>}
+                                {(surgeon.availableSlots ?? []).length === 0 && <span className="text-xs text-accent-faint">{tr("noSlotsSpecified")}</span>}
                                 {(surgeon.availableSlots ?? []).map((slot) => (
                                   <span key={slot.id} className={cn(
-                                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]",
+                                    "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs",
                                     slot.isBooked
-                                      ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+                                      ? "border-warning/30 bg-warning-light text-warning-fg   "
                                       : "border-border text-accent-subtle dark:border-neutral-700",
                                   )}>
                                     <Clock className="h-2.5 w-2.5" />
@@ -1502,21 +1585,22 @@ export function AdminDashboardPage() {
                             onChange={(e) => setSurgeonDraftByClinic((prev) => ({ ...prev, [clinic.id]: { ...(prev[clinic.id] || { name: "", userId: "" }), specialization: e.target.value } }))}
                           />
                           {/* Optional: bind this listing to the vet's login account */}
-                          <select
-                            className={cn(inputClass, "h-8 w-48")}
+                          <SelectField
+                            size="sm"
+                            className="w-56"
+                            aria-label={tr("noLinkedAccount")}
                             value={surgeonDraftByClinic[clinic.id]?.userId || ""}
-                            onChange={(e) => setSurgeonDraftByClinic((prev) => ({ ...prev, [clinic.id]: { ...(prev[clinic.id] || { name: "", specialization: "" }), userId: e.target.value } }))}
-                          >
-                            <option value="">{tr("noLinkedAccount")}</option>
-                            {veterinarians.filter((vet) => vet.status === "active").map((vet) => (
-                              <option key={vet.id} value={vet.id}>{vet.name} ({vet.email})</option>
-                            ))}
-                          </select>
+                            onValueChange={(v) => setSurgeonDraftByClinic((prev) => ({ ...prev, [clinic.id]: { ...(prev[clinic.id] || { name: "", specialization: "" }), userId: v } }))}
+                            options={[
+                              { value: "", label: tr("noLinkedAccount") },
+                              ...veterinarians.filter((vet) => vet.status === "active").map((vet) => ({ value: vet.id, label: vet.name, hint: vet.email })),
+                            ]}
+                          />
                           <Button size="sm" variant="secondary" onClick={() => handleAddSurgeon(clinic)}>
                             <Plus className="h-3 w-3" />{tr("addSurgeonAction")}
                           </Button>
                         </div>
-                      </div>
+                      </details>
                     </div>
                   );
                 })}
@@ -1526,217 +1610,434 @@ export function AdminDashboardPage() {
             {/* ─── Veterinarians ─── */}
             {activeSection === "veterinarians" && (
               <div className="animate-in">
-                <SectionHeader
+                <SectionHeader icon={Stethoscope}
                   title={tr("veterinarians")}
-                  subtitle={`${activeVetCount} ${tr("active").toLowerCase()} · ${veterinarians.length - activeVetCount} ${tr("inactive").toLowerCase()}`}
-                  action={<Button size="sm" onClick={() => handleSelectSection("add-veterinarian")}><Plus className="h-3.5 w-3.5" />{tr("addVet")}</Button>}
+                  subtitle={tr("vetsSubtitle")}
+                  action={<Button onClick={() => setAddingVet(true)}><Plus />{tr("addVet")}</Button>}
                 />
-                {veterinarians.length === 0 && (
-                  <div className={cn(card, "text-center text-[13px] text-accent-subtle")}>—</div>
-                )}
-                <div className="space-y-3">
-                  {veterinarians.map((vet) => {
-                    const isEditing = editingVetId === vet.id;
-                    return (
-                      <div key={vet.id} className={card}>
-                        {isEditing && editingVetDraft ? (
-                          <div>
-                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                              <div><Label className="text-[11px]">{tr("name")}</Label><Input className="mt-1 h-9 text-[13px]" value={editingVetDraft.name} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, name: e.target.value } : d))} /></div>
-                              <div><Label className="text-[11px]">{tr("phone")}</Label><Input className="mt-1 h-9 text-[13px]" value={editingVetDraft.phone} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, phone: e.target.value } : d))} /></div>
-                              <div><Label className="text-[11px]">{tr("specialization")}</Label><Input className="mt-1 h-9 text-[13px]" value={editingVetDraft.specialization} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, specialization: e.target.value } : d))} /></div>
-                              <div><Label className="text-[11px]">{tr("age")}</Label><Input className="mt-1 h-9 text-[13px]" value={editingVetDraft.age} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, age: e.target.value } : d))} /></div>
-                              <div className="sm:col-span-2"><Label className="text-[11px]">{tr("address")}</Label><Input className="mt-1 h-9 text-[13px]" value={editingVetDraft.address} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, address: e.target.value } : d))} /></div>
-                            </div>
-                            <div className="mt-3 flex gap-2">
-                              <Button size="sm" onClick={saveVetEdit}><Check className="h-3.5 w-3.5" />{tr("save")}</Button>
-                              <Button size="sm" variant="secondary" onClick={() => { setEditingVetId(null); setEditingVetDraft(null); }}><X className="h-3.5 w-3.5" />{tr("cancel")}</Button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex min-w-0 items-center gap-3">
-                              <Avatar className="h-10 w-10">
-                                {vet.photoDataUrl ? <AvatarImage src={vet.photoDataUrl} alt={vet.name} /> : null}
-                                <AvatarFallback>{vet.name.charAt(0).toUpperCase()}</AvatarFallback>
-                              </Avatar>
-                              <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <p className="truncate text-[13px] font-semibold text-accent dark:text-white">{vet.name}</p>
-                                  <Badge variant={vet.status === "active" ? "success" : "outline"}>{vet.status === "active" ? tr("active") : tr("inactive")}</Badge>
+                <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <FilterChips
+                    value={vetFilter}
+                    onChange={setVetFilter}
+                    options={[
+                      { value: "all", label: tr("filterAll"), count: veterinarians.length },
+                      { value: "active", label: tr("filterActive"), count: veterinarians.filter((v) => v.status === "active").length },
+                      { value: "pending", label: tr("filterPendingApproval"), count: veterinarians.filter((v) => v.status === "pending").length },
+                      { value: "inactive", label: tr("filterInactive"), count: veterinarians.filter((v) => v.status === "inactive").length },
+                    ]}
+                  />
+                  <SearchInput value={vetSearch} onChange={setVetSearch} placeholder={tr("searchVetsPlaceholder")} className="w-full lg:w-80" />
+                </div>
+                {visibleVets.length === 0 ? (
+                  <Panel>
+                    {veterinarians.length === 0
+                      ? <EmptyState icon={Stethoscope} title={tr("noVetsYet")} description={tr("noVetsYetDesc")} action={<Button onClick={() => setAddingVet(true)}><Plus />{tr("addVet")}</Button>} />
+                      : <EmptyState icon={Stethoscope} title={tr("noMatches")} description={tr("noMatchesDesc")} />}
+                  </Panel>
+                ) : (
+                    <ul className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
+                      {visibleVets.map((vet) => {
+                        const isEditing = editingVetId === vet.id;
+                        const pendingApproval = approvalFor(vet.id);
+                        return (
+                          <li key={vet.id} className={cn("rounded-2xl border border-border bg-surface shadow-xs", isEditing ? "col-span-full p-5" : "flex flex-col")}>
+                            {isEditing && editingVetDraft ? (
+                              <div>
+                                <div className="flex flex-col gap-6 md:flex-row md:items-start">
+                                <div className="shrink-0 md:w-44">
+                                  <PhotoPicker
+                                    name={editingVetDraft.name || vet.name}
+                                    value={editingVetDraft.photoDataUrl}
+                                    onChange={(dataUrl) => setEditingVetDraft((d) => (d ? { ...d, photoDataUrl: dataUrl } : d))}
+                                    onClear={() => setEditingVetDraft((d) => (d ? { ...d, photoDataUrl: "" } : d))}
+                                  />
                                 </div>
-                                <p className="truncate text-[11px] text-accent-subtle">{vet.specialization} · {vet.email} · {vet.doctorRegistrationNumber}</p>
+                                <div className="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                                  <div className="space-y-1.5"><Label>{tr("name")}</Label><Input value={editingVetDraft.name} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, name: e.target.value } : d))} /></div>
+                                  <div className="space-y-1.5"><Label>{tr("phone")}</Label><Input value={editingVetDraft.phone} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, phone: e.target.value } : d))} /></div>
+                                  <div className="space-y-1.5"><Label>{tr("specialization")}</Label><Input value={editingVetDraft.specialization} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, specialization: e.target.value } : d))} /></div>
+                                  <div className="space-y-1.5"><Label>{tr("age")}</Label><Input value={editingVetDraft.age} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, age: e.target.value } : d))} /></div>
+                                  <div className="space-y-1.5 sm:col-span-2"><Label>{tr("address")}</Label><Input value={editingVetDraft.address} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, address: e.target.value } : d))} /></div>
+                                </div>
+                                </div>
+                                <div className="mt-4 flex justify-end gap-2">
+                                  <Button variant="secondary" onClick={() => { setEditingVetId(null); setEditingVetDraft(null); }}>{tr("cancel")}</Button>
+                                  <Button onClick={saveVetEdit}><Check />{tr("save")}</Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="flex items-start gap-3.5 p-4">
+                                  <button
+                                    type="button"
+                                    onClick={() => setPhotoVetId(vet.id)}
+                                    aria-label={`${vet.photoDataUrl ? tr("changePhoto") : tr("addPhoto")}: ${vet.name}`}
+                                    title={vet.photoDataUrl ? tr("changePhoto") : tr("addPhoto")}
+                                    className="group/photo relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                  >
+                                    <Avatar className="h-16 w-16 bg-surface ring-2 ring-primary/15">
+                                      {vet.photoDataUrl ? <AvatarImage src={vet.photoDataUrl} alt={vet.name} className="object-cover" /> : null}
+                                      <AvatarFallback className="text-lg font-bold">{vet.name.charAt(0).toUpperCase()}</AvatarFallback>
+                                    </Avatar>
+                                    <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-fg shadow-sm ring-2 ring-surface transition-transform group-hover/photo:scale-110">
+                                      <Camera className="h-3.5 w-3.5" />
+                                    </span>
+                                  </button>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate text-base font-bold text-accent">{vet.name}</p>
+                                    <div className="mt-1 flex flex-wrap gap-1.5">
+                                      {vet.status === "pending" || vet.status === "rejected" ? (
+                                        <Badge variant={vet.status === "pending" ? "warning" : "danger"}>{statusLabel(vet.status)}</Badge>
+                                      ) : (
+                                        <Badge variant={vet.status === "active" ? "success" : "outline"}>{vet.status === "active" ? tr("active") : tr("inactive")}</Badge>
+                                      )}
+                                      {vet.specialization ? <Badge variant="info">{vet.specialization}</Badge> : null}
+                                    </div>
+                                  </div>
+                                </div>
+                                <ul className="space-y-1.5 px-4 pb-4 text-sm text-accent-muted">
+                                  <li className="flex items-center gap-2.5"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary"><Mail className="h-3.5 w-3.5" /></span><span className="truncate">{vet.email}</span></li>
+                                  {vet.doctorRegistrationNumber ? (
+                                    <li className="flex items-center gap-2.5"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary"><BadgeCheck className="h-3.5 w-3.5" /></span><span className="truncate">{vet.doctorRegistrationNumber}</span></li>
+                                  ) : null}
+                                  {vet.phone ? (
+                                    <li className="flex items-center gap-2.5"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary"><Phone className="h-3.5 w-3.5" /></span><span className="truncate">{vet.phone}</span></li>
+                                  ) : null}
+                                </ul>
+                                <div className="mt-auto flex items-center justify-end gap-1.5 border-t border-border bg-surface-secondary/50 px-4 py-3">
+                                  {vet.status === "pending" ? (
+                                    // Self-registered: decided in the Approvals queue, not toggled here
+                                    <Button size="sm" onClick={() => (pendingApproval ? openApprovalDetails(pendingApproval.id) : handleSelectSection("approvals"))}>
+                                      <Eye />{tr("reviewAction")}
+                                    </Button>
+                                  ) : vet.status !== "rejected" ? (
+                                    <Button size="sm" variant={vet.status === "active" ? "dangerOutline" : "success"} onClick={() => toggleVeterinarianStatus(vet.id)}>
+                                      {vet.status === "active" ? tr("deactivateAction") : tr("activateAction")}
+                                    </Button>
+                                  ) : null}
+                                  <Button size="sm" variant="ghost" aria-label={tr("edit")} onClick={() => { setEditingVetId(vet.id); setEditingVetDraft({ ...vet }); }}><Pencil /></Button>
+                                  <Button size="sm" variant="dangerGhost" aria-label={tr("delete")} onClick={() => handleDeleteVeterinarian(vet.id, vet.name)}><Trash2 /></Button>
+                                </div>
+                              </>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                )}
+              </div>
+            )}
+
+            {/* ─── AI & audit ─── */}
+            {activeSection === "ai-insights" && (
+              <div className="space-y-6 animate-in">
+                <SectionHeader icon={Brain} title={tr("navAiAudit")} subtitle={tr("aiAuditSubtitle")} />
+
+                <Panel title={tr("modelHealth")} description={tr("offlineTestSet")}>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {[
+                      {
+                        name: tr("conditionModel"),
+                        icon: Stethoscope,
+                        tile: "from-[#3aa892] to-[#117365]",
+                        loaded: modelInfo?.condition_model_loaded,
+                        metrics: [
+                          [tr("accuracyLabel"), modelInfo?.condition_metrics?.accuracy],
+                          [tr("macroF1Label"), modelInfo?.condition_metrics?.macro_f1],
+                        ] as Array<[string, number | undefined]>,
+                      },
+                      {
+                        name: tr("riskModel"),
+                        icon: ShieldCheck,
+                        tile: "from-[#2b86b8] to-[#0f5f8c]",
+                        loaded: modelInfo?.risk_model_loaded,
+                        metrics: [[tr("rocAucLabel"), modelInfo?.risk_metrics?.roc_auc]] as Array<[string, number | undefined]>,
+                      },
+                    ].map((model) => (
+                      <div key={model.name} className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface to-surface-secondary p-5">
+                        <div className="flex items-center gap-3">
+                          <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-sm", model.tile)}>
+                            <model.icon className="h-5 w-5" />
+                          </span>
+                          <p className="min-w-0 flex-1 truncate font-bold text-accent">{model.name}</p>
+                          <Badge variant={model.loaded ? "success" : "warning"}>{model.loaded ? tr("modelLoaded") : tr("modelNotLoaded")}</Badge>
+                        </div>
+                        <div className="mt-5 space-y-4">
+                          {model.metrics.map(([label, value]) => (
+                            <div key={label}>
+                              <div className="flex items-baseline justify-between gap-3">
+                                <span className="text-sm font-medium text-accent-subtle">{label}</span>
+                                <span className="text-2xl font-bold tabular-nums text-accent">{value != null ? value.toFixed(3) : "—"}</span>
+                              </div>
+                              <div className="mt-2 h-2 overflow-hidden rounded-full bg-primary/10">
+                                <div className="h-full rounded-full bg-gradient-to-r from-[#3aa892] to-[#117365]" style={{ width: `${Math.round((value ?? 0) * 100)}%` }} />
                               </div>
                             </div>
-                            <div className="flex items-center gap-1.5">
-                              <Button size="sm" variant="secondary" onClick={() => toggleVeterinarianStatus(vet.id)}>
-                                {vet.status === "active" ? tr("inactive") : tr("active")}
-                              </Button>
-                              <Button size="sm" variant="secondary" onClick={() => { setEditingVetId(vet.id); setEditingVetDraft({ ...vet }); }}><Pencil className="h-3.5 w-3.5" /></Button>
-                              <Button size="sm" variant="ghost" className="text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30" onClick={() => handleDeleteVeterinarian(vet.id, vet.name)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                            </div>
-                          </div>
-                        )}
+                          ))}
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* ─── Add veterinarian ─── */}
-            {activeSection === "add-veterinarian" && (
-              <div className="animate-in">
-                <SectionHeader title={tr("addVet")} subtitle={tr("doctorDetails")} />
-                <div className={card}>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <div><Label className="text-[11px]">{tr("registrationNumber")} *</Label><Input className="mt-1 h-9 text-[13px]" value={vetDraft.doctorRegistrationNumber} onChange={(e) => setVetDraft((d) => ({ ...d, doctorRegistrationNumber: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("fullName")} *</Label><Input className="mt-1 h-9 text-[13px]" value={vetDraft.name} onChange={(e) => setVetDraft((d) => ({ ...d, name: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("email")} *</Label><Input className="mt-1 h-9 text-[13px]" type="email" value={vetDraft.email} onChange={(e) => setVetDraft((d) => ({ ...d, email: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("phone")} *</Label><Input className="mt-1 h-9 text-[13px]" value={vetDraft.phone} onChange={(e) => setVetDraft((d) => ({ ...d, phone: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("age")} *</Label><Input className="mt-1 h-9 text-[13px]" value={vetDraft.age} onChange={(e) => setVetDraft((d) => ({ ...d, age: e.target.value }))} /></div>
-                    <div>
-                      <Label className="text-[11px]">{tr("gender")} *</Label>
-                      <select className={cn(inputClass, "mt-1")} value={vetDraft.gender} onChange={(e) => setVetDraft((d) => ({ ...d, gender: e.target.value }))}>
-                        <option value="">—</option>
-                        <option value="male">{tr("male")}</option>
-                        <option value="female">{tr("female")}</option>
-                        <option value="other">{tr("other")}</option>
-                      </select>
-                    </div>
-                    <div><Label className="text-[11px]">{tr("dateOfBirth")} *</Label><Input className="mt-1 h-9 text-[13px]" type="date" value={vetDraft.dateOfBirth} onChange={(e) => setVetDraft((d) => ({ ...d, dateOfBirth: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("specialization")} *</Label><Input className="mt-1 h-9 text-[13px]" value={vetDraft.specialization} onChange={(e) => setVetDraft((d) => ({ ...d, specialization: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("password")} *</Label><Input className="mt-1 h-9 text-[13px]" type="password" value={vetDraft.initialPassword} onChange={(e) => setVetDraft((d) => ({ ...d, initialPassword: e.target.value }))} /></div>
-                    <div className="sm:col-span-2"><Label className="text-[11px]">{tr("address")}</Label><Input className="mt-1 h-9 text-[13px]" value={vetDraft.address} onChange={(e) => setVetDraft((d) => ({ ...d, address: e.target.value }))} /></div>
-                    <div>
-                      <Label className="text-[11px]">{tr("profilePhoto")}</Label>
-                      <div className="mt-1">
-                        <Dropzone label={tr("profilePhotoChoose")} value={vetDraft.photoDataUrl} onChange={(dataUrl) => setVetDraft((d) => ({ ...d, photoDataUrl: dataUrl }))} onClear={() => setVetDraft((d) => ({ ...d, photoDataUrl: "" }))} />
-                      </div>
-                    </div>
+                    ))}
                   </div>
-                  <div className="mt-4 flex gap-2">
-                    <Button onClick={handleAddVeterinarian}><Check className="h-4 w-4" />{tr("addVet")}</Button>
-                    <Button variant="secondary" onClick={() => handleSelectSection("veterinarians")}>{tr("cancel")}</Button>
-                  </div>
-                </div>
-              </div>
-            )}
+                </Panel>
 
-            {/* ─── Governance ─── */}
-            {activeSection === "governance" && (
-              <div className="space-y-4 animate-in">
-                <SectionHeader title={tr("accessGovernance")} />
-                <div className="grid gap-4 lg:grid-cols-2">
-                  <div className={card}>
-                    <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("accessGovernance")}</h3>
-                    <ul className="mt-3 space-y-2 text-[13px] text-accent-subtle">
-                      <li className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 dark:border-neutral-800"><span>{tr("roleReviewsDue")}</span><Badge variant="warning">8</Badge></li>
-                      <li className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 dark:border-neutral-800"><span>{tr("suspendedClinicsPending")}</span><Badge variant="outline">2</Badge></li>
-                      <li className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 dark:border-neutral-800"><span>{tr("unverifiedVetLicenses")}</span><Badge variant="danger">5</Badge></li>
-                    </ul>
-                  </div>
-
-                  <div className={card}>
-                    <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("globalConfiguration")}</h3>
-                    <div className="mt-3 space-y-2 text-[13px] text-accent">
-                      <label className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 dark:border-neutral-800">
-                        <span>{tr("enableSlotConflictChecks")}</span>
-                        <input type="checkbox" defaultChecked className="h-4 w-4" />
-                      </label>
-                      <label className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 dark:border-neutral-800">
-                        <span>{tr("requireReVerification")}</span>
-                        <input type="checkbox" defaultChecked className="h-4 w-4" />
-                      </label>
-                      <label className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 dark:border-neutral-800">
-                        <span>{tr("allowEmergencyOverrides")}</span>
-                        <input type="checkbox" className="h-4 w-4" />
-                      </label>
-                    </div>
-                  </div>
-                </div>
-
-                <div className={card}>
-                  <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("feedbackAnalytics")}</h3>
-                  <p className="mt-0.5 text-[12px] text-accent-subtle">{tr("feedbackAnalyticsDetail")}</p>
+                <Panel title={tr("feedbackAnalytics")} description={tr("feedbackAnalyticsDetail")}>
                   {feedbackSummary && feedbackSummary.feedback_count + feedbackSummary.diagnosed_count > 0 ? (
-                    <div className="mt-3 grid gap-3 md:grid-cols-3">
-                      <div className="rounded-lg border border-border/60 p-3 dark:border-neutral-800">
-                        <p className="text-[12px] font-medium text-accent-subtle">{tr("ownerHelpfulRate")}</p>
-                        <p className="mt-1 text-2xl font-semibold text-accent dark:text-white">
-                          {feedbackSummary.helpful_rate != null ? `${Math.round(feedbackSummary.helpful_rate * 100)}%` : "—"}
-                        </p>
-                        <p className="mt-1 text-[11px] text-accent-faint">{tr("responsesCount").replace("{n}", String(feedbackSummary.feedback_count))}</p>
-                      </div>
-                      <div className="rounded-lg border border-border/60 p-3 dark:border-neutral-800">
-                        <p className="text-[12px] font-medium text-accent-subtle">{tr("diagnosesConfirmed")}</p>
-                        <p className="mt-1 text-2xl font-semibold text-accent dark:text-white">{feedbackSummary.diagnosed_count}</p>
-                        <p className="mt-1 text-[11px] text-accent-faint">/ {feedbackSummary.total_predictions}</p>
-                      </div>
-                      <div className="rounded-lg border border-border/60 p-3 dark:border-neutral-800">
-                        <p className="text-[12px] font-medium text-accent-subtle">{tr("aiVetAgreement")}</p>
-                        <p className="mt-1 text-2xl font-semibold text-accent dark:text-white">
-                          {feedbackSummary.ai_vs_vet_agreement_rate != null ? `${Math.round(feedbackSummary.ai_vs_vet_agreement_rate * 100)}%` : "—"}
-                        </p>
-                        <p className="mt-1 text-[11px] text-accent-faint">{feedbackSummary.ai_vs_vet_agreement}/{feedbackSummary.diagnosed_count}</p>
-                      </div>
+                    <div className="grid gap-4 md:grid-cols-3">
+                      {[
+                        {
+                          icon: ThumbsUp,
+                          tone: "bg-[#dff4ec] text-[#17734f]",
+                          bar: "bg-[#2f9e6e]",
+                          label: tr("ownerHelpfulRate"),
+                          value: feedbackSummary.helpful_rate != null ? `${Math.round(feedbackSummary.helpful_rate * 100)}%` : "—",
+                          ratio: feedbackSummary.helpful_rate ?? 0,
+                          hint: tr("responsesCount").replace("{n}", String(feedbackSummary.feedback_count)),
+                        },
+                        {
+                          icon: ClipboardCheck,
+                          tone: "bg-[#cfe6fb] text-[#1d4f7a]",
+                          bar: "bg-[#2b86b8]",
+                          label: tr("diagnosesConfirmed"),
+                          value: String(feedbackSummary.diagnosed_count),
+                          ratio: feedbackSummary.total_predictions ? feedbackSummary.diagnosed_count / feedbackSummary.total_predictions : 0,
+                          hint: `/ ${feedbackSummary.total_predictions}`,
+                        },
+                        {
+                          icon: Brain,
+                          tone: "bg-[#e1dcfe] text-[#4c3fa8]",
+                          bar: "bg-[#6c5ce7]",
+                          label: tr("aiVetAgreement"),
+                          value: feedbackSummary.ai_vs_vet_agreement_rate != null ? `${Math.round(feedbackSummary.ai_vs_vet_agreement_rate * 100)}%` : "—",
+                          ratio: feedbackSummary.ai_vs_vet_agreement_rate ?? 0,
+                          hint: `${feedbackSummary.ai_vs_vet_agreement}/${feedbackSummary.diagnosed_count}`,
+                        },
+                      ].map((card) => (
+                        <div key={card.label} className="rounded-2xl border border-border bg-surface p-4">
+                          <div className="flex items-center gap-3">
+                            <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", card.tone)}><card.icon className="h-5 w-5" /></span>
+                            <span className="min-w-0">
+                              <span className="block text-2xl font-bold leading-tight tabular-nums text-accent">{card.value}</span>
+                              <span className="block text-[13px] text-accent-subtle">{card.label}</span>
+                            </span>
+                          </div>
+                          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-tertiary">
+                            <div className={cn("h-full rounded-full", card.bar)} style={{ width: `${Math.round(Math.min(1, card.ratio) * 100)}%` }} />
+                          </div>
+                          <p className="mt-2 text-xs text-accent-faint">{card.hint}</p>
+                        </div>
+                      ))}
                     </div>
                   ) : (
-                    <p className="mt-3 text-[13px] text-accent-subtle">{tr("noFeedbackYet")}</p>
+                    <EmptyState icon={Brain} title={tr("noFeedbackYet")} />
                   )}
-                </div>
+                </Panel>
+
+                <Panel title={tr("auditTrail")} bodyClassName="p-0">
+                  {auditLog.length === 0 ? (
+                    <EmptyState icon={History} title={tr("noAuditEntries")} />
+                  ) : (
+                    <ul className="space-y-1 px-3 pb-3">
+                      {auditLog.map((entry) => {
+                        const verb = entry.action.toLowerCase();
+                        const look = /delete|remove|reject|deactivat|withdraw/.test(verb)
+                          ? { icon: Trash2, cls: "bg-danger-light text-danger-fg" }
+                          : /approve|activat|restore/.test(verb)
+                            ? { icon: Check, cls: "bg-[#dff4ec] text-[#17734f]" }
+                            : /add|create|publish|send/.test(verb)
+                              ? { icon: Plus, cls: "bg-[#cfe6fb] text-[#1d4f7a]" }
+                              : /edit|update|change/.test(verb)
+                                ? { icon: Pencil, cls: "bg-[#fde9c8] text-[#b45309]" }
+                                : { icon: History, cls: "bg-primary/10 text-primary" };
+                        return (
+                          <li key={entry.id} className="flex items-center gap-3.5 rounded-xl px-2 py-2.5 transition-colors hover:bg-surface-secondary">
+                            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", look.cls)}><look.icon className="h-4 w-4" /></span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-semibold text-accent">{entry.action}</span>
+                              <span className="block truncate text-sm text-accent-subtle">{entry.target}</span>
+                            </span>
+                            <span className="shrink-0 rounded-full bg-surface-secondary px-2.5 py-1 text-xs font-medium text-accent-subtle" title={new Date(entry.at).toLocaleString(locale)}>{relativeTime(entry.at)}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </Panel>
               </div>
             )}
 
             {/* ─── Profile ─── */}
             {activeSection === "profile" && (
               <div className="animate-in">
-                <SectionHeader title={tr("administratorDetails")} subtitle={tr("manageAccountDetail")} />
-                <div className={cn(card, "max-w-2xl")}>
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-16 w-16">
-                      {adminProfile.photoDataUrl ? <AvatarImage src={adminProfile.photoDataUrl} alt={tr("adminProfileAlt")} /> : null}
-                      <AvatarFallback className="text-xl">{adminInitial}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="text-[15px] font-semibold text-accent dark:text-white">{displayName}</p>
-                      <p className="text-[12px] text-accent-subtle">{adminProfile.designation}</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <div><Label className="text-[11px]">{tr("fullName")}</Label><Input className="mt-1 h-9 text-[13px]" value={adminProfile.name} onChange={(e) => setAdminProfile((p) => ({ ...p, name: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("designation")}</Label><Input className="mt-1 h-9 text-[13px]" value={adminProfile.designation} onChange={(e) => setAdminProfile((p) => ({ ...p, designation: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("email")}</Label><Input className="mt-1 h-9 text-[13px]" type="email" value={adminProfile.email} readOnly disabled /></div>
-                    <div><Label className="text-[11px]">{tr("phone")}</Label><Input className="mt-1 h-9 text-[13px]" value={adminProfile.phone} onChange={(e) => setAdminProfile((p) => ({ ...p, phone: e.target.value }))} /></div>
-                    <div className="sm:col-span-2">
-                      <Label className="text-[11px]">{tr("bio")}</Label>
-                      <textarea
-                        value={adminProfile.bio}
-                        onChange={(e) => setAdminProfile((p) => ({ ...p, bio: e.target.value }))}
-                        className="mt-1 h-20 w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] text-accent outline-none transition focus:border-primary dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                <SectionHeader icon={User} title={tr("administratorDetails")} subtitle={tr("adminProfileSubtitle")} />
+                <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+                  <ProfileCover
+                    avatar={
+                      <PhotoPicker
+                        name={displayName}
+                        value={adminProfile.photoDataUrl}
+                        onChange={(dataUrl) => setAdminProfile((p) => ({ ...p, photoDataUrl: dataUrl }))}
+                        onClear={() => setAdminProfile((p) => ({ ...p, photoDataUrl: "" }))}
                       />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Label className="text-[11px]">{tr("profilePhoto")}</Label>
-                      <div className="mt-1">
-                        <Dropzone label={tr("profilePhotoChoose")} value={adminProfile.photoDataUrl} onChange={(dataUrl) => setAdminProfile((p) => ({ ...p, photoDataUrl: dataUrl }))} onClear={() => setAdminProfile((p) => ({ ...p, photoDataUrl: "" }))} />
+                    }
+                    name={displayName}
+                    role={adminProfile.designation || tr("administrator")}
+                    roleIcon={ShieldCheck}
+                    stats={[[veterinarians.length, tr("veterinarians")], [clinics.length, tr("clinics")], [openApprovals, tr("approvals")]]}
+                  />
+                  <Panel title={tr("manageAccountDetail")}>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5"><Label>{tr("fullName")}</Label><Input value={adminProfile.name} onChange={(e) => setAdminProfile((p) => ({ ...p, name: e.target.value }))} /></div>
+                      <div className="space-y-1.5"><Label>{tr("designation")}</Label><Input value={adminProfile.designation} onChange={(e) => setAdminProfile((p) => ({ ...p, designation: e.target.value }))} /></div>
+                      <div className="space-y-1.5"><Label>{tr("email")}</Label><Input type="email" value={adminProfile.email} readOnly disabled /></div>
+                      <div className="space-y-1.5"><Label>{tr("phone")}</Label><Input value={adminProfile.phone} onChange={(e) => setAdminProfile((p) => ({ ...p, phone: e.target.value }))} /></div>
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label>{tr("bio")}</Label>
+                        <textarea
+                          value={adminProfile.bio}
+                          onChange={(e) => setAdminProfile((p) => ({ ...p, bio: e.target.value }))}
+                          className="h-24 w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                        />
                       </div>
                     </div>
-                  </div>
-
-                  <div className="mt-4 flex gap-2">
-                    <Button onClick={handleSaveProfile} disabled={profileSaving || profileLoading}><Check className="h-4 w-4" />{profileSaving ? tr("loadingData") : tr("saveProfile")}</Button>
-                    <Button variant="ghost" className="text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30" onClick={handleDeleteProfile}>
-                      <Trash2 className="h-4 w-4" />{tr("deleteProfile")}
-                    </Button>
-                  </div>
+                    <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+                      <Button variant="dangerGhost" onClick={handleDeleteProfile}><Trash2 />{tr("deleteProfile")}</Button>
+                      <Button onClick={handleSaveProfile} disabled={profileSaving || profileLoading}><Check />{profileSaving ? tr("loadingData") : tr("saveProfile")}</Button>
+                    </div>
+                  </Panel>
                 </div>
               </div>
             )}
+      </AppShell>
+
+      {/* Add veterinarian (admin-provisioned: active at once, must change the
+          temporary password on first sign-in). */}
+      {(() => {
+        const photoVet = veterinarians.find((vet) => vet.id === photoVetId);
+        return (
+          <Dialog open={Boolean(photoVet)} onOpenChange={(open) => { if (!open && !savingVetPhoto) setPhotoVetId(null); }}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{photoVet?.photoDataUrl ? tr("changePhoto") : tr("addPhoto")}{photoVet ? ` · ${photoVet.name}` : ""}</DialogTitle>
+                <DialogDescription>{tr("photoHint")}</DialogDescription>
+              </DialogHeader>
+              {photoVet ? (
+                <div className="mt-4 space-y-4">
+                  <Dropzone avatar cropShape="round" disabled={savingVetPhoto} label={tr("profilePhotoChoose")} onChange={(dataUrl) => void saveVetPhoto(photoVet.id, dataUrl)} />
+                  {photoVet.photoDataUrl ? (
+                    <div className="flex justify-end">
+                      <Button variant="dangerOutline" size="sm" disabled={savingVetPhoto} onClick={() => void saveVetPhoto(photoVet.id, "")}><Trash2 />{tr("removePhoto")}</Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
+
+      <Dialog open={addingVet} onOpenChange={setAddingVet}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{tr("addVet")}</DialogTitle>
+            <DialogDescription>{tr("addVetSubtitle")}</DialogDescription>
+          </DialogHeader>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5"><Label>{tr("fullName")} *</Label><Input value={vetDraft.name} onChange={(e) => setVetDraft((d) => ({ ...d, name: e.target.value }))} /></div>
+            <div className="space-y-1.5"><Label>{tr("registrationNumber")} *</Label><Input value={vetDraft.doctorRegistrationNumber} onChange={(e) => setVetDraft((d) => ({ ...d, doctorRegistrationNumber: e.target.value }))} /></div>
+            <div className="space-y-1.5"><Label>{tr("email")} *</Label><Input type="email" value={vetDraft.email} onChange={(e) => setVetDraft((d) => ({ ...d, email: e.target.value }))} /></div>
+            <div className="space-y-1.5"><Label>{tr("password")} *</Label><Input type="password" autoComplete="new-password" value={vetDraft.initialPassword} onChange={(e) => setVetDraft((d) => ({ ...d, initialPassword: e.target.value }))} /></div>
+            <div className="space-y-1.5"><Label>{tr("phone")} *</Label><Input value={vetDraft.phone} onChange={(e) => setVetDraft((d) => ({ ...d, phone: e.target.value }))} /></div>
+            <div className="space-y-1.5"><Label>{tr("specialization")} *</Label><Input value={vetDraft.specialization} onChange={(e) => setVetDraft((d) => ({ ...d, specialization: e.target.value }))} /></div>
+            <div className="space-y-1.5">
+              <Label>{tr("gender")} *</Label>
+              <SelectField
+                aria-label={tr("gender")}
+                value={vetDraft.gender}
+                onValueChange={(v) => setVetDraft((d) => ({ ...d, gender: v }))}
+                placeholder="—"
+                options={[{ value: "male", label: tr("male") }, { value: "female", label: tr("female") }, { value: "other", label: tr("other") }]}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5"><Label>{tr("dateOfBirth")} *</Label><DateField aria-label={tr("dateOfBirth")} value={vetDraft.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setVetDraft((d) => ({ ...d, dateOfBirth: v }))} /></div>
+              <div className="space-y-1.5"><Label>{tr("age")} *</Label><Input inputMode="numeric" value={vetDraft.age} onChange={(e) => setVetDraft((d) => ({ ...d, age: e.target.value }))} /></div>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2"><Label>{tr("address")}</Label><Input value={vetDraft.address} onChange={(e) => setVetDraft((d) => ({ ...d, address: e.target.value }))} /></div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>{tr("profilePhoto")}</Label>
+              <Dropzone label={tr("profilePhotoChoose")} value={vetDraft.photoDataUrl} onChange={(dataUrl) => setVetDraft((d) => ({ ...d, photoDataUrl: dataUrl }))} onClear={() => setVetDraft((d) => ({ ...d, photoDataUrl: "" }))} />
+            </div>
           </div>
-        </main>
-      </div>
+          <div className="mt-6 flex justify-end gap-2">
+            <Button variant="secondary" onClick={() => setAddingVet(false)}>{tr("cancel")}</Button>
+            <Button onClick={handleAddVeterinarian}><Plus />{tr("addVet")}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Veterinarian sign-up: everything they entered, reviewed before deciding. */}
+      <Dialog open={reviewingApproval !== null} onOpenChange={(open) => { if (!open) setReviewingApprovalId(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{tr("vetApplicationTitle")}</DialogTitle>
+            <DialogDescription>{tr("vetApplicationSubtitle")}</DialogDescription>
+          </DialogHeader>
+          {reviewingApproval && (
+            <>
+              {reviewingVet ? (
+                <dl className="mt-4 divide-y divide-border/60 rounded-lg border border-border/80 dark:divide-neutral-800 dark:border-neutral-800">
+                  {[
+                    { label: tr("fullNameLabel"), value: reviewingVet.name },
+                    { label: tr("email"), value: reviewingVet.email },
+                    { label: tr("phone"), value: reviewingVet.phone },
+                    { label: tr("registrationNumber"), value: reviewingVet.doctorRegistrationNumber },
+                    { label: tr("specialization"), value: reviewingVet.specialization },
+                    {
+                      label: tr("submittedOnLabel"),
+                      value: new Date(reviewingApproval.submittedAt).toLocaleString(
+                        language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB",
+                        { dateStyle: "medium", timeStyle: "short" },
+                      ),
+                    },
+                  ].map((row) => (
+                    <div key={row.label} className="flex items-start justify-between gap-4 px-3 py-2.5">
+                      <dt className="text-xs text-accent-subtle">{row.label}</dt>
+                      <dd className={cn("text-right text-[13px] font-medium break-all", row.value ? "text-accent dark:text-white" : "italic text-accent-faint")}>
+                        {row.value || tr("notProvided")}
+                      </dd>
+                    </div>
+                  ))}
+                  <div className="flex items-center justify-between gap-4 px-3 py-2.5">
+                    <dt className="text-xs text-accent-subtle">{tr("status")}</dt>
+                    <dd>
+                      <Badge variant={reviewingApproval.status === "approved" ? "success" : reviewingApproval.status === "rejected" ? "danger" : "warning"}>
+                        {statusLabel(reviewingApproval.status)}
+                      </Badge>
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                // Account not loadable (e.g. removed since): fall back to the
+                // summary auth-service stored on the request.
+                <div className="mt-4 space-y-2 rounded-lg border border-border/80 p-3 text-[13px] dark:border-neutral-800">
+                  <p className="text-xs text-accent-subtle">{tr("vetDetailsUnavailable")}</p>
+                  <p className="font-medium text-accent dark:text-white">{reviewingApproval.name}</p>
+                  {reviewingApproval.notes && <p className="text-accent-muted">{reviewingApproval.notes}</p>}
+                </div>
+              )}
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" onClick={() => setReviewingApprovalId(null)}>{tr("closeAction")}</Button>
+                {reviewingApproval.status === "pending" && (
+                  <>
+                    <Button variant="dangerOutline" onClick={() => void decideFromDetails("rejected")}><X className="h-3.5 w-3.5" />{tr("reject")}</Button>
+                    <Button variant="success" onClick={() => void decideFromDetails("approved")}><Check className="h-3.5 w-3.5" />{tr("approve")}</Button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Sign out asks first rather than firing on the click. */}
       <Dialog open={confirmingSignOut} onOpenChange={setConfirmingSignOut}>
@@ -1751,6 +2052,6 @@ export function AdminDashboardPage() {
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

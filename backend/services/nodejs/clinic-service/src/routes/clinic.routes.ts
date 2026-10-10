@@ -1,5 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
+import { cleanOpeningHours } from "../services/hours";
 import { AppointmentModel, ClinicModel, SurgeonModel, TimeSlotModel, grantAccessForAppointment } from "../models/clinic.models";
+import { fetchOsmPois, haversineKm, locateAddress, nominatimSearch } from "../services/geo";
 
 export const clinicRouter = Router();
 
@@ -51,7 +53,35 @@ function mapSurgeon(surgeon: any, slots: any[]) {
   };
 }
 
-function mapClinic(clinic: any, surgeons: any[], slots: any[]) {
+const MAX_CLINIC_PHOTOS = 6;
+const MAX_PHOTO_CHARS = 1_500_000; // ~1.1 MB image; the admin UI resizes before upload
+const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
+/**
+ * Validate photos/thumbnail on a clinic write. Returns an error message, or
+ * null when the body is fine (absent fields are fine: they are left unchanged).
+ */
+function checkClinicPhotos(body: Record<string, unknown>): string | null {
+  // Opening hours are validated (and normalised in place) alongside the photos.
+  if (body.openingHours !== undefined) {
+    const parsed = cleanOpeningHours(body.openingHours);
+    if ("error" in parsed) return parsed.error;
+    body.openingHours = parsed.hours;
+  }
+  if (body.photos !== undefined) {
+    if (!Array.isArray(body.photos) || body.photos.length > MAX_CLINIC_PHOTOS) return `Up to ${MAX_CLINIC_PHOTOS} photos`;
+    if (!body.photos.every((p) => typeof p === "string" && p.length <= MAX_PHOTO_CHARS && PHOTO_RE.test(p))) {
+      return "One of the photos could not be used. Use JPG, PNG or WebP images.";
+    }
+  }
+  if (body.thumbnail !== undefined && body.thumbnail !== "" && !(typeof body.thumbnail === "string" && body.thumbnail.length <= 200_000 && PHOTO_RE.test(body.thumbnail))) {
+    return "Invalid thumbnail";
+  }
+  return null;
+}
+
+/** `full` adds the photo gallery (single-clinic reads); lists carry only the thumbnail. */
+function mapClinic(clinic: any, surgeons: any[], slots: any[], full = false) {
   return {
     id: clinic._id.toString(),
     name: clinic.name,
@@ -62,6 +92,9 @@ function mapClinic(clinic: any, surgeons: any[], slots: any[]) {
     email: clinic.email,
     specializations: clinic.specializations,
     isOpen: clinic.isOpen,
+    thumbnail: clinic.thumbnail || undefined,
+    openingHours: clinic.openingHours ?? undefined,
+    photos: full ? clinic.photos ?? [] : undefined,
     surgeons: surgeons.map((surgeon) => mapSurgeon(surgeon, slots)),
   };
 }
@@ -112,7 +145,8 @@ clinicRouter.post("/surgeons/:surgeonId/slots", requireStaff, async (req, res, n
 clinicRouter.get("/", async (req, res, next) => {
   try {
     const query = String(req.query.query || "").trim().toLowerCase();
-    const clinics = await ClinicModel.find({}).lean();
+    // Lists are polled; the gallery is only sent with a single clinic.
+    const clinics = await ClinicModel.find({}).select("-photos").lean();
     const surgeons = await SurgeonModel.find({}).lean();
     const slots = await TimeSlotModel.find({}).lean();
     const data = clinics
@@ -137,16 +171,19 @@ clinicRouter.get("/", async (req, res, next) => {
  * from map data while streets and towns are present.
  */
 async function geocodeBest(name: string, address: string): Promise<{ lat: number; lng: number } | null> {
-  for (const query of [[name, address].filter(Boolean).join(", "), address].filter((q) => q && q.trim().length >= 3)) {
-    const matches = await nominatimSearch(query);
-    if (matches.length > 0) return { lat: matches[0].latitude, lng: matches[0].longitude };
-  }
-  return null;
+  const named = [name, address].filter(Boolean).join(", ");
+  const byName = named.trim().length >= 3 ? (await nominatimSearch(named))[0] : undefined;
+  if (byName) return { lat: byName.latitude, lng: byName.longitude };
+  // Street addresses are often missing from the map: fall back to street, then town.
+  const located = await locateAddress(address);
+  return located ? { lat: located.matches[0].latitude, lng: located.matches[0].longitude } : null;
 }
 
 clinicRouter.post("/", requireStaff, async (req, res, next) => {
   try {
     const body = { ...req.body };
+    const photoError = checkClinicPhotos(body);
+    if (photoError) return res.status(400).json({ success: false, message: photoError });
 
     // The address is what an administrator actually knows, so it decides the
     // position unless coordinates were given deliberately. Without this the
@@ -161,82 +198,11 @@ clinicRouter.post("/", requireStaff, async (req, res, next) => {
     }
 
     const clinic = await ClinicModel.create(body);
-    res.status(201).json({ success: true, data: { id: clinic._id.toString(), ...body } });
+    res.status(201).json({ success: true, data: mapClinic(clinic.toObject(), [], [], true) });
   } catch (err) {
     next(err);
   }
 });
-
-function haversineKm(aLat: number, aLng: number, bLat: number, bLng: number): number {
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const earthRadiusKm = 6371;
-  const dLat = toRad(bLat - aLat);
-  const dLng = toRad(bLng - aLng);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(aLat)) * Math.cos(toRad(bLat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * earthRadiusKm * Math.asin(Math.sqrt(h));
-}
-
-// ── Real-world discovery: OpenStreetMap veterinary POIs (free, no API key) ──
-// External results are display-only (no surgeons/slots) and merged into /nearby.
-const osmCache = new Map<string, { at: number; data: OsmClinic[] }>();
-const OSM_CACHE_MS = 10 * 60 * 1000;
-
-interface OsmClinic {
-  id: string;
-  name: string;
-  address: string;
-  latitude: number;
-  longitude: number;
-}
-
-async function fetchOsmVeterinary(lat: number, lng: number, radiusKm: number): Promise<OsmClinic[]> {
-  const cacheKey = `${lat.toFixed(2)},${lng.toFixed(2)},${Math.round(radiusKm)}`;
-  const cached = osmCache.get(cacheKey);
-  if (cached && Date.now() - cached.at < OSM_CACHE_MS) return cached.data;
-
-  try {
-    const radiusM = Math.min(radiusKm, 50) * 1000;
-    const query = `[out:json][timeout:12];(node["amenity"="veterinary"](around:${radiusM},${lat},${lng});way["amenity"="veterinary"](around:${radiusM},${lat},${lng}););out center 25;`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 13000);
-    const response = await fetch("https://overpass-api.de/api/interpreter", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        // Overpass usage policy requires an identifying User-Agent (406 otherwise)
-        "User-Agent": "CompanionDiseaseRiskAI/1.0 (academic FYP; vet clinic discovery)",
-        Accept: "application/json",
-      },
-      body: `data=${encodeURIComponent(query)}`,
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    if (!response.ok) return [];
-    const body = (await response.json()) as { elements?: Array<Record<string, any>> };
-    const results: OsmClinic[] = (body.elements ?? [])
-      .map((el) => {
-        const elLat = typeof el.lat === "number" ? el.lat : el.center?.lat;
-        const elLng = typeof el.lon === "number" ? el.lon : el.center?.lon;
-        if (typeof elLat !== "number" || typeof elLng !== "number") return null;
-        const tags = el.tags ?? {};
-        const addressParts = [tags["addr:housenumber"], tags["addr:street"], tags["addr:city"]].filter(Boolean);
-        return {
-          id: `osm-${el.type}-${el.id}`,
-          name: tags.name || "Veterinary clinic",
-          address: addressParts.join(", ") || tags["addr:full"] || "",
-          latitude: elLat,
-          longitude: elLng,
-        };
-      })
-      .filter((entry): entry is OsmClinic => entry !== null);
-    osmCache.set(cacheKey, { at: Date.now(), data: results });
-    return results;
-  } catch {
-    return []; // Overpass down/slow — registry results still work
-  }
-}
 
 /**
  * GET /api/clinics/geocode?q=<address> — turn an address into coordinates.
@@ -253,60 +219,16 @@ async function fetchOsmVeterinary(lat: number, lng: number, radiusKm: number): P
  *
  * Must stay registered before /:clinicId.
  */
-type GeocodeMatch = { label: string; latitude: number; longitude: number };
-
-const geocodeCache = new Map<string, { at: number; data: GeocodeMatch[] }>();
-const GEOCODE_CACHE_MS = 60 * 60 * 1000;
-
-/** Ask Nominatim for places matching a free-text query. Never throws. */
-async function nominatimSearch(query: string): Promise<GeocodeMatch[]> {
-  const key = query.trim().toLowerCase();
-  if (key.length < 3) return [];
-
-  const cached = geocodeCache.get(key);
-  if (cached && Date.now() - cached.at < GEOCODE_CACHE_MS) return cached.data;
-
-  const url =
-    "https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=lk&q=" +
-    encodeURIComponent(query);
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
-  let results: GeocodeMatch[] = [];
-  try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        // Nominatim's usage policy requires an identifying User-Agent.
-        "User-Agent": "CompanionDiseaseRiskAI/1.0 (academic FYP; clinic geocoding)",
-        "Accept-Language": "en",
-      },
-    });
-    if (response.ok) {
-      const body = (await response.json()) as Array<Record<string, unknown>>;
-      results = body.map((row) => ({
-        label: String(row.display_name ?? ""),
-        latitude: Number(row.lat),
-        longitude: Number(row.lon),
-      }));
-    }
-  } catch (err) {
-    console.warn("[clinic-service] geocode lookup failed", err);
-  } finally {
-    clearTimeout(timer);
-  }
-
-  geocodeCache.set(key, { at: Date.now(), data: results });
-  return results;
-}
-
 clinicRouter.get("/geocode", requireStaff, async (req, res, next) => {
   try {
     const query = String(req.query.q ?? "").trim();
     if (query.length < 3) {
       return res.status(400).json({ success: false, message: "Enter an address to search" });
     }
-    res.json({ success: true, data: await nominatimSearch(query) });
+    // Street addresses are often missing from the map; fall back to the
+    // street and then the town rather than returning nothing.
+    const located = await locateAddress(query);
+    res.json({ success: true, data: located?.matches ?? [] });
   } catch (err) {
     next(err);
   }
@@ -324,10 +246,10 @@ clinicRouter.get("/nearby", async (req, res, next) => {
     const includeExternal = String(req.query.includeExternal ?? "true") !== "false";
 
     const [clinics, surgeons, slots, osmClinics] = await Promise.all([
-      ClinicModel.find({}).lean(),
+      ClinicModel.find({}).select("-photos").lean(),
       SurgeonModel.find({}).lean(),
       TimeSlotModel.find({}).lean(),
-      includeExternal ? fetchOsmVeterinary(lat, lng, maxKm) : Promise.resolve([]),
+      includeExternal ? fetchOsmPois("veterinary", lat, lng, maxKm) : Promise.resolve([]),
     ]);
 
     const registry = clinics
@@ -385,7 +307,7 @@ clinicRouter.get("/:clinicId", async (req, res, next) => {
     if (!clinic) return res.status(404).json({ success: false, message: "Clinic not found" });
     const surgeons = await SurgeonModel.find({ clinicId: req.params.clinicId }).lean();
     const slots = await TimeSlotModel.find({ surgeonId: { $in: surgeons.map((surgeon) => surgeon._id.toString()) } }).lean();
-    res.json({ success: true, data: mapClinic(clinic, surgeons, slots) });
+    res.json({ success: true, data: mapClinic(clinic, surgeons, slots, true) });
   } catch (err) {
     next(err);
   }
@@ -394,6 +316,8 @@ clinicRouter.get("/:clinicId", async (req, res, next) => {
 clinicRouter.patch("/:clinicId", requireStaff, async (req, res, next) => {
   try {
     const body = { ...req.body };
+    const photoError = checkClinicPhotos(body);
+    if (photoError) return res.status(400).json({ success: false, message: photoError });
 
     // Correcting an address should move the clinic. Only re-resolve when the
     // address changed and no explicit coordinates came with the edit, so an
@@ -413,7 +337,7 @@ clinicRouter.patch("/:clinicId", requireStaff, async (req, res, next) => {
 
     const clinic = await ClinicModel.findByIdAndUpdate(req.params.clinicId, body, { new: true }).lean();
     if (!clinic) return res.status(404).json({ success: false, message: "Clinic not found" });
-    res.json({ success: true, data: clinic });
+    res.json({ success: true, data: mapClinic(clinic, [], [], true) });
   } catch (err) {
     next(err);
   }

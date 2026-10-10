@@ -96,6 +96,7 @@ function mapPet(pet: any) {
     vaccinationDate: pet.vaccinationDate,
     vaccinationFrequency: pet.vaccinationFrequency,
     nextVaccinationDate: pet.nextVaccinationDate,
+    notes: pet.notes || undefined,
     createdAt: pet.createdAt,
     updatedAt: pet.updatedAt,
   };

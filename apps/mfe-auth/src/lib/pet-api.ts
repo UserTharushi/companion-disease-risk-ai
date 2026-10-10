@@ -25,6 +25,8 @@ type BackendPet = {
   vaccinationDate?: string;
   vaccinationFrequency?: string;
   nextVaccinationDate?: string;
+  /** Owner's short note about the pet. */
+  notes?: string;
   createdAt?: string;
   updatedAt?: string;
 };

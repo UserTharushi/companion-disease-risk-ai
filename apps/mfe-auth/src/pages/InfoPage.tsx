@@ -26,7 +26,7 @@ export function InfoPage() {
           <Progress value={33} />
         </div>
 
-        <h1 className="text-xl font-semibold tracking-tight text-accent">
+        <h1 className="text-2xl font-bold tracking-tight text-accent">
           {tr("beforeYouBegin")}
         </h1>
         <p className="mt-1.5 text-sm text-accent-subtle">

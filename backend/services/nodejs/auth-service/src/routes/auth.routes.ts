@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { register, login, logout, refreshToken, verifyToken, forgotPassword, getProfile, updateProfile, resetPassword, changePassword } from "../controllers/auth.controller";
-import { getUserLanguage } from "../services/auth.service";
+import { decideVetRegistration, getUserLanguage } from "../services/auth.service";
 import { UserModel } from "../models/user.model";
 
 export const authRouter = Router();
@@ -50,7 +50,7 @@ function toManagedUser(user: Record<string, any>) {
     specialization: user.specialization || "",
     address: user.address || "",
     photoDataUrl: user.photoURL || "",
-    status: user.status === "inactive" ? "inactive" : "active",
+    status: ["pending", "inactive", "rejected"].includes(user.status) ? user.status : "active",
     createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : new Date().toISOString(),
   };
 }
@@ -104,7 +104,8 @@ authRouter.post("/users/resolve", async (req, res) => {
 // returns name and specialization only — no email, phone, address or DOB.
 authRouter.get("/vets/directory", async (_req, res) => {
   try {
-    const vets = await UserModel.find({ role: "vet", status: { $ne: "inactive" } })
+    // Only approved, active vets: a pending sign-up must not be offered to owners.
+    const vets = await UserModel.find({ role: "vet", status: { $nin: ["inactive", "pending", "rejected"] } })
       .sort({ displayName: 1 })
       .limit(200)
       .lean();
@@ -116,6 +117,34 @@ authRouter.get("/vets/directory", async (_req, res) => {
         specialization: vet.specialization || "",
       })),
     });
+  } catch (err) {
+    res.status(500).json({ success: false, message: (err as Error).message });
+  }
+});
+
+// Profile photos of the vets linked to clinic listings, so owners can see who
+// they are booking with. Asked for by id (the surgeons on screen) rather than
+// added to the directory, because photos are data URLs and the directory
+// would grow with every vet. Photo only — same visibility rules as the
+// directory: active vets, nothing for pending/rejected/inactive accounts.
+authRouter.get("/vets/photos", async (req, res) => {
+  const ids = String(req.query.ids ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter((id) => /^[a-f0-9]{24}$/i.test(id))
+    .slice(0, 50);
+  if (!ids.length) return res.json({ success: true, data: [] });
+  try {
+    const vets = await UserModel.find({
+      _id: { $in: ids },
+      role: "vet",
+      status: { $nin: ["inactive", "pending", "rejected"] },
+      photoURL: { $exists: true, $ne: "" },
+    })
+      .select("photoURL")
+      .lean();
+    res.set("Cache-Control", "private, max-age=300");
+    res.json({ success: true, data: vets.map((vet) => ({ id: String(vet._id), photoURL: vet.photoURL })) });
   } catch (err) {
     res.status(500).json({ success: false, message: (err as Error).message });
   }
@@ -151,7 +180,19 @@ authRouter.patch("/users/:uid", async (req, res) => {
   for (const key of allowed) {
     if (req.body?.[key] !== undefined) update[key] = req.body[key];
   }
+  if (update.status !== undefined && update.status !== "active" && update.status !== "inactive") {
+    return res.status(400).json({ success: false, message: "status must be 'active' or 'inactive'" });
+  }
   try {
+    // A self-registered vet is approved or rejected through the approval
+    // queue only, so the decision is recorded there; a plain status edit
+    // would activate the account with no approval on file.
+    if (update.status !== undefined) {
+      const current = await UserModel.findById(req.params.uid).select("status").lean();
+      if (current && (current.status === "pending" || current.status === "rejected")) {
+        return res.status(409).json({ success: false, message: "Decide this registration from the Approvals queue" });
+      }
+    }
     const user = await UserModel.findByIdAndUpdate(req.params.uid, update, { new: true }).lean();
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
@@ -185,6 +226,32 @@ authRouter.delete("/users/:uid", async (req, res) => {
     res.json({ success: true, message: "Account deleted" });
   } catch (err) {
     res.status(500).json({ success: false, message: (err as Error).message });
+  }
+});
+
+/**
+ * POST /api/auth/users/:uid/registration-decision — service-to-service only.
+ *
+ * admin-service calls this when an administrator approves or rejects a
+ * veterinarian's sign-up, before it records the decision. Service-key guarded
+ * (not reachable with a user token) so the approval record is the one place
+ * the decision is made.
+ */
+authRouter.post("/users/:uid/registration-decision", async (req, res) => {
+  const serviceKey = process.env.SERVICE_KEY || "internal-dev-key";
+  if (req.headers["x-service-key"] !== serviceKey) {
+    return res.status(403).json({ success: false, message: "Service key required" });
+  }
+  const decision = req.body?.decision;
+  if (decision !== "approved" && decision !== "rejected") {
+    return res.status(400).json({ success: false, message: "decision must be 'approved' or 'rejected'" });
+  }
+  try {
+    const result = await decideVetRegistration(req.params.uid, decision);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    const status = (err as { statusCode?: number }).statusCode || 500;
+    res.status(status).json({ success: false, message: (err as Error).message });
   }
 });
 

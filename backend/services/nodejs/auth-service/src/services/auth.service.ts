@@ -45,17 +45,51 @@ type ResetPasswordBody = {
 };
 
 type NotificationPayload = {
-  type: "password_reset";
+  type: "password_reset" | "vet_registration_approved" | "vet_registration_rejected";
   recipientEmail: string;
   recipientName?: string;
   subject: string;
   message: string;
-  metadata: {
+  metadata?: {
     resetToken: string;
     resetUrl: string;
     expiresInMinutes: number;
   };
 };
+
+type Lang = "en" | "si" | "ta";
+
+// Notification copy for the veterinarian sign-up approval flow, in each
+// recipient's own language (EN/SI/TA, like every user-facing string).
+const VET_APPROVAL_TEXT: Record<Lang, {
+  requestTitle: string;
+  requestBody: (name: string, regNo: string) => string;
+  approvedTitle: string;
+  approvedBody: string;
+}> = {
+  en: {
+    requestTitle: "New veterinarian awaiting approval",
+    requestBody: (name, regNo) => `${name} (registration no. ${regNo}) signed up as a veterinarian. Review the request in Approvals.`,
+    approvedTitle: "Your veterinarian account is approved",
+    approvedBody: "An administrator approved your registration. Welcome to SathSuwā.",
+  },
+  si: {
+    requestTitle: "අනුමැතිය බලාපොරොත්තුවෙන් සිටින නව පශු වෛද්‍යවරයෙක්",
+    requestBody: (name, regNo) => `${name} (ලියාපදිංචි අංකය ${regNo}) පශු වෛද්‍යවරයෙකු ලෙස ලියාපදිංචි විය. අනුමැතීන් කොටසේ ඉල්ලීම සමාලෝචනය කරන්න.`,
+    approvedTitle: "ඔබගේ පශු වෛද්‍ය ගිණුම අනුමත කර ඇත",
+    approvedBody: "පරිපාලකයෙකු ඔබගේ ලියාපදිංචිය අනුමත කළේය. SathSuwā වෙත සාදරයෙන් පිළිගනිමු.",
+  },
+  ta: {
+    requestTitle: "ஒப்புதலுக்காக காத்திருக்கும் புதிய கால்நடை மருத்துவர்",
+    requestBody: (name, regNo) => `${name} (பதிவு எண் ${regNo}) கால்நடை மருத்துவராக பதிவு செய்துள்ளார். ஒப்புதல்கள் பகுதியில் கோரிக்கையை பரிசீலிக்கவும்.`,
+    approvedTitle: "உங்கள் கால்நடை மருத்துவர் கணக்கு அங்கீகரிக்கப்பட்டது",
+    approvedBody: "ஒரு நிர்வாகி உங்கள் பதிவை அங்கீகரித்தார். SathSuwā-க்கு வரவேற்கிறோம்.",
+  },
+};
+
+function langOf(value: string | undefined): Lang {
+  return value === "si" || value === "ta" ? value : "en";
+}
 
 function normalizeRole(role: string | undefined): SystemRole {
   if (role === "admin") return "admin";
@@ -63,9 +97,10 @@ function normalizeRole(role: string | undefined): SystemRole {
   return "owner";
 }
 
-function httpError(message: string, statusCode: number): Error {
+function httpError(message: string, statusCode: number, code?: string): Error {
   const err = new Error(message);
-  (err as Error & { statusCode?: number }).statusCode = statusCode;
+  (err as Error & { statusCode?: number; code?: string }).statusCode = statusCode;
+  if (code) (err as Error & { code?: string }).code = code;
   return err;
 }
 
@@ -73,6 +108,8 @@ const JWT_SECRET = process.env.JWT_SECRET || "change-me";
 const JWT_EXPIRY = (process.env.JWT_EXPIRY as jwt.SignOptions["expiresIn"]) || "7d";
 const SALT_ROUNDS = 10;
 const NOTIFICATION_SERVICE_URL = process.env.NOTIFICATION_SERVICE_URL || "http://localhost:4004";
+const ADMIN_SERVICE_URL = process.env.ADMIN_SERVICE_URL || "http://localhost:4006";
+const SERVICE_KEY = process.env.SERVICE_KEY || "internal-dev-key";
 
 async function dispatchNotification(payload: NotificationPayload): Promise<void> {
   try {
@@ -91,25 +128,87 @@ async function dispatchNotification(payload: NotificationPayload): Promise<void>
   }
 }
 
+// Queue a self-registered veterinarian in admin-service's approval list.
+// Returns the approval id. Throws if admin-service can't be reached: a pending
+// account with no approval request could never be approved.
+async function requestVetApproval(user: { _id: unknown; displayName: string; email: string; doctorRegistrationNumber?: string; specialization?: string }): Promise<string> {
+  const notes = [
+    `Email: ${user.email}`,
+    `Registration no.: ${user.doctorRegistrationNumber || "-"}`,
+    user.specialization ? `Specialization: ${user.specialization}` : "",
+  ].filter(Boolean).join(" · ");
+  const response = await fetch(`${ADMIN_SERVICE_URL.replace(/\/$/, "")}/api/approvals`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-service-key": SERVICE_KEY },
+    body: JSON.stringify({ type: "veterinarian", name: user.displayName, notes, subjectUid: String(user._id) }),
+  });
+  if (!response.ok) {
+    throw new Error(`admin-service responded with ${response.status}`);
+  }
+  const data = (await response.json()) as { data?: { id?: string } };
+  return data.data?.id ?? "";
+}
+
+// In-app notification to every active administrator. Best-effort: the
+// approval request itself is already queued, so a missed bell is not fatal.
+async function notifyAdminsOfVetSignup(user: { _id: unknown; displayName: string; doctorRegistrationNumber?: string }, approvalId: string) {
+  try {
+    const admins = await UserModel.find({ role: "admin", status: { $nin: ["inactive", "pending", "rejected"] } })
+      .select("_id preferredLanguage")
+      .lean();
+    await Promise.all(admins.map(async (admin) => {
+      const text = VET_APPROVAL_TEXT[langOf(admin.preferredLanguage)];
+      await fetch(`${NOTIFICATION_SERVICE_URL.replace(/\/$/, "")}/api/notifications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: String(admin._id),
+          type: "vet_approval_request",
+          title: text.requestTitle,
+          body: text.requestBody(user.displayName, user.doctorRegistrationNumber || "-"),
+          data: { approvalId, vetUid: String(user._id) },
+          dedupeKey: `vet-signup:${String(user._id)}:${String(admin._id)}`,
+        }),
+      });
+    }));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`[auth-service] admin notification failed: ${message}`);
+  }
+}
+
 export async function register(body: RegisterBody, callerToken?: string) {
   if (!body.email || !body.password || !body.displayName) {
     throw httpError("email, password, and displayName are required", 400);
   }
 
-  // Veterinarian accounts are provisioned by an administrator only —
-  // self-registration would bypass professional verification.
-  if (normalizeRole(body.role) === "vet") {
-    let callerRole = "";
-    if (callerToken) {
-      try {
-        callerRole = (jwt.verify(callerToken, JWT_SECRET) as { role?: string }).role ?? "";
-      } catch {
-        callerRole = "";
-      }
+  const role = normalizeRole(body.role);
+
+  // Two ways to create a veterinarian account:
+  //  - an administrator provisions it (admin Bearer token): active at once,
+  //    usually with mustChangePassword so the vet picks their own password;
+  //  - the vet signs up themselves: the account is created "pending" and can't
+  //    sign in until an administrator approves it, so professional
+  //    verification still happens before any patient data is reachable.
+  let callerRole = "";
+  if (callerToken) {
+    try {
+      callerRole = (jwt.verify(callerToken, JWT_SECRET) as { role?: string }).role ?? "";
+    } catch {
+      callerRole = "";
     }
-    if (callerRole !== "admin") {
-      throw httpError("Veterinarian accounts are created by an administrator", 403);
-    }
+  }
+  // Administrator accounts come from an existing administrator. Open admin
+  // sign-up let anyone become an admin — and then approve their own vet
+  // registration, defeating the approval step. The single exception is the
+  // very first admin on a fresh install, who has nobody to be created by.
+  if (role === "admin" && callerRole !== "admin" && (await UserModel.exists({ role: "admin" }))) {
+    throw httpError("Administrator accounts are created by an existing administrator", 403, "admin_signup_forbidden");
+  }
+
+  const vetSelfSignup = role === "vet" && callerRole !== "admin";
+  if (vetSelfSignup && !body.doctorRegistrationNumber?.trim()) {
+    throw httpError("A veterinary registration number is required", 400, "vet_registration_number_required");
   }
 
   const existing = await UserModel.findOne({ email: body.email.trim().toLowerCase() });
@@ -117,7 +216,6 @@ export async function register(body: RegisterBody, callerToken?: string) {
     throw httpError("An account with this email already exists", 409);
   }
 
-  const role = normalizeRole(body.role);
   const passwordHash = await bcrypt.hash(body.password, SALT_ROUNDS);
 
   const user = await UserModel.create({
@@ -126,16 +224,41 @@ export async function register(body: RegisterBody, callerToken?: string) {
     displayName: body.displayName,
     phoneNumber: body.phoneNumber,
     role,
-    mustChangePassword: Boolean(body.mustChangePassword),
-    doctorRegistrationNumber: body.doctorRegistrationNumber,
+    // A self-registered vet chose their own password; forcing a change only
+    // makes sense for credentials an administrator handed out.
+    mustChangePassword: vetSelfSignup ? false : Boolean(body.mustChangePassword),
+    doctorRegistrationNumber: body.doctorRegistrationNumber?.trim() || undefined,
     age: body.age,
     gender: body.gender,
     dateOfBirth: body.dateOfBirth,
     specialization: body.specialization,
     address: body.address,
     photoURL: body.photoURL,
-    status: "active",
+    status: vetSelfSignup ? "pending" : "active",
   });
+
+  if (vetSelfSignup) {
+    let approvalId: string;
+    try {
+      approvalId = await requestVetApproval(user);
+    } catch (error) {
+      // Roll back rather than leave an account nobody can ever approve.
+      await UserModel.deleteOne({ _id: user._id });
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`[auth-service] could not queue vet approval: ${message}`);
+      throw httpError("Registration is temporarily unavailable. Please try again shortly.", 503);
+    }
+    await notifyAdminsOfVetSignup(user, approvalId);
+
+    // No token: a pending account must not be able to act before approval.
+    return {
+      uid: user._id,
+      email: user.email,
+      displayName: user.displayName,
+      role,
+      status: "pending" as const,
+    };
+  }
 
   const token = jwt.sign({ uid: user._id, role }, JWT_SECRET, { expiresIn: JWT_EXPIRY });
 
@@ -146,6 +269,59 @@ export async function register(body: RegisterBody, callerToken?: string) {
     role,
     token,
   };
+}
+
+/**
+ * Apply an administrator's decision to a self-registered veterinarian.
+ * Called by admin-service (service key) when an approval is decided, so the
+ * account state and the approval record can't drift apart.
+ */
+export async function decideVetRegistration(uid: string, decision: "approved" | "rejected") {
+  const user = await UserModel.findById(uid);
+  if (!user || user.role !== "vet") {
+    throw httpError("Veterinarian account not found", 404);
+  }
+  if (user.status !== "pending") {
+    throw httpError(`This registration was already ${user.status === "rejected" ? "rejected" : "decided"}`, 409);
+  }
+  user.status = decision === "approved" ? "active" : "rejected";
+  await user.save();
+
+  if (decision === "approved") {
+    const text = VET_APPROVAL_TEXT[langOf(user.preferredLanguage)];
+    // In-app welcome, waiting for them on first sign-in.
+    try {
+      await fetch(`${NOTIFICATION_SERVICE_URL.replace(/\/$/, "")}/api/notifications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: String(user._id),
+          type: "vet_registration_approved",
+          title: text.approvedTitle,
+          body: text.approvedBody,
+          dedupeKey: `vet-approved:${String(user._id)}`,
+        }),
+      });
+    } catch (error) {
+      console.warn(`[auth-service] vet approval notification failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  // Email (simulated by notification-service), since a vet waiting on approval
+  // can't sign in to see an in-app message.
+  await dispatchNotification({
+    type: decision === "approved" ? "vet_registration_approved" : "vet_registration_rejected",
+    recipientEmail: user.email,
+    recipientName: user.displayName,
+    subject: decision === "approved"
+      ? "Your SathSuwā veterinarian account is approved"
+      : "Your SathSuwā veterinarian registration was not approved",
+    message: decision === "approved"
+      ? "An administrator approved your registration. You can now sign in with the email and password you chose."
+      : "An administrator could not approve your registration. Please contact the platform administrator for details.",
+  });
+
+  return { uid: String(user._id), status: user.status };
 }
 
 export async function login(body: LoginBody) {
@@ -168,7 +344,15 @@ export async function login(body: LoginBody) {
   // still held every access grant they had been given. Checked after the
   // password so the response does not reveal which emails exist.
   if (user.status === "inactive") {
-    throw httpError("This account has been deactivated. Please contact an administrator.", 403);
+    throw httpError("This account has been deactivated. Please contact an administrator.", 403, "account_inactive");
+  }
+  // A self-registered veterinarian can't sign in until an administrator has
+  // approved the registration.
+  if (user.status === "pending") {
+    throw httpError("Your veterinarian registration is awaiting administrator approval.", 403, "account_pending");
+  }
+  if (user.status === "rejected") {
+    throw httpError("Your veterinarian registration was not approved. Please contact an administrator.", 403, "account_rejected");
   }
 
   const token = jwt.sign({ uid: user._id, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRY });

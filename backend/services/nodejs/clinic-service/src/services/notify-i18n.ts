@@ -79,13 +79,25 @@ const MESSAGES: Record<string, Entry> = {
     si: { title: "රෝගියෙකු පිළිබඳ නව පණිවිඩයක්", body: "හිමිකරුවෙක් ඔවුන්ගේ සුරතලා පිළිබඳ පණිවිඩයක් එවා ඇත." },
     ta: { title: "நோயாளி பற்றிய புதிய செய்தி", body: "உரிமையாளர் தனது செல்லப்பிராணி பற்றி ஒரு செய்தியை அனுப்பியுள்ளார்." },
   },
+  // Pet-boarding listings a vet submitted for their clinic. {place} = listing name.
+  boarding_approved: {
+    en: { title: "Boarding listing approved", body: "{place} is now visible to pet owners under Pet stays." },
+    si: { title: "නවාතැන් ලැයිස්තුව අනුමත විය", body: "{place} දැන් සුරතල් සත්ව හිමිකරුවන්ට සුරතල් නවාතැන් යටතේ පෙනේ." },
+    ta: { title: "தங்குமிடப் பட்டியல் அங்கீகரிக்கப்பட்டது", body: "{place} இப்போது செல்லப்பிராணி தங்குமிடங்கள் பகுதியில் உரிமையாளர்களுக்குத் தெரியும்." },
+  },
+  boarding_rejected: {
+    en: { title: "Boarding listing not approved", body: "{place} was not approved. Open your profile to see the reason and update it." },
+    si: { title: "නවාතැන් ලැයිස්තුව අනුමත නොවීය", body: "{place} අනුමත නොවීය. හේතුව බලා යාවත්කාලීන කිරීමට ඔබේ පැතිකඩ විවෘත කරන්න." },
+    ta: { title: "தங்குமிடப் பட்டியல் அங்கீகரிக்கப்படவில்லை", body: "{place} அங்கீகரிக்கப்படவில்லை. காரணத்தைப் பார்த்துப் புதுப்பிக்க உங்கள் சுயவிவரத்தைத் திறக்கவும்." },
+  },
 };
 
-export function notifyCopy(key: string, language: string, pet?: string): Copy {
+/** `name` fills the message's single placeholder: {pet} or {place}. */
+export function notifyCopy(key: string, language: string, name?: string): Copy {
   const lang = (["en", "si", "ta"].includes(language) ? language : "en") as NotifyLanguage;
   const entry = MESSAGES[key] ?? MESSAGES.inquiry_message_generic;
   const copy = entry[lang];
-  return { title: copy.title, body: copy.body.replace("{pet}", pet ?? "") };
+  return { title: copy.title, body: copy.body.replace(/\{(pet|place)\}/, name ?? "") };
 }
 
 // Cached per process: a language preference changes rarely, and this avoids an

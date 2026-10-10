@@ -6,6 +6,9 @@ import { Toaster } from "./components/Toaster";
 import { TooltipProvider } from "./components/ui/tooltip";
 import "./index.css";
 import "./lib/theme"; // initialize theme on load
+import { installSessionGuard } from "./lib/session-guard";
+
+installSessionGuard();
 
 const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 
@@ -17,13 +20,25 @@ if ("serviceWorker" in navigator && isLocalHost) {
   });
 }
 
+// Last-resort screen when the app cannot start at all (nothing else has
+// rendered, so it cannot rely on React, Tailwind or translations). It used to
+// print the raw error in red monospace; the detail now goes to the console.
+const STARTUP_FAILURE_HTML = `
+  <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#f0f9f7;font-family:Inter,system-ui,sans-serif">
+    <div style="max-width:380px;text-align:center">
+      <img src="/apple-touch-icon.png" alt="" width="56" height="56" style="display:block;margin:0 auto 16px;border-radius:14px" />
+      <h1 style="margin:0;font-size:20px;color:#0c2536">SathSuwā couldn't start</h1>
+      <p style="margin:8px 0 20px;font-size:14px;color:#283e4e">Something went wrong while loading. Reloading usually fixes it.</p>
+      <button onclick="location.reload()" style="height:40px;padding:0 18px;border:0;border-radius:8px;background:#117365;color:#fff;font-size:14px;font-weight:600;cursor:pointer">Reload</button>
+    </div>
+  </div>`;
+
 // Catch uncaught JS errors and show them on screen instead of a silent blank page
 window.addEventListener("error", (e) => {
   const root = document.getElementById("root");
   if (root && !root.hasChildNodes()) {
-    root.innerHTML = `<div style="padding:24px;font-family:sans-serif;color:#dc2626">
-      <b>App failed to start</b><br/><code style="font-size:12px">${e.message}</code>
-    </div>`;
+    console.error("[startup]", e.message);
+    root.innerHTML = STARTUP_FAILURE_HTML;
   }
 });
 
@@ -37,14 +52,8 @@ class ErrorBoundary extends React.Component<
   }
   render() {
     if (this.state.error) {
-      return (
-        <div style={{ padding: 24, fontFamily: "sans-serif", color: "#dc2626" }}>
-          <b>App failed to start</b>
-          <pre style={{ fontSize: 12, whiteSpace: "pre-wrap" }}>
-            {(this.state.error as Error).message}
-          </pre>
-        </div>
-      );
+      console.error("[startup]", this.state.error);
+      return <div dangerouslySetInnerHTML={{ __html: STARTUP_FAILURE_HTML }} />;
     }
     return this.props.children;
   }

@@ -2,6 +2,7 @@ import { type DragEvent, type ChangeEvent, useRef, useState, useCallback } from 
 import Cropper, { type Area } from "react-easy-crop";
 import { Upload, X, Image as ImageIcon, Pencil } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { Button } from "./button";
 import { t, useLanguageStore } from "../../lib/language";
 import {
   Dialog,
@@ -198,7 +199,7 @@ export function Dropzone({
               type="button"
               onClick={() => openCropper(value)}
               className={cn(
-                "absolute left-3 top-3 z-20 rounded-full bg-surface/90 px-3 py-1 text-[11px] font-semibold text-accent shadow ring-1 ring-border transition hover:bg-surface",
+                "absolute left-3 top-3 z-20 rounded-full bg-surface/90 px-3 py-1 text-xs font-semibold text-accent shadow ring-1 ring-border transition hover:bg-surface",
                 "opacity-0 group-hover:opacity-100 focus-visible:opacity-100",
               )}
             >
@@ -221,7 +222,7 @@ export function Dropzone({
             </button>
           )}
         </div>
-        <p className={cn("text-center text-accent-faint", compact || avatar ? "text-[10px]" : "mt-2 text-xs text-accent-subtle")}>
+        <p className={cn("text-center text-accent-faint", compact || avatar ? "text-xs" : "mt-2 text-xs text-accent-subtle")}>
           {avatar ? tr("dzAvatarHint") : compact ? tr("dzDropReplace") : tr("dzDropReplaceLong")}
         </p>
       </div>
@@ -271,7 +272,7 @@ export function Dropzone({
         )}
       </button>
       {compact || avatar ? (
-        <p className="text-center text-[9px] text-accent-faint max-w-[80px]">{tr("dragDropOrClick")}</p>
+        <p className="text-center text-xs text-accent-faint max-w-[80px]">{tr("dragDropOrClick")}</p>
       ) : (
         <p className="mt-2 text-center text-xs text-accent-faint">{tr("dzClickBrowse")}</p>
       )}
@@ -325,12 +326,12 @@ export function Dropzone({
           </div>
 
           <div className="mt-4 flex justify-end gap-2">
-            <button type="button" onClick={closeCropper} className="rounded-md border border-border px-3 py-1.5 text-sm text-accent">
+            <Button type="button" variant="secondary" onClick={closeCropper}>
               {tr("cancel")}
-            </button>
-            <button type="button" disabled={!croppedAreaPixels || cropApplying} onClick={applyCrop} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-fg disabled:opacity-60">
+            </Button>
+            <Button type="button" disabled={!croppedAreaPixels || cropApplying} onClick={applyCrop}>
               {cropApplying ? tr("applyingAction") : tr("applyCrop")}
-            </button>
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

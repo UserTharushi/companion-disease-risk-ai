@@ -59,7 +59,7 @@ export function OnboardingPage() {
           <div className="relative mb-4 overflow-hidden rounded-3xl border border-border bg-surface shadow-sm">
             <img src={slide.image} alt={tr(slide.titleKey)} className="h-52 w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-black/5 to-transparent" />
-            <div className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-primary shadow-sm">
+            <div className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold tracking-wide text-primary shadow-sm">
               <slide.icon className="h-3.5 w-3.5" />
               <span>{tr(slide.badgeKey)}</span>
             </div>
@@ -68,7 +68,7 @@ export function OnboardingPage() {
             <slide.icon className="h-5 w-5 text-info-fg" />
           </div>
 
-          <h1 className="font-heading text-2xl font-semibold tracking-tight text-accent">
+          <h1 className="text-2xl font-bold tracking-tight text-accent">
             {tr(slide.titleKey)}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-accent-subtle">

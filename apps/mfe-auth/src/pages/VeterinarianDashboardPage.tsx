@@ -1,53 +1,56 @@
-import { useEffect, useMemo, useState } from "react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import { AppShell } from "../components/AppShell";
+import { factorLabel, symptomLabel, vitalValueLabel } from "../lib/clinical-labels";
+import { PhotoPicker } from "../components/PhotoPicker";
+import { AnnouncementBanners } from "../components/AnnouncementBanners";
+import { NotificationCenter } from "../components/NotificationCenter";
+import { PetAvatar } from "../components/PetAvatar";
+import {
+  EmptyState, FilterChips, HeroBanner, Panel, ProfileCover, SearchInput, SectionHeader, timeOfDayIcon,
+} from "../components/ui/page";
+import { SortMenu } from "../components/ui/sort-menu";
 import { getAccessToken, getProfileNameForRole, getVerifiedRole, logout, saveProfileName } from "../lib/session";
 import { t, useLanguageStore } from "../lib/language";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
-import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { Separator } from "../components/ui/separator";
-import { Dropzone } from "../components/ui/dropzone";
-import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { cn } from "../lib/utils";
 import { toast } from "../lib/use-toast";
 import { useTabRoute } from "../lib/use-tab-route";
-import { BackButton } from "../components/BackButton";
 import { cancelAppointment, deleteInquiry, listAllAppointments, listClinics, updateAppointment, listInquiries, sendInquiryMessage } from "../lib/clinic-api";
 import { listAllPets, type BackendPet } from "../lib/pet-api";
 import { listVaccinations } from "../lib/vaccination-api";
 import { getPrediction, getPredictionHistory, recordVetDiagnosis, type StoredPrediction } from "../lib/prediction-api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { getMyProfile, updateMyProfile } from "../lib/auth-api";
+import { VetBoardingPanel } from "../components/boarding/VetBoardingPanel";
 import type { Appointment as BackendAppointment, SurgeonInquiry, VetClinic } from "@companion-ai/shared-types";
 import {
-  Activity,
-  AlertTriangle,
-  Calendar,
-  Check,
-  ChevronRight,
-  ClipboardCheck,
-  Clock,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  MessageSquare,
-  PawPrint,
-  Search,
-  Sparkles,
-  Stethoscope,
-  Syringe,
-  Trash2,
-  User,
-  X,
+  Activity, AlertTriangle, ArrowLeft, Bell, Calendar, CalendarCheck, Check, ChevronRight, CircleCheck, ClipboardCheck, Clock, FileText, Inbox, Info, LayoutDashboard, MessageSquare, MoreVertical, PawPrint, Phone, Search, Send, Stethoscope, Syringe, Trash2, User, X, type LucideIcon,
 } from "lucide-react";
 
 const VET_PROFILE_KEY = "companion_ai_vet_profile";
 
-const VET_SECTIONS = ["overview", "approvals", "follow-up-reminders", "patients", "inquiries", "profile"] as const;
+/**
+ * Veterinarian workspace.
+ *
+ *   Dashboard     today's visits + one "needs your attention" queue
+ *   Appointments  Requests / Upcoming / Past, with confirm / complete / cancel
+ *   Patients      searchable, filterable; a patient opens their full record
+ *                 (AI assessment + diagnosis form together, so a diagnosis is
+ *                 never recorded without seeing what the AI based its call on)
+ *   Follow-ups    vaccinations and recent risk grouped by urgency
+ *   Messages      owner inquiries as conversations
+ *   Profile       the vet's own details
+ */
+const VET_SECTIONS = ["overview", "appointments", "patients", "follow-ups", "messages", "profile"] as const;
 type VetSection = (typeof VET_SECTIONS)[number];
+
+type AppointmentTab = "requests" | "upcoming" | "past" | "cancelled";
+type PatientFilter = "all" | "high-risk" | "vaccine-overdue" | "needs-diagnosis";
 
 interface AppointmentRow {
   id: string;
@@ -72,6 +75,7 @@ interface PatientRow {
   breed: string;
   ageYears: number;
   ownerId: string;
+  photoUrl?: string;
   vaccineStatus: "up-to-date" | "due-soon" | "overdue" | "none";
   nextVaccine?: { name: string; dueAt: string } | null;
   lastRisk?: {
@@ -86,8 +90,10 @@ interface PatientRow {
 
 interface FollowUpRow {
   id: string;
+  patientId: string;
   petName: string;
-  type: string;
+  species: string;
+  group: "overdue" | "due-soon" | "risk";
   detail: string;
   priority: "medium" | "high";
 }
@@ -114,15 +120,24 @@ const DUE_SOON_MS = 14 * 24 * 60 * 60 * 1000;
 const RISK_RECENT_MS = 14 * 24 * 60 * 60 * 1000;
 const ENRICH_LIMIT = 30;
 
+function isRecent(iso: string) {
+  return Date.now() - new Date(iso).getTime() < RISK_RECENT_MS;
+}
+
 export function VeterinarianDashboardPage() {
   const navigate = useNavigate();
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
+  const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
   const role = getVerifiedRole();
   const defaultVetName = getProfileNameForRole("veterinarian", tr("unnamedVet"));
 
   const [activeSection, setActiveSection] = useState<VetSection>("overview");
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [appointmentTab, setAppointmentTab] = useState<AppointmentTab>("requests");
+  const [apptQuery, setApptQuery] = useState("");
+  const [apptWhen, setApptWhen] = useState<"any" | "today" | "week">("any");
+  const [showAllAttention, setShowAllAttention] = useState(false);
+  const [patientFilter, setPatientFilter] = useState<PatientFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -130,7 +145,8 @@ export function VeterinarianDashboardPage() {
   const [appointments, setAppointments] = useState<AppointmentRow[]>([]);
   const [patients, setPatients] = useState<PatientRow[]>([]);
   const [inquiries, setInquiries] = useState<SurgeonInquiry[]>([]);
-  const [viewingAssessmentFor, setViewingAssessmentFor] = useState<PatientRow | null>(null);
+  const [selectedInquiryId, setSelectedInquiryId] = useState<string | null>(null);
+  const [openPatient, setOpenPatient] = useState<PatientRow | null>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [deletingAppointment, setDeletingAppointment] = useState<AppointmentRow | null>(null);
   const [deletingAppointmentId, setDeletingAppointmentId] = useState<string | null>(null);
@@ -143,7 +159,7 @@ export function VeterinarianDashboardPage() {
 
   // Record-diagnosis state (vet confirms the actual diagnosis for a patient's
   // latest AI assessment — feeds the AI-vs-actual continuous-learning loop)
-  const [diagnosingId, setDiagnosingId] = useState<string | null>(null);
+  const [diagnosisEditing, setDiagnosisEditing] = useState(false);
   const [diagnosisText, setDiagnosisText] = useState("");
   const [diagnosisNotes, setDiagnosisNotes] = useState("");
   const [diagnosisSaving, setDiagnosisSaving] = useState(false);
@@ -161,6 +177,16 @@ export function VeterinarianDashboardPage() {
   });
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
+
+  // Section lives in the URL so the PWA's back gesture walks sections rather
+  // than dropping the vet out of the dashboard entirely.
+  const { selectTab } = useTabRoute<VetSection>({
+    basePath: "/vet-dashboard",
+    tabs: VET_SECTIONS,
+    defaultTab: "overview",
+    activeTab: activeSection,
+    setActiveTab: setActiveSection,
+  });
 
   // The server (auth-service User record) is the source of truth for the vet's
   // profile — admin provisions the account with real details. localStorage is
@@ -275,6 +301,7 @@ export function VeterinarianDashboardPage() {
             breed: pet.breed,
             ageYears: pet.ageYears,
             ownerId: pet.ownerId,
+            photoUrl: (pet as { photoUrl?: string; photoDataUrl?: string }).photoUrl || (pet as { photoDataUrl?: string }).photoDataUrl,
             vaccineStatus,
             nextVaccine,
             lastRisk,
@@ -292,6 +319,61 @@ export function VeterinarianDashboardPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const followUps: FollowUpRow[] = useMemo(() => {
+    const rows: FollowUpRow[] = [];
+    for (const patient of patients) {
+      if (patient.vaccineStatus === "overdue" && patient.nextVaccine) {
+        rows.push({
+          id: `vacc-${patient.id}`,
+          patientId: patient.id,
+          petName: patient.petName,
+          species: patient.species,
+          group: "overdue",
+          detail: `${patient.nextVaccine.name} · ${new Date(patient.nextVaccine.dueAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}`,
+          priority: "high",
+        });
+      } else if (patient.vaccineStatus === "due-soon" && patient.nextVaccine) {
+        rows.push({
+          id: `vacc-${patient.id}`,
+          patientId: patient.id,
+          petName: patient.petName,
+          species: patient.species,
+          group: "due-soon",
+          detail: `${patient.nextVaccine.name} · ${new Date(patient.nextVaccine.dueAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}`,
+          priority: "medium",
+        });
+      }
+      if (patient.lastRisk && (patient.lastRisk.level === "high" || patient.lastRisk.level === "medium") && isRecent(patient.lastRisk.at)) {
+        rows.push({
+          id: `risk-${patient.id}`,
+          patientId: patient.id,
+          petName: patient.petName,
+          species: patient.species,
+          group: "risk",
+          detail: patient.lastRisk.disease,
+          priority: patient.lastRisk.level === "high" ? "high" : "medium",
+        });
+      }
+    }
+    return rows;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patients, language]);
+
+  const filteredPatients = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return patients.filter((patient) => {
+      const matchesQuery = !query
+        || patient.petName.toLowerCase().includes(query)
+        || patient.breed.toLowerCase().includes(query)
+        || patient.species.toLowerCase().includes(query);
+      if (!matchesQuery) return false;
+      if (patientFilter === "high-risk") return patient.lastRisk?.level === "high";
+      if (patientFilter === "vaccine-overdue") return patient.vaccineStatus === "overdue";
+      if (patientFilter === "needs-diagnosis") return Boolean(patient.lastRisk?.predictionId && !patient.lastRisk.vetDiagnosis);
+      return true;
+    });
+  }, [patients, searchQuery, patientFilter]);
+
   if (role !== "veterinarian") {
     navigate("/pets");
     return null;
@@ -301,64 +383,34 @@ export function VeterinarianDashboardPage() {
   // Apply the "Dr." honorific only in English; other languages show the
   // admin-entered name as-is (avoids awkward mixed-script prefixing).
   const welcomeName = language === "en" && !/^dr\.?\s/i.test(displayName) ? `Dr. ${displayName}` : displayName;
-  const vetInitial = displayName.trim().charAt(0).toUpperCase() || "V";
 
   // ── Derived views ──
+  const now = Date.now();
   const todayKey = new Date().toDateString();
-  const todaysAppointments = appointments.filter((appt) => appt.datetime && new Date(appt.datetime).toDateString() === todayKey);
-  const pendingAppointments = appointments.filter((appt) => appt.status === "pending");
-  const overdueVaccineCount = patients.filter((patient) => patient.vaccineStatus === "overdue").length;
-  const highRiskPatients = patients.filter(
-    (patient) => patient.lastRisk && patient.lastRisk.level === "high" && Date.now() - new Date(patient.lastRisk.at).getTime() < RISK_RECENT_MS,
+  const byTime = (a: AppointmentRow, b: AppointmentRow) =>
+    new Date(a.datetime ?? 0).getTime() - new Date(b.datetime ?? 0).getTime();
+  const todaysAppointments = appointments
+    .filter((appt) => appt.datetime && new Date(appt.datetime).toDateString() === todayKey && appt.status !== "cancelled")
+    .sort(byTime);
+  const pendingAppointments = appointments.filter((appt) => appt.status === "pending").sort(byTime);
+  const upcomingAppointments = appointments
+    .filter((appt) => appt.status === "confirmed" && (!appt.datetime || new Date(appt.datetime).getTime() >= now - 60 * 60 * 1000))
+    .sort(byTime);
+  const pastAppointments = appointments
+    .filter((appt) => appt.status === "completed" || appt.status === "cancelled"
+      || (appt.status === "confirmed" && appt.datetime && new Date(appt.datetime).getTime() < now - 60 * 60 * 1000))
+    .sort((a, b) => byTime(b, a));
+  const highRiskPatients = patients.filter((patient) => patient.lastRisk?.level === "high" && isRecent(patient.lastRisk.at));
+  const patientsToReview = patients.filter(
+    (patient) => (patient.lastRisk?.level === "high" && isRecent(patient.lastRisk.at)) || patient.vaccineStatus === "overdue",
   );
   // "Needs me" rather than "never answered": an owner follow-up puts an already
   // answered thread back in the queue, which is the point of the thread.
   const openInquiries = inquiries.filter((inq) => inq.status === "awaiting_vet");
+  const selectedInquiry = inquiries.find((inq) => inq.id === selectedInquiryId) ?? null;
 
-  const followUps: FollowUpRow[] = useMemo(() => {
-    const rows: FollowUpRow[] = [];
-    for (const patient of patients) {
-      if (patient.vaccineStatus === "overdue" && patient.nextVaccine) {
-        rows.push({
-          id: `vacc-${patient.id}`,
-          petName: patient.petName,
-          type: tr("vaccineFollowUp"),
-          detail: `${patient.nextVaccine.name} · ${tr("overdueStatus")} (${patient.nextVaccine.dueAt.slice(0, 10)})`,
-          priority: "high",
-        });
-      } else if (patient.vaccineStatus === "due-soon" && patient.nextVaccine) {
-        rows.push({
-          id: `vacc-${patient.id}`,
-          petName: patient.petName,
-          type: tr("vaccineFollowUp"),
-          detail: `${patient.nextVaccine.name} · ${tr("dueSoonStatus")} (${patient.nextVaccine.dueAt.slice(0, 10)})`,
-          priority: "medium",
-        });
-      }
-      if (patient.lastRisk && (patient.lastRisk.level === "high" || patient.lastRisk.level === "medium")
-        && Date.now() - new Date(patient.lastRisk.at).getTime() < RISK_RECENT_MS) {
-        rows.push({
-          id: `risk-${patient.id}`,
-          petName: patient.petName,
-          type: tr("riskFollowUp"),
-          detail: `${patient.lastRisk.disease} · ${patient.lastRisk.at.slice(0, 10)}`,
-          priority: patient.lastRisk.level === "high" ? "high" : "medium",
-        });
-      }
-    }
-    return rows.sort((a, b) => (a.priority === b.priority ? 0 : a.priority === "high" ? -1 : 1));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [patients, language]);
-
-  const filteredPatients = useMemo(() => {
-    const query = searchQuery.toLowerCase();
-    return patients.filter(
-      (patient) =>
-        patient.petName.toLowerCase().includes(query) ||
-        patient.breed.toLowerCase().includes(query) ||
-        patient.species.toLowerCase().includes(query),
-    );
-  }, [patients, searchQuery]);
+  const hour = new Date().getHours();
+  const greeting = tr(hour < 12 ? "goodMorning" : hour < 17 ? "goodAfternoon" : "goodEvening");
 
   /**
    * Clear a cancelled booking off the list for good.
@@ -397,6 +449,7 @@ export function VeterinarianDashboardPage() {
     try {
       await deleteInquiry(inq.id);
       setInquiries((prev) => prev.filter((row) => row.id !== inq.id));
+      if (selectedInquiryId === inq.id) setSelectedInquiryId(null);
       setClearingInquiry(null);
       toast({ title: tr("inquiryCleared"), variant: "success" });
     } catch (err) {
@@ -469,95 +522,45 @@ export function VeterinarianDashboardPage() {
     navigate("/auth/login", { replace: true });
   }
 
-  function handleLogout() {
-    setConfirmingSignOut(true);
-  }
-
-  const sidebarItems: Array<{ id: VetSection; label: string; icon: typeof User; badge?: number }> = [
-    { id: "overview", label: tr("navOverview"), icon: LayoutDashboard },
-    { id: "approvals", label: tr("approvals"), icon: ClipboardCheck, badge: pendingAppointments.length },
-    { id: "follow-up-reminders", label: tr("followUpReminders"), icon: Activity, badge: followUps.filter((f) => f.priority === "high").length },
-    { id: "patients", label: tr("patients"), icon: PawPrint },
-    { id: "inquiries", label: tr("inquiries"), icon: MessageSquare, badge: openInquiries.length },
-    { id: "profile", label: tr("profile"), icon: User },
-  ];
-
-  const headerTitle = sidebarItems.find((item) => item.id === activeSection)?.label ?? tr("navOverview");
-
-  // Section lives in the URL so the PWA's back gesture walks sections rather
-  // than dropping the vet out of the dashboard entirely.
-  const { selectTab, canGoBack, goBack } = useTabRoute<VetSection>({
-    basePath: "/vet-dashboard",
-    tabs: VET_SECTIONS,
-    defaultTab: "overview",
-    activeTab: activeSection,
-    setActiveTab: setActiveSection,
-  });
-
   function handleSelectSection(section: VetSection) {
     selectTab(section);
   }
 
-  const card = "rounded-xl border border-border/80 bg-surface p-4 dark:border-neutral-800 dark:bg-neutral-900";
+  function goToAppointments(tab: AppointmentTab) {
+    setAppointmentTab(tab);
+    handleSelectSection("appointments");
+  }
 
-  const statusVariant = (status: BackendAppointment["status"]) =>
-    status === "confirmed" ? "success" : status === "cancelled" ? "danger" : status === "completed" ? "info" : "warning";
-
-  const inquiryStatusLabel = (status: SurgeonInquiry["status"]) =>
-    status === "awaiting_vet" ? tr("statusAwaitingVet") : status === "answered" ? tr("statusAnswered") : tr("statusClosed");
-
-  const vaccineBadge = (status: PatientRow["vaccineStatus"]) =>
-    status === "overdue"
-      ? { variant: "danger" as const, label: tr("overdueStatus") }
-      : status === "due-soon"
-        ? { variant: "warning" as const, label: tr("dueSoonStatus") }
-        : status === "up-to-date"
-          ? { variant: "success" as const, label: tr("upToDate") }
-          : { variant: "outline" as const, label: tr("noVaccineRecords") };
-
-  const riskBadge = (level: string) => (level === "high" ? "danger" : level === "medium" ? "warning" : "success");
-
-  // Localize backend enum values so nothing renders as raw English in si/ta.
-  const statusLabel = (status: BackendAppointment["status"]) =>
-    tr(`status${status.charAt(0).toUpperCase()}${status.slice(1)}`);
-  const levelLabel = (level: string) =>
-    level === "high" ? tr("levelHigh") : level === "medium" ? tr("levelMedium") : tr("levelLow");
-
-  function formatSlot(datetime: string | null) {
-    if (!datetime) return "—";
-    return new Date(datetime).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+  function openConversation(id: string) {
+    setSelectedInquiryId(id);
+    handleSelectSection("messages");
   }
 
   /**
-   * Open the full assessment behind a patient's summary line.
+   * Open a patient's record: vaccination status, the full AI assessment behind
+   * their summary line, and the diagnosis form.
    *
-   * The patient card previously showed only a risk badge and the top condition
-   * name, yet the vet is asked to confirm or contradict that prediction - and
-   * their diagnosis feeds the AI-vs-vet agreement metric. Confirming a
-   * prediction whose reasoning you cannot see is not a meaningful check, so the
-   * conditions, reported symptoms, contributing factors and ontology links are
-   * all surfaced here.
+   * The vet is asked to confirm or contradict the prediction - and their
+   * diagnosis feeds the AI-vs-vet agreement metric. Confirming a prediction
+   * whose reasoning you cannot see is not a meaningful check, so conditions,
+   * reported symptoms, contributing factors and ontology links are all here.
    */
-  async function viewAssessment(patient: PatientRow) {
+  async function openPatientRecord(patient: PatientRow) {
+    setOpenPatient(patient);
+    setViewedAssessment(null);
+    setDiagnosisEditing(false);
+    setDiagnosisText(patient.lastRisk?.vetDiagnosis || "");
+    setDiagnosisNotes("");
     const predictionId = patient.lastRisk?.predictionId;
     if (!predictionId) return;
-    setViewingAssessmentFor(patient);
-    setViewedAssessment(null);
     setAssessmentLoading(true);
     try {
       setViewedAssessment(await getPrediction(predictionId));
     } catch (err) {
       toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
-      setViewingAssessmentFor(null);
     } finally {
       setAssessmentLoading(false);
     }
-  }
-
-  function openDiagnosis(patient: PatientRow) {
-    setDiagnosingId(patient.id);
-    setDiagnosisText(patient.lastRisk?.vetDiagnosis || "");
-    setDiagnosisNotes("");
   }
 
   async function saveDiagnosis(patient: PatientRow) {
@@ -566,14 +569,11 @@ export function VeterinarianDashboardPage() {
     setDiagnosisSaving(true);
     try {
       await recordVetDiagnosis(predictionId, { diagnosis: diagnosisText.trim(), notes: diagnosisNotes.trim() });
-      setPatients((prev) =>
-        prev.map((p) =>
-          p.id === patient.id && p.lastRisk
-            ? { ...p, lastRisk: { ...p.lastRisk, vetDiagnosis: diagnosisText.trim() } }
-            : p,
-        ),
-      );
-      setDiagnosingId(null);
+      const update = (p: PatientRow): PatientRow =>
+        p.id === patient.id && p.lastRisk ? { ...p, lastRisk: { ...p.lastRisk, vetDiagnosis: diagnosisText.trim() } } : p;
+      setPatients((prev) => prev.map(update));
+      setOpenPatient((prev) => (prev ? update(prev) : prev));
+      setDiagnosisEditing(false);
       toast({ title: tr("diagnosisSaved"), variant: "success" });
     } catch {
       toast({ title: tr("diagnosisError"), variant: "error" });
@@ -582,673 +582,775 @@ export function VeterinarianDashboardPage() {
     }
   }
 
-  function StatTile({ label, value, icon: Icon, tone }: { label: string; value: string | number; icon: typeof User; tone?: "danger" | "success" }) {
-    return (
-      <div className={card}>
-        <div className="flex items-center justify-between">
-          <p className="text-[12px] font-medium text-accent-subtle">{label}</p>
-          <span className={cn(
-            "flex h-7 w-7 items-center justify-center rounded-lg",
-            tone === "danger" ? "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400"
-              : tone === "success" ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400"
-              : "bg-surface-tertiary text-accent-subtle dark:bg-neutral-800",
-          )}>
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-        </div>
-        <p className="mt-2 text-2xl font-semibold tracking-tight text-accent dark:text-white">{value}</p>
-      </div>
-    );
-  }
+  const sidebarItems: Array<{ id: VetSection; label: string; shortLabel?: string; icon: typeof User; badge?: number }> = [
+    { id: "overview", label: tr("navOverview"), icon: LayoutDashboard },
+    { id: "appointments", label: tr("appointments"), shortLabel: tr("bookingsShort"), icon: Calendar, badge: pendingAppointments.length },
+    { id: "patients", label: tr("patients"), icon: PawPrint },
+    // Messages before Follow-ups: on phones the first four sections are tabs
+    // and an owner waiting on a reply is the more time-sensitive of the two.
+    { id: "messages", label: tr("navMessages"), icon: MessageSquare, badge: openInquiries.length },
+    { id: "follow-ups", label: tr("navFollowUps"), icon: Activity, badge: followUps.filter((f) => f.priority === "high").length },
+    { id: "profile", label: tr("profile"), icon: User },
+  ];
+  const headerTitle = sidebarItems.find((item) => item.id === activeSection)?.label ?? tr("navOverview");
 
-  function AppointmentActions({ appt }: { appt: AppointmentRow }) {
-    if (appt.status === "pending") {
-      return (
-        <div className="flex items-center gap-1.5">
-          <Button size="sm" onClick={() => setAppointmentStatus(appt.id, "confirmed")}><Check className="h-3.5 w-3.5" />{tr("confirmAction")}</Button>
-          <Button size="sm" variant="secondary" onClick={() => setAppointmentStatus(appt.id, "cancelled")}><X className="h-3.5 w-3.5" />{tr("cancel")}</Button>
-        </div>
-      );
-    }
-    if (appt.status === "confirmed") {
-      return <Button size="sm" variant="secondary" onClick={() => setAppointmentStatus(appt.id, "completed")}><Check className="h-3.5 w-3.5" />{tr("completeAction")}</Button>;
-    }
-    if (appt.status === "cancelled") {
-      return (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-red-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"
-          onClick={() => setDeletingAppointment(appt)}
-          disabled={deletingAppointmentId === appt.id}
-        >
-          <Trash2 className="h-3.5 w-3.5" />{tr("delete")}
-        </Button>
-      );
-    }
-    return null;
-  }
+  const statusVariant = (status: BackendAppointment["status"]) =>
+    status === "confirmed" ? "success" : status === "cancelled" ? "danger" : status === "completed" ? "info" : "warning";
+  const inquiryStatusLabel = (status: SurgeonInquiry["status"]) =>
+    status === "awaiting_vet" ? tr("statusAwaitingVet") : status === "answered" ? tr("statusAnswered") : tr("statusClosed");
+  const vaccineBadge = (status: PatientRow["vaccineStatus"]) =>
+    status === "overdue"
+      ? { variant: "danger" as const, label: tr("overdueStatus") }
+      : status === "due-soon"
+        ? { variant: "warning" as const, label: tr("dueSoonStatus") }
+        : status === "up-to-date"
+          ? { variant: "success" as const, label: tr("upToDate") }
+          : { variant: "outline" as const, label: tr("noVaccineRecords") };
+  const riskBadge = (level: string) => (level === "high" ? "danger" : level === "medium" ? "warning" : "success");
+  // Localize backend enum values so nothing renders as raw English in si/ta.
+  const statusLabel = (status: BackendAppointment["status"]) =>
+    tr(`status${status.charAt(0).toUpperCase()}${status.slice(1)}`);
+  const levelLabel = (level: string) =>
+    level === "high" ? tr("levelHigh") : level === "medium" ? tr("levelMedium") : tr("levelLow");
+  const formatTime = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }) : "—";
+  const formatDateTime = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—";
+  const formatDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 
-  function AppointmentList({ items, showActions }: { items: AppointmentRow[]; showActions?: boolean }) {
-    if (items.length === 0) {
-      return <p className="p-4 text-center text-[13px] text-accent-subtle">{loading ? tr("loadingData") : tr("noAppointmentsYet")}</p>;
-    }
-    return (
-      <div className="divide-y divide-border/60 dark:divide-neutral-800">
-        {items.map((appt) => (
-          <div key={appt.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-tertiary text-accent-subtle dark:bg-neutral-800">
-                <PawPrint className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="truncate text-[13px] font-semibold text-accent dark:text-white">{appt.petName}</p>
-                  {appt.species ? <Badge variant="outline">{appt.species}</Badge> : null}
-                </div>
-                <p className="truncate text-[11px] text-accent-subtle">
-                  <Clock className="mr-1 inline h-3 w-3" />{formatSlot(appt.datetime)} · {appt.clinicName} · {appt.surgeonName}
-                </p>
-                {/* Who is bringing the animal, and how to reach them. */}
-                {appt.ownerName ? (
-                  <p className="truncate text-[11px] text-accent-subtle">
-                    <User className="mr-1 inline h-3 w-3" />{tr("owner")}: {appt.ownerName}
-                    {appt.ownerPhone ? ` · ${appt.ownerPhone}` : ""}
-                  </p>
-                ) : null}
-                {appt.notes ? <p className="truncate text-[11px] text-accent-faint">{appt.notes}</p> : null}
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge variant={statusVariant(appt.status)}>{statusLabel(appt.status)}</Badge>
-              {showActions ? <AppointmentActions appt={appt} /> : null}
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
+  // One queue of things that need the vet, most urgent first.
+  const attentionItems = [
+    ...highRiskPatients.map((patient) => ({
+      key: `risk-${patient.id}`,
+      icon: AlertTriangle,
+      tone: "danger" as const,
+      title: `${patient.petName} – ${tr("attnHighRisk")}`,
+      detail: patient.lastRisk?.vetDiagnosis || patient.lastRisk?.disease || "",
+      pill: tr("highPriority"),
+      onClick: () => openPatientRecord(patient),
+    })),
+    ...patients.filter((patient) => patient.vaccineStatus === "overdue").map((patient) => ({
+      key: `vax-${patient.id}`,
+      icon: Syringe,
+      tone: "danger" as const,
+      title: `${patient.petName} – ${tr("attnVaccineOverdue")}`,
+      detail: tr("attnVaccineOverdueDesc"),
+      pill: tr("highPriority"),
+      onClick: () => openPatientRecord(patient),
+    })),
+    ...pendingAppointments.map((appt) => ({
+      key: `appt-${appt.id}`,
+      icon: CalendarCheck,
+      tone: "primary" as const,
+      title: `${tr("attnBookingRequest")} – ${appt.petName}`,
+      detail: appt.datetime ? tr("attnBookingRequestDesc").replace("{date}", formatDateTime(appt.datetime)) : tr("hintNeedConfirm"),
+      pill: tr("needsConfirmationPill"),
+      onClick: () => goToAppointments("requests"),
+    })),
+    ...openInquiries.map((inq) => ({
+      key: `inq-${inq.id}`,
+      icon: MessageSquare,
+      tone: "info" as const,
+      title: `${tr("attnNewMessage")} – ${inq.petName || "—"}`,
+      detail: (inq.messages?.[inq.messages.length - 1]?.body ?? inq.message ?? "").slice(0, 80),
+      pill: tr("replyAction2"),
+      onClick: () => openConversation(inq.id),
+    })),
+  ];
+  const followUpGroups: Array<{ key: FollowUpRow["group"]; label: string; icon: typeof Syringe; tone: string }> = [
+    { key: "overdue", label: tr("groupOverdue"), icon: Syringe, tone: "bg-danger-light text-danger-fg" },
+    { key: "risk", label: tr("groupRiskReview"), icon: AlertTriangle, tone: "bg-warning-light text-warning-fg" },
+    { key: "due-soon", label: tr("groupDueSoon"), icon: Syringe, tone: "bg-info-light text-info-fg" },
+  ];
 
   return (
-    <div className="flex min-h-dvh w-full overflow-hidden bg-surface-secondary dark:bg-neutral-950">
-      {/* ─── Sidebar ─── */}
-      <aside className="hidden w-[220px] shrink-0 flex-col border-r border-border/80 bg-surface lg:flex dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex h-14 items-center gap-2.5 px-5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary text-primary-fg dark:bg-surface">
-            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-white dark:fill-neutral-900">
-              <ellipse cx="12" cy="17.5" rx="3.5" ry="3" />
-              <circle cx="8.2" cy="11.2" r="1.8" />
-              <circle cx="15.8" cy="11.2" r="1.8" />
-              <circle cx="6.5" cy="14.8" r="1.6" />
-              <circle cx="17.5" cy="14.8" r="1.6" />
-            </svg>
-          </div>
-          <span className="text-[13px] font-semibold tracking-tight text-accent dark:text-white">PetCare AI</span>
-        </div>
+    <>
+      <AppShell
+        navItems={sidebarItems}
+        activeId={activeSection}
+        onNavigate={handleSelectSection}
+        title={headerTitle}
+        user={{ name: welcomeName, roleLabel: tr("veterinarian"), photoUrl: vetProfile.photoDataUrl || undefined }}
+        onOpenProfile={() => handleSelectSection("profile")}
+        onSignOut={() => setConfirmingSignOut(true)}
+        headerActions={<NotificationCenter />}
+      >
+        {/* ─── Dashboard ─── */}
+        {activeSection === "overview" && (() => {
+          const tod = timeOfDayIcon(hour);
+          const shownAttention = showAllAttention ? attentionItems : attentionItems.slice(0, 3);
+          return (
+            <div className="space-y-5 animate-in">
+              <HeroBanner
+                icon={tod.icon}
+                iconClassName={tod.className}
+                eyebrow={new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}
+                title={`${greeting}, ${welcomeName}`}
+                subtitle={tr("vetDashSubtitleClinic")}
+              />
 
-        <Separator className="dark:bg-neutral-800" />
+              <AnnouncementBanners />
 
-        <nav className="flex-1 px-3 py-3">
-          <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-widest text-accent-faint dark:text-accent-subtle">{tr("menu")}</p>
-          <div className="space-y-0.5">
-            {sidebarItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => { handleSelectSection(item.id); setMobileNavOpen(false); }}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13px] font-medium transition-all duration-100",
-                  activeSection === item.id
-                    ? "bg-primary text-primary-fg shadow-sm"
-                    : "text-accent-subtle hover:bg-surface-tertiary hover:text-accent-muted dark:text-accent-faint dark:hover:bg-primary dark:hover:text-neutral-200",
-                )}
-              >
-                <item.icon className="h-[15px] w-[15px]" />
-                <span className="flex-1 text-left">{item.label}</span>
-                {item.badge && item.badge > 0 ? (
-                  <span className={cn(
-                    "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                    activeSection === item.id ? "bg-white/20 text-current" : "bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300",
-                  )}>{item.badge}</span>
-                ) : null}
-              </button>
-            ))}
-          </div>
-        </nav>
-
-        <div className="px-3 pb-2">
-          <LanguageSwitcher />
-          <ThemeSwitcher compact />
-        </div>
-
-        <div className="border-t border-border/80 p-3 dark:border-neutral-800">
-          <button
-            type="button"
-            onClick={() => handleSelectSection("profile")}
-            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition hover:bg-surface-tertiary dark:hover:bg-primary"
-          >
-            <Avatar className="h-7 w-7">
-              {vetProfile.photoDataUrl ? <AvatarImage src={vetProfile.photoDataUrl} alt={tr("vetProfileAlt")} /> : null}
-              <AvatarFallback className="text-[11px]">{vetInitial}</AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[12px] font-medium text-accent dark:text-white">{welcomeName}</p>
-              <p className="text-[10px] text-accent-faint dark:text-accent-subtle">{tr("veterinarians")}</p>
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="mt-1 flex w-full items-center gap-2 rounded-lg px-2.5 py-[7px] text-[12px] font-medium text-accent-faint transition hover:bg-surface-tertiary hover:text-accent-muted dark:hover:bg-primary dark:hover:text-neutral-300"
-          >
-            <LogOut className="h-3.5 w-3.5" />{tr("signOut")}
-          </button>
-        </div>
-      </aside>
-
-      {/* ─── Main ─── */}
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border/80 bg-surface px-4 lg:px-8 dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="flex items-center gap-3">
-            {canGoBack && <BackButton onClick={goBack} label={tr("goBack")} />}
-            <button
-              onClick={() => setMobileNavOpen(!mobileNavOpen)}
-              className="rounded-md p-1.5 text-accent-subtle hover:bg-surface-tertiary lg:hidden dark:hover:bg-primary"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <div className="hidden h-5 w-px bg-neutral-200 lg:block dark:bg-neutral-700" />
-            <h1 className="text-[13px] font-semibold text-accent dark:text-white">{headerTitle}</h1>
-          </div>
-          <div className="flex items-center gap-3">
-            <LanguageSwitcher compact />
-            <ThemeSwitcher compact />
-            <Badge variant="outline" className="hidden gap-1 sm:inline-flex"><Sparkles className="h-3 w-3" />{tr("aiActive")}</Badge>
-            <Avatar className="h-7 w-7 cursor-pointer" onClick={() => handleSelectSection("profile")}>
-              {vetProfile.photoDataUrl ? <AvatarImage src={vetProfile.photoDataUrl} alt={tr("vetProfileAlt")} /> : null}
-              <AvatarFallback className="text-[11px]">{vetInitial}</AvatarFallback>
-            </Avatar>
-          </div>
-        </header>
-
-        {mobileNavOpen && (
-          <div className="animate-slide-down border-b border-border bg-surface p-2 lg:hidden dark:border-neutral-800 dark:bg-neutral-900">
-            {sidebarItems.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => { handleSelectSection(item.id); setMobileNavOpen(false); }}
-                className={cn(
-                  "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium",
-                  activeSection === item.id
-                    ? "bg-surface-tertiary text-accent dark:bg-neutral-800 dark:text-white"
-                    : "text-accent-subtle dark:text-accent-faint",
-                )}
-              >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-                {item.badge ? <Badge variant="warning" className="ml-auto">{item.badge}</Badge> : null}
-              </button>
-            ))}
-            <Separator className="my-1 dark:bg-neutral-800" />
-            <button onClick={handleLogout} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-accent-faint">
-              <LogOut className="h-4 w-4" />{tr("signOut")}
-            </button>
-          </div>
-        )}
-
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1200px] px-4 py-6 lg:px-8 lg:py-8">
-
-            {/* ─── Overview ─── */}
-            {activeSection === "overview" && (
-              <div className="space-y-6 animate-in">
-                <div>
-                  <h2 className="text-2xl font-semibold tracking-tight text-accent dark:text-white">{tr("welcomeBack")} {welcomeName}</h2>
-                  <p className="mt-1 text-sm text-accent-subtle dark:text-accent-faint">{tr("clinicOpsGlance")}</p>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <StatTile label={tr("todaysSchedule")} value={loading ? "…" : todaysAppointments.length} icon={Calendar} />
-                  <StatTile label={tr("pendingApprovals")} value={pendingAppointments.length} icon={ClipboardCheck} tone={pendingAppointments.length > 0 ? "danger" : "success"} />
-                  <StatTile label={tr("patients")} value={patients.length} icon={PawPrint} />
-                  <StatTile label={tr("overdueVaccines")} value={overdueVaccineCount} icon={Syringe} tone={overdueVaccineCount > 0 ? "danger" : "success"} />
-                </div>
-
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
-                  <div className="overflow-hidden rounded-xl border border-border/80 bg-surface dark:border-neutral-800 dark:bg-neutral-900">
-                    <div className="flex items-center justify-between border-b border-border/60 px-4 py-3 dark:border-neutral-800">
-                      <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("todaysSchedule")}</h3>
-                      <Badge variant="outline">{todaysAppointments.length}</Badge>
-                    </div>
-                    {todaysAppointments.length === 0 ? (
-                      <p className="p-4 text-center text-[13px] text-accent-subtle">{loading ? tr("loadingData") : tr("noAppointmentsToday")}</p>
-                    ) : (
-                      <AppointmentList items={todaysAppointments} showActions />
-                    )}
-                  </div>
-
-                  <div className="space-y-4">
-                    <div className={card}>
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 text-red-500" />
-                        <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("criticalAlerts")}</h3>
-                      </div>
-                      <div className="mt-3 space-y-2">
-                        {highRiskPatients.length === 0 && <p className="text-[13px] text-accent-subtle">{loading ? tr("loadingData") : tr("noHighRiskPatients")}</p>}
-                        {highRiskPatients.slice(0, 5).map((patient) => (
-                          <button key={patient.id} onClick={() => { handleSelectSection("patients"); setSearchQuery(patient.petName); }} className="flex w-full items-center justify-between rounded-lg border border-red-100 bg-red-50/50 px-3 py-2 text-left transition hover:border-red-300 dark:border-red-950/50 dark:bg-red-950/20">
-                            <span>
-                              <span className="block text-[13px] font-medium text-accent dark:text-white">{patient.petName}</span>
-                              <span className="block text-[11px] text-accent-subtle">{patient.lastRisk?.disease} · {tr("highRiskRecent")}</span>
-                            </span>
-                            <Badge variant="danger">{levelLabel(patient.lastRisk?.level ?? "")}</Badge>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className={card}>
-                      <h3 className="text-[15px] font-semibold text-accent dark:text-white">{tr("followUpReminders")}</h3>
-                      <div className="mt-3 space-y-2">
-                        {followUps.length === 0 && <p className="text-[13px] text-accent-subtle">{loading ? tr("loadingData") : tr("noFollowUps")}</p>}
-                        {followUps.slice(0, 4).map((followUp) => (
-                          <div key={followUp.id} className="flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 dark:border-neutral-800">
-                            <div className="min-w-0">
-                              <p className="truncate text-[13px] font-medium text-accent dark:text-white">{followUp.petName} — {followUp.type}</p>
-                              <p className="truncate text-[11px] text-accent-subtle">{followUp.detail}</p>
-                            </div>
-                            <Badge variant={followUp.priority === "high" ? "danger" : "warning"}>{levelLabel(followUp.priority)}</Badge>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+                <VetStat tone="mint" icon={Calendar} value={loading ? "…" : todaysAppointments.length} label={tr("statTodayVisits")} hint={todaysAppointments.length ? undefined : tr("hintNoneScheduled")} onClick={() => goToAppointments("upcoming")} />
+                <VetStat tone="blue" icon={CalendarCheck} value={loading ? "…" : pendingAppointments.length} label={tr("statBookingRequests")} hint={tr("hintNeedConfirm")} onClick={() => goToAppointments("requests")} />
+                <VetStat tone="amber" icon={AlertTriangle} value={loading ? "…" : patientsToReview.length} label={tr("statPatientsToReview")} hint={tr("hintHighRiskOrOverdue")} onClick={() => handleSelectSection("follow-ups")} />
+                <VetStat tone="violet" icon={MessageSquare} value={loading ? "…" : openInquiries.length} label={tr("statAwaitingReply")} hint={openInquiries.length ? undefined : tr("hintNoUnread")} onClick={() => handleSelectSection("messages")} />
               </div>
-            )}
 
-            {/* ─── Approvals (pending appointments) ─── */}
-            {activeSection === "approvals" && (
-              <div className="animate-in">
-                <div className="mb-4">
-                  <h2 className="text-xl font-semibold text-accent dark:text-white">{tr("approvals")}</h2>
-                  <p className="mt-0.5 text-sm text-accent-subtle dark:text-accent-faint">{pendingAppointments.length} {tr("pendingApprovals").toLowerCase()}</p>
-                </div>
-                <div className="overflow-hidden rounded-xl border border-border/80 bg-surface dark:border-neutral-800 dark:bg-neutral-900">
-                  <AppointmentList items={pendingAppointments} showActions />
-                </div>
-
-                <h3 className="mb-3 mt-6 text-[15px] font-semibold text-accent dark:text-white">{tr("allAppointments")}</h3>
-                <div className="overflow-hidden rounded-xl border border-border/80 bg-surface dark:border-neutral-800 dark:bg-neutral-900">
-                  <AppointmentList items={appointments} showActions />
-                </div>
-              </div>
-            )}
-
-            {/* ─── Follow-up reminders ─── */}
-            {activeSection === "follow-up-reminders" && (
-              <div className="animate-in">
-                <div className="mb-4">
-                  <h2 className="text-xl font-semibold text-accent dark:text-white">{tr("followUpReminders")}</h2>
-                  <p className="mt-0.5 text-sm text-accent-subtle dark:text-accent-faint">{tr("highPriorityFollowUps")}: {followUps.filter((f) => f.priority === "high").length}</p>
-                </div>
-                <div className="space-y-2">
-                  {followUps.length === 0 && (
-                    <div className={cn(card, "text-center text-[13px] text-accent-subtle")}>{loading ? tr("loadingData") : tr("noFollowUps")}</div>
-                  )}
-                  {followUps.map((followUp) => (
-                    <div key={followUp.id} className={cn(card, "flex items-center justify-between gap-3")}>
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className={cn(
-                          "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-                          followUp.type === tr("vaccineFollowUp") ? "bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400" : "bg-red-50 text-red-600 dark:bg-red-950/40 dark:text-red-400",
-                        )}>
-                          {followUp.type === tr("vaccineFollowUp") ? <Syringe className="h-4 w-4" /> : <Activity className="h-4 w-4" />}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="truncate text-[13px] font-semibold text-accent dark:text-white">{followUp.petName} — {followUp.type}</p>
-                          <p className="truncate text-[11px] text-accent-subtle">{followUp.detail}</p>
-                        </div>
-                      </div>
-                      <Badge variant={followUp.priority === "high" ? "danger" : "warning"}>{levelLabel(followUp.priority)}</Badge>
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+                  <div className="flex items-start gap-3">
+                    <Bell className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
+                    <div>
+                      <h3 className="text-[17px] font-bold text-[#0e3b43] dark:text-accent">{tr("needsAttention")}</h3>
+                      <p className="text-[13px] text-accent-subtle">{tr("needsAttentionDesc")}</p>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* ─── Patients ─── */}
-            {activeSection === "patients" && (
-              <div className="animate-in">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-xl font-semibold text-accent dark:text-white">{tr("patients")}</h2>
-                    <p className="mt-0.5 text-sm text-accent-subtle dark:text-accent-faint">{patients.length}</p>
                   </div>
-                  <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-accent-faint" />
-                    <Input className="h-9 w-64 pl-8 text-[13px]" placeholder={tr("searchPatientsPlaceholder")} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
-                  </div>
-                </div>
-
-                {loading && <p className="text-[13px] text-accent-subtle">{tr("loadingData")}</p>}
-                <div className="grid gap-3 md:grid-cols-2">
-                  {filteredPatients.map((patient) => {
-                    const vaccine = vaccineBadge(patient.vaccineStatus);
-                    return (
-                      <div key={patient.id} className={card}>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-tertiary text-accent-subtle dark:bg-neutral-800">
-                              <PawPrint className="h-5 w-5" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-[14px] font-semibold text-accent dark:text-white">{patient.petName}</p>
-                              <p className="truncate text-[12px] text-accent-subtle">{patient.breed} · {patient.species} · {patient.ageYears} {language === "si" ? "අවුරුදු" : language === "ta" ? "வயது" : "yrs"}</p>
-                            </div>
-                          </div>
-                          <Badge variant={vaccine.variant}>{vaccine.label}</Badge>
-                        </div>
-
-                        <div className="mt-3 space-y-1.5 border-t border-border/60 pt-3 text-[12px] dark:border-neutral-800">
-                          <div className="flex items-center justify-between">
-                            <span className="text-accent-subtle">{tr("vaccinationStatus")}</span>
-                            <span className="font-medium text-accent dark:text-white">
-                              {patient.nextVaccine ? `${patient.nextVaccine.name} · ${patient.nextVaccine.dueAt.slice(0, 10)}` : tr("noVaccineRecords")}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-accent-subtle">{tr("lastAiAssessment")}</span>
-                            {patient.lastRisk ? (
-                              <button
-                                onClick={() => viewAssessment(patient)}
-                                className="flex items-center gap-1.5 font-medium text-accent underline-offset-2 hover:underline dark:text-white"
-                                title={tr("viewAssessment")}
-                              >
-                                <Badge variant={riskBadge(patient.lastRisk.level)}>{levelLabel(patient.lastRisk.level)}</Badge>
-                                {patient.lastRisk.disease}
-                                <ChevronRight className="h-3 w-3 text-accent-faint" />
+                  {attentionItems.length === 0 ? (
+                    <EmptyState icon={Check} title={loading ? tr("loadingData") : tr("allCaughtUp")} description={loading ? undefined : tr("allCaughtUpDesc")} />
+                  ) : (
+                    <>
+                      <ul className="mt-4 divide-y divide-border overflow-hidden rounded-xl border border-border">
+                        {shownAttention.map((item) => {
+                          const look = ATTENTION_TONE[item.tone];
+                          return (
+                            <li key={item.key}>
+                              <button type="button" onClick={item.onClick} className="flex w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-surface-secondary sm:gap-3.5 sm:px-4">
+                                <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", look.icon)}><item.icon className="h-5 w-5" /></span>
+                                <span className="min-w-0 flex-1">
+                                  <span className={cn("block truncate text-[14px] font-semibold", look.title)}>{item.title}</span>
+                                  <span className="block truncate text-xs text-accent-subtle">{item.detail}</span>
+                                </span>
+                                <span className={cn("hidden shrink-0 rounded-full px-3 py-1 text-xs font-semibold sm:inline", look.pill)}>{item.pill}</span>
+                                <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint" />
                               </button>
-                            ) : (
-                              <span className="text-accent-faint">—</span>
-                            )}
-                          </div>
-                          {patient.lastRisk?.vetDiagnosis ? (
-                            <div className="flex items-center justify-between">
-                              <span className="text-accent-subtle">{tr("actualDiagnosis")}</span>
-                              <span className="font-medium text-accent dark:text-white">{patient.lastRisk.vetDiagnosis}</span>
-                            </div>
-                          ) : null}
-                        </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {attentionItems.length > 3 && (
+                        <button type="button" onClick={() => setShowAllAttention((v) => !v)} className="mt-3 inline-flex items-center gap-1 py-2 text-[13px] font-semibold text-primary hover:underline">
+                          {showAllAttention ? tr("showFewer") : `${tr("viewAll")} (${attentionItems.length})`}<ChevronRight className="h-4 w-4" />
+                        </button>
+                      )}
+                    </>
+                  )}
+                </section>
 
-                        {patient.lastRisk?.predictionId ? (
-                          diagnosingId === patient.id ? (
-                            <div className="mt-3 space-y-2 border-t border-border/60 pt-3 dark:border-neutral-800">
-                              <p className="text-[11px] text-accent-subtle">
-                                {tr("aiPredicted")}: <span className="font-medium text-accent dark:text-white">{patient.lastRisk.disease}</span>
-                              </p>
-                              <div>
-                                <Label className="text-[11px]">{tr("actualDiagnosis")}</Label>
-                                <Input className="mt-1 h-9 text-[13px]" value={diagnosisText} onChange={(e) => setDiagnosisText(e.target.value)} />
-                              </div>
-                              <div>
-                                <Label className="text-[11px]">{tr("diagnosisNotes")}</Label>
-                                <Input className="mt-1 h-9 text-[13px]" value={diagnosisNotes} onChange={(e) => setDiagnosisNotes(e.target.value)} />
-                              </div>
-                              <div className="flex gap-2">
-                                <Button size="sm" disabled={diagnosisSaving || !diagnosisText.trim()} onClick={() => saveDiagnosis(patient)}>
-                                  {diagnosisSaving ? "…" : tr("saveDiagnosis")}
-                                </Button>
-                                <Button size="sm" variant="secondary" onClick={() => setDiagnosingId(null)}>
-                                  <X className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
+                <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-2.5 text-[17px] font-bold text-[#0e3b43] dark:text-accent"><Calendar className="h-6 w-6 text-primary" />{tr("todaysSchedule")}</h3>
+                    <button type="button" onClick={() => goToAppointments("upcoming")} className="inline-flex items-center gap-1 py-2 text-[13px] font-semibold text-primary hover:underline">{tr("viewAll")}<ChevronRight className="h-4 w-4" /></button>
+                  </div>
+                  {todaysAppointments.length === 0 ? (
+                    <EmptyState icon={Calendar} title={loading ? tr("loadingData") : tr("noAppointmentsToday")} description={loading ? undefined : tr("noTodayDesc")} />
+                  ) : (
+                    <ul className="mt-4 space-y-2.5">
+                      {todaysAppointments.map((appt) => {
+                        const patient = patients.find((p) => p.id === appt.petId);
+                        return (
+                          <li key={appt.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
+                            <span className="w-16 shrink-0 text-[13px] font-semibold tabular-nums text-primary">{formatTime(appt.datetime)}</span>
+                            <PetAvatar name={appt.petName} species={appt.species} photoUrl={patient?.photoUrl} size="sm" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[14px] font-semibold text-accent">{appt.petName}</p>
+                              <p className="truncate text-xs text-accent-subtle">{appt.ownerName || appt.clinicName}</p>
                             </div>
-                          ) : (
-                            <button
-                              onClick={() => openDiagnosis(patient)}
-                              className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-border/60 py-1.5 text-[12px] font-medium text-accent-subtle transition hover:border-primary hover:text-primary dark:border-neutral-800"
-                            >
-                              <ClipboardCheck className="h-3.5 w-3.5" />
-                              {patient.lastRisk.vetDiagnosis ? tr("actualDiagnosis") : tr("recordDiagnosis")}
-                            </button>
-                          )
-                        ) : null}
-                      </div>
+                            <Badge variant={statusVariant(appt.status)}>{statusLabel(appt.status)}</Badge>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </section>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* ─── Appointments ─── */}
+        {activeSection === "appointments" && (() => {
+          const completed = appointments.filter((a) => a.status === "completed");
+          const cancelled = appointments.filter((a) => a.status === "cancelled").sort((a, b) => byTime(b, a));
+          const past = pastAppointments.filter((a) => a.status !== "cancelled");
+          const confirmedToday = todaysAppointments.filter((a) => a.status === "confirmed");
+          const base = appointmentTab === "requests" ? pendingAppointments : appointmentTab === "upcoming" ? upcomingAppointments : appointmentTab === "cancelled" ? cancelled : past;
+          const q = apptQuery.trim().toLowerCase();
+          const inRange = (iso: string | null) => {
+            if (apptWhen === "any" || !iso) return apptWhen === "any";
+            const d = new Date(iso); const start = new Date(); start.setHours(0, 0, 0, 0);
+            const end = new Date(start); end.setDate(end.getDate() + (apptWhen === "today" ? 1 : 7));
+            return apptWhen === "today" ? d >= start && d < end : d >= new Date(start.getTime() - 6 * 86400000) && d < end;
+          };
+          const rows = base
+            .filter((a) => !q || `${a.petName} ${a.ownerName ?? ""} ${a.notes ?? ""}`.toLowerCase().includes(q))
+            .filter((a) => inRange(a.datetime));
+          const heading = {
+            requests: ["pendingRequestsTitle", "pendingRequestsDesc"],
+            upcoming: ["upcomingVisitsTitle", "upcomingVisitsDesc"],
+            past: ["pastVisitsTitle", "pastVisitsDesc"],
+            cancelled: ["cancelledTitle", "cancelledDesc"],
+          }[appointmentTab];
+          return (
+            <div className="space-y-5 animate-in">
+              <HeroBanner icon={Calendar} title={tr("appointments")} subtitle={tr("appointmentsSubtitleNew")} />
+
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+                <VetStat big tone="amber" icon={Clock} value={pendingAppointments.length} label={tr("statPendingRequests")} onClick={() => setAppointmentTab("requests")} />
+                <VetStat big tone="mint" icon={CalendarCheck} value={confirmedToday.length} label={tr("statConfirmedToday")} onClick={() => setAppointmentTab("upcoming")} />
+                <VetStat big tone="blue" icon={Calendar} value={upcomingAppointments.length} label={tr("statUpcomingVisits")} onClick={() => setAppointmentTab("upcoming")} />
+                <VetStat big tone="violet" icon={CircleCheck} value={completed.length} label={tr("statCompleted")} onClick={() => setAppointmentTab("past")} />
+              </div>
+
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0 lg:pb-0">
+                  {([
+                    ["requests", tr("tabRequests"), pendingAppointments.length],
+                    ["upcoming", tr("tabUpcoming"), upcomingAppointments.length],
+                    ["past", tr("tabPast"), past.length],
+                    ["cancelled", tr("tabCancelled"), cancelled.length],
+                  ] as const).map(([key, label, count]) => {
+                    const active = appointmentTab === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setAppointmentTab(key)}
+                        className={cn("inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-[13px] font-semibold transition-colors", active ? "border-primary bg-primary text-primary-fg shadow-sm" : "border-border bg-surface text-[#0e3b43] hover:border-primary/40 dark:text-accent")}
+                      >
+                        {label}
+                        <span className={cn("min-w-[22px] rounded-full px-1.5 text-center text-xs tabular-nums", active ? "bg-white/25" : "bg-surface-secondary text-accent-subtle")}>{count}</span>
+                      </button>
                     );
                   })}
                 </div>
-                {!loading && filteredPatients.length === 0 && (
-                  <div className={cn(card, "text-center text-[13px] text-accent-subtle")}>—</div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <div className="relative min-w-0 flex-1 lg:w-80 lg:flex-none">
+                    <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" />
+                    <input
+                      type="search"
+                      value={apptQuery}
+                      onChange={(e) => setApptQuery(e.target.value)}
+                      placeholder={tr("searchApptsPh")}
+                      aria-label={tr("searchApptsPh")}
+                      className="h-10 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-[13px] text-accent shadow-xs placeholder:text-accent-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                    />
+                  </div>
+                  <SortMenu<"any" | "today" | "week">
+                    label={tr("filterLabel")}
+                    value={apptWhen}
+                    onChange={setApptWhen}
+                    options={[
+                      { key: "any", icon: Calendar, label: tr("filterAnyTime") },
+                      { key: "today", icon: Clock, label: tr("filterToday") },
+                      { key: "week", icon: CalendarCheck, label: tr("filterThisWeek"), hint: tr("filterThisWeekHint") },
+                    ]}
+                    className="[&>span]:sr-only"
+                  />
+                </div>
+              </div>
+
+              <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs sm:p-5">
+                <h3 className="text-[17px] font-bold text-[#0e3b43] dark:text-accent">{tr(heading[0])}</h3>
+                <p className="text-[13px] text-accent-subtle">{tr(heading[1])}</p>
+                {rows.length === 0 ? (
+                  appointmentTab === "requests" && !q && apptWhen === "any"
+                    ? <EmptyState icon={Inbox} title={loading ? tr("loadingData") : tr("noRequests")} description={loading ? undefined : tr("noRequestsDesc")} />
+                    : <EmptyState icon={Calendar} title={loading ? tr("loadingData") : q || apptWhen !== "any" ? tr("noMatches") : tr(appointmentTab === "upcoming" ? "noUpcoming" : appointmentTab === "cancelled" ? "noCancelled" : "noPast")} />
+                ) : (
+                  <ul className="mt-4 space-y-3">
+                    {rows.map((appt) => {
+                      const patient = patients.find((p) => p.id === appt.petId);
+                      const isCat = (patient?.species ?? appt.species).toLowerCase() === "cat";
+                      return (
+                        <li key={appt.id} className="grid gap-3 rounded-xl border border-border p-3 sm:p-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_10.5rem_17rem] lg:items-center lg:gap-4">
+                          <div className="flex min-w-0 items-center gap-3.5">
+                            <PetAvatar name={appt.petName} species={appt.species} photoUrl={patient?.photoUrl} size="lg" className="h-16 w-16 rounded-xl" />
+                            <div className="min-w-0">
+                              <p className="truncate text-[15px] font-bold text-[#0e3b43] dark:text-accent">{appt.petName}</p>
+                              <p className="flex items-center gap-1.5 truncate text-xs text-accent-subtle"><PawPrint className="h-3.5 w-3.5 shrink-0 fill-current text-primary" />{tr(isCat ? "cat" : "dog")}{patient?.breed ? ` • ${patient.breed}` : ""}</p>
+                              {appt.ownerName && (
+                                <p className="flex items-center gap-1.5 text-xs text-accent-subtle">
+                                  <User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{tr("ownerLabel")}: {appt.ownerName}</span>
+                                </p>
+                              )}
+                              {appt.ownerPhone && (
+                                <a href={`tel:${appt.ownerPhone}`} className="flex w-fit items-center gap-1.5 text-xs text-primary hover:underline"><Phone className="h-3.5 w-3.5 shrink-0" />{appt.ownerPhone}</a>
+                              )}
+                            </div>
+                          </div>
+                          <div className="min-w-0 space-y-1 text-[13px] text-accent-muted">
+                            <p className="flex items-center gap-2"><Calendar className="h-4 w-4 shrink-0 text-accent-faint" />{appt.datetime ? `${formatDate(appt.datetime)} • ${formatTime(appt.datetime)}` : tr("timeNotSet")}</p>
+                            <p className="flex items-start gap-2"><Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-accent-faint" /><span className="line-clamp-2">{tr("reasonLabel")}: {appt.notes || tr("noReasonGiven")}</span></p>
+                          </div>
+                          <span className={cn("w-fit rounded-full px-3 py-1 text-xs font-semibold", APPT_PILL[appt.status])}>{appt.status === "pending" ? tr("pendingConfirmation") : statusLabel(appt.status)}</span>
+                          <div className="flex items-center gap-2 lg:justify-end">
+                            {appt.status === "pending" && (
+                              <>
+                                <Button onClick={() => setAppointmentStatus(appt.id, "confirmed")} className="h-9 flex-1 rounded-full px-5 lg:flex-none"><Check />{tr("confirmAction")}</Button>
+                                <Button variant="outline" onClick={() => setAppointmentStatus(appt.id, "cancelled")} className="h-9 flex-1 rounded-full border-danger/40 px-4 text-danger-fg hover:bg-danger-light lg:flex-none"><X />{tr("declineAction")}</Button>
+                              </>
+                            )}
+                            {appt.status === "confirmed" && <Button variant="outline" onClick={() => setAppointmentStatus(appt.id, "completed")} className="h-9 rounded-full border-primary/50 px-4 text-primary hover:bg-primary/5"><CircleCheck />{tr("completeAction")}</Button>}
+                            <ApptMenu
+                              tr={tr}
+                              phone={appt.ownerPhone}
+                              onRecord={patient ? () => openPatientRecord(patient) : undefined}
+                              onCancel={appt.status === "confirmed" ? () => setAppointmentStatus(appt.id, "cancelled") : undefined}
+                              onDelete={appt.status === "cancelled" ? () => setDeletingAppointment(appt) : undefined}
+                            />
+                            {!appt.ownerPhone && !patient && appt.status !== "confirmed" && appt.status !== "cancelled" && <span aria-hidden="true" className="hidden h-9 w-9 shrink-0 lg:block" />}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
+                <p className="mt-4 flex items-start gap-2.5 rounded-xl bg-[#eef6f4] px-4 py-3 text-xs leading-relaxed text-[#0e4c5f] dark:bg-surface-tertiary dark:text-accent-muted">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{tr("availabilityNote")}
+                </p>
+              </section>
+            </div>
+          );
+        })()}
+
+        {/* ─── Patients ─── */}
+        {activeSection === "patients" && (
+          <div className="animate-in">
+            <SectionHeader icon={PawPrint}
+              title={tr("patients")}
+              subtitle={tr("patientsSubtitle")}
+              action={<SearchInput value={searchQuery} onChange={setSearchQuery} placeholder={tr("searchPatientsPlaceholder")} className="w-full sm:w-72" />}
+            />
+            <div className="mb-4">
+              <FilterChips
+                value={patientFilter}
+                onChange={setPatientFilter}
+                options={[
+                  { value: "all", label: tr("filterAll"), count: patients.length },
+                  { value: "high-risk", label: tr("filterHighRisk"), count: patients.filter((p) => p.lastRisk?.level === "high").length },
+                  { value: "vaccine-overdue", label: tr("filterVaccineOverdue"), count: patients.filter((p) => p.vaccineStatus === "overdue").length },
+                  { value: "needs-diagnosis", label: tr("filterNeedsDiagnosis"), count: patients.filter((p) => p.lastRisk?.predictionId && !p.lastRisk.vetDiagnosis).length },
+                ]}
+              />
+            </div>
+            {filteredPatients.length === 0 ? (
+              <Panel>
+                {patients.length === 0
+                  ? <EmptyState icon={PawPrint} title={loading ? tr("loadingData") : tr("noPatients")} description={loading ? undefined : tr("noPatientsDesc")} />
+                  : <EmptyState icon={PawPrint} title={tr("noMatches")} description={tr("noMatchesDesc")} />}
+              </Panel>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
+                {filteredPatients.map((patient) => {
+                  const vaccine = vaccineBadge(patient.vaccineStatus);
+                  const diagnosed = Boolean(patient.lastRisk?.vetDiagnosis);
+                  return (
+                    <button
+                      key={patient.id}
+                      type="button"
+                      onClick={() => openPatientRecord(patient)}
+                      className="group flex flex-col rounded-2xl border border-border bg-surface p-4 text-left shadow-xs transition-all hover:border-primary/40 hover:shadow-md"
+                    >
+                      <span className="flex items-start gap-3.5">
+                        <PetAvatar name={patient.petName} species={patient.species} photoUrl={patient.photoUrl} size="lg" className="h-16 w-16 rounded-2xl" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="truncate text-base font-bold text-accent">{patient.petName}</span>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint group-hover:text-primary" />
+                          </span>
+                          <span className="block truncate text-sm text-accent-subtle">{patient.breed || patient.species} • {patient.ageYears} {tr("ageShort")}</span>
+                          <span className="mt-2 flex flex-wrap gap-1.5">
+                            {patient.lastRisk ? <Badge variant={riskBadge(patient.lastRisk.level)}>{levelLabel(patient.lastRisk.level)}</Badge> : null}
+                            <Badge variant={vaccine.variant}><Syringe />{vaccine.label}</Badge>
+                          </span>
+                        </span>
+                      </span>
+                      <span className="mt-4 flex items-center gap-3 rounded-xl bg-surface-secondary px-3 py-2.5">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Stethoscope className="h-4 w-4" /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-accent">
+                            {patient.lastRisk ? (patient.lastRisk.vetDiagnosis || patient.lastRisk.disease) : tr("noAssessmentYet")}
+                          </span>
+                          {patient.lastRisk ? (
+                            <span className={cn("block text-xs font-medium", diagnosed ? "text-success-fg" : "text-[#b45309]")}>
+                              {diagnosed ? tr("diagnosisRecorded") : tr("filterNeedsDiagnosis")}
+                            </span>
+                          ) : null}
+                        </span>
+                        {diagnosed ? <Check className="h-4 w-4 shrink-0 text-success" /> : null}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
+          </div>
+        )}
 
-            {/* ─── Inquiries (owner → vet messaging) ─── */}
-            {activeSection === "inquiries" && (
-              <div className="animate-in">
-                <div className="mb-4">
-                  <h2 className="text-xl font-semibold text-accent dark:text-white">{tr("inquiries")}</h2>
-                  <p className="mt-0.5 text-sm text-accent-subtle dark:text-accent-faint">{tr("openInquiries")}: {openInquiries.length}</p>
-                </div>
-                <div className="space-y-2">
-                  {inquiries.length === 0 && (
-                    <div className={cn(card, "text-center text-[13px] text-accent-subtle")}>{loading ? tr("loadingData") : tr("noInquiriesYet")}</div>
-                  )}
-                  {inquiries.map((inq) => (
-                    <div key={inq.id} className={card}>
-                      <div className="flex min-w-0 items-start gap-3">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-tertiary text-accent-subtle dark:bg-neutral-800">
-                          <MessageSquare className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13px] font-semibold text-accent dark:text-white">
-                            {inq.petName || "—"}{inq.clinicName ? ` · ${inq.clinicName}` : ""}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-accent-faint">{new Date(inq.createdAt).toLocaleString()}</p>
-                        </div>
-                        <Badge variant={inq.status === "awaiting_vet" ? "warning" : inq.status === "answered" ? "success" : "info"}>
-                          {inquiryStatusLabel(inq.status)}
-                        </Badge>
+        {/* ─── Follow-ups ─── */}
+        {activeSection === "follow-ups" && (
+          <div className="animate-in">
+            <SectionHeader icon={Activity} title={tr("navFollowUps")} subtitle={tr("followUpsSubtitle")} />
+            {followUps.length === 0 ? (
+              <Panel><EmptyState icon={Check} title={loading ? tr("loadingData") : tr("noFollowUps")} /></Panel>
+            ) : (
+              <div className="space-y-6">
+                {followUpGroups.map((group) => {
+                  const rows = followUps.filter((row) => row.group === group.key);
+                  if (rows.length === 0) return null;
+                  return (
+                    <Panel key={group.key} title={<span className="flex items-center gap-2">{group.label}<Badge>{rows.length}</Badge></span>}>
+                      <ul className="grid gap-3 sm:grid-cols-[repeat(auto-fill,minmax(300px,1fr))]">
+                        {rows.map((row) => {
+                          const patient = patients.find((p) => p.id === row.patientId);
+                          return (
+                            <li key={row.id}>
+                              <button
+                                type="button"
+                                disabled={!patient}
+                                onClick={() => patient && openPatientRecord(patient)}
+                                className="group flex w-full items-center gap-3.5 rounded-2xl border border-border bg-surface p-3.5 text-left transition-all hover:border-primary/40 hover:shadow-sm"
+                              >
+                                <span className="relative shrink-0">
+                                  <PetAvatar name={row.petName} species={patient?.species} photoUrl={patient?.photoUrl} size="md" />
+                                  <span className={cn("absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full ring-2 ring-surface", group.tone)}>
+                                    <group.icon className="h-3.5 w-3.5" />
+                                  </span>
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate font-bold text-accent">{row.petName}</span>
+                                  <span className="block truncate text-sm text-accent-subtle">{row.detail}</span>
+                                </span>
+                                <Badge variant={row.priority === "high" ? "danger" : "warning"}>{levelLabel(row.priority)}</Badge>
+                                <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint group-hover:text-primary" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </Panel>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ─── Messages ─── */}
+        {activeSection === "messages" && (
+          <div className="animate-in">
+            <SectionHeader icon={MessageSquare} title={tr("navMessages")} subtitle={tr("messagesSubtitle")} />
+            {inquiries.length === 0 ? (
+              <Panel><EmptyState icon={MessageSquare} title={loading ? tr("loadingData") : tr("noInquiriesYet")} /></Panel>
+            ) : (
+              <div className="grid overflow-hidden rounded-2xl border border-border bg-surface shadow-xs lg:h-[calc(100dvh-15rem)] lg:min-h-[480px] lg:grid-cols-[320px_minmax(0,1fr)]">
+                {/* Conversation list — hidden on phones while a thread is open */}
+                <ul className={cn("divide-y divide-border overflow-y-auto border-border lg:border-r", selectedInquiry && "hidden lg:block")}>
+                  {inquiries.map((inq) => {
+                    const last = inq.messages?.[inq.messages.length - 1];
+                    const active = inq.id === selectedInquiryId;
+                    return (
+                      <li key={inq.id}>
                         <button
-                          onClick={() => setClearingInquiry(inq)}
-                          disabled={clearingInquiryId === inq.id}
-                          className="shrink-0 rounded-md p-1.5 text-accent-faint transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/30"
+                          type="button"
+                          onClick={() => setSelectedInquiryId(inq.id)}
+                          className={cn("flex w-full gap-3 px-4 py-3.5 text-left transition-colors", active ? "bg-primary/10" : "hover:bg-surface-secondary")}
+                        >
+                          <PetAvatar name={inq.petName || "?"} size="sm" />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-2">
+                              <span className={cn("truncate text-sm", inq.status === "awaiting_vet" ? "font-semibold text-accent" : "font-medium text-accent-muted")}>{inq.petName || "—"}</span>
+                              <span className="shrink-0 text-xs text-accent-faint">{new Date(last?.createdAt ?? inq.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short" })}</span>
+                            </span>
+                            <span className="mt-0.5 block truncate text-sm text-accent-subtle">{last?.body ?? inq.message}</span>
+                            {inq.status === "awaiting_vet" && <Badge variant="warning" className="mt-1.5">{inquiryStatusLabel(inq.status)}</Badge>}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {/* Thread */}
+                <div className={cn("flex min-h-[420px] flex-col", !selectedInquiry && "hidden lg:flex")}>
+                  {!selectedInquiry ? (
+                    <EmptyState className="flex-1" icon={MessageSquare} title={tr("selectConversation")} description={tr("selectConversationDesc")} />
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-3 border-b border-border px-5 py-3.5">
+                        <button type="button" onClick={() => setSelectedInquiryId(null)} className="-ml-1 rounded-lg p-1.5 text-accent-subtle hover:bg-surface-tertiary lg:hidden" aria-label={tr("goBack")}>
+                          <ArrowLeft className="h-5 w-5" />
+                        </button>
+                        <PetAvatar name={selectedInquiry.petName || "?"} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-accent">{selectedInquiry.petName || "—"}</p>
+                          <p className="truncate text-sm text-accent-subtle">{selectedInquiry.clinicName}</p>
+                        </div>
+                        <Badge variant={selectedInquiry.status === "awaiting_vet" ? "warning" : selectedInquiry.status === "answered" ? "success" : "default"}>
+                          {inquiryStatusLabel(selectedInquiry.status)}
+                        </Badge>
+                        <Button
+                          size="sm"
+                          variant="dangerGhost"
+                          onClick={() => setClearingInquiry(selectedInquiry)}
+                          disabled={clearingInquiryId === selectedInquiry.id}
                           aria-label={tr("clearAction")}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          <Trash2 />
+                        </Button>
                       </div>
 
-                      {/* The whole exchange, so a follow-up question is read in
-                          the context of what was already asked and answered. */}
-                      <div className="mt-3 space-y-2">
-                        {(inq.messages ?? []).map((msg, index) => (
-                          <div
-                            key={index}
-                            className={cn(
-                              "rounded-lg px-3 py-2 text-[12px]",
-                              msg.senderRole === "vet"
-                                ? "ml-6 border-l-2 border-primary/50 bg-primary/5 dark:bg-primary/10"
-                                : "mr-6 bg-surface-tertiary/50 dark:bg-neutral-800/50"
-                            )}
-                          >
-                            <p className="text-[11px] font-medium text-accent-subtle">
-                              {msg.senderRole === "vet" ? tr("threadYouLabel") : tr("threadOwnerLabel")}
-                              {" · "}
-                              {new Date(msg.createdAt).toLocaleString()}
-                            </p>
-                            <p className="mt-0.5 text-accent dark:text-white">{msg.body}</p>
-                          </div>
-                        ))}
+                      {/* The whole exchange, so a follow-up is read in context. */}
+                      <div className="flex-1 space-y-3 overflow-y-auto bg-surface-secondary px-5 py-5">
+                        {(selectedInquiry.messages ?? []).map((msg, index) => {
+                          const mine = msg.senderRole === "vet";
+                          return (
+                            <div key={index} className={cn("flex", mine ? "justify-end" : "justify-start")}>
+                              <div className={cn(
+                                "max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-xs",
+                                mine ? "rounded-br-md bg-primary text-primary-fg" : "rounded-bl-md border border-border bg-surface text-accent",
+                              )}>
+                                <p className="whitespace-pre-wrap">{msg.body}</p>
+                                <p className={cn("mt-1 text-xs", mine ? "text-primary-fg/80" : "text-accent-faint")}>
+                                  {mine ? tr("threadYouLabel") : tr("threadOwnerLabel")} · {new Date(msg.createdAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                                </p>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
 
-                      {inq.status === "closed" ? (
-                        <p className="mt-3 text-[12px] text-accent-subtle">{tr("threadClosedVet")}</p>
+                      {selectedInquiry.status === "closed" ? (
+                        <p className="border-t border-border px-5 py-4 text-sm text-accent-subtle">{tr("threadClosedVet")}</p>
                       ) : (
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                          <input
-                            className="h-9 min-w-[220px] flex-1 rounded-lg border border-border bg-surface px-3 text-[13px] text-accent outline-none transition focus:border-primary dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
-                            placeholder={tr("replyPlaceholder")}
-                            value={replyByInquiry[inq.id] || ""}
-                            onChange={(e) => setReplyByInquiry((prev) => ({ ...prev, [inq.id]: e.target.value }))}
-                            onKeyDown={(e) => { if (e.key === "Enter") handleReplyInquiry(inq.id); }}
-                          />
-                          <Button
-                            size="sm"
-                            onClick={() => handleReplyInquiry(inq.id)}
-                            disabled={!(replyByInquiry[inq.id] || "").trim() || replyingId === inq.id}
-                          >
-                            {replyingId === inq.id ? tr("loadingData") : tr("replyAction")}
-                          </Button>
-                          <span className="text-[11px] text-accent-faint">
-                            {inq.remainingMessages} {tr("messagesRemaining")}
-                          </span>
-                        </div>
+                        <form
+                          className="border-t border-border p-4"
+                          onSubmit={(event) => { event.preventDefault(); void handleReplyInquiry(selectedInquiry.id); }}
+                        >
+                          <div className="flex items-end gap-2">
+                            <textarea
+                              rows={2}
+                              className="min-h-[44px] flex-1 resize-none rounded-xl border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                              placeholder={tr("replyPlaceholder")}
+                              value={replyByInquiry[selectedInquiry.id] || ""}
+                              onChange={(e) => setReplyByInquiry((prev) => ({ ...prev, [selectedInquiry.id]: e.target.value }))}
+                              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void handleReplyInquiry(selectedInquiry.id); } }}
+                            />
+                            <Button type="submit" size="lg" disabled={!(replyByInquiry[selectedInquiry.id] || "").trim() || replyingId === selectedInquiry.id} aria-label={tr("replyAction")}>
+                              <Send />
+                            </Button>
+                          </div>
+                          <p className="mt-2 text-xs text-accent-faint">{selectedInquiry.remainingMessages} {tr("messagesRemaining")}</p>
+                        </form>
                       )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* ─── Profile ─── */}
-            {activeSection === "profile" && (
-              <div className="animate-in">
-                <div className="mb-4">
-                  <h2 className="text-xl font-semibold text-accent dark:text-white">{tr("doctorDetails")}</h2>
-                  <p className="mt-0.5 text-sm text-accent-subtle dark:text-accent-faint">{tr("updateProfessionalDetails")}</p>
-                </div>
-                <div className={cn(card, "max-w-2xl")}>
-                  <div className="flex items-center gap-4">
-                    <Avatar className="h-16 w-16">
-                      {vetProfile.photoDataUrl ? <AvatarImage src={vetProfile.photoDataUrl} alt={tr("vetProfileAlt")} /> : null}
-                      <AvatarFallback className="text-xl">{vetInitial}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="text-[15px] font-semibold text-accent dark:text-white">{welcomeName}</p>
-                      <p className="flex items-center gap-1 text-[12px] text-accent-subtle"><Stethoscope className="h-3.5 w-3.5" />{vetProfile.specialization || "—"}</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <div><Label className="text-[11px]">{tr("fullName")}</Label><Input className="mt-1 h-9 text-[13px]" value={vetProfile.name} onChange={(e) => setVetProfile((p) => ({ ...p, name: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("specialization")}</Label><Input className="mt-1 h-9 text-[13px]" value={vetProfile.specialization} onChange={(e) => setVetProfile((p) => ({ ...p, specialization: e.target.value }))} /></div>
-                    <div><Label className="text-[11px]">{tr("email")}</Label><Input className="mt-1 h-9 text-[13px]" type="email" value={vetProfile.email} readOnly disabled /></div>
-                    <div><Label className="text-[11px]">{tr("phone")}</Label><Input className="mt-1 h-9 text-[13px]" value={vetProfile.phone} onChange={(e) => setVetProfile((p) => ({ ...p, phone: e.target.value }))} /></div>
-                    <div className="sm:col-span-2">
-                      <Label className="text-[11px]">{tr("bio")}</Label>
-                      <textarea
-                        value={vetProfile.bio}
-                        onChange={(e) => setVetProfile((p) => ({ ...p, bio: e.target.value }))}
-                        placeholder={tr("briefSummaryPlaceholder")}
-                        className="mt-1 h-20 w-full rounded-lg border border-border bg-surface px-3 py-2 text-[13px] text-accent outline-none transition focus:border-primary dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Label className="text-[11px]">{tr("profilePhoto")}</Label>
-                      <div className="mt-1">
-                        <Dropzone label={tr("profilePhotoChoose")} value={vetProfile.photoDataUrl} onChange={(dataUrl) => setVetProfile((p) => ({ ...p, photoDataUrl: dataUrl }))} onClear={() => setVetProfile((p) => ({ ...p, photoDataUrl: "" }))} />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4">
-                    <Button onClick={handleSaveProfile} disabled={profileSaving || profileLoading}>
-                      <Check className="h-4 w-4" />{profileSaving ? tr("loadingData") : tr("saveProfile")}
-                    </Button>
-                  </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}
           </div>
-        </main>
-      </div>
+        )}
 
-      {/* Full AI assessment behind a patient's summary line. */}
-      <Dialog open={Boolean(viewingAssessmentFor)} onOpenChange={(open) => { if (!open) { setViewingAssessmentFor(null); setViewedAssessment(null); } }}>
-        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{tr("aiAssessment")} — {viewingAssessmentFor?.petName}</DialogTitle>
-            <DialogDescription>
-              {viewingAssessmentFor?.species}
-              {viewingAssessmentFor?.breed ? ` · ${viewingAssessmentFor.breed}` : ""}
-              {viewedAssessment?.created_at ? ` · ${new Date(viewedAssessment.created_at).toLocaleDateString()}` : ""}
-            </DialogDescription>
-          </DialogHeader>
+        {/* ─── Profile ─── */}
+        {activeSection === "profile" && (
+          <div className="animate-in">
+            <SectionHeader icon={Stethoscope} title={tr("doctorDetails")} subtitle={tr("profileSubtitle")} />
+            <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+              <ProfileCover
+                avatar={
+                  <PhotoPicker
+                    name={displayName}
+                    value={vetProfile.photoDataUrl}
+                    onChange={(dataUrl) => setVetProfile((p) => ({ ...p, photoDataUrl: dataUrl }))}
+                    onClear={() => setVetProfile((p) => ({ ...p, photoDataUrl: "" }))}
+                  />
+                }
+                name={welcomeName}
+                role={vetProfile.specialization || tr("veterinarian")}
+                roleIcon={Stethoscope}
+                stats={[[patients.length, tr("patients")], [appointments.length, tr("appointments")], [inquiries.length, tr("navMessages")]]}
+              >
+                {vetProfile.bio ? <p className="mt-4 text-center text-sm text-accent-muted">{vetProfile.bio}</p> : null}
+              </ProfileCover>
 
-          {assessmentLoading && <p className="mt-4 text-sm text-accent-subtle">{tr("loadingData")}</p>}
-
-          {viewedAssessment && (
-            <div className="mt-4 space-y-4 text-sm">
-              <div className="flex items-center gap-3">
-                <Badge variant={riskBadge(viewedAssessment.risk_level)}>{levelLabel(viewedAssessment.risk_level)}</Badge>
-                <span className="text-accent-subtle">
-                  {tr("confidence")}: {Math.round((viewedAssessment.confidence_score ?? 0) * 100)}%
-                </span>
-              </div>
-
-              <div>
-                <p className="text-[12px] font-semibold uppercase tracking-wide text-accent-subtle">{tr("predictedConditions")}</p>
-                <div className="mt-2 space-y-1">
-                  {(viewedAssessment.predicted_diseases ?? []).map((d) => (
-                    <div key={d.disease} className="flex items-center justify-between">
-                      <span className="text-accent dark:text-white">{d.disease_localized || d.disease}</span>
-                      <span className="text-accent-subtle">{Math.round((d.probability ?? 0) * 100)}%</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {viewedAssessment.payload && (
-                <div>
-                  <p className="text-[12px] font-semibold uppercase tracking-wide text-accent-subtle">{tr("ownerReported")}</p>
-                  <div className="mt-2 space-y-1 text-[13px] text-accent-subtle">
-                    <div>{tr("appetite")}: {viewedAssessment.payload.appetite_level || "—"}</div>
-                    <div>{tr("activity")}: {viewedAssessment.payload.activity_level || "—"}</div>
-                    <div>{tr("vomiting")}: {viewedAssessment.payload.vomiting_frequency || "—"}</div>
-                    <div>{tr("diarrhoea")}: {viewedAssessment.payload.diarrhea_level || "—"}</div>
-                    <div>{tr("urination")}: {viewedAssessment.payload.urine_frequency || "—"}</div>
-                    {(viewedAssessment.payload.symptoms ?? []).length > 0 && (
-                      <div>{tr("symptoms")}: {(viewedAssessment.payload.symptoms ?? []).join(", ")}</div>
-                    )}
-                    {viewedAssessment.payload.notes && <div className="italic">“{viewedAssessment.payload.notes}”</div>}
+              <Panel title={tr("updateProfessionalDetails")}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5"><Label>{tr("fullName")}</Label><Input value={vetProfile.name} onChange={(e) => setVetProfile((p) => ({ ...p, name: e.target.value }))} /></div>
+                  <div className="space-y-1.5"><Label>{tr("specialization")}</Label><Input value={vetProfile.specialization} onChange={(e) => setVetProfile((p) => ({ ...p, specialization: e.target.value }))} /></div>
+                  <div className="space-y-1.5"><Label>{tr("email")}</Label><Input type="email" value={vetProfile.email} readOnly disabled /></div>
+                  <div className="space-y-1.5"><Label>{tr("phone")}</Label><Input value={vetProfile.phone} onChange={(e) => setVetProfile((p) => ({ ...p, phone: e.target.value }))} /></div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label>{tr("bio")}</Label>
+                    <textarea
+                      value={vetProfile.bio}
+                      onChange={(e) => setVetProfile((p) => ({ ...p, bio: e.target.value }))}
+                      placeholder={tr("briefSummaryPlaceholder")}
+                      className="h-24 w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                    />
                   </div>
                 </div>
-              )}
-
-              {(viewedAssessment.top_features ?? []).length > 0 && (
-                <div>
-                  <p className="text-[12px] font-semibold uppercase tracking-wide text-accent-subtle">{tr("influencingFactors")}</p>
-                  <div className="mt-2 space-y-1 text-[13px] text-accent-subtle">
-                    {(viewedAssessment.top_features ?? []).slice(0, 5).map((f, i) => (
-                      <div key={`${f.field ?? ""}-${f.feature}-${i}`}>
-                        {f.field ? `${f.field.replace(/_/g, " ")}: ${f.value ?? ""}` : f.feature}
-                      </div>
-                    ))}
-                  </div>
+                <div className="mt-6 flex justify-end border-t border-border pt-5">
+                  <Button onClick={handleSaveProfile} disabled={profileSaving || profileLoading}>
+                    <Check />{profileSaving ? tr("loadingData") : tr("saveProfile")}
+                  </Button>
                 </div>
-              )}
-
-              {(viewedAssessment.ontology_links ?? []).length > 0 && (
-                <details className="rounded-lg border border-border/60 p-3 dark:border-neutral-800">
-                  <summary className="cursor-pointer text-[12px] font-semibold uppercase tracking-wide text-accent-subtle">
-                    {tr("knowledgeBaseLinks")}
-                  </summary>
-                  <div className="mt-2 space-y-1 text-[13px] text-accent-subtle">
-                    {(viewedAssessment.ontology_links ?? []).slice(0, 6).map((l, i) => (
-                      <div key={`${l.symptom}-${l.disease}-${i}`}>
-                        {l.symptom_localized || l.symptom} → {l.disease_localized || l.disease}
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              )}
-
-              <p className="border-t border-border/60 pt-3 text-[11px] text-accent-faint dark:border-neutral-800">
-                {viewedAssessment.disclaimer}
-              </p>
+              </Panel>
             </div>
+            <div className="mt-6"><VetBoardingPanel /></div>
+          </div>
+        )}
+      </AppShell>
+
+      {/* Patient record: vaccination, full AI assessment, and the diagnosis form. */}
+      <Dialog open={Boolean(openPatient)} onOpenChange={(open) => { if (!open) { setOpenPatient(null); setViewedAssessment(null); } }}>
+        <DialogContent className="max-w-2xl">
+          {openPatient && (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-4">
+                  <PetAvatar name={openPatient.petName} species={openPatient.species} photoUrl={openPatient.photoUrl} size="lg" />
+                  <div className="min-w-0">
+                    <DialogTitle>{openPatient.petName}</DialogTitle>
+                    <DialogDescription>
+                      {tr("patientRecord")} · {openPatient.breed || openPatient.species} · {openPatient.ageYears} {tr("ageShort")}
+                    </DialogDescription>
+                  </div>
+                </div>
+              </DialogHeader>
+
+              <div className="mt-6 space-y-6 text-sm">
+                {/* Vaccination */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-info-light text-info-fg"><Syringe className="h-[18px] w-[18px]" /></span>
+                    <div>
+                      <p className="text-xs font-medium text-accent-faint">{tr("nextVaccine")}</p>
+                      <p className="font-medium text-accent">
+                        {openPatient.nextVaccine ? `${openPatient.nextVaccine.name} · ${formatDate(openPatient.nextVaccine.dueAt)}` : tr("noVaccineRecords")}
+                      </p>
+                    </div>
+                  </div>
+                  <Badge variant={vaccineBadge(openPatient.vaccineStatus).variant}>{vaccineBadge(openPatient.vaccineStatus).label}</Badge>
+                </div>
+
+                {/* AI assessment */}
+                <section>
+                  <h4 className="mb-3 font-semibold text-accent">{tr("latestAssessment")}</h4>
+                  {!openPatient.lastRisk?.predictionId ? (
+                    <p className="rounded-xl border border-dashed border-border p-4 text-center text-accent-subtle">{tr("noAssessmentYet")}</p>
+                  ) : assessmentLoading || !viewedAssessment ? (
+                    <p className="text-accent-subtle">{tr("loadingData")}</p>
+                  ) : (
+                    <div className="space-y-5 rounded-xl border border-border p-4">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Badge variant={riskBadge(viewedAssessment.risk_level)}>{levelLabel(viewedAssessment.risk_level)}</Badge>
+                        <span className="text-accent-subtle">{tr("confidence")}: <strong className="text-accent">{Math.round((viewedAssessment.confidence_score ?? 0) * 100)}%</strong></span>
+                        {viewedAssessment.created_at ? <span className="text-accent-faint">· {formatDate(viewedAssessment.created_at)}</span> : null}
+                      </div>
+
+                      <div>
+                        <p className="mb-2 text-xs font-semibold text-accent-faint">{tr("predictedConditions")}</p>
+                        <div className="space-y-2">
+                          {(viewedAssessment.predicted_diseases ?? []).map((d) => {
+                            const pct = Math.round((d.probability ?? 0) * 100);
+                            return (
+                              <div key={d.disease}>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-accent">{d.disease_localized || d.disease}</span>
+                                  <span className="tabular-nums text-accent-subtle">{pct}%</span>
+                                </div>
+                                <div className="mt-1 h-1.5 rounded-full bg-surface-tertiary"><div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {viewedAssessment.payload && (
+                        <div>
+                          <p className="mb-2 text-xs font-semibold text-accent-faint">{tr("ownerReported")}</p>
+                          <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-accent-muted">
+                            {[
+                              [tr("appetite"), viewedAssessment.payload.appetite_level],
+                              [tr("activity"), viewedAssessment.payload.activity_level],
+                              [tr("vomiting"), viewedAssessment.payload.vomiting_frequency],
+                              [tr("diarrhoea"), viewedAssessment.payload.diarrhea_level],
+                              [tr("urination"), viewedAssessment.payload.urine_frequency],
+                            ].map(([label, value]) => (
+                              <div key={label} className="flex justify-between gap-2"><dt className="text-accent-subtle">{label}</dt><dd className="font-medium text-accent">{vitalValueLabel(value, language)}</dd></div>
+                            ))}
+                          </dl>
+                          {(viewedAssessment.payload.symptoms ?? []).length > 0 && (
+                            <div className="mt-3 flex flex-wrap gap-1.5">
+                              {(viewedAssessment.payload.symptoms ?? []).map((symptom) => <Badge key={symptom} variant="info">{symptomLabel(symptom, language)}</Badge>)}
+                            </div>
+                          )}
+                          {viewedAssessment.payload.notes && <p className="mt-3 italic text-accent-subtle">“{viewedAssessment.payload.notes}”</p>}
+                        </div>
+                      )}
+
+                      {(viewedAssessment.top_features ?? []).length > 0 && (
+                        <div>
+                          <p className="mb-2 text-xs font-semibold text-accent-faint">{tr("influencingFactors")}</p>
+                          <ul className="list-inside list-disc space-y-1 text-accent-muted">
+                            {(viewedAssessment.top_features ?? []).filter((f) => !f.field || String(f.value ?? "").trim()).slice(0, 5).map((f, i) => (
+                              <li key={`${f.field ?? ""}-${f.feature}-${i}`}>{factorLabel(f, language)}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {(viewedAssessment.ontology_links ?? []).length > 0 && (
+                        <details className="rounded-lg bg-surface-secondary p-3">
+                          <summary className="cursor-pointer text-xs font-semibold text-accent-subtle">{tr("knowledgeBaseLinks")}</summary>
+                          <ul className="mt-2 space-y-1 text-accent-muted">
+                            {(viewedAssessment.ontology_links ?? []).slice(0, 6).map((l, i) => (
+                              <li key={`${l.symptom}-${l.disease}-${i}`}>{l.symptom_localized || l.symptom} → {l.disease_localized || l.disease}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+
+                      <p className="border-t border-border pt-3 text-xs text-accent-faint">{viewedAssessment.disclaimer}</p>
+                    </div>
+                  )}
+                </section>
+
+                {/* Diagnosis */}
+                {openPatient.lastRisk?.predictionId && (
+                  <section className="rounded-xl bg-surface-secondary p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h4 className="font-semibold text-accent">{tr("actualDiagnosis")}</h4>
+                        <p className="mt-0.5 text-xs text-accent-subtle">{tr("diagnosisHelp")}</p>
+                      </div>
+                      {openPatient.lastRisk.vetDiagnosis && !diagnosisEditing && (
+                        <Button size="sm" variant="secondary" onClick={() => setDiagnosisEditing(true)}>{tr("edit")}</Button>
+                      )}
+                    </div>
+                    {openPatient.lastRisk.vetDiagnosis && !diagnosisEditing ? (
+                      <p className="mt-3 flex items-center gap-2 font-medium text-accent">
+                        <ClipboardCheck className="h-4 w-4 text-success" />{openPatient.lastRisk.vetDiagnosis}
+                      </p>
+                    ) : (
+                      <div className="mt-3 space-y-3">
+                        <p className="text-accent-subtle">{tr("aiPredicted")}: <span className="font-medium text-accent">{openPatient.lastRisk.disease}</span></p>
+                        <div className="space-y-1.5"><Label>{tr("actualDiagnosis")}</Label><Input value={diagnosisText} onChange={(e) => setDiagnosisText(e.target.value)} /></div>
+                        <div className="space-y-1.5"><Label>{tr("diagnosisNotes")}</Label><Input value={diagnosisNotes} onChange={(e) => setDiagnosisNotes(e.target.value)} /></div>
+                        <div className="flex justify-end gap-2">
+                          {diagnosisEditing && <Button variant="secondary" onClick={() => setDiagnosisEditing(false)}>{tr("cancel")}</Button>}
+                          <Button disabled={diagnosisSaving || !diagnosisText.trim()} onClick={() => saveDiagnosis(openPatient)}>
+                            <Check />{diagnosisSaving ? tr("loadingData") : tr("saveDiagnosis")}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+                )}
+              </div>
+            </>
           )}
         </DialogContent>
       </Dialog>
@@ -1261,18 +1363,14 @@ export function VeterinarianDashboardPage() {
             <DialogDescription>{tr("clearInquiryBody")}</DialogDescription>
           </DialogHeader>
           {clearingInquiry ? (
-            <p className="mt-2 text-[13px] text-accent-subtle">
+            <p className="mt-2 text-sm text-accent-subtle">
               {clearingInquiry.petName || "—"}
               {clearingInquiry.clinicName ? ` · ${clearingInquiry.clinicName}` : ""}
             </p>
           ) : null}
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-6 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setClearingInquiry(null)}>{tr("cancel")}</Button>
-            <Button
-              className="bg-red-600 hover:bg-red-700"
-              onClick={() => { if (clearingInquiry) void clearInquiry(clearingInquiry); }}
-              disabled={clearingInquiryId === clearingInquiry?.id}
-            >
+            <Button variant="danger" onClick={() => { if (clearingInquiry) void clearInquiry(clearingInquiry); }} disabled={clearingInquiryId === clearingInquiry?.id}>
               {tr("clearAction")}
             </Button>
           </div>
@@ -1288,18 +1386,14 @@ export function VeterinarianDashboardPage() {
             <DialogDescription>{tr("deleteBookingBody")}</DialogDescription>
           </DialogHeader>
           {deletingAppointment ? (
-            <p className="mt-2 text-[13px] text-accent-subtle">
+            <p className="mt-2 text-sm text-accent-subtle">
               {deletingAppointment.petName} &middot; {deletingAppointment.surgeonName}
-              {deletingAppointment.datetime ? ` · ${new Date(deletingAppointment.datetime).toLocaleString()}` : ""}
+              {deletingAppointment.datetime ? ` · ${formatDateTime(deletingAppointment.datetime)}` : ""}
             </p>
           ) : null}
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-6 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setDeletingAppointment(null)}>{tr("cancel")}</Button>
-            <Button
-              className="bg-red-600 hover:bg-red-700"
-              onClick={() => { if (deletingAppointment) void deleteCancelledAppointment(deletingAppointment); }}
-              disabled={deletingAppointmentId === deletingAppointment?.id}
-            >
+            <Button variant="danger" onClick={() => { if (deletingAppointment) void deleteCancelledAppointment(deletingAppointment); }} disabled={deletingAppointmentId === deletingAppointment?.id}>
               {tr("delete")}
             </Button>
           </div>
@@ -1313,12 +1407,82 @@ export function VeterinarianDashboardPage() {
             <DialogTitle>{tr("signOutConfirmTitle")}</DialogTitle>
             <DialogDescription>{tr("signOutConfirmBody")}</DialogDescription>
           </DialogHeader>
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-6 flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setConfirmingSignOut(false)}>{tr("cancel")}</Button>
             <Button onClick={performLogout}>{tr("signOut")}</Button>
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
+  );
+}
+
+const STAT_TONE = {
+  mint: { icon: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg", value: "text-[#17734f] dark:text-success-fg" },
+  blue: { icon: "bg-[#dcebfa] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg", value: "text-[#1d6fb0] dark:text-info-fg" },
+  amber: { icon: "bg-[#fde9c8] text-[#c2700c] dark:bg-warning/15 dark:text-warning-fg", value: "text-[#c2700c] dark:text-warning-fg" },
+  violet: { icon: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary", value: "text-[#6c4fd6] dark:text-primary" },
+} as const;
+
+/** Stat card from the vet designs: tinted round icon, number, label, optional hint and chevron. */
+function VetStat({ tone, icon: Icon, value, label, hint, onClick, big }: {
+  tone: keyof typeof STAT_TONE; icon: LucideIcon; value: ReactNode; label: string; hint?: string; onClick?: () => void; big?: boolean;
+}) {
+  const t = STAT_TONE[tone];
+  return (
+    <button type="button" onClick={onClick} className="group flex h-full w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3.5 text-left shadow-xs transition-shadow hover:shadow-md sm:gap-4 sm:p-4">
+      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full sm:h-14 sm:w-14", t.icon)}><Icon className="h-5 w-5 sm:h-7 sm:w-7" /></span>
+      <span className="min-w-0 flex-1">
+        {big ? (
+          <>
+            <span className="block text-[13px] leading-snug text-[#0e3b43] dark:text-accent">{label}</span>
+            <span className={cn("block text-2xl font-bold leading-tight tabular-nums", t.value)}>{value}</span>
+          </>
+        ) : (
+          <>
+            <span className="block text-2xl font-bold leading-tight tabular-nums text-[#0e3b43] dark:text-accent">{value}</span>
+            <span className="block text-[13px] leading-snug text-[#0e3b43] dark:text-accent">{label}</span>
+            {hint && <span className="mt-0.5 hidden text-xs text-accent-subtle sm:block">{hint}</span>}
+          </>
+        )}
+      </span>
+      {onClick && <ChevronRight className="hidden h-5 w-5 shrink-0 text-accent-faint group-hover:text-primary sm:block" />}
+    </button>
+  );
+}
+
+const ATTENTION_TONE = {
+  danger: { icon: "bg-danger-light text-danger-fg", title: "text-danger-fg", pill: "bg-danger-light text-danger-fg" },
+  primary: { icon: "bg-[#dcebfa] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg", title: "text-[#0e3b43] dark:text-accent", pill: "bg-[#dcebfa] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg" },
+  info: { icon: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary", title: "text-[#6c4fd6] dark:text-primary", pill: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary" },
+} as const;
+
+const APPT_PILL: Record<BackendAppointment["status"], string> = {
+  pending: "bg-[#fde9c8] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg",
+  confirmed: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg",
+  completed: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary",
+  cancelled: "bg-danger-light text-danger-fg",
+};
+
+/** The ⋮ menu on an appointment row. */
+function ApptMenu({ tr, phone, onRecord, onCancel, onDelete }: {
+  tr: (k: string) => string; phone?: string; onRecord?: () => void; onCancel?: () => void; onDelete?: () => void;
+}) {
+  if (!phone && !onRecord && !onCancel && !onDelete) return null;
+  const item = "flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] outline-none data-[highlighted]:bg-surface-secondary";
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger aria-label={tr("moreActions")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-accent-subtle outline-none hover:bg-surface-secondary focus-visible:ring-2 focus-visible:ring-primary">
+        <MoreVertical className="h-5 w-5" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-[190px] rounded-xl border border-border bg-surface p-1.5 shadow-lg">
+          {onRecord && <DropdownMenu.Item onSelect={onRecord} className={cn(item, "text-accent")}><FileText className="h-4 w-4 text-primary" />{tr("viewPatientRecord")}</DropdownMenu.Item>}
+          {phone && <DropdownMenu.Item asChild className={cn(item, "text-accent")}><a href={`tel:${phone}`}><Phone className="h-4 w-4 text-primary" />{tr("callOwner")}</a></DropdownMenu.Item>}
+          {onCancel && <DropdownMenu.Item onSelect={onCancel} className={cn(item, "text-danger-fg data-[highlighted]:bg-danger-light")}><X className="h-4 w-4" />{tr("cancelAppointment")}</DropdownMenu.Item>}
+          {onDelete && <DropdownMenu.Item onSelect={onDelete} className={cn(item, "text-danger-fg data-[highlighted]:bg-danger-light")}><Trash2 className="h-4 w-4" />{tr("delete")}</DropdownMenu.Item>}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

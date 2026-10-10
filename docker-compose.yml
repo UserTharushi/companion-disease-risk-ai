@@ -70,8 +70,13 @@ services:
     networks:
       - companion-net
     env_file: .env
+    # .env's *_SERVICE_URL values are localhost (for running outside Docker);
+    # inside a container that is the container itself, so override them.
     environment:
       - MONGODB_URI=mongodb://root:rootpassword@mongodb:27017/companion_ai?authSource=admin
+      - NOTIFICATION_SERVICE_URL=http://notification-service:4004
+      - CLINIC_SERVICE_URL=http://clinic-service:4003
+      - ADMIN_SERVICE_URL=http://admin-service:4006
     depends_on:
       - mongodb
 
@@ -87,6 +92,8 @@ services:
     env_file: .env
     environment:
       - MONGODB_URI=mongodb://root:rootpassword@mongodb:27017/companion_ai?authSource=admin
+      - CLINIC_SERVICE_URL=http://clinic-service:4003
+      - VACCINATION_SERVICE_URL=http://vaccination-service:4005
     depends_on:
       - mongodb
 
@@ -102,6 +109,8 @@ services:
     env_file: .env
     environment:
       - MONGODB_URI=mongodb://root:rootpassword@mongodb:27017/companion_ai?authSource=admin
+      - AUTH_SERVICE_URL=http://auth-service:4001
+      - NOTIFICATION_SERVICE_URL=http://notification-service:4004
     depends_on:
       - mongodb
 
@@ -147,6 +156,7 @@ services:
     env_file: .env
     environment:
       - MONGODB_URI=mongodb://root:rootpassword@mongodb:27017/companion_ai?authSource=admin
+      - AUTH_SERVICE_URL=http://auth-service:4001
     depends_on:
       - mongodb
 
@@ -161,6 +171,7 @@ services:
       - companion-net
     env_file: .env
     environment:
+      - CLINIC_SERVICE_URL=http://clinic-service:4003
       - NEO4J_URI=bolt://neo4j:7687
       - MONGODB_URI=mongodb://root:rootpassword@mongodb:27017/companion_ai?authSource=admin
     volumes:

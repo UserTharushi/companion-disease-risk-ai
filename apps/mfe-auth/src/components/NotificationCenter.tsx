@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Bell, Check, Syringe, CalendarClock, Info } from "lucide-react";
+import { AlertTriangle, Bell, Check, Syringe, CalendarClock, Info, Stethoscope } from "lucide-react";
 import {
   listNotifications,
   markAllNotificationsRead,
@@ -14,6 +14,7 @@ function typeIcon(type: string) {
   if (type.includes("risk")) return <AlertTriangle className="h-4 w-4 text-danger-fg" />;
   if (type.includes("vacc")) return <Syringe className="h-4 w-4 text-info" />;
   if (type.includes("appointment")) return <CalendarClock className="h-4 w-4 text-primary" />;
+  if (type.startsWith("vet_")) return <Stethoscope className="h-4 w-4 text-primary" />;
   return <Info className="h-4 w-4 text-accent-subtle" />;
 }
 
@@ -79,12 +80,12 @@ export function NotificationCenter() {
     <div className="relative" ref={containerRef}>
       <button
         onClick={() => setOpen((value) => !value)}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface text-accent transition hover:border-primary dark:border-neutral-700 dark:bg-neutral-900"
+        className="relative flex h-9 w-9 items-center justify-center rounded-full text-accent-subtle transition-colors hover:bg-surface-tertiary hover:text-accent"
         aria-label={tr("notificationsLabel")}
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-fg px-1 text-[10px] font-semibold text-white">
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-fg px-1 text-xs font-semibold text-white">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
@@ -120,9 +121,9 @@ export function NotificationCenter() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <span className={`truncate text-[13px] ${notification.read ? "font-normal text-accent-muted" : "font-semibold text-accent"}`}>{notification.title}</span>
-                      <span className="shrink-0 text-[11px] text-accent-faint">{relativeTime(notification.createdAt)}</span>
+                      <span className="shrink-0 text-xs text-accent-faint">{relativeTime(notification.createdAt)}</span>
                     </span>
-                    <span className="mt-0.5 block text-[12px] leading-relaxed text-accent-subtle">{notification.body}</span>
+                    <span className="mt-0.5 block text-xs leading-relaxed text-accent-subtle">{notification.body}</span>
                   </span>
                   {!notification.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}
                 </button>

@@ -12,7 +12,9 @@ const ToastViewport = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <ToastPrimitive.Viewport
     ref={ref}
-    className={cn("fixed bottom-0 right-0 z-[100] flex max-h-screen w-full flex-col-reverse gap-2 p-4 sm:right-4 sm:bottom-4 sm:max-w-sm", className)}
+    // Top of the screen on phones (the bottom belongs to the tab bar),
+    // bottom-right on desktop.
+    className={cn("fixed inset-x-0 top-0 z-[100] flex max-h-screen w-full flex-col gap-2 p-4 pt-[max(1rem,env(safe-area-inset-top))] lg:inset-x-auto lg:bottom-4 lg:right-4 lg:top-auto lg:max-w-sm lg:flex-col-reverse lg:p-0", className)}
     {...props}
   />
 ));
@@ -24,8 +26,8 @@ const toastVariants = cva(
     variants: {
       variant: {
         default: "border-border bg-surface text-accent",
-        success: "border-emerald-200 bg-emerald-50 text-emerald-900",
-        error: "border-red-200 bg-red-50 text-red-900",
+        success: "border-success/25 bg-success-light text-success-fg",
+        error: "border-danger/25 bg-danger-light text-danger-fg",
       },
     },
     defaultVariants: { variant: "default" },

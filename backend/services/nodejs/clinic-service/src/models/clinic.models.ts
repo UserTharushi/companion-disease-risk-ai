@@ -1,4 +1,5 @@
 import { Schema, model, type Document } from "mongoose";
+import { OpeningHoursSchema, type OpeningHours } from "../services/hours";
 
 export interface ClinicDocument extends Document {
   name: string;
@@ -9,6 +10,12 @@ export interface ClinicDocument extends Document {
   email?: string;
   specializations: string[];
   isOpen: boolean;
+  /** Photo gallery (data URLs, resized in the browser). The first is the cover. */
+  photos: string[];
+  /** Small copy of the cover for lists, which are polled; full photos load with the clinic. */
+  thumbnail?: string;
+  /** Opening days and hours; absent/null = not given yet. */
+  openingHours?: OpeningHours | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -59,6 +66,9 @@ const ClinicSchema = new Schema<ClinicDocument>(
     // value here would be invented. Add them back alongside a real reviews
     // implementation, not before.
     isOpen: { type: Boolean, default: true },
+    photos: { type: [String], default: [] },
+    thumbnail: { type: String },
+    openingHours: { type: OpeningHoursSchema, default: undefined },
   },
   { timestamps: true }
 );

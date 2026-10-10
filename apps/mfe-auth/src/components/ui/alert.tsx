@@ -8,10 +8,10 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: "border-border bg-surface-secondary text-accent-muted [&>svg]:text-accent-subtle",
-        info: "border-blue-200 bg-blue-50 text-blue-800 [&>svg]:text-blue-600",
-        success: "border-emerald-200 bg-emerald-50 text-emerald-800 [&>svg]:text-emerald-600",
-        warning: "border-amber-200 bg-amber-50 text-amber-800 [&>svg]:text-amber-600",
-        danger: "border-red-200 bg-red-50 text-red-800 [&>svg]:text-red-600",
+        info: "border-info/25 bg-info-light text-info-fg [&>svg]:text-info",
+        success: "border-success/25 bg-success-light text-success-fg [&>svg]:text-success",
+        warning: "border-warning/30 bg-warning-light text-warning-fg [&>svg]:text-warning",
+        danger: "border-danger/25 bg-danger-light text-danger-fg [&>svg]:text-danger",
       },
     },
     defaultVariants: { variant: "default" },

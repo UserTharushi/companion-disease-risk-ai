@@ -1,0 +1,585 @@
+{
+  "protocol": "5-fold stratified CV x 2 repeats, identical folds for all models; TF-IDF(1-2 grams, min_df=2, 20k features) fitted inside each fold",
+  "rows": {
+    "chronic_synth": 2700,
+    "real": 2000,
+    "template": 500
+  },
+  "primary_metric": "macro-F1 on real (HF dataset) test rows",
+  "margin": 0.02,
+  "ranking": [
+    "linear_svm",
+    "voting_ensemble",
+    "logreg",
+    "complement_nb",
+    "random_forest"
+  ],
+  "verdict": "Keep logistic regression: the best alternative (Linear SVM) is only +0.0162 macro-F1 better, within the 0.02 margin, and LR keeps the coefficient-based explanations.",
+  "results": {
+    "logreg": {
+      "label": "Logistic regression (current)",
+      "folds": [
+        {
+          "all": {
+            "accuracy": 0.9230769230769231,
+            "macro_f1": 0.9268073652143066
+          },
+          "real": {
+            "accuracy": 0.8025,
+            "macro_f1": 0.8029058791863968
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9173076923076923,
+            "macro_f1": 0.9217304291250111
+          },
+          "real": {
+            "accuracy": 0.785,
+            "macro_f1": 0.7847099930118798
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9105769230769231,
+            "macro_f1": 0.9149756006974257
+          },
+          "real": {
+            "accuracy": 0.7725,
+            "macro_f1": 0.7714945542779937
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9086538461538461,
+            "macro_f1": 0.9133498891073067
+          },
+          "real": {
+            "accuracy": 0.7675,
+            "macro_f1": 0.7674228067531738
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9019230769230769,
+            "macro_f1": 0.906590217825345
+          },
+          "real": {
+            "accuracy": 0.7525,
+            "macro_f1": 0.7516251797391447
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9163461538461538,
+            "macro_f1": 0.9204475817951796
+          },
+          "real": {
+            "accuracy": 0.785,
+            "macro_f1": 0.7854525255164587
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8961538461538462,
+            "macro_f1": 0.9013673930991193
+          },
+          "real": {
+            "accuracy": 0.7425,
+            "macro_f1": 0.7420984852778426
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9288461538461539,
+            "macro_f1": 0.9320473882973882
+          },
+          "real": {
+            "accuracy": 0.815,
+            "macro_f1": 0.8137620032851144
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9288461538461539,
+            "macro_f1": 0.9324996348894105
+          },
+          "real": {
+            "accuracy": 0.8175,
+            "macro_f1": 0.8171881650968622
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8971153846153846,
+            "macro_f1": 0.9027583051353524
+          },
+          "real": {
+            "accuracy": 0.735,
+            "macro_f1": 0.7342328104785978
+          }
+        }
+      ],
+      "real_macro_f1_mean": 0.7770892402623464,
+      "real_macro_f1_std": 0.027534559944239558,
+      "real_accuracy_mean": 0.7775000000000001,
+      "all_macro_f1_mean": 0.9172573805185845,
+      "all_accuracy_mean": 0.9128846153846153,
+      "seconds_per_fold": 2.4391040652000813,
+      "delta_vs_logreg": 0.0,
+      "p_value_vs_logreg": null
+    },
+    "linear_svm": {
+      "label": "Linear SVM",
+      "folds": [
+        {
+          "all": {
+            "accuracy": 0.926923076923077,
+            "macro_f1": 0.9305648268551334
+          },
+          "real": {
+            "accuracy": 0.8125,
+            "macro_f1": 0.8110821831002921
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9211538461538461,
+            "macro_f1": 0.9256384430527813
+          },
+          "real": {
+            "accuracy": 0.7975,
+            "macro_f1": 0.7983458940714758
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9144230769230769,
+            "macro_f1": 0.9188507467868438
+          },
+          "real": {
+            "accuracy": 0.78,
+            "macro_f1": 0.7794121626326838
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9067307692307692,
+            "macro_f1": 0.9118525101721034
+          },
+          "real": {
+            "accuracy": 0.7625,
+            "macro_f1": 0.7630456388174605
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9192307692307692,
+            "macro_f1": 0.9231042426877796
+          },
+          "real": {
+            "accuracy": 0.795,
+            "macro_f1": 0.7948028673488846
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9288461538461539,
+            "macro_f1": 0.9328319835080744
+          },
+          "real": {
+            "accuracy": 0.815,
+            "macro_f1": 0.8147917542438108
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9096153846153846,
+            "macro_f1": 0.914499972231462
+          },
+          "real": {
+            "accuracy": 0.775,
+            "macro_f1": 0.7758165280833126
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9336538461538462,
+            "macro_f1": 0.9372815108970052
+          },
+          "real": {
+            "accuracy": 0.8275,
+            "macro_f1": 0.8278040792712685
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9259615384615385,
+            "macro_f1": 0.9298039114281408
+          },
+          "real": {
+            "accuracy": 0.8075,
+            "macro_f1": 0.8065959955032966
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9076923076923077,
+            "macro_f1": 0.9127245928835208
+          },
+          "real": {
+            "accuracy": 0.7625,
+            "macro_f1": 0.760964164255779
+          }
+        }
+      ],
+      "real_macro_f1_mean": 0.7932661267328264,
+      "real_macro_f1_std": 0.02152347825789403,
+      "real_accuracy_mean": 0.7935000000000001,
+      "all_macro_f1_mean": 0.9237152740502845,
+      "all_accuracy_mean": 0.9194230769230771,
+      "seconds_per_fold": 0.5778915072000018,
+      "delta_vs_logreg": 0.01617688647047999,
+      "p_value_vs_logreg": 0.014772687864338293
+    },
+    "complement_nb": {
+      "label": "Complement Naive Bayes",
+      "folds": [
+        {
+          "all": {
+            "accuracy": 0.9019230769230769,
+            "macro_f1": 0.9042488105706051
+          },
+          "real": {
+            "accuracy": 0.7575,
+            "macro_f1": 0.7793610004307983
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9028846153846154,
+            "macro_f1": 0.9050027651363404
+          },
+          "real": {
+            "accuracy": 0.7575,
+            "macro_f1": 0.7782558953190979
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8971153846153846,
+            "macro_f1": 0.9001978474195504
+          },
+          "real": {
+            "accuracy": 0.74,
+            "macro_f1": 0.759382594319227
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9,
+            "macro_f1": 0.9044671216721593
+          },
+          "real": {
+            "accuracy": 0.7425,
+            "macro_f1": 0.7528669734124135
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8971153846153846,
+            "macro_f1": 0.8997967066560463
+          },
+          "real": {
+            "accuracy": 0.7425,
+            "macro_f1": 0.760069871648819
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9076923076923077,
+            "macro_f1": 0.9110248348694987
+          },
+          "real": {
+            "accuracy": 0.77,
+            "macro_f1": 0.7819752854280392
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8875,
+            "macro_f1": 0.8900144785761493
+          },
+          "real": {
+            "accuracy": 0.725,
+            "macro_f1": 0.7482895586648555
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8971153846153846,
+            "macro_f1": 0.9002177810393501
+          },
+          "real": {
+            "accuracy": 0.735,
+            "macro_f1": 0.7545335510841319
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9182692307692307,
+            "macro_f1": 0.9210023206855035
+          },
+          "real": {
+            "accuracy": 0.795,
+            "macro_f1": 0.8080950668013909
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8836538461538461,
+            "macro_f1": 0.8873982331657445
+          },
+          "real": {
+            "accuracy": 0.7075,
+            "macro_f1": 0.7228834060828417
+          }
+        }
+      ],
+      "real_macro_f1_mean": 0.7645713203191615,
+      "real_macro_f1_std": 0.02211589736230377,
+      "real_accuracy_mean": 0.74725,
+      "all_macro_f1_mean": 0.9023370899790946,
+      "all_accuracy_mean": 0.8993269230769231,
+      "seconds_per_fold": 0.22122218040003644,
+      "delta_vs_logreg": -0.012517919943184852,
+      "p_value_vs_logreg": 0.06619172828013706
+    },
+    "random_forest": {
+      "label": "Random forest (300 trees)",
+      "folds": [
+        {
+          "all": {
+            "accuracy": 0.8903846153846153,
+            "macro_f1": 0.8967679833024852
+          },
+          "real": {
+            "accuracy": 0.72,
+            "macro_f1": 0.7213005169414252
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8875,
+            "macro_f1": 0.8931727579348746
+          },
+          "real": {
+            "accuracy": 0.7125,
+            "macro_f1": 0.7108785085881861
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9009615384615385,
+            "macro_f1": 0.9060387037515804
+          },
+          "real": {
+            "accuracy": 0.7475,
+            "macro_f1": 0.7467424022364398
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8884615384615384,
+            "macro_f1": 0.8947643061306401
+          },
+          "real": {
+            "accuracy": 0.715,
+            "macro_f1": 0.7163409334294537
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8778846153846154,
+            "macro_f1": 0.884749941210242
+          },
+          "real": {
+            "accuracy": 0.6925,
+            "macro_f1": 0.6926123080000911
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8951923076923077,
+            "macro_f1": 0.9008136732288314
+          },
+          "real": {
+            "accuracy": 0.7325,
+            "macro_f1": 0.7320160342801852
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8865384615384615,
+            "macro_f1": 0.8923589718134153
+          },
+          "real": {
+            "accuracy": 0.715,
+            "macro_f1": 0.7152630984087789
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9038461538461539,
+            "macro_f1": 0.9076850757904843
+          },
+          "real": {
+            "accuracy": 0.7525,
+            "macro_f1": 0.7476028650881651
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9019230769230769,
+            "macro_f1": 0.9070718959298252
+          },
+          "real": {
+            "accuracy": 0.75,
+            "macro_f1": 0.7500808706093907
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.8807692307692307,
+            "macro_f1": 0.887665973448308
+          },
+          "real": {
+            "accuracy": 0.6925,
+            "macro_f1": 0.6935184215789194
+          }
+        }
+      ],
+      "real_macro_f1_mean": 0.7226355959161035,
+      "real_macro_f1_std": 0.020072204811778165,
+      "real_accuracy_mean": 0.723,
+      "all_macro_f1_mean": 0.8971089282540687,
+      "all_accuracy_mean": 0.8913461538461538,
+      "seconds_per_fold": 5.032829527899958,
+      "delta_vs_logreg": -0.05445364434624289,
+      "p_value_vs_logreg": 8.349727503247693e-06
+    },
+    "voting_ensemble": {
+      "label": "Soft-voting ensemble (LR + SVM + RF)",
+      "folds": [
+        {
+          "all": {
+            "accuracy": 0.9240384615384616,
+            "macro_f1": 0.9280724291876894
+          },
+          "real": {
+            "accuracy": 0.8025,
+            "macro_f1": 0.8020237273052881
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9192307692307692,
+            "macro_f1": 0.9233620753523023
+          },
+          "real": {
+            "accuracy": 0.79,
+            "macro_f1": 0.7890485629603969
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9144230769230769,
+            "macro_f1": 0.9187256907082161
+          },
+          "real": {
+            "accuracy": 0.78,
+            "macro_f1": 0.7791031622590359
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9,
+            "macro_f1": 0.9052174709059438
+          },
+          "real": {
+            "accuracy": 0.745,
+            "macro_f1": 0.7445507207618377
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9153846153846154,
+            "macro_f1": 0.9198451375797528
+          },
+          "real": {
+            "accuracy": 0.785,
+            "macro_f1": 0.7847310852729803
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9240384615384616,
+            "macro_f1": 0.9277546252911114
+          },
+          "real": {
+            "accuracy": 0.805,
+            "macro_f1": 0.8034530028579334
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9057692307692308,
+            "macro_f1": 0.9104385913918598
+          },
+          "real": {
+            "accuracy": 0.765,
+            "macro_f1": 0.7649042459714965
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.926923076923077,
+            "macro_f1": 0.9304724892990612
+          },
+          "real": {
+            "accuracy": 0.81,
+            "macro_f1": 0.808015432112466
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9259615384615385,
+            "macro_f1": 0.9296766244939715
+          },
+          "real": {
+            "accuracy": 0.81,
+            "macro_f1": 0.8089851391763844
+          }
+        },
+        {
+          "all": {
+            "accuracy": 0.9028846153846154,
+            "macro_f1": 0.9081394534387708
+          },
+          "real": {
+            "accuracy": 0.75,
+            "macro_f1": 0.7498170331549225
+          }
+        }
+      ],
+      "real_macro_f1_mean": 0.7834632111832741,
+      "real_macro_f1_std": 0.0224516390787006,
+      "real_accuracy_mean": 0.7842499999999999,
+      "all_macro_f1_mean": 0.9201704587648679,
+      "all_accuracy_mean": 0.9158653846153847,
+      "seconds_per_fold": 7.718340317600086,
+      "delta_vs_logreg": 0.0063739709209277295,
+      "p_value_vs_logreg": 0.2553444573315165
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route } from "react-router-dom";
 import { SplashPage } from "./pages/SplashPage";
 import { InfoPage } from "./pages/InfoPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
@@ -11,6 +11,8 @@ import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { PetOwnerDashboardPage } from "./pages/PetOwnerDashboardPage";
 import { VeterinarianDashboardPage } from "./pages/VeterinarianDashboardPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
+import { HealthSummaryPage } from "./pages/HealthSummaryPage";
 import {
   BookingConfirmationPage,
   SymptomReportPage,
@@ -50,6 +52,7 @@ export default function App() {
       <Route path="/pets/booking-confirmed" element={<ProtectedRoute allowedRoles={["pet-owner"]}><BookingConfirmationPage /></ProtectedRoute>} />
       <Route path="/pets/symptoms/:petId" element={<ProtectedRoute allowedRoles={["pet-owner"]}><SymptomReportPage /></ProtectedRoute>} />
       <Route path="/pets/prediction/:petId" element={<ProtectedRoute allowedRoles={["pet-owner"]}><PredictionResultPage /></ProtectedRoute>} />
+      <Route path="/pets/stays/summary/:stayId" element={<ProtectedRoute allowedRoles={["pet-owner"]}><HealthSummaryPage /></ProtectedRoute>} />
       <Route
         path="/vet-dashboard/*"
         element={
@@ -67,7 +70,7 @@ export default function App() {
         }
       />
       
-      <Route path="*"                 element={<Navigate to="/auth" replace />} />
+      <Route path="*"                 element={<NotFoundPage />} />
     </Routes>
   );
 }

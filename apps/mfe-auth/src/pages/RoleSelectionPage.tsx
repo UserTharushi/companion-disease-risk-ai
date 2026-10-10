@@ -1,118 +1,105 @@
 import { useState } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
-import { saveSelectedRole, hasStartedSession, hasCompletedOnboardingStep, markRoleStepDone } from "../lib/session";
-import { PawPrint, Stethoscope, Settings, Check, ArrowRight, Info } from "lucide-react";
+import { useNavigate, Navigate, Link } from "react-router-dom";
+import { saveSelectedRole, hasStartedSession, markRoleStepDone } from "../lib/session";
+import { PawPrint, Stethoscope, Check, ArrowRight, Info, ShieldCheck } from "lucide-react";
 import { AuthLayout } from "../components/AuthLayout";
 import { AuthBackLink } from "../components/BackButton";
-import { LanguageSwitcher } from "../components/LanguageSwitcher";
+import { SignupSteps } from "../components/SignupSteps";
 import { Button } from "../components/ui/button";
-import { Progress } from "../components/ui/progress";
 import { cn } from "../lib/utils";
 import { t, useLanguageStore } from "../lib/language";
 
 const roles = [
   { id: "pet-owner", titleKey: "rolePetOwnerTitle", descKey: "rolePetOwnerDesc", icon: PawPrint },
   { id: "veterinarian", titleKey: "roleVetTitle", descKey: "roleVetDesc", icon: Stethoscope },
-  { id: "admin", titleKey: "roleAdminTitle", descKey: "roleAdminDesc", icon: Settings },
 ];
 
+/**
+ * First step of signing up (splash → role → form).
+ *
+ * The flow used to be splash → disclaimer page → three-slide carousel → role →
+ * form: four screens before the form, with the carousel repeating the splash
+ * page's feature list. The decision-support notice is mandatory, so it is kept
+ * here in short form; the full introduction is one tap away ("How it works").
+ */
 export function RoleSelectionPage() {
   const navigate = useNavigate();
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
   const [selectedRole, setSelectedRole] = useState("pet-owner");
   if (!hasStartedSession()) return <Navigate to="/auth" replace />;
-  if (!hasCompletedOnboardingStep()) return <Navigate to="/auth/onboarding" replace />;
 
-  // Veterinarians are provisioned by an administrator; the register endpoint
-  // rejects self-signup with 403. Saying so here means the choice fails on the
-  // screen that offers it, rather than three steps later on a form that has no
-  // Veterinarian option.
-  const vetBlocked = selectedRole === "veterinarian";
+  const vetSelected = selectedRole === "veterinarian";
 
   function handleContinue() {
-    if (vetBlocked) return;
     saveSelectedRole(selectedRole);
     markRoleStepDone();
-    // This is the last step of signing UP, so the next screen is registration.
-    // It used to go to sign-in, which made the role look like something you
-    // pick to log in as — it is not; the server decides an account's role.
     navigate("/auth/register");
   }
 
   return (
-    <AuthLayout>
+    <AuthLayout wide>
       <div className="animate-slide-up">
-        <div className="mb-4 flex items-center justify-between">
-          <AuthBackLink fallback="/auth/onboarding" className="mb-0" />
-          <div className="ml-auto lg:hidden">
-            <LanguageSwitcher compact />
-          </div>
-        </div>
-        <div className="mb-6 space-y-2">
-          <div className="flex items-center justify-between text-xs text-accent-faint">
-            <span>{tr("roleStepLabel")}</span>
-            <span className="font-medium text-accent-muted">{tr("almostDone")}</span>
-          </div>
-          <Progress value={100} />
-        </div>
+        <AuthBackLink fallback="/auth" className="!mb-5" />
+        <SignupSteps step={1} label={tr("signupStep1")} uppercase />
+        <h1 className="text-[26px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{tr("selectYourRole")}</h1>
+        <p className="mt-1.5 text-[15px] text-accent-subtle">{tr("roleChooseAccountType")}</p>
 
-        <h1 className="text-xl font-semibold tracking-tight text-accent">{tr("selectYourRole")}</h1>
-        <p className="mt-1.5 text-sm text-accent-subtle">{tr("roleChooseAccountType")}</p>
-
-        <div className="mt-6 space-y-2">
+        <div role="radiogroup" aria-label={tr("selectYourRole")} className="mt-6 space-y-3">
           {roles.map((role) => {
             const active = selectedRole === role.id;
             return (
               <button
                 key={role.id}
                 type="button"
+                role="radio"
+                aria-checked={active}
                 onClick={() => setSelectedRole(role.id)}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-all duration-150",
-                  active
-                    ? "border-neutral-900 bg-surface-secondary ring-1 ring-neutral-900"
-                    : "border-border bg-surface hover:border-border-strong",
+                  "flex w-full items-center gap-4 rounded-2xl border p-4 text-left transition-colors sm:gap-5 sm:p-5",
+                  active ? "border-2 border-primary bg-primary/[0.05] shadow-sm" : "border-border bg-surface hover:border-primary/40",
                 )}
               >
-                <div className={cn(
-                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
-                  active ? "bg-primary-700 text-white" : "bg-surface-tertiary text-accent-subtle",
-                )}>
-                  <role.icon className="h-4 w-4" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-accent">{tr(role.titleKey)}</p>
-                  <p className="text-xs text-accent-subtle leading-relaxed">{tr(role.descKey)}</p>
-                </div>
-                <div className={cn(
-                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full transition-all",
-                  active ? "bg-primary-700 text-white" : "border border-border-strong",
-                )}>
-                  {active && <Check className="h-3 w-3" />}
-                </div>
+                <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-full", active ? "bg-primary text-white" : "bg-primary/10 text-primary")}>
+                  <role.icon className={cn("h-7 w-7", active && role.icon === PawPrint && "fill-current")} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[17px] font-semibold text-[#0e3b43] dark:text-accent">{tr(role.titleKey)}</span>
+                  <span className="mt-0.5 block text-[13px] leading-relaxed text-accent-subtle">{tr(role.descKey)}</span>
+                </span>
+                <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full", active ? "bg-primary text-white" : "border-2 border-border-strong bg-surface")}>
+                  {active && <Check className="h-4 w-4" strokeWidth={3} />}
+                </span>
               </button>
             );
           })}
         </div>
 
-        {vetBlocked && (
-          <div className="mt-4 flex items-start gap-2 rounded-lg border border-info/40 bg-info-light px-3 py-2.5 text-xs leading-relaxed text-accent-muted dark:border-info/30 dark:bg-primary/10 dark:text-neutral-300">
-            <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" />
-            <span>{tr("vetSelfSignupBlocked")}</span>
+        {vetSelected && (
+          <div className="mt-3 flex items-start gap-3 rounded-xl bg-info-light p-3.5 text-[13px] text-info-fg">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{tr("vetSignupNeedsApproval")}</span>
           </div>
         )}
 
-        <Button size="xl" className="mt-8 w-full" onClick={handleContinue} disabled={vetBlocked}>
+        {/* Mandatory decision-support notice, short form */}
+        <div className="mt-5 flex items-start gap-4 rounded-2xl bg-[#eef6f4] p-5 dark:bg-surface-tertiary">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#d5efe4] text-primary dark:bg-primary/15"><ShieldCheck className="h-6 w-6" /></span>
+          <div className="text-[13px]">
+            <p className="text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{tr("decisionSupportTitle")}</p>
+            <p className="mt-1 leading-relaxed text-accent-subtle">{tr("decisionSupportBody")}</p>
+            <Link to="/auth/info" className="mt-2 inline-flex items-center gap-1 font-semibold text-primary hover:underline">{tr("howItWorksLink")}<ArrowRight className="h-4 w-4" /></Link>
+          </div>
+        </div>
+
+        <Button size="xl" className="mt-6 h-12 w-full rounded-full text-[15px]" onClick={handleContinue}>
           {tr("continueAction")}
-          <ArrowRight className="h-4 w-4" />
+          <ArrowRight />
         </Button>
 
-        <p className="mt-4 text-center text-xs text-accent-faint">
+        <p className="mt-5 text-center text-sm text-accent-subtle">
           {tr("alreadyHaveAccount")}{" "}
-          <button type="button" onClick={() => navigate("/auth/login")} className="font-medium text-accent hover:underline">
-            {tr("signIn")}
-          </button>
+          <Link to="/auth/login" className="inline-block py-2 font-semibold text-primary hover:underline">{tr("signIn")}</Link>
         </p>
       </div>
     </AuthLayout>

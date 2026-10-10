@@ -11,6 +11,7 @@ import { Label } from "../components/ui/label";
 import { Alert } from "../components/ui/alert";
 import { resetPassword } from "../lib/auth-api";
 import { t, useLanguageStore } from "../lib/language";
+import { FieldError } from "../components/ui/field";
 
 // Messages are translation keys, resolved at render — see ForgotPasswordPage.
 const schema = z.object({
@@ -67,10 +68,10 @@ export function ResetPasswordPage() {
 
         {completed ? (
           <div>
-            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+            <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-success-light">
+              <CheckCircle2 className="h-5 w-5 text-success-fg" />
             </div>
-            <h1 className="text-xl font-semibold tracking-tight text-accent">{tr("passwordUpdated")}</h1>
+            <h1 className="text-[22px] font-bold tracking-tight text-accent">{tr("passwordUpdated")}</h1>
             <p className="mt-1.5 text-sm text-accent-subtle">{tr("passwordResetSuccess")}</p>
             <div className="mt-8">
               <Button size="lg" className="w-full" asChild>
@@ -80,7 +81,7 @@ export function ResetPasswordPage() {
           </div>
         ) : (
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-accent">{tr("setNewPassword")}</h1>
+            <h1 className="text-[22px] font-bold tracking-tight text-accent">{tr("setNewPassword")}</h1>
             <p className="mt-1.5 text-sm text-accent-subtle">
               {tr("chooseNewPassword")}
             </p>
@@ -88,14 +89,14 @@ export function ResetPasswordPage() {
             <form onSubmit={onSubmit} className="mt-6 space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="password">{tr("newPasswordLabel")}</Label>
-                <Input {...register("password")} id="password" type="password" autoComplete="new-password" placeholder={tr("newPasswordPlaceholder")} />
-                {errors.password && <p className="text-xs text-red-600">{tr(errors.password.message ?? "")}</p>}
+                <Input {...register("password")} aria-invalid={errors.password ? true : undefined} id="password" type="password" autoComplete="new-password" placeholder={tr("newPasswordPlaceholder")} />
+                <FieldError>{errors.password ? tr(errors.password.message ?? "") : null}</FieldError>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="confirmPassword">{tr("confirmNewPasswordLabel")}</Label>
-                <Input {...register("confirmPassword")} id="confirmPassword" type="password" autoComplete="new-password" placeholder={tr("confirmNewPasswordPlaceholder")} />
-                {errors.confirmPassword && <p className="text-xs text-red-600">{tr(errors.confirmPassword.message ?? "")}</p>}
+                <Input {...register("confirmPassword")} aria-invalid={errors.confirmPassword ? true : undefined} id="confirmPassword" type="password" autoComplete="new-password" placeholder={tr("confirmNewPasswordPlaceholder")} />
+                <FieldError>{errors.confirmPassword ? tr(errors.confirmPassword.message ?? "") : null}</FieldError>
               </div>
 
               {!token && (
@@ -112,13 +113,13 @@ export function ResetPasswordPage() {
                 </Alert>
               )}
 
-              <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || !token}>
+              <Button type="submit" size="xl" className="w-full" disabled={isSubmitting || !token}>
                 {isSubmitting ? <><Loader2 className="h-4 w-4 animate-spin" /> {tr("updatingAction")}</> : tr("updatePasswordAction")}
               </Button>
             </form>
 
             <p className="mt-6 text-center text-sm text-accent-subtle">
-              {tr("rememberedAlready")} <Link to="/auth/login" className="font-medium text-accent hover:underline">{tr("signIn")}</Link>
+              {tr("rememberedAlready")} <Link to="/auth/login" className="font-semibold text-primary hover:underline">{tr("signIn")}</Link>
             </p>
           </div>
         )}

@@ -38,7 +38,7 @@ export function BackButton({ onClick, label }: { onClick: () => void; label: str
  * genuinely nowhere to go (sign-in reached from a logout redirect) but reads as
  * a missing button anywhere else. Prefer to pass one.
  */
-export function AuthBackLink({ fallback, className = "" }: { fallback?: string; className?: string }) {
+export function AuthBackLink({ fallback, className = "", labelKey = "goBack" }: { fallback?: string; className?: string; labelKey?: string }) {
   const language = useLanguageStore((state) => state.language);
   const { canGoBack, goBack } = useHistoryBack(fallback);
 
@@ -48,10 +48,10 @@ export function AuthBackLink({ fallback, className = "" }: { fallback?: string; 
     <button
       type="button"
       onClick={goBack}
-      className={`mb-6 inline-flex items-center gap-1.5 text-sm text-accent-subtle transition hover:text-accent ${className}`}
+      className={`-my-2 mb-4 inline-flex min-h-[40px] items-center gap-1.5 py-2 pr-3 text-sm text-accent-subtle transition hover:text-accent ${className}`}
     >
       <ArrowLeft className="h-3.5 w-3.5" />
-      {t(language, "goBack")}
+      {t(language, labelKey)}
     </button>
   );
 }

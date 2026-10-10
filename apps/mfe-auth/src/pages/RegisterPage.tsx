@@ -1,20 +1,24 @@
 import { useState } from "react";
+import type React from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, Loader2, Check, AlertTriangle } from "lucide-react";
+import { Eye, EyeOff, Loader2, Check, AlertTriangle, BadgeCheck, Heart, Lock, Mail, PawPrint, PhoneCall, Stethoscope, User, UserCog, UserPlus } from "lucide-react";
 import { registerUser } from "../lib/auth-api";
 import { toast } from "../lib/use-toast";
 import { getAccessToken, getSelectedRole, saveUserCredentials, saveProfileName } from "../lib/session";
 import { AuthLayout } from "../components/AuthLayout";
 import { AuthBackLink } from "../components/BackButton";
+import { SignupSteps } from "../components/SignupSteps";
+import { SelectField } from "../components/ui/select-field";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Alert } from "../components/ui/alert";
 import { cn } from "../lib/utils";
 import { t, useLanguageStore } from "../lib/language";
+import { FieldError } from "../components/ui/field";
 
 // Messages are translation keys, resolved at render so validation errors
 // follow the reader's language instead of being fixed at module load.
@@ -24,8 +28,17 @@ const registerSchema = z.object({
   phoneNumber: z.string().trim().regex(/^\d{10}$/, "errPhone10"),
   password: z.string().min(9, "errPasswordMin9"),
   confirmPassword: z.string().min(9, "errConfirmPassword"),
-  role: z.enum(["pet-owner", "admin"]),
-}).refine((d) => d.password === d.confirmPassword, { message: "errPasswordsNoMatch", path: ["confirmPassword"] });
+  // Admin accounts are created by an existing admin, not by public sign-up.
+  role: z.enum(["pet-owner", "veterinarian"]),
+  // Veterinarian sign-up only: what the approving administrator verifies.
+  doctorRegistrationNumber: z.string().trim().optional(),
+  specialization: z.string().trim().optional(),
+})
+  .refine((d) => d.password === d.confirmPassword, { message: "errPasswordsNoMatch", path: ["confirmPassword"] })
+  .refine((d) => d.role !== "veterinarian" || Boolean(d.doctorRegistrationNumber), {
+    message: "errVetRegNoRequired",
+    path: ["doctorRegistrationNumber"],
+  });
 
 type RegisterForm = z.infer<typeof registerSchema>;
 
@@ -37,13 +50,14 @@ export function RegisterPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   const savedRole = getSelectedRole();
-  const defaultRole: "pet-owner" | "admin" =
-    savedRole === "admin" || savedRole === "pet-owner" ? savedRole : "pet-owner";
+  const defaultRole: RegisterForm["role"] =
+    savedRole === "pet-owner" || savedRole === "veterinarian" ? savedRole : "pet-owner";
 
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<RegisterForm>({
+  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
     defaultValues: { role: defaultRole },
   });
@@ -51,6 +65,8 @@ export function RegisterPage() {
   if (getAccessToken()) return <Navigate to="/pets" replace />;
 
   const password = watch("password", "");
+  const isVet = watch("role") === "veterinarian";
+  register("role");
   const checks = [
     { key: "pwCheckLength", ok: password.length >= 9 },
     { key: "pwCheckUpper", ok: /[A-Z]/.test(password) },
@@ -66,16 +82,24 @@ export function RegisterPage() {
     try {
       setErrorMessage(null);
       setIsSubmitting(true);
-      await registerUser({
+      const result = await registerUser({
         email: values.email,
         password: values.password,
         displayName: values.displayName,
         phoneNumber: values.phoneNumber,
         role: values.role,
+        ...(values.role === "veterinarian"
+          ? { doctorRegistrationNumber: values.doctorRegistrationNumber, specialization: values.specialization || undefined }
+          : {}),
       });
       saveUserCredentials(values.email, values.role);
       saveProfileName(values.displayName, values.role);
-      toast({ title: tr("accountCreatedToast"), description: tr("signInToContinue"), variant: "success" });
+      if (result.status === "pending") {
+        // Vet sign-up: nothing to sign in to until an administrator approves.
+        toast({ title: tr("vetSignupSubmittedToast"), description: tr("vetSignupSubmittedDesc"), variant: "success" });
+      } else {
+        toast({ title: tr("accountCreatedToast"), description: tr("signInToContinue"), variant: "success" });
+      }
       navigate("/auth/login", { replace: true });
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : tr("registrationFailed");
@@ -85,51 +109,76 @@ export function RegisterPage() {
     }
   });
 
+  const iconTile = "mt-6 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-primary shadow-sm ring-1 ring-border";
+  const field = (icon: React.ReactNode, children: React.ReactNode, className = "") => (
+    <div className={cn("flex items-start gap-3", className)}>
+      <span className={iconTile}>{icon}</span>
+      <div className="min-w-0 flex-1 space-y-1.5">{children}</div>
+    </div>
+  );
+  const inputCls = "h-11 rounded-xl bg-surface";
+  const req = <span className="text-accent-subtle"> *</span>;
+
   return (
-    <AuthLayout>
+    <AuthLayout wide heroSubtitleKey="signupHeroSubtitle">
       <div className="animate-slide-up">
-        <AuthBackLink fallback="/auth/role" />
-        <h1 className="text-xl font-semibold tracking-tight text-accent">{tr("createAccount")}</h1>
-        <p className="mt-1 text-sm text-accent-subtle">
+        <AuthBackLink fallback="/auth/role" labelKey="back" className="!mb-5" />
+        <SignupSteps step={2} label={tr("signupStep2")} />
+        <h1 className="text-[26px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{tr("createAccount")}</h1>
+        <p className="mt-1 text-[15px] text-accent-subtle">
           {tr("alreadyHaveAccount")}{" "}
-          <Link to="/auth/login" className="font-medium text-accent hover:underline">{tr("signIn")}</Link>
+          <Link to="/auth/login" className="inline-block py-2 font-semibold text-primary hover:underline">{tr("signIn")}</Link>
         </p>
 
-        <form onSubmit={onSubmit} className="mt-6 space-y-3.5">
-          {/* Name */}
-          <div className="space-y-1.5">
-            <Label htmlFor="displayName">{tr("fullNameLabel")}</Label>
-            <Input {...register("displayName")} id="displayName" autoComplete="name" placeholder={tr("fullNamePlaceholder")} />
-            {errors.displayName && <p className="text-xs text-red-600">{tr(errors.displayName.message ?? "")}</p>}
+        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+          {/* Name + role */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {field(<User className="h-5 w-5" />, <>
+              <Label htmlFor="displayName">{tr("fullNameLabel")}{req}</Label>
+              <Input {...register("displayName")} aria-invalid={errors.displayName ? true : undefined} id="displayName" autoComplete="name" placeholder={tr("fullNamePlaceholder")} className={inputCls} />
+              <FieldError>{errors.displayName ? tr(errors.displayName.message ?? "") : null}</FieldError>
+            </>)}
+            {field(<UserCog className="h-5 w-5" />, <>
+              <Label htmlFor="role">{tr("role")}{req}</Label>
+              <SelectField
+                id="role"
+                size="lg"
+                value={watch("role")}
+                onValueChange={(v) => {
+                  setValue("role", v as RegisterForm["role"], { shouldValidate: true });
+                  localStorage.setItem("companion_ai_selected_role", v);
+                }}
+                options={[{ value: "pet-owner", label: tr("petOwnerOption"), icon: PawPrint }, { value: "veterinarian", label: tr("vetOption"), icon: Stethoscope }]}
+              />
+            </>)}
           </div>
+          {isVet && <p className="-mt-1 pl-14 text-xs text-accent-subtle">{tr("vetApprovalHint")}</p>}
 
-          {/* Role */}
-          <div className="space-y-1.5">
-            <Label htmlFor="role">{tr("role")}</Label>
-            <select
-              {...register("role")}
-              id="role"
-              className="flex h-9 w-full appearance-none rounded-lg border border-border bg-surface px-3 text-sm text-accent shadow-xs transition-colors focus:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-neutral-950/5"
-              onChange={(e) => localStorage.setItem("companion_ai_selected_role", e.target.value)}
-            >
-              <option value="pet-owner">{tr("petOwnerOption")}</option>
-              <option value="admin">{tr("adminOption")}</option>
-            </select>
-            <p className="text-xs text-accent-subtle">{tr("vetAdminOnly")}</p>
-          </div>
+          {/* Veterinarian details — what the approving administrator checks */}
+          {isVet && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {field(<BadgeCheck className="h-5 w-5" />, <>
+                <Label htmlFor="doctorRegistrationNumber">{tr("vetRegNoLabel")}{req}</Label>
+                <Input {...register("doctorRegistrationNumber")} aria-invalid={errors.doctorRegistrationNumber ? true : undefined} id="doctorRegistrationNumber" placeholder={tr("vetRegNoPlaceholder")} className={inputCls} />
+                <FieldError>{errors.doctorRegistrationNumber ? tr(errors.doctorRegistrationNumber.message ?? "") : null}</FieldError>
+              </>)}
+              {field(<Stethoscope className="h-5 w-5" />, <>
+                <Label htmlFor="specialization">{tr("specializationOptionalLabel")}</Label>
+                <Input {...register("specialization")} id="specialization" placeholder={tr("specializationPlaceholder")} className={inputCls} />
+              </>)}
+            </div>
+          )}
 
-          {/* Email */}
-          <div className="space-y-1.5">
-            <Label htmlFor="email">{tr("email")}</Label>
-            <Input {...register("email")} id="email" type="email" autoComplete="email" placeholder={tr("emailPlaceholder")} />
-            {errors.email && <p className="text-xs text-red-600">{tr(errors.email.message ?? "")}</p>}
-          </div>
+          {field(<Mail className="h-5 w-5" />, <>
+            <Label htmlFor="email">{tr("emailAddressLabel")}{req}</Label>
+            <Input {...register("email")} aria-invalid={errors.email ? true : undefined} id="email" type="email" autoComplete="email" placeholder={tr("emailPlaceholder")} className={inputCls} />
+            <FieldError>{errors.email ? tr(errors.email.message ?? "") : null}</FieldError>
+          </>)}
 
-          {/* Phone */}
-          <div className="space-y-1.5">
-            <Label htmlFor="phoneNumber">{tr("phoneNumberLabel")}</Label>
+          {field(<PhoneCall className="h-5 w-5" />, <>
+            <Label htmlFor="phoneNumber">{tr("phoneNumberLabel")}{req}</Label>
             <Input
-              {...register("phoneNumber")}
+              {...register("phoneNumber")} aria-invalid={errors.phoneNumber ? true : undefined}
               id="phoneNumber"
               type="tel"
               autoComplete="tel"
@@ -137,71 +186,71 @@ export function RegisterPage() {
               maxLength={10}
               onInput={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "").slice(0, 10); }}
               placeholder="0712345678"
+              className={inputCls}
             />
-            {errors.phoneNumber && <p className="text-xs text-red-600">{tr(errors.phoneNumber.message ?? "")}</p>}
-          </div>
+            <FieldError>{errors.phoneNumber ? tr(errors.phoneNumber.message ?? "") : null}</FieldError>
+          </>)}
 
-          {/* Password */}
-          <div className="space-y-1.5">
-            <Label htmlFor="password">{tr("password")}</Label>
-            <div className="relative">
-              <Input
-                {...register("password")}
-                id="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                placeholder={tr("createPasswordPlaceholder")}
-                className="pr-9"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={tr(showPassword ? "hidePassword" : "showPassword")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-accent-faint hover:text-accent-muted"
-                tabIndex={-1}
-              >
-                {showPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-              </button>
-            </div>
-            {errors.password && <p className="text-xs text-red-600">{tr(errors.password.message ?? "")}</p>}
-
-            {password.length > 0 && (
-              <div className="space-y-1.5 pt-0.5">
-                <div className="flex gap-1">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className={cn("h-0.5 flex-1 rounded-full transition-all", i <= strength ? "bg-primary-700" : "bg-neutral-200")} />
-                  ))}
-                </div>
-                <div className="flex gap-3">
-                  {checks.map((c) => (
-                    <span key={c.key} className={cn("inline-flex items-center gap-1 text-[11px]", c.ok ? "text-accent-muted" : "text-neutral-300")}>
-                      <Check className={cn("h-2.5 w-2.5", c.ok ? "opacity-100" : "opacity-0")} />
-                      {tr(c.key)}
-                    </span>
-                  ))}
-                </div>
+          {/* Passwords */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {field(<Lock className="h-5 w-5" />, <>
+              <Label htmlFor="password">{tr("password")}{req}</Label>
+              <div className="relative">
+                <Input
+                  {...register("password")} aria-invalid={errors.password ? true : undefined}
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  placeholder={tr("createPasswordPlaceholder")}
+                  className={cn(inputCls, "pr-10")}
+                />
+                <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={tr(showPassword ? "hidePassword" : "showPassword")} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-accent-subtle hover:text-accent" tabIndex={-1}>
+                  {showPassword ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                </button>
               </div>
-            )}
+              <FieldError>{errors.password ? tr(errors.password.message ?? "") : null}</FieldError>
+            </>)}
+            {field(<Lock className="h-5 w-5" />, <>
+              <Label htmlFor="confirmPassword">{tr("confirmPasswordLabel")}{req}</Label>
+              <div className="relative">
+                <Input {...register("confirmPassword")} aria-invalid={errors.confirmPassword ? true : undefined} id="confirmPassword" type={showConfirm ? "text" : "password"} autoComplete="new-password" placeholder={tr("reenterPasswordPlaceholder")} className={cn(inputCls, "pr-10")} />
+                <button type="button" onClick={() => setShowConfirm(!showConfirm)} aria-label={tr(showConfirm ? "hidePassword" : "showPassword")} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-accent-subtle hover:text-accent" tabIndex={-1}>
+                  {showConfirm ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                </button>
+              </div>
+              <FieldError>{errors.confirmPassword ? tr(errors.confirmPassword.message ?? "") : null}</FieldError>
+            </>)}
           </div>
 
-          {/* Confirm */}
-          <div className="space-y-1.5">
-            <Label htmlFor="confirmPassword">{tr("confirmPasswordLabel")}</Label>
-            <Input {...register("confirmPassword")} id="confirmPassword" type="password" autoComplete="new-password" placeholder={tr("reenterPasswordPlaceholder")} />
-            {errors.confirmPassword && <p className="text-xs text-red-600">{tr(errors.confirmPassword.message ?? "")}</p>}
-          </div>
+          {password.length > 0 && (
+            <div className="space-y-1.5 pl-14">
+              <div className="flex gap-1">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className={cn("h-1 flex-1 rounded-full transition-all", i <= strength ? "bg-primary" : "bg-surface-tertiary")} />
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-3">
+                {checks.map((c) => (
+                  <span key={c.key} className={cn("inline-flex items-center gap-1 text-xs", c.ok ? "text-accent-muted" : "text-accent-faint")}>
+                    <Check className={cn("h-3 w-3", c.ok ? "opacity-100" : "opacity-0")} />
+                    {tr(c.key)}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Terms */}
-          <label className="flex cursor-pointer items-start gap-2.5 pt-1">
+          <label className="flex cursor-pointer items-center gap-2.5 pt-1">
             <input
               type="checkbox"
               checked={agreedToTerms}
               onChange={(e) => setAgreedToTerms(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-border-strong text-accent focus:ring-neutral-950"
+              className="h-4 w-4 rounded border-border-strong accent-[rgb(var(--color-primary))]"
             />
-            <span className="text-xs leading-relaxed text-accent-subtle">
-              {tr("termsAgreePrefix")} <span className="text-accent">{tr("termsOfService")}</span>{" "}
-              {tr("termsAnd")} <span className="text-accent">{tr("privacyPolicy")}</span>
+            <span className="text-[13px] text-accent-subtle">
+              {tr("termsAgreePrefix")} <span className="font-medium text-primary">{tr("termsOfService")}</span>{" "}
+              {tr("termsAnd")} <span className="font-medium text-primary">{tr("privacyPolicy")}</span>
             </span>
           </label>
 
@@ -212,10 +261,22 @@ export function RegisterPage() {
             </Alert>
           )}
 
-          <Button type="submit" size="lg" className="w-full" disabled={isSubmitting || !agreedToTerms}>
-            {isSubmitting ? <><Loader2 className="h-4 w-4 animate-spin" /> {tr("createAccount")}...</> : tr("createAccount")}
+          <Button type="submit" size="xl" className="h-12 w-full rounded-full text-[15px]" disabled={isSubmitting || !agreedToTerms}>
+            {isSubmitting ? <><Loader2 className="h-4 w-4 animate-spin" /> {tr("createAccount")}...</> : <><UserPlus />{tr("createAccount")}</>}
           </Button>
         </form>
+
+        <div className="relative isolate mt-6 overflow-hidden rounded-2xl bg-[#eef6f4] p-5 dark:bg-surface-tertiary">
+          <PawPrint aria-hidden="true" className="absolute -bottom-2 right-4 -z-10 h-12 w-12 -rotate-12 fill-current text-primary/10" />
+          <Heart aria-hidden="true" className="absolute right-4 top-4 h-5 w-5 text-primary" />
+          <div className="flex gap-4 pr-8">
+            <PawPrint className="mt-0.5 h-8 w-8 shrink-0 fill-current text-primary" />
+            <div>
+              <p className="text-[15px] font-semibold text-primary">{tr("petHealthMatters")}</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-accent-subtle">{tr("petHealthMattersDesc")}</p>
+            </div>
+          </div>
+        </div>
       </div>
     </AuthLayout>
   );

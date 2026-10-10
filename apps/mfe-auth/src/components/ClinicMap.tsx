@@ -73,8 +73,8 @@ export function ClinicMap({
             center={[c.latitude, c.longitude]}
             radius={7}
             pathOptions={{
-              color: c.external ? "#b45309" : "#15803d",
-              fillColor: c.external ? "#f59e0b" : "#22c55e",
+              color: c.external ? "#b45309" : "#3c8732",
+              fillColor: c.external ? "#f59e0b" : "#6cb35a",
               fillOpacity: 0.85,
               weight: 2,
             }}

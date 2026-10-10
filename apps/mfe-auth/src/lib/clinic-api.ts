@@ -1,4 +1,4 @@
-import type { Appointment, SurgeonInquiry, VetClinic } from "@companion-ai/shared-types";
+import type { Appointment, OpeningHours, SurgeonInquiry, VetClinic } from "@companion-ai/shared-types";
 import { getAccessToken } from "./session";
 import { API_BASE_URL } from "./api-base";
 
@@ -57,6 +57,11 @@ export type ClinicWritePayload = {
   email?: string;
   specializations?: string[];
   isOpen?: boolean;
+  /** Gallery, first photo is the cover; `thumbnail` is a small copy of it for lists. */
+  photos?: string[];
+  thumbnail?: string;
+  /** null clears them. */
+  openingHours?: OpeningHours | null;
 };
 
 export type GeocodeMatch = { label: string; latitude: number; longitude: number };

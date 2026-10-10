@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { OfflineBanner, useDocumentTitle } from "../components/AppStatus";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, Calendar, Camera, Check, Mail, MapPin, Pencil, Phone, Share2, Stethoscope, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Plus, ThumbsDown, ThumbsUp, Calendar, Camera, Check, Mail, MapPin, Pencil, Phone, Share2, Stethoscope, Trash2, Upload } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Label } from "../components/ui/label";
-import { ThemeSwitcher } from "../components/ThemeSwitcher";
 import { LanguageSwitcher } from "../components/LanguageSwitcher";
 import { t, useLanguageStore } from "../lib/language";
 import { getOwnerId, listOwnerPets, updateOwnerPet, type BackendPet } from "../lib/pet-api";
-import { createAppointment, listClinics } from "../lib/clinic-api";
-import { submitPrediction, getPrediction, submitPredictionFeedback, type PredictionResult } from "../lib/prediction-api";
+import { createAppointment, getClinic, listAppointments, listClinics } from "../lib/clinic-api";
+import { PhotoViewer, PlaceCover } from "../components/boarding/BoardingUI";
+import { submitPrediction, getPrediction, getPredictionHistory, submitPredictionFeedback, type PredictionHistoryItem, type PredictionResult } from "../lib/prediction-api";
 import { analyzeCase, getRecommendations, type AgentResponse } from "../lib/agent-api";
 import { createVaccination, deleteVaccination, listVaccinations, updateVaccination, type VaccinationRecord } from "../lib/vaccination-api";
 import {
@@ -22,7 +23,20 @@ import {
 } from "../lib/access-api";
 import { toast } from "../lib/use-toast";
 import { Disclaimer } from "../components/Disclaimer";
-import petBuddyImage from "../assets/images/pet-buddy.jpg";
+import { PetAvatar } from "../components/PetAvatar";
+import { factorLabel, symptomLabel } from "../lib/clinical-labels";
+import { cn } from "../lib/utils";
+import { VetAvatar, useVetPhotos } from "../components/VetAvatar";
+import { OpeningHoursTable } from "../components/OpeningHours";
+import { SelectField } from "../components/ui/select-field";
+import { DateField } from "../components/ui/date-field";
+import { BookingConfirmDialog } from "../components/BookingConfirmDialog";
+import { RISK } from "../components/owner/PetsGrid";
+import { relativeDay } from "../components/owner/OwnerOverview";
+import { BannerDecor } from "../components/ui/page";
+import { Activity, BellPlus, CalendarDays, CalendarPlus, Cat, ChevronRight, ClipboardList, Clock, Dog, Heart, HeartPulse, Home, Lightbulb, Mars, PawPrint, Scale, ShieldCheck, ShieldPlus, Syringe, Venus, Zap, type LucideIcon } from "lucide-react";
+import type { OpeningHours } from "../lib/opening-hours";
+import type { Appointment, VetClinic } from "@companion-ai/shared-types";
 
 type Pet = {
   id: string;
@@ -30,6 +44,9 @@ type Pet = {
   species: string;
   breed: string;
   age: string;
+  sex?: string;
+  neutered?: boolean;
+  notes?: string;
   weightKg: string;
   photoDataUrl?: string;
   vaccinationName?: string;
@@ -40,6 +57,8 @@ type Pet = {
 
 type Surgeon = {
   id: string;
+  /** Linked veterinarian account, used to show their profile photo. */
+  userId?: string;
   name: string;
   specialization: string;
   qualifications: string[];
@@ -57,6 +76,7 @@ type Clinic = {
   isOpen: boolean;
   latitude?: number;
   longitude?: number;
+  openingHours?: OpeningHours | null;
   surgeons: Surgeon[];
 };
 
@@ -73,13 +93,13 @@ const PETS_KEY = "companion_ai_pet_owner_pets";
 const LAST_BOOKING_KEY = "companion_ai_last_booking";
 const LAST_SYMPTOM_KEY = "companion_ai_last_symptom_submission";
 
-const headerClass = "sticky top-0 z-10 border-b border-border bg-surface dark:border-neutral-800 dark:bg-neutral-900";
-const cardClass = "rounded-2xl border border-border bg-surface shadow-sm dark:border-neutral-800 dark:bg-neutral-900";
+const headerClass = "sticky top-0 z-10 border-b border-border bg-surface/95 backdrop-blur";
+const cardClass = "rounded-2xl border border-border bg-surface shadow-xs";
 const cardClassP4 = `${cardClass} p-4`;
 const cardClassP5 = `${cardClass} p-5`;
 const cardClassP6 = `${cardClass} p-6`;
-const selectClass = "h-10 w-full rounded-xl border border-border bg-surface px-3 text-accent outline-none transition focus:border-primary dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100";
-const textAreaClass = "w-full rounded-2xl border border-border bg-surface px-4 py-3 text-base text-accent outline-none transition focus:border-primary dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100";
+const selectClass = "h-10 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-accent shadow-xs outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
+const textAreaClass = "w-full rounded-xl border border-border-strong bg-surface px-4 py-3 text-sm text-accent shadow-xs outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
 
 function formatSlotLabel(datetime: string) {
   const value = new Date(datetime);
@@ -101,12 +121,14 @@ function mapClinicDirectory(clinics: Awaited<ReturnType<typeof listClinics>>): C
     address: clinic.address,
     phone: clinic.phone,
     email: clinic.email,
+    openingHours: clinic.openingHours ?? null,
     specializations: clinic.specializations ?? [],
     isOpen: clinic.isOpen,
     latitude: clinic.latitude,
     longitude: clinic.longitude,
     surgeons: clinic.surgeons.map((surgeon) => ({
       id: surgeon.id,
+      userId: surgeon.userId,
       name: surgeon.name,
       specialization: surgeon.specialization,
       qualifications: surgeon.qualifications ?? [],
@@ -175,6 +197,9 @@ function toPetRecord(pet: BackendPet): Pet {
     species: pet.species === "cat" ? "Cat" : "Dog",
     breed: pet.breed,
     age: String(pet.ageYears),
+    sex: pet.sex,
+    neutered: pet.neutered,
+    notes: pet.notes,
     weightKg: String(pet.weightKg),
     photoDataUrl: pet.photoURL,
     vaccinationName: pet.vaccinationName,
@@ -228,7 +253,7 @@ function EmptyPetState({
         <h2 className="text-2xl font-semibold text-accent">{tr("noPetsYet")}</h2>
         <p className="mt-2 text-sm text-accent-subtle">{message}</p>
         <Button size="xl" className="mt-5" onClick={() => navigate("/pets/create")}>
-          Add Pet
+          {tr("addPet")}
         </Button>
       </section>
     </PageShell>
@@ -237,21 +262,38 @@ function EmptyPetState({
 
 function PageShell({ title, rightAction, children }: { title: string; rightAction?: ReactNode; children: ReactNode }) {
   const navigate = useNavigate();
+  const language = useLanguageStore((state) => state.language);
+  useDocumentTitle(title);
+  // Same desktop type scale as the dashboards (html.app-shell in index.css).
+  useEffect(() => {
+    document.documentElement.classList.add("app-shell");
+    return () => document.documentElement.classList.remove("app-shell");
+  }, []);
 
+  // Stand-alone flow pages (symptom report, result, booking): a focused frame
+  // with just a way back, the page title and the language — the switchers used
+  // to crowd the header and overflow it at phone width.
   return (
-    <div className="min-h-screen w-full bg-surface-secondary dark:bg-neutral-950">
+    <div className="min-h-screen w-full bg-surface-secondary">
       <header className={headerClass}>
-        <div className="mx-auto flex h-16 w-full max-w-2xl items-center justify-between px-4 sm:px-6">
-          <button onClick={() => navigate(-1)} className="text-accent"><ArrowLeft className="h-6 w-6" /></button>
-          <h1 className="text-xl font-semibold text-accent">{title}</h1>
-          <div className="flex items-center gap-2">
+        <div className="mx-auto flex h-16 w-full max-w-3xl items-center gap-3 px-4 sm:px-6">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label={t(language, "goBack")}
+            className="-ml-2 rounded-lg p-2 text-accent-subtle transition-colors hover:bg-surface-tertiary hover:text-accent"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-accent sm:text-lg">{title}</h1>
+          <div className="flex shrink-0 items-center gap-2">
             {rightAction}
-            <LanguageSwitcher compact />
-            <ThemeSwitcher compact />
+            <span className="hidden sm:inline-flex"><LanguageSwitcher compact /></span>
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-2xl space-y-5 p-4 sm:p-6">{children}</main>
+      <OfflineBanner />
+      <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
     </div>
   );
 }
@@ -323,6 +365,34 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
 
   useEffect(() => { void refreshGrants(); }, [refreshGrants]);
 
+  // This pet's AI health checks (the "Health history" list and the stats).
+  const [history, setHistory] = useState<PredictionHistoryItem[] | null>(null);
+  const [profileTab, setProfileTab] = useState<ProfileTab>("overview");
+  // The pet's appointments, with clinics to name them and find slot times.
+  const [appointments, setAppointments] = useState<Appointment[] | null>(null);
+  const [apptClinics, setApptClinics] = useState<VetClinic[]>([]);
+  useEffect(() => {
+    let active = true;
+    Promise.all([listAppointments(getOwnerId()).catch(() => [] as Appointment[]), listClinics().catch(() => [] as VetClinic[])])
+      .then(([rows, clinics]) => { if (active) { setAppointments(rows); setApptClinics(clinics); } });
+    return () => { active = false; };
+  }, []);
+  // Quick note, saved on the pet record.
+  const [editingNote, setEditingNote] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const [savedNote, setSavedNote] = useState<{ petId: string; text: string } | null>(null);
+  useEffect(() => {
+    if (!currentPetId) return;
+    let active = true;
+    setHistory(null);
+    getPredictionHistory(currentPetId, 50)
+      .then((rows) => { if (active) setHistory([...rows].sort((a, b) => b.created_at.localeCompare(a.created_at))); })
+      .catch(() => { if (active) setHistory([]); });
+    return () => { active = false; };
+  }, [currentPetId]);
+
+  const vetPhotos = useVetPhotos(grants.map((grant) => grant.vetUserId));
   const vetName = (vetUserId: string) =>
     vetDirectory.find((vet) => vet.id === vetUserId)?.name || vetUserId;
 
@@ -356,6 +426,22 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
         message={language === "si" ? "සුරතල් පැතිකඩක් බැලීමට පෙර සුරතලෙකු එක් කරන්න." : language === "ta" ? "செல்லப்பிராணி சுயவிவரத்தைப் பார்க்க முன்னர் ஒரு செல்லப்பிராணியைச் சேர்க்கவும்." : "Add a pet before viewing profile details."}
       />
     );
+  }
+
+  const petNotes = savedNote?.petId === pet.id ? savedNote.text : pet.notes;
+
+  async function saveNote() {
+    setSavingNote(true);
+    try {
+      const text = noteDraft.trim();
+      await updateOwnerPet(pet.id, { notes: text });
+      setSavedNote({ petId: pet.id, text });
+      setEditingNote(false);
+    } catch (err) {
+      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+    } finally {
+      setSavingNote(false);
+    }
   }
 
   async function saveVaccineRecord() {
@@ -398,7 +484,7 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
     if (!record) return;
     setEditVaccineDraft({
       vaccineName: record.vaccineName,
-      // <input type="date"> needs YYYY-MM-DD, not the stored ISO timestamp.
+      // The date fields need YYYY-MM-DD, not the stored ISO timestamp.
       administeredAt: record.administeredAt.slice(0, 10),
       nextDueAt: record.nextDueAt.slice(0, 10),
     });
@@ -469,262 +555,611 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
       ? [{ id: LEGACY_VACCINE_ID, name: pet.vaccinationName, date: pet.vaccinationDate || "Not provided", freq: pet.vaccinationFrequency || "Annual", status: pet.nextVaccinationDate ? "due" as const : "active" as const }]
       : [];
 
-  const latestBooking = safeRead<BookingSummary | null>(LAST_BOOKING_KEY, null);
-  const latestSymptomSubmission = safeRead<{
-    petId: string;
-    symptoms: string[];
-    notes: string;
-    at?: string;
-  } | null>(LAST_SYMPTOM_KEY, null);
 
-  const healthHistoryItems: Array<{ id: string; title: string; detail: string; meta: string }> = [];
+  const checks = (history ?? []).map((item) => ({
+    id: item.id,
+    title: item.predicted_diseases?.[0]?.disease_localized || item.predicted_diseases?.[0]?.disease || tr("healthAssessment"),
+    risk: (item.risk_level === "medium" ? "moderate" : item.risk_level) as "low" | "moderate" | "high",
+    createdAt: item.created_at,
+    confidence: item.confidence_score ?? 0,
+    diseases: (item.predicted_diseases ?? []).slice(0, 3).map((d) => ({ name: d.disease_localized || d.disease, p: d.probability ?? 0 })),
+  }));
+  const latest = checks[0];
+  const latestRisk = latest ? RISK[latest.risk] : null;
+  const isCat = String(pet.species).toLowerCase() === "cat";
+  const SpeciesIcon = isCat ? Cat : Dog;
+  const isFemale = pet.sex === "female";
+  const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
+  // Stored timestamps may lack a zone; they are UTC.
+  const asUtc = (iso: string) => (/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`);
+  const fmtDate = (iso: string) => new Date(asUtc(iso)).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
+  const fmtTime = (iso: string) => new Date(asUtc(iso)).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s/g, " ");
+  const named = (key: string) => tr(key).replace("{pet}", pet.name);
+  const startCheck = () => navigate(`/pets/symptoms/${pet.id}`);
+  const openReport = (checkId: string) => navigate(`/pets/prediction/${pet.id}?prediction=${encodeURIComponent(checkId)}`);
+  const goTab = (tab: ProfileTab) => { setProfileTab(tab); document.getElementById("pet-profile-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
-  if (latestSymptomSubmission?.petId === pet.id) {
-    const symptomText = latestSymptomSubmission.symptoms.length
-      ? latestSymptomSubmission.symptoms.join(", ")
-      : (language === "si" ? "රෝග ලක්ෂණ සටහන් කර නොමැත" : language === "ta" ? "அறிகுறிகள் பதிவு செய்யப்படவில்லை" : "No symptoms were selected");
-
-    healthHistoryItems.push({
-      id: "symptom-report",
-      title: language === "si" ? "අවසාන රෝග ලක්ෂණ වාර්තාව" : language === "ta" ? "கடைசி அறிகுறி அறிக்கை" : "Latest Symptom Report",
-      detail: symptomText,
-      meta: language === "si" ? "AI විශ්ලේෂණයට යොමු කළ සටහන" : language === "ta" ? "AI பகுப்பாய்வுக்கு அனுப்பப்பட்ட பதிவு" : "Submitted for AI analysis",
-    });
+  // Vaccinations still to come (or overdue), soonest first.
+  const upcomingVaccines = vaccineRecords
+    .filter((r) => r.nextDueAt)
+    .map((r) => ({ id: r.id, name: r.vaccineName, due: r.nextDueAt, overdue: new Date(r.nextDueAt).getTime() < Date.now() }))
+    .sort((a, b) => a.due.localeCompare(b.due));
+  if (!vaccineRecords.length && pet.nextVaccinationDate && !legacyVaccineCleared) {
+    upcomingVaccines.push({ id: LEGACY_VACCINE_ID, name: pet.vaccinationName || tr("vaccinationsTitle"), due: pet.nextVaccinationDate, overdue: new Date(pet.nextVaccinationDate).getTime() < Date.now() });
   }
 
-  if (latestBooking?.petId === pet.id) {
-    healthHistoryItems.push({
-      id: "latest-booking",
-      title: language === "si" ? "අවසාන ක්ලිනික් හමුව" : language === "ta" ? "கடைசி கிளினிக் சந்திப்பு" : "Latest Clinic Appointment",
-      detail: `${latestBooking.clinicName} - ${latestBooking.surgeonName}`,
-      meta: `${language === "si" ? "වේලාව" : language === "ta" ? "நேரம்" : "Time"}: ${latestBooking.slot}`,
-    });
-  }
+  // This pet's appointments, with the slot time where the clinic still lists it.
+  const petAppointments = (appointments ?? [])
+    .filter((a) => a.petId === pet.id)
+    .map((a) => {
+      const clinic = apptClinics.find((c) => c.id === a.clinicId);
+      const surgeon = clinic?.surgeons.find((s) => s.id === a.surgeonId);
+      const slot = surgeon?.availableSlots.find((s) => s.id === a.slotId);
+      return { ...a, clinicName: clinic?.name ?? "—", surgeonName: surgeon?.name ?? "", at: slot?.datetime };
+    })
+    .sort((a, b) => (b.at ?? b.createdAt).localeCompare(a.at ?? a.createdAt));
+  const nextAppointment = petAppointments
+    .filter((a) => a.status !== "cancelled" && a.at && new Date(a.at).getTime() > Date.now())
+    .sort((a, b) => (a.at ?? "").localeCompare(b.at ?? ""))[0];
 
+  const tabs: Array<{ key: ProfileTab; icon: LucideIcon; label: string }> = [
+    { key: "overview", icon: Home, label: tr("tabOverview") },
+    { key: "records", icon: ClipboardList, label: tr("tabHealthRecords") },
+    { key: "vaccinations", icon: Syringe, label: tr("vaccinationsTitle") },
+    { key: "appointments", icon: Calendar, label: tr("appointments") },
+    { key: "sharing", icon: ShieldCheck, label: tr("tabSharing") },
+  ];
 
-  const content = (
-    <>
-      <section className={`${cardClassP6} text-center`}>
-        <div className="relative mx-auto h-40 w-40">
-          <img src={pet.photoDataUrl || petBuddyImage} alt={pet.name} className="h-40 w-40 rounded-full border-4 border-surface object-cover shadow-sm" />
-          <button type="button" className="absolute bottom-0 right-0 flex h-11 w-11 items-center justify-center rounded-full border-2 border-surface bg-primary text-white shadow-sm">
-            <Camera className="h-5 w-5" />
-          </button>
+  const card = "rounded-2xl border border-border bg-surface p-5 shadow-xs";
+  const heading = "flex items-center gap-2.5 text-lg font-bold text-[#0e3b43] dark:text-accent";
+  const sub = "mt-0.5 text-[13px] text-accent-subtle";
+
+  const vaccineList = (
+    <div className="space-y-2.5">
+      {vaccineHistory.length === 0 && !showAddVaccine && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border p-4">
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#cfe6fb] text-[#1d4f7a] dark:bg-info/15 dark:text-info-fg"><Syringe className="h-5 w-5" /></span>
+          <p className="min-w-0 flex-1 text-sm text-accent-subtle">{pickLang("No vaccination records yet. Add the first record to enable smart reminders.", "එන්නත් වාර්තා නොමැත. පළමු වාර්තාව එක් කරන්න.", "தடுப்பூசி பதிவுகள் இல்லை. முதல் பதிவைச் சேர்க்கவும்.")}</p>
         </div>
-        <h2 className="mt-4 text-xl font-semibold text-accent">{pet.name}</h2>
-        <p className="mt-1 text-sm text-accent-subtle">{pet.breed} • {pet.age} years old</p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-          <span className="rounded-full bg-info-light px-3 py-1 text-sm font-semibold text-primary">{pet.weightKg} lbs</span>
-          <span className="rounded-full bg-surface-tertiary px-3 py-1 text-sm font-semibold text-accent-muted dark:bg-neutral-800">{pet.species}</span>
-        </div>
-      </section>
-
-      {/* Owner-controlled sharing. Appointment-based grants are shown but not
-          revocable here — they belong to a booking, so they are managed by
-          cancelling it rather than by toggling consent. */}
-      <section className={cardClassP5}>
-        <h3 className="text-[15px] font-semibold text-accent">
-          {pickLang("Who can see these records", "මෙම වාර්තා දැකිය හැක්කේ කාටද", "இந்தப் பதிவுகளை யார் பார்க்கலாம்")}
-        </h3>
-        <p className="mt-1 text-xs text-accent-faint">
-          {pickLang(
-            "A veterinarian can only see this pet's health records while you have shared them, or while they have an appointment with you.",
-            "ඔබ බෙදාගෙන ඇති විට හෝ ඔවුන්ට ඔබ සමඟ හමුවීමක් ඇති විට පමණක් පශු වෛද්‍යවරයෙකුට මෙම සුරතලාගේ සෞඛ්‍ය වාර්තා දැකිය හැක.",
-            "நீங்கள் பகிர்ந்திருக்கும் போது அல்லது உங்களுடன் சந்திப்பு இருக்கும் போது மட்டுமே ஒரு கால்நடை மருத்துவர் இந்தப் பதிவுகளைப் பார்க்க முடியும்.",
-          )}
-        </p>
-
-        <div className="mt-3 space-y-2">
-          {grants.length === 0 ? (
-            <p className="text-sm text-accent-faint">
-              {pickLang("Not shared with anyone.", "කිසිවෙකු සමඟ බෙදාගෙන නැත.", "யாருடனும் பகிரப்படவில்லை.")}
-            </p>
-          ) : (
-            grants.map((grant) => (
-              <div key={grant.id} className="flex items-center justify-between gap-2 rounded-lg border border-border/60 px-3 py-2 dark:border-neutral-800">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-accent">{vetName(grant.vetUserId)}</p>
-                  <p className="text-[11px] text-accent-subtle">
-                    {grant.source === "appointment"
-                      ? pickLang("via appointment", "හමුවීම හරහා", "சந்திப்பு வழியாக")
-                      : pickLang("shared by you", "ඔබ විසින් බෙදාගත්", "நீங்கள் பகிர்ந்தது")}
-                  </p>
+      )}
+      {vaccineHistory.map((v) => (
+        <article key={v.id} className="rounded-xl border border-border bg-surface p-3">
+          {editingVaccineId === v.id ? (
+            // Records were previously add-only: a mistyped date could not be
+            // corrected, and a wrong next-due date drives the reminder logic.
+            <div className="space-y-3">
+              <div>
+                <Label className="text-sm">{pickLang("Vaccine name", "එන්නතේ නම", "தடுப்பூசி பெயர்")}</Label>
+                <input className={`mt-1 ${selectClass}`} value={editVaccineDraft.vaccineName} onChange={(e) => setEditVaccineDraft((d) => ({ ...d, vaccineName: e.target.value }))} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label className="text-sm">{pickLang("Date administered", "ලබා දුන් දිනය", "வழங்கிய தேதி")}</Label>
+                  <DateField className="mt-1" max={new Date().toISOString().slice(0, 10)} value={editVaccineDraft.administeredAt} onChange={(val) => setEditVaccineDraft((d) => ({ ...d, administeredAt: val }))} />
                 </div>
-                {grant.source === "owner_consent" ? (
-                  <Button size="sm" variant="secondary" onClick={() => handleRevoke(grant.id)}>
-                    {pickLang("Revoke", "අවලංගු කරන්න", "நீக்கு")}
-                  </Button>
-                ) : (
-                  <Badge variant="info">{pickLang("Appointment", "හමුවීම", "சந்திப்பு")}</Badge>
-                )}
+                <div>
+                  <Label className="text-sm">{pickLang("Next due date", "ඊළඟ නියමිත දිනය", "அடுத்த தேதி")}</Label>
+                  <DateField className="mt-1" min={editVaccineDraft.administeredAt || undefined} value={editVaccineDraft.nextDueAt} onChange={(val) => setEditVaccineDraft((d) => ({ ...d, nextDueAt: val }))} />
+                </div>
               </div>
-            ))
-          )}
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <select
-            className="h-9 min-w-[200px] rounded-lg border border-border bg-surface px-2 text-sm text-accent dark:border-neutral-700 dark:bg-neutral-900"
-            value={shareVetId}
-            onChange={(e) => setShareVetId(e.target.value)}
-          >
-            <option value="">{pickLang("Select a veterinarian…", "පශු වෛද්‍යවරයෙකු තෝරන්න…", "கால்நடை மருத்துவரைத் தேர்ந்தெடுக்கவும்…")}</option>
-            {vetDirectory
-              .filter((vet) => !grants.some((grant) => grant.vetUserId === vet.id))
-              .map((vet) => (
-                <option key={vet.id} value={vet.id}>
-                  {vet.name}{vet.specialization ? ` — ${vet.specialization}` : ""}
-                </option>
-              ))}
-          </select>
-          <Button size="sm" onClick={handleShare} disabled={!shareVetId || sharingBusy}>
-            {pickLang("Share", "බෙදාගන්න", "பகிர்")}
-          </Button>
-        </div>
-      </section>
-
-      <section className={cardClassP5}>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-[15px] font-semibold text-accent">{tr("vaccinationHistoryTitle")}</h3>
-          <button className="text-sm font-semibold text-primary" onClick={() => setShowAddVaccine((v) => !v)}>
-            {showAddVaccine ? (language === "si" ? "අවලංගු කරන්න" : language === "ta" ? "ரத்து" : "Cancel") : (language === "si" ? "+ වාර්තාවක් එක් කරන්න" : language === "ta" ? "+ பதிவு சேர்" : "+ Add Record")}
-          </button>
-        </div>
-
-        {showAddVaccine && (
-          <div className="mb-4 rounded-2xl border border-primary/30 bg-info-light p-4 dark:bg-primary/10">
-            <Label className="text-sm">{language === "si" ? "එන්නතේ නම" : language === "ta" ? "தடுப்பூசி பெயர்" : "Vaccine name"}</Label>
-            <input className={`mt-1 ${selectClass}`} value={newVaccine.vaccineName} onChange={(e) => setNewVaccine((v) => ({ ...v, vaccineName: e.target.value }))} placeholder={tr("egRabiesVaccine")} list="vaccine-name-options" />
-            <datalist id="vaccine-name-options">
-              {["Rabies Vaccine", "DHPP Vaccine", "Leptospirosis Vaccine", "Bordetella Vaccine", "FVRCP Vaccine", "FeLV Vaccine", "Deworming Treatment", "Flea & Tick Prevention"].map((name) => <option key={name} value={name} />)}
-            </datalist>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label className="text-sm">{language === "si" ? "ලබා දුන් දිනය" : language === "ta" ? "வழங்கிய தேதி" : "Date administered"}</Label>
-                <input type="date" className={`mt-1 ${selectClass}`} value={newVaccine.administeredAt} onChange={(e) => setNewVaccine((v) => ({ ...v, administeredAt: e.target.value }))} />
-              </div>
-              <div>
-                <Label className="text-sm">{language === "si" ? "ඊළඟ නියමිත දිනය" : language === "ta" ? "அடுத்த தேதி" : "Next due date"}</Label>
-                <input type="date" className={`mt-1 ${selectClass}`} value={newVaccine.nextDueAt} onChange={(e) => setNewVaccine((v) => ({ ...v, nextDueAt: e.target.value }))} />
+              <div className="flex gap-2">
+                <Button className="flex-1" onClick={() => saveVaccineEdit(v.id)} disabled={savingVaccine}>{pickLang("Save", "සුරකින්න", "சேமி")}</Button>
+                <Button className="flex-1" variant="secondary" onClick={() => setEditingVaccineId(null)}>{pickLang("Cancel", "අවලංගු කරන්න", "ரத்து")}</Button>
               </div>
             </div>
-            <Button className="mt-3 w-full" onClick={saveVaccineRecord} disabled={savingVaccine}>
-              {savingVaccine ? (language === "si" ? "සුරකිමින්..." : language === "ta" ? "சேமிக்கிறது..." : "Saving...") : (language === "si" ? "වාර්තාව සුරකින්න" : language === "ta" ? "பதிவைச் சேமி" : "Save Record")}
-            </Button>
-          </div>
-        )}
-
-        <div className="space-y-3">
-          {vaccineHistory.length === 0 && !showAddVaccine && (
-            <p className="rounded-2xl border border-dashed border-border p-4 text-center text-sm text-accent-subtle dark:border-neutral-700">
-              {language === "si" ? "එන්නත් වාර්තා නොමැත. පළමු වාර්තාව එක් කරන්න." : language === "ta" ? "தடுப்பூசி பதிவுகள் இல்லை. முதல் பதிவைச் சேர்க்கவும்." : "No vaccination records yet. Add the first record to enable smart reminders."}
-            </p>
+          ) : (
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#cfe6fb] text-[#1d4f7a] dark:bg-info/15 dark:text-info-fg"><Syringe className="h-5 w-5" /></span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{v.name}</p>
+                <p className="truncate text-xs text-accent-subtle">{v.date} • {v.freq}</p>
+              </div>
+              <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", v.status === "active" ? "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg" : "bg-[#fde9c8] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg")}>
+                {v.status === "active" ? pickLang("Active", "සක්‍රියයි", "செயலில்") : pickLang("Due soon", "ඉක්මනින්", "விரைவில்")}
+              </span>
+              <button onClick={() => startVaccineEdit(v.id)} className="rounded-full p-2 text-accent-subtle transition hover:bg-surface-secondary hover:text-primary" aria-label={pickLang("Edit", "සංස්කරණය", "திருத்து")}><Pencil className="h-4 w-4" /></button>
+              <button onClick={() => removeVaccineRecord(v.id, v.name)} className="rounded-full p-2 text-danger-fg transition hover:bg-danger-light" aria-label={pickLang("Delete", "මකන්න", "நீக்கு")}><Trash2 className="h-4 w-4" /></button>
+            </div>
           )}
-          {vaccineHistory.map((v) => (
-            <article key={v.id} className="rounded-2xl border border-border bg-surface p-4 dark:border-neutral-700 dark:bg-neutral-950">
-              {editingVaccineId === v.id ? (
-                // Records were previously add-only: a mistyped date could not be
-                // corrected, and a wrong next-due date drives the reminder logic.
-                <div className="space-y-3">
+        </article>
+      ))}
+    </div>
+  );
+
+  const addVaccineForm = showAddVaccine && (
+    <div className="mb-4 rounded-2xl border border-primary/30 bg-primary/[0.05] p-4">
+      <Label className="text-sm">{pickLang("Vaccine name", "එන්නතේ නම", "தடுப்பூசி பெயர்")}</Label>
+      <input className={`mt-1 ${selectClass}`} value={newVaccine.vaccineName} onChange={(e) => setNewVaccine((v) => ({ ...v, vaccineName: e.target.value }))} placeholder={tr("egRabiesVaccine")} list="vaccine-name-options" />
+      <datalist id="vaccine-name-options">
+        {["Rabies Vaccine", "DHPP Vaccine", "Leptospirosis Vaccine", "Bordetella Vaccine", "FVRCP Vaccine", "FeLV Vaccine", "Deworming Treatment", "Flea & Tick Prevention"].map((name) => <option key={name} value={name} />)}
+      </datalist>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+          <Label className="text-sm">{pickLang("Date administered", "ලබා දුන් දිනය", "வழங்கிய தேதி")}</Label>
+          <DateField className="mt-1" max={new Date().toISOString().slice(0, 10)} value={newVaccine.administeredAt} onChange={(val) => setNewVaccine((v) => ({ ...v, administeredAt: val }))} />
+        </div>
+        <div>
+          <Label className="text-sm">{pickLang("Next due date", "ඊළඟ නියමිත දිනය", "அடுத்த தேதி")}</Label>
+          <DateField className="mt-1" min={newVaccine.administeredAt || undefined} value={newVaccine.nextDueAt} onChange={(val) => setNewVaccine((v) => ({ ...v, nextDueAt: val }))} />
+        </div>
+      </div>
+      <Button className="mt-3 w-full" onClick={saveVaccineRecord} disabled={savingVaccine}>
+        {savingVaccine ? pickLang("Saving...", "සුරකිමින්...", "சேமிக்கிறது...") : pickLang("Save record", "වාර්තාව සුරකින්න", "பதிவைச் சேமி")}
+      </Button>
+    </div>
+  );
+
+  const content = (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        {/* ═══ Main column ═══ */}
+        <div className="min-w-0 space-y-5">
+          {/* Hero */}
+          <section className="relative isolate overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-[#eef8f4] p-5 shadow-xs dark:to-surface-secondary sm:p-6">
+            <BannerDecor shapesOnly />
+            <PawPrint aria-hidden="true" className="absolute right-40 top-6 -z-10 hidden h-10 w-10 rotate-12 fill-current text-primary/[0.08] sm:block" />
+            <PawPrint aria-hidden="true" className="absolute bottom-6 right-16 -z-10 hidden h-12 w-12 -rotate-12 fill-current text-primary/[0.08] sm:block" />
+            <div className="flex flex-col gap-5 sm:flex-row">
+              <div className="h-28 w-28 shrink-0 overflow-hidden rounded-2xl shadow-sm sm:h-40 sm:w-40">
+                {pet.photoDataUrl ? (
+                  <img src={pet.photoDataUrl} alt={pet.name} className="h-full w-full object-cover" />
+                ) : (
+                  <span className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", isCat ? "from-[#f1edff] to-[#e3dcfd] text-[#6c5ce7]" : "from-[#e9f6f1] to-[#d5ede4] text-primary")}>
+                    <SpeciesIcon className="h-16 w-16" strokeWidth={1.5} />
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="flex items-center gap-2 text-[22px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[22px]/[1.2]">
+                    {pet.name}
+                    <button type="button" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} aria-label={tr("editProfile")} className="rounded-full p-2.5 text-accent-subtle transition-colors hover:bg-surface-secondary hover:text-primary"><Pencil className="h-4 w-4" /></button>
+                  </h2>
+                  <Button variant="outline" size="sm" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} className="hidden h-9 shrink-0 rounded-full border-primary/50 px-4 text-primary hover:bg-primary/5 sm:inline-flex"><Pencil />{tr("editProfile")}</Button>
+                </div>
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[14px] text-accent-subtle">
+                  <span>{pet.breed || tr(isCat ? "cat" : "dog")}</span>
+                  {pet.age && <><span aria-hidden="true">•</span><span>{pet.age} {tr("yearsWord")}</span></>}
+                  {pet.sex && <><span aria-hidden="true">•</span><span className="inline-flex items-center gap-1">{isFemale ? tr("female") : tr("male")}{isFemale ? <Venus className="h-4 w-4 text-[#e0559a]" /> : <Mars className="h-4 w-4 text-[#2b86b8]" />}</span></>}
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-secondary px-3 py-1.5 text-xs font-medium text-[#0e4c5f] dark:text-accent-muted"><SpeciesIcon className="h-3.5 w-3.5 text-primary" />{tr(isCat ? "cat" : "dog")}</span>
+                  {pet.weightKg && <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-secondary px-3 py-1.5 text-xs font-medium text-[#0e4c5f] dark:text-accent-muted"><Scale className="h-3.5 w-3.5 text-primary" />{pet.weightKg} kg</span>}
+                  {pet.neutered && <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-secondary px-3 py-1.5 text-xs font-medium text-[#0e4c5f] dark:text-accent-muted"><ShieldCheck className="h-3.5 w-3.5 text-primary" />{isFemale ? tr("spayed") : tr("neuteredLabel")}</span>}
+                  {latestRisk ? (
+                    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold", latestRisk.cls)}><latestRisk.icon className="h-3.5 w-3.5" />{tr(latestRisk.key)}</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-tertiary px-3 py-1.5 text-xs font-semibold text-accent-muted"><Clock className="h-3.5 w-3.5" />{tr("notCheckedYet")}</span>
+                  )}
+                </div>
+                {petNotes ? <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-accent-muted">{petNotes}</p> : null}
+              </div>
+            </div>
+          </section>
+
+          {/* Tabs */}
+          <div id="pet-profile-tabs" role="tablist" aria-label={pet.name} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1">
+            {tabs.map((tab) => {
+              const active = profileTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  role="tab"
+                  aria-selected={active}
+                  type="button"
+                  onClick={() => setProfileTab(tab.key)}
+                  className={cn(
+                    "-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors sm:px-4",
+                    active ? "border-primary font-semibold text-primary" : "border-transparent text-accent-subtle hover:text-accent",
+                  )}
+                >
+                  <tab.icon className="h-4 w-4" />{tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── Overview ── */}
+          {profileTab === "overview" && (
+            <div className="space-y-5">
+              <section className={card}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <Label className="text-sm">{pickLang("Vaccine name", "එන්නතේ නම", "தடுப்பூசி பெயர்")}</Label>
-                    <input className={`mt-1 ${selectClass}`} value={editVaccineDraft.vaccineName} onChange={(e) => setEditVaccineDraft((d) => ({ ...d, vaccineName: e.target.value }))} />
+                    <h3 className={heading}><Heart className="h-5 w-5 text-primary" />{tr("healthOverview")}</h3>
+                    <p className={sub}>{named("healthOverviewDesc")}</p>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <Label className="text-sm">{pickLang("Date administered", "ලබා දුන් දිනය", "வழங்கிய தேதி")}</Label>
-                      <input type="date" className={`mt-1 ${selectClass}`} value={editVaccineDraft.administeredAt} onChange={(e) => setEditVaccineDraft((d) => ({ ...d, administeredAt: e.target.value }))} />
+                  {latest && <p className="flex items-center gap-1.5 text-xs text-accent-subtle"><Clock className="h-3.5 w-3.5" />{tr("lastUpdated").replace("{date}", fmtDate(latest.createdAt))}</p>}
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <OverviewTile tone="mint" icon={HeartPulse} label={tr("healthChecksCount")} value={tr("nCompleted").replace("{n}", String(checks.length))} />
+                  <OverviewTile
+                    tone={latest?.risk === "high" ? "red" : latest?.risk === "moderate" ? "amber" : "mint"}
+                    icon={latestRisk ? latestRisk.icon : Clock}
+                    label={tr("riskLevel")}
+                    value={latestRisk ? tr(`riskWord_${latest!.risk}`) : tr("notCheckedYet")}
+                  />
+                  <OverviewTile tone="blue" icon={Syringe} label={tr("vaccinationsTitle")} value={tr("nUpcoming").replace("{n}", String(upcomingVaccines.filter((v) => !v.overdue).length))} />
+                  <OverviewTile tone="violet" icon={CalendarDays} label={tr("nextAppointment")} value={nextAppointment?.at ? fmtDate(nextAppointment.at) : tr("noneYet")} />
+                </div>
+              </section>
+
+              <section className={card}>
+                <h3 className={heading}><Stethoscope className="h-5 w-5 text-primary" />{tr("latestHealthCheck")}</h3>
+                <p className={sub}>{latest ? tr("latestCheckDesc").replace("{when}", relativeDay(latest.createdAt, locale)) : named("noChecksForPet")}</p>
+                {history === null ? (
+                  <div className="mt-4 h-40 animate-pulse rounded-xl bg-surface-tertiary" />
+                ) : !latest ? (
+                  <Button className="mt-4 rounded-full" onClick={startCheck}><Activity />{tr("startHealthCheck")}</Button>
+                ) : (
+                  <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                    <div className="flex gap-4 rounded-xl border border-border p-4">
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Stethoscope className="h-6 w-6" /></span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-accent-subtle">{tr("possibleCondition")}</p>
+                        <p className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{latest.title}</p>
+                        {latestRisk && <span className={cn("mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", latestRisk.cls)}><latestRisk.icon className="h-3.5 w-3.5" />{tr(latestRisk.key)}</span>}
+                        <p className="mt-3 text-sm text-accent-subtle">{tr("confidenceScore")}</p>
+                        <div className="mt-1 flex items-center gap-3">
+                          <span className="text-sm font-bold text-primary tabular-nums">{Math.round(latest.confidence * 100)}%</span>
+                          <span className="h-2 flex-1 overflow-hidden rounded-full bg-primary/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.round(latest.confidence * 100)}%` }} /></span>
+                        </div>
+                      </div>
                     </div>
                     <div>
-                      <Label className="text-sm">{pickLang("Next due date", "ඊළඟ නියමිත දිනය", "அடுத்த தேதி")}</Label>
-                      <input type="date" className={`mt-1 ${selectClass}`} value={editVaccineDraft.nextDueAt} onChange={(e) => setEditVaccineDraft((d) => ({ ...d, nextDueAt: e.target.value }))} />
+                      <p className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{tr("top3Conditions")}</p>
+                      <ol className="mt-3 space-y-3">
+                        {latest.diseases.map((d, i) => (
+                          <li key={d.name} className="grid grid-cols-[minmax(0,1fr)_2.75rem_4.5rem] items-center gap-2 text-sm sm:grid-cols-[minmax(0,1fr)_3rem_minmax(0,7rem)] sm:gap-3">
+                            <span className="leading-snug text-accent">{i + 1}. {d.name}</span>
+                            <span className="text-right text-accent-subtle tabular-nums">{Math.round(d.p * 100)}%</span>
+                            <span className="h-2 overflow-hidden rounded-full bg-primary/10"><span className="block h-full rounded-full bg-[#3aa892]" style={{ width: `${Math.round(d.p * 100)}%` }} /></span>
+                          </li>
+                        ))}
+                      </ol>
+                      <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+                        <Button className="h-9 rounded-full" onClick={() => openReport(latest.id)}>{tr("viewFullReport")}<ArrowRight /></Button>
+                        <Button variant="outline" className="h-9 rounded-full border-primary/50 text-primary hover:bg-primary/5" onClick={() => goTab("records")}>{tr("tabHealthRecords")}</Button>
+                      </div>
                     </div>
                   </div>
-                  <div className="flex gap-2">
-                    <Button className="flex-1" onClick={() => saveVaccineEdit(v.id)} disabled={savingVaccine}>
-                      {pickLang("Save", "සුරකින්න", "சேமி")}
-                    </Button>
-                    <Button className="flex-1" variant="secondary" onClick={() => setEditingVaccineId(null)}>
-                      {pickLang("Cancel", "අවලංගු කරන්න", "ரத்து")}
-                    </Button>
+                )}
+              </section>
+
+              <section className={card}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className={heading}><Syringe className="h-5 w-5 text-primary" />{tr("upcomingVaccinations")}</h3>
+                    <p className={sub}>{named("upcomingVaccDesc")}</p>
                   </div>
+                  <Button variant="outline" size="sm" className="h-9 rounded-full border-primary/50 px-4 text-primary hover:bg-primary/5" onClick={() => goTab("vaccinations")}>{tr("viewAll")}</Button>
+                </div>
+                {upcomingVaccines.length === 0 ? (
+                  <p className="mt-4 rounded-xl bg-surface-secondary px-4 py-3 text-sm text-accent-subtle">{tr("noUpcomingVaccines")}</p>
+                ) : (
+                  <ul className="mt-4 space-y-2.5">
+                    {upcomingVaccines.slice(0, 3).map((v) => (
+                      <li key={v.id} className="flex items-center gap-3.5 rounded-xl border border-border p-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><CalendarDays className="h-5 w-5" /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{v.name}</span>
+                          <span className="flex items-center gap-1.5 text-xs text-accent-subtle"><Calendar className="h-3.5 w-3.5" />{fmtDate(v.due)}</span>
+                        </span>
+                        <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", v.overdue ? "bg-danger-light text-danger-fg" : "bg-[#cfe6fb] text-[#1d4f7a] dark:bg-info/15 dark:text-info-fg")}>{v.overdue ? tr("overdueLabel") : tr("upcomingLabel")}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+          )}
+
+          {/* ── Health records ── */}
+          {profileTab === "records" && (
+            <section className={card}>
+              <h3 className={heading}><ClipboardList className="h-5 w-5 text-primary" />{tr("petHealthHistory")}</h3>
+              <p className={sub}>{tr("petHealthHistoryDesc")}</p>
+              {history === null ? (
+                <div className="mt-4 space-y-3">{[0, 1].map((i) => <div key={i} className="h-16 animate-pulse rounded-xl bg-surface-tertiary" />)}</div>
+              ) : checks.length === 0 ? (
+                <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border p-4">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary"><Activity className="h-5 w-5" /></span>
+                  <p className="min-w-0 flex-1 text-sm text-accent-subtle">{tr("noChecksForPet")}</p>
+                  <Button size="sm" onClick={startCheck}><Activity />{tr("startHealthCheck")}</Button>
                 </div>
               ) : (
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[13px] font-semibold text-accent">{v.name}</p>
-                    <p className="text-sm text-accent-subtle">{v.date} • {v.freq}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className={`rounded-full px-2.5 py-1 text-xs font-bold uppercase ${v.status === "active" ? "bg-success-light text-success-fg" : "bg-warning-light text-warning-fg"}`}>
-                      {v.status === "active" ? pickLang("Active", "සක්‍රියයි", "செயலில்") : pickLang("Due Soon", "ඉක්මනින්", "விரைவில்")}
-                    </span>
-                    <button
-                      onClick={() => startVaccineEdit(v.id)}
-                      className="rounded-md p-1.5 text-accent-faint transition hover:bg-surface-tertiary hover:text-accent dark:hover:bg-neutral-800"
-                      aria-label={pickLang("Edit", "සංස්කරණය", "திருத்து")}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => removeVaccineRecord(v.id, v.name)}
-                      className="rounded-md p-1.5 text-accent-faint transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30"
-                      aria-label={pickLang("Delete", "මකන්න", "நீக்கு")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                <ul className="mt-4 space-y-2.5">
+                  {checks.map((check) => {
+                    const look = RISK[check.risk];
+                    return (
+                      <li key={check.id}>
+                        <button type="button" onClick={() => openReport(check.id)} className="group flex w-full items-center gap-3.5 rounded-xl border border-border bg-surface p-3 text-left transition-all hover:border-primary/40 hover:shadow-sm">
+                          <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", look.cls)}><look.icon className="h-5 w-5" /></span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{check.title}</span>
+                            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-accent-subtle">
+                              <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5 text-accent-faint" />{fmtDate(check.createdAt)}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{relativeDay(check.createdAt, locale)}</span>
+                            </span>
+                          </span>
+                          <span className={cn("hidden rounded-full px-2.5 py-1 text-xs font-semibold sm:inline-flex", look.cls)}>{tr(look.key)}</span>
+                          <ChevronRight className="h-5 w-5 shrink-0 text-accent-faint group-hover:text-primary" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {/* ── Vaccinations ── */}
+          {profileTab === "vaccinations" && (
+            <section className={card}>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <h3 className={heading}><Syringe className="h-5 w-5 text-primary" />{tr("vaccinationsTitle")}</h3>
+                <Button size="sm" variant={showAddVaccine ? "secondary" : "tertiary"} onClick={() => setShowAddVaccine((v) => !v)}>
+                  {showAddVaccine ? pickLang("Cancel", "අවලංගු කරන්න", "ரத்து") : <><Plus />{pickLang("Add record", "වාර්තාවක් එක් කරන්න", "பதிவு சேர்")}</>}
+                </Button>
+              </div>
+              {addVaccineForm}
+              {vaccineList}
+            </section>
+          )}
+
+          {/* ── Appointments ── */}
+          {profileTab === "appointments" && (
+            <section className={card}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <h3 className={heading}><Calendar className="h-5 w-5 text-primary" />{tr("appointments")}</h3>
+                <Button size="sm" variant="tertiary" onClick={() => navigate("/pets?tab=clinics")}><Plus />{tr("bookVetAppointment")}</Button>
+              </div>
+              {appointments === null ? (
+                <div className="mt-4 h-16 animate-pulse rounded-xl bg-surface-tertiary" />
+              ) : petAppointments.length === 0 ? (
+                <p className="mt-4 rounded-xl bg-surface-secondary px-4 py-3 text-sm text-accent-subtle">{named("noAppointmentsForPet")}</p>
+              ) : (
+                <ul className="mt-4 space-y-2.5">
+                  {petAppointments.map((a) => (
+                    <li key={a.id} className="flex items-center gap-3.5 rounded-xl border border-border p-3">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#e1dcfe] text-[#4c3fa8] dark:bg-primary/10 dark:text-primary"><Calendar className="h-5 w-5" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{a.clinicName}</span>
+                        <span className="block truncate text-xs text-accent-subtle">
+                          {[a.surgeonName, a.at ? `${fmtDate(a.at)} · ${fmtTime(a.at)}` : tr("bookedOn").replace("{date}", fmtDate(a.createdAt))].filter(Boolean).join(" · ")}
+                        </span>
+                      </span>
+                      <Badge variant={a.status === "confirmed" ? "success" : a.status === "cancelled" ? "danger" : a.status === "completed" ? "info" : "warning"}>{tr(`apptStatus_${a.status}`)}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {/* ── Sharing ── owner-controlled; appointment grants are listed but
+              belong to a booking, so they are ended by cancelling it. */}
+          {profileTab === "sharing" && (
+            <section className={card}>
+              <h3 className={heading}><ShieldCheck className="h-5 w-5 text-primary" />{pickLang("Who can see these records", "මෙම වාර්තා දැකිය හැක්කේ කාටද", "இந்தப் பதிவுகளை யார் பார்க்கலாம்")}</h3>
+              <p className={sub}>{tr("sharedRecordsDesc")}</p>
+              <div className="mt-4 space-y-2">
+                {grants.length === 0 ? (
+                  <p className="rounded-xl bg-surface-secondary px-4 py-3 text-sm text-accent-subtle">{pickLang("Not shared with anyone.", "කිසිවෙකු සමඟ බෙදාගෙන නැත.", "யாருடனும் பகிரப்படவில்லை.")}</p>
+                ) : (
+                  grants.map((grant) => (
+                    <div key={grant.id} className="flex items-center gap-3 rounded-xl border border-border px-3 py-2.5">
+                      <VetAvatar name={vetName(grant.vetUserId)} photoUrl={vetPhotos.get(grant.vetUserId) || undefined} className="h-10 w-10" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-accent">{vetName(grant.vetUserId)}</p>
+                        <p className="text-xs text-accent-subtle">{grant.source === "appointment" ? pickLang("via appointment", "හමුවීම හරහා", "சந்திப்பு வழியாக") : pickLang("shared by you", "ඔබ විසින් බෙදාගත්", "நீங்கள் பகிர்ந்தது")}</p>
+                      </div>
+                      {grant.source === "owner_consent" ? (
+                        <Button size="sm" variant="dangerOutline" onClick={() => handleRevoke(grant.id)}>{pickLang("Revoke", "අවලංගු කරන්න", "நீக்கு")}</Button>
+                      ) : (
+                        <Badge variant="info">{pickLang("Appointment", "හමුවීම", "சந்திப்பு")}</Badge>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <SelectField
+                  className="min-w-0 flex-1"
+                  triggerClassName="rounded-full"
+                  aria-label={pickLang("Select a veterinarian…", "පශු වෛද්‍යවරයෙකු තෝරන්න…", "கால்நடை மருத்துவரைத் தேர்ந்தெடுக்கவும்…")}
+                  placeholder={pickLang("Select a veterinarian…", "පශු වෛද්‍යවරයෙකු තෝරන්න…", "கால்நடை மருத்துவரைத் தேர்ந்தெடுக்கவும்…")}
+                  value={shareVetId}
+                  onValueChange={setShareVetId}
+                  options={vetDirectory.filter((vet) => !grants.some((grant) => grant.vetUserId === vet.id)).map((vet) => ({ value: vet.id, label: vet.name, hint: vet.specialization || undefined, icon: Stethoscope }))}
+                />
+                <Button onClick={handleShare} disabled={!shareVetId || sharingBusy} className="h-9 rounded-full"><Share2 />{pickLang("Share", "බෙදාගන්න", "பகிர்")}</Button>
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* ═══ Right column ═══ */}
+        <aside className="space-y-5">
+          {latest && latestRisk ? (
+            <button
+              type="button"
+              onClick={() => openReport(latest.id)}
+              className={cn(
+                "group flex w-full items-center gap-4 rounded-2xl border p-4 text-left shadow-xs transition-shadow hover:shadow-md",
+                latest.risk === "high" ? "border-danger/30 bg-danger-light" : latest.risk === "moderate" ? "border-[#f3d9a9] bg-[#fff6e8] dark:border-warning/40 dark:bg-warning/10" : "border-[#bfe5d5] bg-[#eaf7f1] dark:border-success/40 dark:bg-success/10",
+              )}
+            >
+              <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface/70", latestRisk.cls.split(" ").filter((c) => c.startsWith("text-") || c.startsWith("dark:text-")).join(" "))}><latestRisk.icon className="h-7 w-7" /></span>
+              <span className="min-w-0 flex-1">
+                <span className={cn("block text-xl font-bold", latestRisk.cls.split(" ").filter((c) => c.startsWith("text-") || c.startsWith("dark:text-")).join(" "))}>{tr(latestRisk.key)}</span>
+                <span className="block text-[13px] text-accent-subtle">{tr("riskBasedOnLatest")}</span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-accent-faint group-hover:text-accent" />
+            </button>
+          ) : null}
+
+          <section className={card}>
+            <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent"><Zap className="h-5 w-5 text-primary" />{tr("quickActions")}</h3>
+            <div className="mt-3 space-y-2.5">
+              <ProfileAction highlight icon={ShieldPlus} title={tr("runAiCheck")} body={named("runAiCheckDesc")} onClick={startCheck} />
+              <ProfileAction icon={ClipboardList} title={tr("viewHealthRecords")} body={tr("viewHealthRecordsDesc")} onClick={() => goTab("records")} />
+              <ProfileAction icon={CalendarPlus} title={tr("bookVetAppointment")} body={tr("bookVetDesc")} onClick={() => navigate("/pets?tab=clinics")} />
+              <ProfileAction icon={BellPlus} title={tr("addReminder")} body={tr("addReminderDesc")} onClick={() => { setShowAddVaccine(true); goTab("vaccinations"); }} />
+            </div>
+          </section>
+
+          <section className={card}>
+            <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent"><PawPrint className="h-5 w-5 fill-current text-primary" />{named("aboutPet")}</h3>
+            <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
+              <dt className="text-accent-subtle">{tr("breedLabel")}</dt><dd className="text-accent">{pet.breed || "—"}</dd>
+              <dt className="text-accent-subtle">{tr("ageLabel")}</dt><dd className="text-accent">{pet.age ? `${pet.age} ${tr("yearsWord")}` : "—"}</dd>
+              <dt className="text-accent-subtle">{tr("genderLabel")}</dt>
+              <dd className="flex items-center gap-1 text-accent">{pet.sex ? (isFemale ? tr("female") : tr("male")) : "—"}{pet.sex ? (isFemale ? <Venus className="h-4 w-4 text-[#e0559a]" /> : <Mars className="h-4 w-4 text-[#2b86b8]" />) : null}</dd>
+              <dt className="text-accent-subtle">{tr("weightLabel")}</dt><dd className="text-accent">{pet.weightKg ? `${pet.weightKg} kg` : "—"}</dd>
+              <dt className="text-accent-subtle">{tr("spayedNeutered")}</dt><dd className="text-accent">{pet.neutered ? (isFemale ? tr("spayed") : tr("neuteredLabel")) : tr("noWord")}</dd>
+            </dl>
+          </section>
+
+          <section className="rounded-2xl bg-primary/[0.08] p-5">
+            <div className="flex items-center gap-2.5">
+              <Lightbulb className="h-5 w-5 text-primary" />
+              <h3 className="flex-1 text-[16px] font-bold text-[#0e3b43] dark:text-accent">{tr("quickNote")}</h3>
+              {!editingNote && (
+                <button type="button" onClick={() => { setNoteDraft(petNotes ?? ""); setEditingNote(true); }} aria-label={tr("edit")} className="rounded-full p-2.5 text-accent-subtle transition-colors hover:bg-surface hover:text-primary"><Pencil className="h-4 w-4" /></button>
+              )}
+            </div>
+            {editingNote ? (
+              <div className="mt-3 space-y-2">
+                <textarea
+                  rows={4}
+                  maxLength={500}
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  placeholder={tr("quickNotePlaceholder")}
+                  className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm text-accent focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                  autoFocus
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-accent-faint tabular-nums">{noteDraft.length}/500</span>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="secondary" onClick={() => setEditingNote(false)} disabled={savingNote}>{tr("cancel")}</Button>
+                    <Button size="sm" onClick={() => void saveNote()} disabled={savingNote}>{tr("save")}</Button>
                   </div>
                 </div>
-              )}
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className={cardClassP5}>
-        <div className="mb-2">
-          <h3 className="text-[15px] font-semibold text-accent">{language === "si" ? "සෞඛ්‍ය ඉතිහාසය" : language === "ta" ? "சுகாதார வரலாறு" : "Health History"}</h3>
-          <p className="text-sm text-accent-subtle">{language === "si" ? "මෙම සුරතලා සඳහා මෑත වාර්තා" : language === "ta" ? "இந்த செல்லப்பிராணிக்கான சமீபப் பதிவுகள்" : "Recent records for this pet"}</p>
-        </div>
-        {healthHistoryItems.length ? (
-          <div className="space-y-3">
-            {healthHistoryItems.map((item) => (
-              <article key={item.id} className="rounded-2xl border border-border bg-surface p-4 dark:border-neutral-700 dark:bg-neutral-950">
-                <p className="text-[13px] font-semibold text-accent">{item.title}</p>
-                <p className="mt-1 text-sm text-accent-subtle">{item.detail}</p>
-                <p className="mt-1 text-xs text-accent-faint">{item.meta}</p>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <p className="rounded-xl border border-border bg-surface p-3 text-sm text-accent-subtle dark:border-neutral-700 dark:bg-neutral-950">
-            {language === "si" ? "තවම මෙම සුරතලා සඳහා වාර්තා නොමැත." : language === "ta" ? "இந்த செல்லப்பிராணிக்கான பதிவுகள் இன்னும் இல்லை." : "No health history records are available for this pet yet."}
-          </p>
-        )}
-      </section>
-
-      <div className="space-y-3 pb-4">
-        <Button size="xl" className="w-full" onClick={() => navigate(`/pets/symptoms/${pet.id}`)}>{tr("analyzeSymptomsAction")}</Button>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm leading-relaxed text-accent-muted">{petNotes || named("noNoteYet")}</p>
+            )}
+          </section>
+        </aside>
       </div>
-    </>
+    </div>
   );
 
   if (embedded) {
     return (
       <div className="w-full space-y-6 animate-in">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-[15px] font-semibold text-accent">{tr("petDetailsTitle")}</h2>
-            <p className="mt-0.5 text-sm text-accent-subtle dark:text-accent-faint">{tr("petDetailsSubtitle")}</p>
-          </div>
-          <Button size="sm" variant="secondary" onClick={() => (onBack ? onBack() : navigate("/pets"))}>Back</Button>
-        </div>
+        <button type="button" onClick={() => (onBack ? onBack() : navigate("/pets?tab=pets"))} className="-my-2 inline-flex min-h-[40px] items-center gap-1.5 py-2 pr-3 text-sm font-medium text-accent-subtle hover:text-accent">
+          <ArrowLeft className="h-4 w-4" />{tr("backToMyPets")}
+        </button>
         {content}
       </div>
     );
   }
 
-  return <PageShell title={tr("petProfileTitle")} rightAction={<button className="text-lg font-semibold text-primary">Edit</button>}>{content}</PageShell>;
+  return <PageShell title={tr("petProfileTitle")}>{content}</PageShell>;
+}
+
+/**
+ * Clinic photos: a large cover with up to four more beside it (desktop) or a
+ * swipeable row (phone). Clinics without photos get a soft placeholder so the
+ * page keeps the same shape, and a skeleton shows while the gallery loads.
+ */
+type ProfileTab = "overview" | "records" | "vaccinations" | "appointments" | "sharing";
+
+const TILE_TONES = {
+  mint: { box: "bg-[#eef8f4] dark:bg-success/10", icon: "bg-[#d5efe4] text-[#17734f] dark:bg-success/20 dark:text-success-fg", value: "text-[#17734f] dark:text-success-fg" },
+  amber: { box: "bg-[#fff6e8] dark:bg-warning/10", icon: "bg-[#fde9c8] text-[#c2700c] dark:bg-warning/20 dark:text-warning-fg", value: "text-[#c2700c] dark:text-warning-fg" },
+  red: { box: "bg-danger-light", icon: "bg-danger/15 text-danger-fg", value: "text-danger-fg" },
+  blue: { box: "bg-[#eef5fc] dark:bg-info/10", icon: "bg-[#d6e8fa] text-[#1d4f7a] dark:bg-info/20 dark:text-info-fg", value: "text-[#1d6fb0] dark:text-info-fg" },
+  violet: { box: "bg-[#f3f0ff] dark:bg-primary/10", icon: "bg-[#e1dcfe] text-[#4c3fa8] dark:bg-primary/20 dark:text-primary", value: "text-[#4c3fa8] dark:text-primary" },
+} as const;
+
+/** One tile of the "Health overview" row: tinted box, round icon, label and value. */
+function OverviewTile({ tone, icon: Icon, label, value }: { tone: keyof typeof TILE_TONES; icon: LucideIcon; label: string; value: string }) {
+  const t = TILE_TONES[tone];
+  return (
+    <div className={cn("flex flex-col items-start gap-2 rounded-xl p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5", t.box)}>
+      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", t.icon)}><Icon className="h-5 w-5" /></span>
+      <span className="min-w-0">
+        <span className="block text-[13px] text-[#0e4c5f] dark:text-accent">{label}</span>
+        <span className={cn("block text-sm font-semibold leading-snug", t.value)}>{value}</span>
+      </span>
+    </div>
+  );
+}
+
+/** A row in the profile's "Quick actions" card. */
+function ProfileAction({ icon: Icon, title, body, onClick, highlight }: { icon: LucideIcon; title: string; body: string; onClick: () => void; highlight?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "group flex w-full items-center gap-3.5 rounded-xl border p-3 text-left transition-all hover:shadow-sm",
+        highlight ? "border-primary/20 bg-primary/[0.08] hover:bg-primary/[0.12]" : "border-border bg-surface hover:border-primary/30",
+      )}
+    >
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-[#0e3b43] dark:text-accent">{title}</span>
+        <span className="block text-xs text-accent-subtle">{body}</span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint group-hover:text-primary" />
+    </button>
+  );
+}
+
+function ClinicGallery({ photos, name, onOpen, photosLabel }: { photos: string[] | null; name: string; onOpen: (index: number) => void; photosLabel: string }) {
+  if (photos === null) return <div className="aspect-[16/9] w-full animate-pulse rounded-2xl bg-surface-tertiary sm:aspect-[21/9]" />;
+  if (photos.length <= 1) {
+    return (
+      <button type="button" onClick={() => photos.length && onOpen(0)} className="block aspect-[16/9] w-full overflow-hidden rounded-2xl sm:aspect-[21/9]" aria-label={name}>
+        <PlaceCover src={photos[0]} alt={name} />
+      </button>
+    );
+  }
+  const side = photos.slice(1, 5);
+  return (
+    <div className="relative">
+      <div className="hidden h-[300px] gap-2 overflow-hidden rounded-2xl sm:grid sm:grid-cols-4 sm:grid-rows-2">
+        <button type="button" onClick={() => onOpen(0)} className="col-span-2 row-span-2 overflow-hidden">
+          <img src={photos[0]} alt={name} className="h-full w-full object-cover transition-transform hover:scale-[1.03]" />
+        </button>
+        {side.map((photo, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onOpen(i + 1)}
+            className={cn("overflow-hidden", side.length === 1 ? "col-span-2 row-span-2" : side.length === 2 || (side.length === 3 && i === 0) ? "col-span-2" : "")}
+          >
+            <img src={photo} alt="" className="h-full w-full object-cover transition-transform hover:scale-[1.03]" />
+          </button>
+        ))}
+      </div>
+      <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto sm:hidden">
+        {photos.map((photo, i) => (
+          <button key={i} type="button" onClick={() => onOpen(i)} className="aspect-[4/3] w-[85%] shrink-0 snap-center overflow-hidden rounded-xl">
+            <img src={photo} alt={i === 0 ? name : ""} className="h-full w-full object-cover" />
+          </button>
+        ))}
+      </div>
+      <span className="pointer-events-none absolute bottom-3 right-3 hidden items-center gap-1 rounded-full bg-slate-900/60 px-2.5 py-1 text-xs font-medium text-white sm:inline-flex">
+        <Camera className="h-3.5 w-3.5" />{photos.length} {photosLabel}
+      </span>
+    </div>
+  );
 }
 
 type ClinicDetailsPageProps = {
@@ -748,7 +1183,22 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
   const [selectedSlot, setSelectedSlot] = useState("");
   const [selectedPetId, setSelectedPetId] = useState(pets[0]?.id ?? "");
   const [bookingError, setBookingError] = useState("");
+  // Booking only happens after the owner confirms in this dialog.
+  const [askingToBook, setAskingToBook] = useState(false);
+  const [bookingBusy, setBookingBusy] = useState(false);
   const selectedSurgeon = clinic?.surgeons.find((s) => s.id === selectedSurgeonId) ?? clinic?.surgeons[0];
+  const vetPhotos = useVetPhotos(clinic?.surgeons.map((s) => s.userId) ?? []);
+  // The directory list carries only a thumbnail; fetch the gallery for this clinic.
+  const [photos, setPhotos] = useState<string[] | null>(null);
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  useEffect(() => {
+    if (!clinic?.id) return;
+    let active = true;
+    getClinic(clinic.id)
+      .then((full) => { if (active) setPhotos(full.photos ?? []); })
+      .catch(() => { if (active) setPhotos([]); });
+    return () => { active = false; };
+  }, [clinic?.id]);
 
   // Default the surgeon selection once the clinic resolves (and keep it valid
   // if the resolved clinic changes).
@@ -761,7 +1211,7 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
   if (!clinic) {
     return (
       <EmptyPetState
-        title={language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரம்" : "Clinic Details"}
+        title={language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரம்" : "Clinic details"}
         message={language === "si" ? "ක්ලිනික තොරතුරු පූරණය වෙමින්..." : language === "ta" ? "கிளினிக் தகவல் ஏற்றப்படுகிறது..." : "Loading clinic information..."}
       />
     );
@@ -770,7 +1220,7 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
   if (!pets.length) {
     return (
       <EmptyPetState
-        title={language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரம்" : "Clinic Details"}
+        title={language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரம்" : "Clinic details"}
         message={language === "si" ? "හමුවීම් වෙන් කිරීමට පෙර සුරතලෙකු එක් කරන්න." : language === "ta" ? "நியமனம் பதிவு செய்வதற்கு முன் ஒரு செல்லப்பிராணியைச் சேர்க்கவும்." : "Add a pet before booking clinic appointments."}
       />
     );
@@ -778,6 +1228,7 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
 
   function confirmBooking() {
     if (!selectedSlot || !selectedSurgeon) return;
+    setBookingBusy(true);
     const selectedPet = pets.find((p) => p.id === selectedPetId) ?? pets[0];
     const selectedSlotRecord = selectedSurgeon.slotRecords?.find((slot) => slot.label === selectedSlot);
     if (!selectedSlotRecord) return;
@@ -803,12 +1254,14 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
     })
       .then(() => {
         localStorage.setItem(LAST_BOOKING_KEY, JSON.stringify(summary));
+        setAskingToBook(false);
         navigate("/pets/booking-confirmed");
       })
       .catch((error: unknown) => {
         const message = error instanceof Error ? error.message : "Unable to create booking";
         setBookingError(message);
-      });
+      })
+      .finally(() => setBookingBusy(false));
   }
 
   const directionsUrl =
@@ -818,6 +1271,14 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
 
   const content = (
     <>
+      <ClinicGallery
+        photos={photos}
+        name={clinic.name}
+        onOpen={setViewerIndex}
+        photosLabel={language === "si" ? "ඡායාරූප" : language === "ta" ? "புகைப்படங்கள்" : "photos"}
+      />
+      {photos && photos.length > 0 && <PhotoViewer key={viewerIndex ?? -1} photos={photos} index={viewerIndex} onClose={() => setViewerIndex(null)} />}
+
       <section className={cardClassP4}>
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg font-semibold text-accent">{clinic.name}</h2>
@@ -840,15 +1301,19 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
           {clinic.email ? <p className="flex items-center gap-2 text-accent"><Mail className="h-4 w-4 shrink-0" /><a href={`mailto:${clinic.email}`} className="hover:underline">{clinic.email}</a></p> : null}
         </div>
 
+        <OpeningHoursTable hours={clinic.openingHours} className="mt-5 border-t border-border pt-4" />
+
         {directionsUrl ? (
-          <a href={directionsUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-accent transition hover:border-primary dark:border-neutral-700">
-            <MapPin className="h-4 w-4" />{language === "si" ? "දිශාවන්" : language === "ta" ? "திசைகள்" : "Directions"}
-          </a>
+          <Button asChild variant="secondary" size="sm" className="mt-3">
+            <a href={directionsUrl} target="_blank" rel="noreferrer">
+              <MapPin />{language === "si" ? "දිශාවන්" : language === "ta" ? "திசைகள்" : "Directions"}
+            </a>
+          </Button>
         ) : null}
       </section>
 
       <section className={cardClassP4}>
-        <h3 className="text-[15px] font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වෛද්‍යවරු" : language === "ta" ? "கிடைக்கும் மருத்துவர்கள்" : "Available Vets"}</h3>
+        <h3 className="text-[14px] font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වෛද්‍යවරු" : language === "ta" ? "கிடைக்கும் மருத்துவர்கள்" : "Available vets"}</h3>
         {clinic.surgeons.length === 0 ? (
           <p className="mt-3 text-sm text-accent-subtle">{language === "si" ? "මෙම ක්ලිනිකයට තවම වෛද්‍යවරුන් නොමැත." : language === "ta" ? "இந்த கிளினிக்கில் இன்னும் மருத்துவர்கள் இல்லை." : "No vets listed for this clinic yet."}</p>
         ) : (
@@ -856,14 +1321,13 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
             <div className="mt-3 space-y-2">
               {clinic.surgeons.map((surgeon) => {
                 const active = selectedSurgeonId === surgeon.id;
-                const initials = surgeon.name.split(" ").map((w) => w[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
                 return (
                   <button key={surgeon.id} onClick={() => { setSelectedSurgeonId(surgeon.id); setSelectedSlot(""); }} className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${active ? "border-primary bg-info-light dark:border-primary dark:bg-primary/20" : "border-border bg-surface dark:border-neutral-700 dark:bg-neutral-950"}`}>
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-tertiary text-sm font-semibold text-accent-subtle dark:bg-neutral-800">{initials}</span>
+                    <VetAvatar name={surgeon.name} photoUrl={surgeon.userId ? vetPhotos.get(surgeon.userId) || undefined : undefined} className="h-12 w-12" />
                     <span className="min-w-0">
                       <span className="block text-[13px] font-semibold text-accent">{surgeon.name}</span>
-                      <span className="block text-[12px] text-accent-subtle">{surgeon.specialization}</span>
-                      {surgeon.qualifications.length ? <span className="block text-[11px] text-accent-faint">{surgeon.qualifications.join(", ")}</span> : null}
+                      <span className="block text-xs text-accent-subtle">{surgeon.specialization}</span>
+                      {surgeon.qualifications.length ? <span className="block text-xs text-accent-faint">{surgeon.qualifications.join(", ")}</span> : null}
                     </span>
                   </button>
                 );
@@ -871,14 +1335,17 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
             </div>
 
             <div className="mt-4 space-y-2">
-              <Label className="text-sm">{language === "si" ? "සුරතලය තෝරන්න" : language === "ta" ? "செல்லப்பிராணியைத் தேர்ந்தெடுக்கவும்" : "Select Pet"}</Label>
-              <select className={selectClass} value={selectedPetId} onChange={(e) => setSelectedPetId(e.target.value)}>
-                {pets.map((pet) => <option key={pet.id} value={pet.id}>{pet.name}</option>)}
-              </select>
+              <Label className="text-sm">{language === "si" ? "සුරතලය තෝරන්න" : language === "ta" ? "செல்லப்பிராணியைத் தேர்ந்தெடுக்கவும்" : "Select pet"}</Label>
+              <SelectField
+                aria-label={language === "si" ? "සුරතලය තෝරන්න" : language === "ta" ? "செல்லப்பிராணியைத் தேர்ந்தெடுக்கவும்" : "Select pet"}
+                value={selectedPetId || pets[0]?.id || ""}
+                onValueChange={setSelectedPetId}
+                options={pets.map((pet) => ({ value: pet.id, label: pet.name, icon: PawPrint }))}
+              />
             </div>
 
             <div className="mt-4">
-              <p className="mb-2 text-base font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වේලාවන්" : language === "ta" ? "கிடைக்கும் நேர இடங்கள்" : "Available Time Slots"}</p>
+              <p className="mb-2 text-base font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වේලාවන්" : language === "ta" ? "கிடைக்கும் நேர இடங்கள்" : "Available time slots"}</p>
               {selectedSurgeon && selectedSurgeon.slots.length > 0 ? (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {selectedSurgeon.slots.map((slot) => (
@@ -892,8 +1359,22 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
               )}
             </div>
 
-            <Button size="xl" className="mt-4 w-full" onClick={confirmBooking} disabled={!selectedSlot}>{language === "si" ? "හමුවීම් වෙන් කරන්න" : language === "ta" ? "நேரம் பதிவு செய்யவும்" : "Book Appointment"}</Button>
-            {bookingError ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{bookingError}</p> : null}
+            <Button size="xl" className="mt-4 w-full" onClick={() => { setBookingError(""); setAskingToBook(true); }} disabled={!selectedSlot}>{language === "si" ? "හමුවීම් වෙන් කරන්න" : language === "ta" ? "நேரம் பதிவு செய்யவும்" : "Book appointment"}</Button>
+            {bookingError && !askingToBook ? <p className="mt-2 text-sm text-danger-fg ">{bookingError}</p> : null}
+            <BookingConfirmDialog
+              open={askingToBook}
+              busy={bookingBusy}
+              error={bookingError || undefined}
+              onCancel={() => setAskingToBook(false)}
+              onConfirm={confirmBooking}
+              details={selectedSurgeon && selectedSlot ? {
+                pet: (pets.find((p) => p.id === selectedPetId) ?? pets[0])?.name ?? "",
+                clinic: clinic.name,
+                vet: selectedSurgeon.name,
+                vetPhoto: selectedSurgeon.userId ? vetPhotos.get(selectedSurgeon.userId) || undefined : undefined,
+                when: selectedSlot,
+              } : null}
+            />
           </>
         )}
       </section>
@@ -905,7 +1386,7 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
       <div className="w-full space-y-6 animate-in">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-[15px] font-semibold text-accent">{language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரங்கள்" : "Clinic Details"}</h2>
+            <h2 className="text-[14px] font-semibold text-accent">{language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரங்கள்" : "Clinic details"}</h2>
             <p className="mt-0.5 text-sm text-accent-subtle dark:text-accent-faint">{language === "si" ? "හමුවීම් වෙන් කර ක්ලිනික් සේවය රේට් කරන්න" : language === "ta" ? "முன்பதிவுகளை செய்து கிளினிக் சேவையை மதிப்பிடவும்" : "Book appointments and rate clinic service"}</p>
           </div>
           <Button size="sm" variant="secondary" onClick={() => (onBack ? onBack() : navigate("/pets"))}>{language === "si" ? "ආපසු" : language === "ta" ? "பின்னால்" : "Back"}</Button>
@@ -915,7 +1396,7 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
     );
   }
 
-  return <PageShell title={language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரங்கள்" : "Clinic Details"} rightAction={<Share2 className="h-5 w-5 text-accent" />}>{content}</PageShell>;
+  return <PageShell title={language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரங்கள்" : "Clinic details"} rightAction={<Share2 className="h-5 w-5 text-accent" />}>{content}</PageShell>;
 }
 
 export function BookingConfirmationPage() {
@@ -929,12 +1410,12 @@ export function BookingConfirmationPage() {
         <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-info-light">
           <Check className="h-12 w-12 text-primary" />
         </div>
-        <h2 className="mt-4 text-3xl font-semibold text-accent">{language === "si" ? "බුකින් තහවුරු විය!" : language === "ta" ? "முன்பதிவு உறுதியாகியது!" : "Booking Confirmed!"}</h2>
+        <h2 className="mt-4 text-2xl font-bold tracking-tight text-accent">{language === "si" ? "බුකින් තහවුරු විය!" : language === "ta" ? "முன்பதிவு உறுதியாகியது!" : "Booking confirmed"}</h2>
         <p className="mt-2 text-base text-accent-subtle">{language === "si" ? "ඔබගේ හමුවීම සාර්ථකව නියම කර ඇත." : language === "ta" ? "உங்கள் சந்திப்பு வெற்றிகரமாக திட்டமிடப்பட்டது." : "Your appointment has been successfully scheduled."}</p>
       </section>
 
       <section className={cardClassP5}>
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-accent-faint">{language === "si" ? "හමුවීමේ සාරාංශය" : language === "ta" ? "நியமன சுருக்கம்" : "Appointment Summary"}</h3>
+        <h3 className="text-sm font-semibold text-accent-subtle">{language === "si" ? "හමුවීමේ සාරාංශය" : language === "ta" ? "நியமன சுருக்கம்" : "Appointment summary"}</h3>
         <div className="mt-3 space-y-2 text-sm text-accent">
           <p><span className="text-accent-subtle">{language === "si" ? "සුරතලා:" : language === "ta" ? "செல்லப்பிராணி:" : "Pet:"}</span> {booking?.petName ?? "—"}</p>
           <p><span className="text-accent-subtle">{language === "si" ? "ක්ලිනික්:" : language === "ta" ? "கிளினிக்:" : "Clinic:"}</span> {booking?.clinicName ?? "—"}</p>
@@ -944,7 +1425,7 @@ export function BookingConfirmationPage() {
       </section>
 
       <div className="space-y-3 pb-4">
-        <Button size="xl" className="w-full" onClick={() => navigate("/pets")}>{language === "si" ? "මුල් පිටුවට යන්න" : language === "ta" ? "முகப்புக்கு திரும்பவும்" : "Return to Home"}</Button>
+        <Button size="xl" className="w-full" onClick={() => navigate("/pets")}>{language === "si" ? "මුල් පිටුවට යන්න" : language === "ta" ? "முகப்புக்கு திரும்பவும்" : "Back to home"}</Button>
       </div>
     </PageShell>
   );
@@ -958,15 +1439,6 @@ export function SymptomReportPage() {
   const pets = useFlowPets();
   const pet = pets.find((p) => p.id === petId) ?? pets[0];
 
-  if (!pet) {
-    return (
-      <EmptyPetState
-        title={language === "si" ? "රෝග ලක්ෂණ වාර්තාව" : language === "ta" ? "அறிகுறி அறிக்கை" : "Symptom Report"}
-        message={language === "si" ? "රෝග ලක්ෂණ වාර්තා කිරීමට පෙර සුරතලෙකු එක් කරන්න." : language === "ta" ? "அறிகுறிகளை அறிக்கையிட முன்னர் ஒரு செல்லப்பிராணியைச் சேர்க்கவும்." : "Add a pet before submitting symptom reports."}
-      />
-    );
-  }
-
   const [activityLevel, setActivityLevel] = useState("normal");
   const [appetiteLevel, setAppetiteLevel] = useState("normal");
   const [waterIntake, setWaterIntake] = useState("normal");
@@ -975,11 +1447,24 @@ export function SymptomReportPage() {
   const [vomitingLevel, setVomitingLevel] = useState("none");
   const [symptoms, setSymptoms] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
-  const [aiGuided, setAiGuided] = useState(true);
   const [imageDataUrl, setImageDataUrl] = useState("");
   const [formError, setFormError] = useState("");
   const [durationDays, setDurationDays] = useState(1);
   const [analyzing, setAnalyzing] = useState(false);
+  // One step per screen (triage pattern): 1 vitals, 2 symptoms, 3 notes + review.
+  const [step, setStep] = useState(1);
+
+  // Every hook must run before this early return: pets load asynchronously, so
+  // the first render has no pet and a later one does — returning above the
+  // hooks changes the hook count between renders and crashes the page.
+  if (!pet) {
+    return (
+      <EmptyPetState
+        title={language === "si" ? "රෝග ලක්ෂණ වාර්තාව" : language === "ta" ? "அறிகுறி அறிக்கை" : "Symptom report"}
+        message={language === "si" ? "රෝග ලක්ෂණ වාර්තා කිරීමට පෙර සුරතලෙකු එක් කරන්න." : language === "ta" ? "அறிகுறிகளை அறிக்கையிட முன்னர் ஒரு செல்லப்பிராணியைச் சேர்க்கவும்." : "Add a pet before submitting symptom reports."}
+      />
+    );
+  }
 
   const symptomOptions: Array<{ id: string; label: string }> = [
     { id: "lethargy", label: language === "si" ? "අලසභාවය" : language === "ta" ? "சோர்வு" : "Lethargy" },
@@ -1172,117 +1657,182 @@ export function SymptomReportPage() {
     navigate(`/pets/prediction/${pet.id}`);
   }
 
+  const L = (en: string, si: string, ta: string) => (language === "si" ? si : language === "ta" ? ta : en);
+  const vitalFields: Array<{ label: string; options: VitalOption[]; value: string; set: (v: string) => void }> = [
+    { label: L("Activity level", "ක්‍රියාකාරී මට්ටම", "செயல்பாட்டு அளவு"), options: VITALS.activity, value: activityLevel, set: setActivityLevel },
+    { label: L("Appetite", "ආහාර රුචිය", "பசி"), options: VITALS.appetite, value: appetiteLevel, set: setAppetiteLevel },
+    { label: L("Water intake", "ජලය පානය", "தண்ணீர் அருந்துதல்"), options: VITALS.water, value: waterIntake, set: setWaterIntake },
+    { label: L("Urination", "මුත්‍රා කිරීම", "சிறுநீர்"), options: VITALS.urine, value: urinationLevel, set: setUrinationLevel },
+    { label: L("Vomiting", "වමනය", "வாந்தி"), options: VITALS.vomiting, value: vomitingLevel, set: setVomitingLevel },
+    { label: L("Diarrhoea", "පාචනය", "வயிற்றுப்போக்கு"), options: VITALS.diarrhea, value: diarrheaLevel, set: setDiarrheaLevel },
+  ];
+  const dayLabel = (d: number) => `${d} ${L(d === 1 ? "day" : "days", d === 1 ? "දිනයක්" : "දින", d === 1 ? "நாள்" : "நாட்கள்")}`;
+  const stepTitle = (n: number, title: string, hint?: string) => (
+    <div className="mb-4 flex items-start gap-3">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-fg">{n}</span>
+      <div>
+        <h3 className="text-base font-semibold text-accent">{title}</h3>
+        {hint ? <p className="mt-0.5 text-sm text-accent-subtle">{hint}</p> : null}
+      </div>
+    </div>
+  );
+  const chip = (active: boolean) => cn(
+    "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
+    active ? "border-primary bg-primary text-primary-fg" : "border-border-strong bg-surface text-accent-muted hover:border-primary/60 hover:text-accent",
+  );
+
   return (
-    <PageShell title={language === "si" ? "රෝග ලක්ෂණ වාර්තා කරන්න" : language === "ta" ? "அறிகுறிகளை அறிக்கை செய்யவும்" : "Report Symptoms"}>
-      <section className="rounded-2xl border border-info/30 bg-info-light p-4 text-sm text-accent-muted dark:border-info/40 dark:bg-primary/10 dark:text-neutral-200">
-        {language === "si" ? "හැසිරීමේ වෙනස්කම් වාර්තා කිරීම අපගේ AI ට ඔබේ සුරතලා පිළිබඳ වඩා නිවැරදි සෞඛ්‍ය ඇගයීමක් ලබා දීමට උදවු කරයි." : language === "ta" ? "நடத்தை மாற்றங்களை அறிக்கை செய்வது, எங்கள் AI உங்கள் செல்லப்பிராணிக்கு மேலும் துல்லியமான சுகாதார மதிப்பீட்டை வழங்க உதவுகிறது." : "Reporting behavior changes helps our AI provide a more accurate health assessment for your pet."}
-      </section>
-
-      <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-primary">{language === "si" ? "රෝග ලක්ෂණ ඇතුළත් කිරීමේ මාදිලිය" : language === "ta" ? "அறிகுறி உள்ளீட்டு முறை" : "Symptom input mode"}</p>
-            <p className="text-sm text-accent-subtle">{language === "si" ? "වඩා හොඳ වාර්තාවක් සකස් කිරීමට AI මඟපෙන්වීම භාවිතා කරන්න." : language === "ta" ? "சிறந்த அறிக்கை உருவாக்க AI வழிகாட்டுதலைப் பயன்படுத்தவும்." : "Use AI guidance to build a better case report."}</p>
-          </div>
-          <button onClick={() => setAiGuided((v) => !v)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${aiGuided ? "bg-primary text-white" : "bg-surface-tertiary text-accent dark:bg-neutral-800 dark:text-neutral-200"}`}>
-            {aiGuided ? (language === "si" ? "AI මඟපෙන්වීම" : language === "ta" ? "AI வழிகாட்டுதல்" : "AI Guided") : (language === "si" ? "අතින්" : language === "ta" ? "கைமுறை" : "Manual")}
-          </button>
+    <PageShell title={L("Health check", "සෞඛ්‍ය පරීක්ෂාව", "ஆரோக்கிய சோதனை")}>
+      {/* Which pet this report is for — the form never said. */}
+      <section className={`${cardClassP5} flex items-center gap-4`}>
+        <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoDataUrl} size="lg" />
+        <div className="min-w-0 flex-1">
+          <p className="text-lg font-semibold text-accent">{pet.name}</p>
+          <p className="truncate text-sm text-accent-subtle">{pet.breed || pet.species} · {pet.age} {L("yrs", "අවු.", "வயது")} · {pet.weightKg} kg</p>
         </div>
       </section>
+      <p className="px-1 text-sm text-accent-subtle">
+        {L(
+          "Tell us what you've noticed. The more accurate the details, the better the AI risk check.",
+          "ඔබ දුටු දේ අපට කියන්න. විස්තර වඩාත් නිවැරදි වන තරමට AI අවදානම් පරීක්ෂාව වඩා හොඳ වේ.",
+          "நீங்கள் கவனித்ததைச் சொல்லுங்கள். விவரங்கள் துல்லியமாக இருந்தால் AI ஆபத்து சோதனை சிறப்பாக இருக்கும்.",
+        )}
+      </p>
 
-      <section className={cardClassP5}>
-        <h3 className="text-lg font-semibold text-accent">{language === "si" ? "ජීවමාන ලක්ෂණ" : language === "ta" ? "முக்கியக் குறிகள்" : "Vital Signs"}</h3>
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <div>
-            <Label className="text-sm">{language === "si" ? "ක්‍රියාකාරී මට්ටම" : language === "ta" ? "செயல்பாட்டு அளவு" : "Activity level"}</Label>
-            <select className={`mt-1 ${selectClass}`} value={activityLevel} onChange={(e) => setActivityLevel(e.target.value)}>
-              {VITALS.activity.map((o) => <option key={o.v} value={o.v}>{optLabel(o)}</option>)}
-            </select>
-          </div>
-          <div>
-            <Label className="text-sm">{language === "si" ? "ආහාර රුචිය" : language === "ta" ? "பசி" : "Appetite"}</Label>
-            <select className={`mt-1 ${selectClass}`} value={appetiteLevel} onChange={(e) => setAppetiteLevel(e.target.value)}>
-              {VITALS.appetite.map((o) => <option key={o.v} value={o.v}>{optLabel(o)}</option>)}
-            </select>
-          </div>
-          <div>
-            <Label className="text-sm">{language === "si" ? "ජලය පානය" : language === "ta" ? "தண்ணீர் அருந்துதல்" : "Water intake"}</Label>
-            <select className={`mt-1 ${selectClass}`} value={waterIntake} onChange={(e) => setWaterIntake(e.target.value)}>
-              {VITALS.water.map((o) => <option key={o.v} value={o.v}>{optLabel(o)}</option>)}
-            </select>
-          </div>
-          <div>
-            <Label className="text-sm">{language === "si" ? "මුත්‍රා කිරීම" : language === "ta" ? "சிறுநீர்" : "Urination"}</Label>
-            <select className={`mt-1 ${selectClass}`} value={urinationLevel} onChange={(e) => setUrinationLevel(e.target.value)}>
-              {VITALS.urine.map((o) => <option key={o.v} value={o.v}>{optLabel(o)}</option>)}
-            </select>
-          </div>
-          <div>
-            <Label className="text-sm">{language === "si" ? "වමනය" : language === "ta" ? "வாந்தி" : "Vomiting"}</Label>
-            <select className={`mt-1 ${selectClass}`} value={vomitingLevel} onChange={(e) => setVomitingLevel(e.target.value)}>
-              {VITALS.vomiting.map((o) => <option key={o.v} value={o.v}>{optLabel(o)}</option>)}
-            </select>
-          </div>
-          <div>
-            <Label className="text-sm">{language === "si" ? "පාචනය" : language === "ta" ? "வயிற்றுப்போக்கு" : "Diarrhea"}</Label>
-            <select className={`mt-1 ${selectClass}`} value={diarrheaLevel} onChange={(e) => setDiarrheaLevel(e.target.value)}>
-              {VITALS.diarrhea.map((o) => <option key={o.v} value={o.v}>{optLabel(o)}</option>)}
-            </select>
-          </div>
-          <div>
-            <Label className="text-sm">{language === "si" ? "රෝග ලක්ෂණ පැවති කාලය" : language === "ta" ? "அறிகுறிகள் நீடித்த காலம்" : "Symptom duration"}</Label>
-            <select className={`mt-1 ${selectClass}`} value={durationDays} onChange={(e) => setDurationDays(Number(e.target.value))}>
-              {[1, 2, 3, 5, 7, 14].map((d) => (
-                <option key={d} value={d}>
-                  {d} {language === "si" ? (d === 1 ? "දිනයක්" : "දින") : language === "ta" ? (d === 1 ? "நாள்" : "நாட்கள்") : d === 1 ? "day" : "days"}
-                </option>
-              ))}
-            </select>
-          </div>
+      {/* Progress: which step, how many left */}
+      <div aria-label={`${L("Step", "පියවර", "படி")} ${step} / 3`}>
+        <div className="mb-2 flex items-center justify-between text-sm">
+          <span className="font-medium text-accent">{L("Step", "පියවර", "படி")} {step} / 3</span>
+          <span className="text-accent-faint">{[L("How they're doing", "තත්ත්වය", "நிலை"), L("Symptoms", "රෝග ලක්ෂණ", "அறிகுறிகள்"), L("Review", "සමාලෝචනය", "மதிப்பாய்வு")][step - 1]}</span>
         </div>
-      </section>
+        <div className="flex gap-1.5">
+          {[1, 2, 3].map((n) => <div key={n} className={cn("h-1.5 flex-1 rounded-full transition-colors", n <= step ? "bg-primary" : "bg-surface-tertiary")} />)}
+        </div>
+      </div>
 
-      <section className={cardClassP5}>
-        <h3 className="text-lg font-semibold text-accent">{language === "si" ? "පොදු රෝග ලක්ෂණ" : language === "ta" ? "பொதுவான அறிகுறிகள்" : "Common Symptoms"}</h3>
-        <p className="mt-1 text-sm text-accent-subtle">{language === "si" ? "දැනට පෙනෙන සියලු රෝග ලක්ෂණ තෝරන්න." : language === "ta" ? "தற்போது காணப்படும் அனைத்து அறிகுறிகளையும் தேர்ந்தெடுக்கவும்." : "Select all symptoms currently observed."}</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {symptomOptions.map((option) => (
-            <label key={option.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-sm transition ${symptoms.includes(option.id) ? "border-primary bg-info-light text-primary dark:border-primary dark:bg-primary/20 dark:text-white" : "border-border bg-surface text-accent dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"}`}>
-              <input type="checkbox" checked={symptoms.includes(option.id)} onChange={() => toggleSymptom(option.id)} className="h-4 w-4" />
-              <span>{option.label}</span>
-            </label>
+      {step === 1 && (
+      <section className={cardClassP6}>
+        {stepTitle(1, L("How is your pet doing?", "ඔබේ සුරතලා කෙසේද?", "உங்கள் செல்லப்பிராணி எப்படி இருக்கிறது?"), L("Pick the option that best matches today.", "අදට වඩාත් ගැළපෙන විකල්පය තෝරන්න.", "இன்றைக்கு மிகவும் பொருந்தும் விருப்பத்தைத் தேர்ந்தெடுக்கவும்."))}
+        <div className="space-y-5">
+          {vitalFields.map((field) => (
+            <div key={field.label} role="radiogroup" aria-label={field.label}>
+              <p className="mb-2 text-sm font-medium text-accent-muted">{field.label}</p>
+              <div className="flex flex-wrap gap-2">
+                {field.options.map((o) => (
+                  <button key={o.v} type="button" role="radio" aria-checked={field.value === o.v} onClick={() => field.set(o.v)} className={chip(field.value === o.v)}>
+                    {optLabel(o)}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
+          <div role="radiogroup" aria-label={L("How long has this been going on?", "මෙය කොපමණ කාලයක් තිස්සේද?", "இது எவ்வளவு காலமாக நடக்கிறது?")}>
+            <p className="mb-2 text-sm font-medium text-accent-muted">{L("How long has this been going on?", "මෙය කොපමණ කාලයක් තිස්සේද?", "இது எவ்வளவு காலமாக நடக்கிறது?")}</p>
+            <div className="flex flex-wrap gap-2">
+              {[1, 2, 3, 5, 7, 14].map((d) => (
+                <button key={d} type="button" role="radio" aria-checked={durationDays === d} onClick={() => setDurationDays(d)} className={chip(durationDays === d)}>
+                  {dayLabel(d)}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
+      )}
 
-      <section className={cardClassP5}>
-        <h3 className="text-lg font-semibold text-accent">{language === "si" ? "සාක්ෂි සහ සටහන්" : language === "ta" ? "ஆதாரம் & குறிப்புகள்" : "Evidence & Notes"}</h3>
-        <div className="mt-3 rounded-2xl border border-dashed border-border p-4 dark:border-neutral-700">
-          <Label className="text-sm">{language === "si" ? "රූපයක් උඩුගත කරන්න (විකල්ප)" : language === "ta" ? "படத்தைப் பதிவேற்றவும் (விருப்பம்)" : "Upload image (optional)"}</Label>
-          <label className="mt-2 flex cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-sm text-accent dark:border-neutral-700 dark:bg-neutral-950">
+      {step === 2 && (
+      <section className={cardClassP6}>
+        {stepTitle(2, L("What symptoms have you noticed?", "ඔබ දුටු රෝග ලක්ෂණ මොනවාද?", "நீங்கள் கவனித்த அறிகுறிகள் என்ன?"), L("Select everything that applies.", "අදාළ සියල්ල තෝරන්න.", "பொருந்தும் அனைத்தையும் தேர்ந்தெடுக்கவும்."))}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {symptomOptions.map((option) => {
+            const selected = symptoms.includes(option.id);
+            return (
+              <label
+                key={option.id}
+                className={cn(
+                  "flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors",
+                  selected ? "border-primary bg-primary/10 font-medium text-accent" : "border-border bg-surface text-accent-muted hover:border-border-strong",
+                )}
+              >
+                <input type="checkbox" checked={selected} onChange={() => toggleSymptom(option.id)} className="sr-only" />
+                <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", selected ? "border-primary bg-primary text-primary-fg" : "border-border-strong")}>
+                  {selected ? <Check className="h-3.5 w-3.5" /> : null}
+                </span>
+                <span>{option.label}</span>
+              </label>
+            );
+          })}
+        </div>
+      </section>
+      )}
+
+      {step === 3 && (
+      <section className={cardClassP6}>
+        {stepTitle(3, L("Anything else? (optional)", "වෙනත් යමක්? (විකල්ප)", "வேறு ஏதாவது? (விருப்பம்)"), L("Notes and a photo help the vet too.", "සටහන් සහ ඡායාරූපයක් පශු වෛද්‍යවරයාටද උපකාරී වේ.", "குறிப்புகளும் புகைப்படமும் கால்நடை மருத்துவருக்கும் உதவும்."))}
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          className={`h-28 ${textAreaClass}`}
+          placeholder={L("e.g. started after a change in food, worse in the mornings…", "උදා. ආහාර වෙනස් කිරීමෙන් පසු ආරම්භ විය, උදෑසන වඩාත් නරකයි…", "எ.கா. உணவு மாற்றத்திற்குப் பிறகு தொடங்கியது, காலையில் மோசமாக உள்ளது…")}
+        />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-sm font-medium text-accent-muted shadow-xs transition-colors hover:bg-surface-tertiary">
             <Upload className="h-4 w-4" />
-            <span>{language === "si" ? "රෝග ලක්ෂණ රූපයක් තෝරන්න" : language === "ta" ? "அறிகுறி படத்தைத் தேர்ந்தெடுக்கவும்" : "Choose a symptom image"}</span>
+            {imageDataUrl ? L("Change photo", "ඡායාරූපය වෙනස් කරන්න", "புகைப்படத்தை மாற்றவும்") : L("Add a photo", "ඡායාරූපයක් එක් කරන්න", "புகைப்படத்தைச் சேர்க்கவும்")}
             <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload(e.target.files?.[0] ?? null)} />
           </label>
-          {imageDataUrl && <img src={imageDataUrl} alt={tr("symptomUploadAlt")} className="mt-3 h-40 w-full rounded-xl object-cover" />}
+          <Button variant="tertiary" onClick={assistWithAI}><Stethoscope />{L("What should I mention?", "මා සඳහන් කළ යුත්තේ කුමක්ද?", "நான் என்ன குறிப்பிட வேண்டும்?")}</Button>
         </div>
+        {imageDataUrl && <img src={imageDataUrl} alt={tr("symptomUploadAlt")} className="mt-3 max-h-56 w-full rounded-xl object-cover" />}
 
-        <Label className="mt-4 block text-sm">{language === "si" ? "අමතර විස්තර" : language === "ta" ? "கூடுதல் விவரங்கள்" : "Additional Details"}</Label>
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className={`mt-2 h-28 ${textAreaClass}`} placeholder={language === "si" ? "කාලය, හැසිරීම් වෙනස්කම් සහ හේතු පිළිබඳ අමතර විස්තර එක් කරන්න" : language === "ta" ? "காலநிலை, நடத்தை மாற்றங்கள், மற்றும் தூண்டுதல்கள் பற்றிய கூடுதல் விவரங்களைச் சேர்க்கவும்" : "Add any extra details about duration, behavior changes, and triggers"} />
-        {aiGuided && (
-          <Button variant="secondary" className="mt-3" onClick={assistWithAI}><Stethoscope className="h-4 w-4" />{language === "si" ? "සටහන් වැඩිදියුණු කිරීමට AI සහායකය භාවිත කරන්න" : language === "ta" ? "குறிப்புகளை மேம்படுத்த AI உதவியாளரைப் பயன்படுத்தவும்" : "Use AI assistant to enrich notes"}</Button>
-        )}
+        {/* What will be sent, so the owner can check it before submitting */}
+        <div className="mt-5 rounded-xl bg-surface-secondary p-4">
+          <p className="text-sm font-semibold text-accent">{L("You reported", "ඔබ වාර්තා කළේ", "நீங்கள் தெரிவித்தவை")}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {vitalFields.filter((f) => f.value !== f.options[0].v).map((f) => (
+              <Badge key={f.label} variant="warning">{f.label}: {optLabel(f.options.find((o) => o.v === f.value) ?? f.options[0])}</Badge>
+            ))}
+            {symptomOptions.filter((o) => symptoms.includes(o.id)).map((o) => <Badge key={o.id} variant="info">{o.label}</Badge>)}
+            <Badge>{dayLabel(durationDays)}</Badge>
+          </div>
+          <button type="button" onClick={() => setStep(1)} className="mt-3 text-sm font-medium text-primary hover:underline">{L("Change answers", "පිළිතුරු වෙනස් කරන්න", "பதில்களை மாற்றவும்")}</button>
+        </div>
       </section>
+      )}
 
-      <div className="space-y-3 pb-4">
+      <div className="sticky bottom-0 -mx-4 space-y-3 border-t border-border bg-surface-secondary/95 px-4 pb-5 pt-4 backdrop-blur sm:-mx-6 sm:px-6">
         {formError ? (
-          <div className="rounded-xl border border-warning-fg/30 bg-warning-light px-3 py-2 text-sm text-warning-fg">{formError}</div>
+          <div role="alert" className="rounded-xl border border-warning/30 bg-warning-light px-3.5 py-2.5 text-sm text-warning-fg">{formError}</div>
         ) : null}
-        <Button size="xl" className="w-full" onClick={analyze} disabled={analyzing}>
-          {analyzing
-            ? (language === "si" ? "විශ්ලේෂණය කරමින්..." : language === "ta" ? "பகுப்பாய்வு நடைபெறுகிறது..." : "Analyzing...")
-            : (language === "si" ? "රෝග ලක්ෂණ විශ්ලේෂණය කරන්න" : language === "ta" ? "அறிகுறிகளை பகுப்பாய்வு செய்யவும்" : "Analyze Symptoms")}
-        </Button>
+        <div className="flex gap-3">
+          {step > 1 && (
+            <Button size="xl" variant="secondary" onClick={() => { setFormError(""); setStep((n) => n - 1); window.scrollTo({ top: 0 }); }}>
+              <ArrowLeft />{L("Back", "ආපසු", "பின்")}
+            </Button>
+          )}
+          {step < 3 ? (
+            <Button
+              size="xl"
+              className="flex-1"
+              onClick={() => {
+                if (step === 2 && symptoms.length === 0) {
+                  setFormError(L("Please select at least one symptom.", "කරුණාකර අවම වශයෙන් එක් රෝග ලක්ෂණයක් තෝරන්න.", "குறைந்தது ஒரு அறிகுறியைத் தேர்ந்தெடுக்கவும்."));
+                  return;
+                }
+                setFormError("");
+                setStep((n) => n + 1);
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              {L("Next", "ඊළඟ", "அடுத்து")}{step === 2 && symptoms.length ? ` · ${symptoms.length}` : ""}<ArrowRight />
+            </Button>
+          ) : (
+            <Button size="xl" className="flex-1" onClick={analyze} disabled={analyzing}>
+              {analyzing ? L("Analysing…", "විශ්ලේෂණය කරමින්…", "பகுப்பாய்வு செய்கிறது…") : L("Check risk", "අවදානම පරීක්ෂා කරන්න", "ஆபத்தைச் சோதிக்கவும்")}
+            </Button>
+          )}
+        </div>
+        <p className="text-center text-xs text-accent-faint">{tr("decisionSupportNote")}</p>
       </div>
     </PageShell>
   );
@@ -1430,7 +1980,7 @@ export function PredictionResultPage() {
   if (!pet) {
     return (
       <EmptyPetState
-        title={language === "si" ? "පුරෝකථන ප්‍රතිඵලය" : language === "ta" ? "கணிப்பு முடிவு" : "Prediction Result"}
+        title={language === "si" ? "පුරෝකථන ප්‍රතිඵලය" : language === "ta" ? "கணிப்பு முடிவு" : "Health check result"}
         message={language === "si" ? "පුරෝකථන වාර්තා බැලීමට පෙර සුරතලෙකු එක් කරන්න." : language === "ta" ? "கணிப்பு அறிக்கைகளைப் பார்க்க முன்னர் ஒரு செல்லப்பிராணியைச் சேர்க்கவும்." : "Add a pet before viewing prediction reports."}
       />
     );
@@ -1454,30 +2004,7 @@ export function PredictionResultPage() {
     return "normal";
   }
 
-  function getSymptomLabel(symptom: string) {
-    const symptomKey = symptom.trim().toLowerCase();
-    const map: Record<string, { en: string; si: string; ta: string }> = {
-      lethargy: { en: "Lethargy", si: "අලසභාවය", ta: "சோர்வு" },
-      coughing: { en: "Coughing", si: "කැස්ස", ta: "இருமல்" },
-      fever: { en: "Fever", si: "ජ්වරය", ta: "காய்ச்சல்" },
-      "reduced-activity": { en: "Reduced activity", si: "ක්‍රියාකාරීත්වය අඩුවීම", ta: "செயல்பாடு குறைவு" },
-      "stiff-gait": { en: "Stiff gait", si: "ඇවිදීමේ අපහසුතාව", ta: "நடையின் தடை" },
-      "loss-of-appetite": { en: "Loss of appetite", si: "ආහාර රුචිය අඩුවීම", ta: "பசியின்மை" },
-      "skin-irritation": { en: "Skin irritation", si: "සමේ කැසීම", ta: "தோல் எரிச்சல்" },
-      "breathing-difficulty": { en: "Breathing difficulty", si: "හුස්ම ගැනීමේ අපහසුතාව", ta: "மூச்சுத்திணறல்" },
-      "weight-loss": { en: "Weight loss", si: "බර අඩුවීම", ta: "எடை இழப்பு" },
-      "swollen-abdomen": { en: "Swollen abdomen", si: "ඉදිමුණු උදරය", ta: "வீங்கிய வயிறு" },
-      "lump-swelling": { en: "Lump or swelling", si: "ගැටිත්තක් / ඉදිමීමක්", ta: "கட்டி / வீக்கம்" },
-      "yellow-gums": { en: "Yellow gums or eyes", si: "කහ පැහැති විදුරුමස්/ඇස්", ta: "மஞ்சள் ஈறுகள்/கண்கள்" },
-      "fainting": { en: "Fainting / collapse", si: "සිහිසුන් වීම", ta: "மயக்கம்" },
-    };
-
-    const resolved = map[symptomKey];
-    if (!resolved) return symptom;
-    if (language === "si") return resolved.si;
-    if (language === "ta") return resolved.ta;
-    return resolved.en;
-  }
+  const getSymptomLabel = (symptom: string) => symptomLabel(symptom, language);
 
   function pickLang(en: string, si: string, ta: string) {
     return language === "si" ? si : language === "ta" ? ta : en;
@@ -1486,50 +2013,7 @@ export function PredictionResultPage() {
   // The model reasons over a rendered sentence, so its raw terms are n-grams
   // ("less water", "has"). ai-service now tags each one with the form control
   // it came from; turn that back into the wording the owner actually chose.
-  function getFactorLabel(f: { feature: string; field?: string | null; value?: string | null }) {
-    const field = f.field || "";
-    const value = f.value || "";
-
-    if (field === "symptom") return getSymptomLabel(value);
-    if (field === "breed") return value;
-    if (field === "notes") return pickLang("Your notes", "ඔබගේ සටහන්", "உங்கள் குறிப்புகள்");
-    if (field === "duration") {
-      return pickLang(`Reported for ${value} days`, `දින ${value}ක් තිස්සේ`, `${value} நாட்களாக`);
-    }
-    if (field === "body_condition") {
-      return value === "underweight"
-        ? pickLang("Body condition: underweight", "ශරීර තත්ත්වය: අඩු බර", "உடல் நிலை: குறைந்த எடை")
-        : pickLang("Body condition: overweight", "ශරීර තත්ත්වය: අධික බර", "உடல் நிலை: அதிக எடை");
-    }
-    // "Appetite: none" would read as "no appetite problem" — say what it means.
-    if (field === "appetite" && value === "none") {
-      return pickLang("Appetite: refusing food", "ආහාර රුචිය: කෑම ප්‍රතික්ෂේප කරයි", "பசி: உணவை மறுக்கிறது");
-    }
-
-    const fields: Record<string, [string, string, string]> = {
-      appetite: ["Appetite", "ආහාර රුචිය", "பசி"],
-      water_intake: ["Water intake", "ජල පානය", "நீர் அருந்துதல்"],
-      activity: ["Activity", "ක්‍රියාකාරීත්වය", "செயல்பாடு"],
-      urination: ["Urination", "මුත්‍රා කිරීම", "சிறுநீர் கழித்தல்"],
-      vomiting: ["Vomiting", "වමනය", "வாந்தி"],
-      diarrhea: ["Diarrhoea", "පාචනය", "வயிற்றுப்போக்கு"],
-    };
-    const values: Record<string, [string, string, string]> = {
-      reduced: ["reduced", "අඩුයි", "குறைவு"],
-      increased: ["increased", "වැඩියි", "அதிகம்"],
-      lethargic: ["lethargic", "අලසයි", "சோர்வு"],
-      once: ["once", "වරක්", "ஒருமுறை"],
-      multiple: ["multiple times", "කිහිප වතාවක්", "பலமுறை"],
-      persistent: ["persistent", "අඛණ්ඩව", "தொடர்ச்சியாக"],
-      mild: ["mild", "සුළු", "இலகு"],
-      severe: ["severe", "දැඩි", "கடுமை"],
-    };
-
-    const fieldName = fields[field];
-    if (!fieldName) return f.feature;
-    const valueName = values[value];
-    return `${pickLang(...fieldName)}: ${valueName ? pickLang(...valueName) : value}`;
-  }
+  const getFactorLabel = (f: { feature: string; field?: string | null; value?: string | null }) => factorLabel(f, language);
 
   const localizedSymptoms = (data?.symptoms ?? []).map((symptom) => getSymptomLabel(symptom));
   const vitalsScore =
@@ -1547,10 +2031,10 @@ export function PredictionResultPage() {
     ? result.risk_level === "high" ? "HIGH RISK" : result.risk_level === "medium" ? "MODERATE RISK" : "LOW RISK"
     : localRiskScore >= 75 ? "HIGH RISK" : localRiskScore >= 50 ? "MODERATE RISK" : "LOW RISK";
   const riskWord = riskLevel === "HIGH RISK"
-    ? (language === "si" ? "ඉහළ අවදානම" : language === "ta" ? "அதிக அபாயம்" : "High Risk")
+    ? (language === "si" ? "ඉහළ අවදානම" : language === "ta" ? "அதிக அபாயம்" : "High risk")
     : riskLevel === "MODERATE RISK"
-      ? (language === "si" ? "මධ්‍යම අවදානම" : language === "ta" ? "நடுத்தர அபாயம்" : "Moderate Risk")
-      : (language === "si" ? "අඩු අවදානම" : language === "ta" ? "குறைந்த அபாயம்" : "Low Risk");
+      ? (language === "si" ? "මධ්‍යම අවදානම" : language === "ta" ? "நடுத்தர அபாயம்" : "Moderate risk")
+      : (language === "si" ? "අඩු අවදානම" : language === "ta" ? "குறைந்த அபாயம்" : "Low risk");
   // No model result means no confidence. The old 88/74/62 fallback invented a
   // number for the offline heuristic, and it travelled into the shared report
   // text where the on-screen "offline estimate" banner could not follow it.
@@ -1564,10 +2048,10 @@ export function PredictionResultPage() {
   const finding = topDisease
     ? topDisease
     : riskLevel === "HIGH RISK"
-      ? (language === "si" ? "උග්‍ර ජීරණ අවදානම" : language === "ta" ? "தீவிர செரிமான அபாயம்" : "Acute Digestive Risk")
+      ? (language === "si" ? "උග්‍ර ජීරණ අවදානම" : language === "ta" ? "தீவிர செரிமான அபாயம்" : "Acute digestive risk")
       : riskLevel === "MODERATE RISK"
-        ? (language === "si" ? "ආසාත්මික රෝග ලක්ෂණ රටාව" : language === "ta" ? "அழற்சி அறிகுறி வடிவம்" : "Inflammatory Symptom Pattern")
-        : (language === "si" ? "සුළු හැසිරීම් වෙනස්වීම" : language === "ta" ? "இலகு நடத்தை மாற்றம்" : "Mild Behavioral Variation");
+        ? (language === "si" ? "ආසාත්මික රෝග ලක්ෂණ රටාව" : language === "ta" ? "அழற்சி அறிகுறி வடிவம்" : "Inflammatory symptom pattern")
+        : (language === "si" ? "සුළු හැසිරීම් වෙනස්වීම" : language === "ta" ? "இலகு நடத்தை மாற்றம்" : "Mild behavioural variation");
   const remedies = riskLevel === "HIGH RISK"
     ? (language === "si"
         ? ["කුඩා ප්‍රමාණවලින් නිතර ජලය ලබා දීමට ප්‍රමුඛත්වය දෙන්න.", "වෙට් පරීක්ෂාව තෙක් නව ආහාර හඳුන්වා නොදෙන්න.", "සෑම පැය 4කට වරක් මළ සහ වමන වාර ගණන නිරීක්ෂණය කරන්න."]
@@ -1602,7 +2086,7 @@ export function PredictionResultPage() {
   const symptomsLine = localizedSymptoms.length
     ? localizedSymptoms.join(", ")
     : pickLang("none selected (vital signs only)", "තෝරා නැත (ලක්ෂණ පමණි)", "தேர்ந்தெடுக்கப்படவில்லை (உயிர் அறிகுறிகள் மட்டும்)");
-  const reportText = `${language === "si" ? "සුරතලා" : language === "ta" ? "செல்லப்பிராணி" : "Pet"}: ${pet.name}\n${language === "si" ? "රෝග රටාව" : language === "ta" ? "நோய் முறை" : "Disease Pattern"}: ${finding}\n${language === "si" ? "අවදානම" : language === "ta" ? "அபாயம்" : "Risk"}: ${riskLevel}\n${language === "si" ? "අවදානම් ලකුණු" : language === "ta" ? "அபாய மதிப்பு" : "Risk Score"}: ${riskScore}/100\n${confidenceLine}${offlineLine}${language === "si" ? "රෝග ලක්ෂණ" : language === "ta" ? "அறிகுறிகள்" : "Symptoms"}: ${symptomsLine}\n${language === "si" ? "වෙට් උපදෙස්" : language === "ta" ? "வெட் ஆலோசனை" : "Vet Advice"}: ${vetAdvice}\n${language === "si" ? "සටහන්" : language === "ta" ? "குறிப்புகள்" : "Notes"}: ${data?.notes ?? "N/A"}`;
+  const reportText = `${language === "si" ? "සුරතලා" : language === "ta" ? "செல்லப்பிராணி" : "Pet"}: ${pet.name}\n${language === "si" ? "රෝග රටාව" : language === "ta" ? "நோய் முறை" : "Disease pattern"}: ${finding}\n${language === "si" ? "අවදානම" : language === "ta" ? "அபாயம்" : "Risk"}: ${riskLevel}\n${language === "si" ? "අවදානම් ලකුණු" : language === "ta" ? "அபாய மதிப்பு" : "Risk score"}: ${riskScore}/100\n${confidenceLine}${offlineLine}${language === "si" ? "රෝග ලක්ෂණ" : language === "ta" ? "அறிகுறிகள்" : "Symptoms"}: ${symptomsLine}\n${language === "si" ? "වෙට් උපදෙස්" : language === "ta" ? "வெட் ஆலோசனை" : "Vet advice"}: ${vetAdvice}\n${language === "si" ? "සටහන්" : language === "ta" ? "குறிப்புகள்" : "Notes"}: ${data?.notes ?? "N/A"}`;
 
   async function shareReport() {
     if (navigator.share) {
@@ -1623,37 +2107,65 @@ export function PredictionResultPage() {
   }
 
   return (
-    <PageShell title={language === "si" ? "පුරෝකථන ප්‍රතිඵලය" : language === "ta" ? "கணிப்பு முடிவு" : "Prediction Result"} rightAction={<button onClick={shareReport}><Share2 className="h-5 w-5 text-accent" /></button>}>
+    <PageShell title={language === "si" ? "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය" : language === "ta" ? "ஆரோக்கிய சோதனை முடிவு" : "Health check result"}>
       {data?.offline ? (
         <div className="rounded-xl border border-warning-fg/30 bg-warning-light px-3 py-2 text-sm text-warning-fg">
           {language === "si" ? "AI සේවාව ළඟා විය නොහැකි විය — මෙය දේශීය ඇස්තමේන්තුවකි." : language === "ta" ? "AI சேவையை அணுக முடியவில்லை — இது உள்ளூர் மதிப்பீடு." : "AI service was unreachable — this is an offline estimate, not a model prediction."}
         </div>
       ) : null}
 
-      <section className={`${cardClassP6} text-center`}>
-        <img src={pet.photoDataUrl || petBuddyImage} alt={pet.name} className="mx-auto h-28 w-28 rounded-full border-4 border-surface object-cover" />
-        <h2 className="mt-4 text-2xl font-semibold text-accent">{finding}</h2>
-        <Badge variant={riskLevel === "HIGH RISK" ? "danger" : riskLevel === "MODERATE RISK" ? "warning" : "success"} className="mt-3">{riskWord}</Badge>
-        <p className="mt-2 text-sm text-accent-subtle">{language === "si" ? "අවදානම් ලකුණු:" : language === "ta" ? "அபாய மதிப்பு:" : "Risk Score:"} <span className="font-semibold text-accent">{riskScore}/100</span></p>
-        <div className="mx-auto mt-2 h-2 w-48 overflow-hidden rounded-full bg-surface-tertiary dark:bg-neutral-800">
-          <div
-            className={`h-full rounded-full ${riskLevel === "HIGH RISK" ? "bg-danger-fg" : riskLevel === "MODERATE RISK" ? "bg-warning-fg" : "bg-success-fg"}`}
-            style={{ width: `${Math.min(100, riskScore)}%` }}
-          />
+      {/* Outcome first, then what to do about it (triage pattern): the
+          advice used to sit ninth on the page, under charts and scores. */}
+      <section className={cardClassP6}>
+        <div className="flex items-center gap-3">
+          <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoDataUrl} size="md" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-accent-muted">{pickLang("Result for", "ප්‍රතිඵලය:", "முடிவு:")} {pet.name}</p>
+            {result ? <p className="text-xs text-accent-faint">{pickLang("Confidence", "විශ්වාසය", "நம்பகம்")} {confidence}% · {result.model_version}</p> : null}
+          </div>
+          <Badge variant={riskLevel === "HIGH RISK" ? "danger" : riskLevel === "MODERATE RISK" ? "warning" : "success"}>{riskWord}</Badge>
         </div>
-        <p className="mt-2 text-sm font-medium text-accent">
-          {language === "si" ? "අවදානම් මට්ටම" : language === "ta" ? "அபாய நிலை" : "Risk level"}: <span className={riskLevel === "HIGH RISK" ? "text-danger-fg" : riskLevel === "MODERATE RISK" ? "text-warning-fg" : "text-success-fg"}>{riskWord}</span>
-        </p>
-        {result ? (
-          <p className="mt-1 text-[11px] uppercase tracking-wide text-accent-faint">
-            {language === "si" ? "ආකෘතිය" : language === "ta" ? "மாதிரி" : "Model"}: {result.model_version} · {language === "si" ? "විශ්වාසය" : language === "ta" ? "நம்பகம்" : "confidence"} {confidence}%
+
+        {/* "Closest match", not "most likely": this is decision support, and
+            when the top condition is barely ahead of the rest a bold single
+            name overstates what the model knows — so say that too. */}
+        <p className="mt-5 text-sm text-accent-subtle">{pickLang("Closest match", "ආසන්නතම ගැළපීම", "மிக நெருக்கமான பொருத்தம்")}</p>
+        <h2 className="text-xl font-bold tracking-tight text-accent sm:text-2xl">{finding}</h2>
+        {(result?.predicted_diseases?.[0]?.probability ?? 1) < 0.3 ? (
+          <p className="mt-1 text-sm text-accent-subtle">
+            {pickLang("Low certainty — several conditions are similarly likely. A vet can tell them apart.", "අඩු නිශ්චිතභාවය — තත්ත්ව කිහිපයක් සමානව ඉඩ ඇත. පශු වෛද්‍යවරයෙකුට ඒවා වෙන්කර හඳුනාගත හැක.", "குறைந்த உறுதித்தன்மை — பல நிலைமைகள் ஒரே அளவு சாத்தியம். கால்நடை மருத்துவர் அவற்றை வேறுபடுத்த முடியும்.")}
           </p>
         ) : null}
+
+        <div className="mt-4">
+          <div className="flex items-center justify-between text-sm">
+            <span className="text-accent-subtle">{pickLang("Risk score", "අවදානම් ලකුණු", "அபாய மதிப்பு")}</span>
+            <span className="font-semibold tabular-nums text-accent">{riskScore}/100</span>
+          </div>
+          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-surface-tertiary">
+            <div className={`h-full rounded-full ${riskLevel === "HIGH RISK" ? "bg-danger" : riskLevel === "MODERATE RISK" ? "bg-warning" : "bg-success"}`} style={{ width: `${Math.min(100, riskScore)}%` }} />
+          </div>
+        </div>
+
+        <div className={`mt-5 flex items-start gap-3 rounded-xl p-4 ${riskLevel === "HIGH RISK" ? "bg-danger-light text-danger-fg" : riskLevel === "MODERATE RISK" ? "bg-warning-light text-warning-fg" : "bg-success-light text-success-fg"}`}>
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+          <div>
+            <p className="text-xs font-semibold opacity-80">{pickLang("What to do next", "ඊළඟට කළ යුත්තේ", "அடுத்து என்ன செய்வது")}</p>
+            <p className="mt-0.5 font-semibold">{vetAdvice}</p>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-2 sm:grid-cols-2">
+          <Button size="lg" onClick={() => navigate("/pets?tab=clinics")}>
+            <MapPin />{riskLevel === "HIGH RISK" ? pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்") : pickLang("Find a vet", "පශු වෛද්‍යවරයෙකු සොයන්න", "கால்நடை மருத்துவரைக் கண்டறியவும்")}
+          </Button>
+          <Button size="lg" variant="secondary" onClick={shareReport}><Share2 />{pickLang("Share report", "වාර්තාව බෙදාගන්න", "அறிக்கையைப் பகிரவும்")}</Button>
+        </div>
       </section>
 
       {result?.predicted_diseases?.length ? (
         <section className={cardClassP5}>
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-accent">{language === "si" ? "පුරෝකථනය කළ තත්ත්ව" : language === "ta" ? "கணிக்கப்பட்ட நிலைமைகள்" : "Predicted Conditions"}</h3>
+          <h3 className="text-base font-semibold text-accent">{language === "si" ? "පුරෝකථනය කළ තත්ත්ව" : language === "ta" ? "கணிக்கப்பட்ட நிலைமைகள்" : "Predicted conditions"}</h3>
           <div className="mt-3 space-y-3">
             {result.predicted_diseases.map((item) => (
               <div key={item.disease}>
@@ -1670,13 +2182,22 @@ export function PredictionResultPage() {
         </section>
       ) : null}
 
+      {/* Progressive disclosure: the reasoning is there for anyone who wants
+          it, without pushing the advice and actions further down. */}
+      <details className={`${cardClassP5} group`}>
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-accent [&::-webkit-details-marker]:hidden">
+          {pickLang("How the AI reached this result", "AI මෙම ප්‍රතිඵලයට පැමිණි ආකාරය", "AI இந்த முடிவுக்கு எப்படி வந்தது")}
+          <span className="text-sm font-medium text-primary group-open:hidden">{pickLang("Show", "පෙන්වන්න", "காட்டு")}</span>
+          <span className="hidden text-sm font-medium text-primary group-open:inline">{pickLang("Hide", "සඟවන්න", "மறை")}</span>
+        </summary>
+        <div className="mt-5 space-y-5">
       {/* Reference lookup, not a statement about this pet — so it is collapsed by
           default and phrased as sentences. A bare "80%" badge beside a disease
           name read as "80% chance your pet has this", which it never meant. */}
       {result?.ontology_links?.length ? (
-        <section className={cardClassP5}>
+        <div className="border-t border-border pt-5">
           <details>
-            <summary className="cursor-pointer text-sm font-semibold uppercase tracking-wide text-accent">{pickLang("What these symptoms can point to", "මෙම රෝග ලක්ෂණ පෙන්නුම් කළ හැකි දේ", "இந்த அறிகுறிகள் எதைக் குறிக்கலாம்")}</summary>
+            <summary className="cursor-pointer text-sm font-semibold text-accent">{pickLang("What these symptoms can point to", "මෙම රෝග ලක්ෂණ පෙන්නුම් කළ හැකි දේ", "இந்த அறிகுறிகள் எதைக் குறிக்கலாம்")}</summary>
             <p className="mt-2 text-xs text-accent-faint">{pickLang("General facts from our veterinary reference — the same for any pet with these symptoms. This is background reading, not a result for your pet.", "අපගේ පශු වෛද්‍ය යොමුවෙන් සාමාන්‍ය කරුණු — මෙම රෝග ලක්ෂණ ඇති ඕනෑම සතෙකුට එකම වේ. මෙය පසුබිම් තොරතුරු මිස ඔබේ සුරතලාගේ ප්‍රතිඵලයක් නොවේ.", "எமது கால்நடை மருத்துவக் குறிப்பிலிருந்து பொதுவான தகவல்கள் — இந்த அறிகுறிகள் உள்ள எந்தச் செல்லப்பிராணிக்கும் ஒரே மாதிரி. இது பின்னணித் தகவலே, உங்கள் செல்லப்பிராணியின் முடிவு அல்ல.")}</p>
             <ul className="mt-3 space-y-2 text-sm text-accent-subtle">
               {result.ontology_links.slice(0, 5).map((link) => {
@@ -1696,12 +2217,12 @@ export function PredictionResultPage() {
               })}
             </ul>
           </details>
-        </section>
+        </div>
       ) : null}
 
       {topFeatures.length ? (
-        <section className={cardClassP5}>
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-accent">{pickLang("What led to this result", "මෙම ප්‍රතිඵලයට හේතු වූ දේ", "இந்த முடிவுக்கு வழிவகுத்தவை")}</h3>
+        <div className="border-t border-border pt-5">
+          <h3 className="text-base font-semibold text-accent">{pickLang("What led to this result", "මෙම ප්‍රතිඵලයට හේතු වූ දේ", "இந்த முடிவுக்கு வழிவகுத்தவை")}</h3>
           <p className="mt-1 text-xs text-accent-faint">{pickLang("The answers you gave that mattered most. A longer bar means it mattered more.", "ඔබ දුන් පිළිතුරු අතරින් වඩාත්ම වැදගත් වූ ඒවා. දිගු තීරුවක් යනු එය වඩාත් වැදගත් වූ බවයි.", "நீங்கள் அளித்த பதில்களில் மிக முக்கியமானவை. நீளமான பட்டை என்பது அது அதிகம் பாதித்தது என்பதாகும்.")}</p>
           <div className="mt-3 space-y-3">
             {topFeatures.map((f, index) => {
@@ -1730,11 +2251,11 @@ export function PredictionResultPage() {
               );
             })}
           </div>
-        </section>
+        </div>
       ) : null}
 
-      <section className={cardClassP5}>
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-accent">{language === "si" ? "විශ්ලේෂණය කළ රෝග ලක්ෂණ" : language === "ta" ? "பகுப்பாய்வு செய்யப்பட்ட அறிகுறிகள்" : "Analyzed Symptoms"}</h3>
+      <div className="border-t border-border pt-5">
+        <h3 className="text-base font-semibold text-accent">{language === "si" ? "විශ්ලේෂණය කළ රෝග ලක්ෂණ" : language === "ta" ? "பகுப்பாய்வு செய்யப்பட்ட அறிகுறிகள்" : "Symptoms analysed"}</h3>
         {/* Never invent symptoms here. This used to fall back to a fixed
             "Stiff gait / Reduced activity / Climbing difficulty" list, which
             showed clinical input the owner never reported. */}
@@ -1747,10 +2268,13 @@ export function PredictionResultPage() {
             <p className="text-sm text-accent-faint">{pickLang("No symptoms were ticked — this assessment used the vital signs you reported.", "රෝග ලක්ෂණ තෝරා නොමැත — මෙම තක්සේරුව ඔබ වාර්තා කළ ලක්ෂණ භාවිතා කළේය.", "அறிகுறிகள் எதுவும் தேர்ந்தெடுக்கப்படவில்லை — இந்த மதிப்பீடு நீங்கள் தெரிவித்த உயிர் அறிகுறிகளைப் பயன்படுத்தியது.")}</p>
           )}
         </div>
-      </section>
+      </div>
+
+        </div>
+      </details>
 
       <section className={cardClassP5}>
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-accent">{language === "si" ? "රැකවරණ නිර්දේශ" : language === "ta" ? "பராமரிப்பு பரிந்துரைகள்" : "Care Recommendations"}</h3>
+        <h3 className="text-base font-semibold text-accent">{language === "si" ? "රැකවරණ නිර්දේශ" : language === "ta" ? "பராமரிப்பு பரிந்துரைகள்" : "Care recommendations"}</h3>
         <ul className="mt-3 space-y-2 text-sm text-accent-subtle">
           {remedies.map((remedy) => (
             <li key={remedy} className="flex items-start gap-2">
@@ -1759,16 +2283,12 @@ export function PredictionResultPage() {
             </li>
           ))}
         </ul>
-        <div className={`mt-4 flex items-start gap-2 rounded-xl border px-3 py-2 text-sm ${riskLevel === "HIGH RISK" ? "border-danger-fg/30 bg-danger-light text-danger-fg" : riskLevel === "MODERATE RISK" ? "border-warning-fg/30 bg-warning-light text-warning-fg" : "border-success-fg/30 bg-success-light text-success-fg"}`}>
-          <AlertTriangle className="mt-0.5 h-4 w-4" />
-          <span>{vetAdvice}</span>
-        </div>
       </section>
 
       {result ? (
         <section className={cardClassP5}>
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold uppercase tracking-wide text-accent">{language === "si" ? "AI නියෝජිත මඟපෙන්වීම" : language === "ta" ? "AI முகவர் வழிகாட்டுதல்" : "AI Agent Guidance"}</h3>
+            <h3 className="text-base font-semibold text-accent">{language === "si" ? "AI නියෝජිත මඟපෙන්වීම" : language === "ta" ? "AI முகவர் வழிகாட்டுதல்" : "AI guidance"}</h3>
             {agent?.degraded ? <Badge variant="warning">{language === "si" ? "නීති මාදිලිය" : language === "ta" ? "விதி முறை" : "Rule-based mode"}</Badge> : null}
           </div>
 
@@ -1834,10 +2354,10 @@ export function PredictionResultPage() {
                     <div className="mt-2 space-y-1.5">
                       {agent.agents.map((step, index) => (
                         <div key={index} className="flex items-start gap-2 rounded-lg bg-surface-secondary px-2.5 py-1.5 dark:bg-neutral-800">
-                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-white">{index + 1}</span>
+                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">{index + 1}</span>
                           <span className="min-w-0">
-                            <span className="block text-[12px] font-semibold text-accent">{step.agent}</span>
-                            <span className="block truncate text-[11px] text-accent-subtle">{step.summary}</span>
+                            <span className="block text-xs font-semibold text-accent">{step.agent}</span>
+                            <span className="block truncate text-xs text-accent-subtle">{step.summary}</span>
                           </span>
                         </div>
                       ))}
@@ -1862,7 +2382,7 @@ export function PredictionResultPage() {
 
       {result?.id ? (
         <section className={cardClassP5}>
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-accent">{language === "si" ? "මෙම තක්සේරුව උපකාරී වූවාද?" : language === "ta" ? "இந்த மதிப்பீடு உதவியாக இருந்ததா?" : "Was this assessment helpful?"}</h3>
+          <h3 className="text-base font-semibold text-accent">{language === "si" ? "මෙම තක්සේරුව උපකාරී වූවාද?" : language === "ta" ? "இந்த மதிப்பீடு உதவியாக இருந்ததா?" : "Was this assessment helpful?"}</h3>
           {fbDone ? (
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-success-fg/30 bg-success-light px-3 py-2 text-sm text-success-fg">
               <Check className="h-4 w-4" />
@@ -1876,14 +2396,14 @@ export function PredictionResultPage() {
                   onClick={() => setFbRating("helpful")}
                   className={`flex-1 rounded-xl border px-3 py-2 text-sm font-medium transition ${fbRating === "helpful" ? "border-success-fg bg-success-light text-success-fg" : "border-border text-accent hover:border-primary dark:border-neutral-700"}`}
                 >
-                  👍 {language === "si" ? "උපකාරී විය" : language === "ta" ? "உதவியாக இருந்தது" : "Helpful"}
+                  <ThumbsUp className="mr-1.5 inline h-4 w-4" />{language === "si" ? "උපකාරී විය" : language === "ta" ? "உதவியாக இருந்தது" : "Helpful"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setFbRating("not_helpful")}
                   className={`flex-1 rounded-xl border px-3 py-2 text-sm font-medium transition ${fbRating === "not_helpful" ? "border-danger-fg bg-danger-light text-danger-fg" : "border-border text-accent hover:border-primary dark:border-neutral-700"}`}
                 >
-                  👎 {language === "si" ? "උපකාරී නොවීය" : language === "ta" ? "உதவியாக இல்லை" : "Not helpful"}
+                  <ThumbsDown className="mr-1.5 inline h-4 w-4" />{language === "si" ? "උපකාරී නොවීය" : language === "ta" ? "உதவியாக இல்லை" : "Not helpful"}
                 </button>
               </div>
 
@@ -1932,15 +2452,14 @@ export function PredictionResultPage() {
 
       {data?.imageDataUrl ? (
         <section className={cardClassP5}>
-          <h3 className="text-sm font-semibold uppercase tracking-wide text-accent">{language === "si" ? "උඩුගත කළ රෝග ලක්ෂණ රූපය" : language === "ta" ? "பதிவேற்றப்பட்ட அறிகுறி படம்" : "Uploaded Symptom Image"}</h3>
+          <h3 className="text-base font-semibold text-accent">{language === "si" ? "උඩුගත කළ රෝග ලක්ෂණ රූපය" : language === "ta" ? "பதிவேற்றப்பட்ட அறிகுறி படம்" : "Uploaded photo"}</h3>
           <img src={data.imageDataUrl} alt={tr("symptomUploadAlt")} className="mt-3 h-48 w-full rounded-xl object-cover" />
         </section>
       ) : null}
 
-      <div className="space-y-3 pb-4">
-        <Button size="xl" className="w-full" onClick={() => navigate("/pets?tab=clinics")}>{riskLevel === "HIGH RISK" ? (language === "si" ? "හදිසි පරීක්ෂාව සඳහා ක්ලිනික් බලන්න" : language === "ta" ? "அவசர வருகைக்கான கிளினிக்குகளைப் பார்க்கவும்" : "View Clinics For Urgent Visit") : (language === "si" ? "ක්ලිනික් බලන්න" : language === "ta" ? "கிளினிக்குகளைப் பார்வையிடவும்" : "Browse Clinics")}</Button>
-        <Button size="xl" variant="secondary" className="w-full" onClick={shareReport}><Share2 className="h-4 w-4" />{language === "si" ? "වාර්තාව බෙදාගන්න" : language === "ta" ? "அறிக்கையைப் பகிரவும்" : "Share Report"}</Button>
-        <Button size="xl" variant="secondary" className="w-full" onClick={saveReport}><Calendar className="h-4 w-4" />{language === "si" ? "විස්තරාත්මක වාර්තාව සුරකින්න" : language === "ta" ? "விவரமான அறிக்கையை சேமிக்கவும்" : "Save Detailed Report"}</Button>
+      <div className="grid gap-2 pb-4 sm:grid-cols-2">
+        <Button variant="secondary" onClick={saveReport}><Calendar />{pickLang("Save report", "වාර්තාව සුරකින්න", "அறிக்கையைச் சேமிக்கவும்")}</Button>
+        <Button variant="secondary" onClick={() => navigate("/pets")}>{pickLang("Back to dashboard", "උපකරණ පුවරුවට", "டாஷ்போர்டுக்கு")}</Button>
       </div>
     </PageShell>
   );

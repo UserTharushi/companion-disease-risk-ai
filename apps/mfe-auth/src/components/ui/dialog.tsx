@@ -13,7 +13,7 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn("fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] animate-in", className)}
+    className={cn("fixed inset-0 z-50 bg-slate-900/50 animate-in", className)}
     {...props}
   />
 ));
@@ -28,8 +28,9 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2",
-        "rounded-xl border border-border bg-surface p-6 shadow-panel animate-slide-up",
+        // Inset from the screen edge on phones; scrolls rather than overflowing.
+        "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2",
+        "rounded-xl border border-border bg-surface p-6 shadow-lg animate-slide-up",
         className,
       )}
       {...props}
@@ -51,7 +52,7 @@ const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title ref={ref} className={cn("text-base font-semibold text-accent", className)} {...props} />
+  <DialogPrimitive.Title ref={ref} className={cn("pr-6 text-lg font-semibold text-accent", className)} {...props} />
 ));
 DialogTitle.displayName = DialogPrimitive.Title.displayName;
 

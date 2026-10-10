@@ -65,6 +65,12 @@ export async function revokeAccessGrant(grantId: string): Promise<AccessGrant> {
   return request<AccessGrant>(`/api/access-grants/${encodeURIComponent(grantId)}`, { method: "DELETE" });
 }
 
+/** Profile photos of the given (linked) vet accounts; vets without one are omitted. */
+export async function getVetPhotos(ids: string[]): Promise<Array<{ id: string; photoURL: string }>> {
+  if (!ids.length) return [];
+  return request<Array<{ id: string; photoURL: string }>>(`/api/auth/vets/photos?ids=${ids.map(encodeURIComponent).join(",")}`);
+}
+
 /** Name + specialization only; the full roster stays admin-only. */
 export async function listVetDirectory(): Promise<VetDirectoryEntry[]> {
   return request<VetDirectoryEntry[]>("/api/auth/vets/directory");

@@ -7,11 +7,15 @@ import { clinicRouter } from "./routes/clinic.routes";
 import { appointmentRouter } from "./routes/appointment.routes";
 import { inquiryRouter } from "./routes/inquiry.routes";
 import { accessRouter } from "./routes/access.routes";
+import { boardingRouter } from "./routes/boarding.routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { seedClinicData, migrateInquiryThreads } from "./models/clinic.models";
 
 const app = express();
-app.use(helmet()); app.use(cors()); app.use(morgan("dev")); app.use(express.json());
+// Boarding listings and reviews carry photos as data URLs (resized in the
+// browser, max ~1 MB each), so the 100 kb default body limit is too small.
+const JSON_BODY_LIMIT = process.env.JSON_BODY_LIMIT || "10mb";
+app.use(helmet()); app.use(cors()); app.use(morgan("dev")); app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
 async function connectMongoWithFallback() {
   const localUri = "mongodb://root:rootpassword@localhost:27017/companion_ai?authSource=admin";
@@ -52,6 +56,7 @@ app.use("/api/clinics",      clinicRouter);
 app.use("/api/appointments", appointmentRouter);
 app.use("/api/inquiries",    inquiryRouter);
 app.use("/api/access-grants", accessRouter);
+app.use("/api/boarding",     boardingRouter);
 app.use(errorHandler);
 
 export default app;

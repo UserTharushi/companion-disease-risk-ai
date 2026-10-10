@@ -10,6 +10,7 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { useLanguageStore } from "../lib/language";
+import { FieldError } from "../components/ui/field";
 
 export function ChangePasswordPage() {
   const navigate = useNavigate();
@@ -60,7 +61,7 @@ export function ChangePasswordPage() {
             <ShieldCheck className="h-5 w-5" />
           </span>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-accent">
+            <h1 className="text-[22px] font-bold tracking-tight text-accent">
               {language === "si" ? "නව මුරපදයක් සකසන්න" : language === "ta" ? "புதிய கடவுச்சொல்லை அமைக்கவும்" : "Set a new password"}
             </h1>
             <p className="mt-0.5 text-sm text-accent-subtle">
@@ -87,7 +88,7 @@ export function ChangePasswordPage() {
             <Input id="confirm" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
           </div>
 
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          <FieldError>{error}</FieldError>
 
           <Button type="submit" className="w-full" disabled={submitting}>
             {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

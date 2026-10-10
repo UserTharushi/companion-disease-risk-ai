@@ -37,7 +37,7 @@ export function ThemeSwitcher({ compact }: { compact?: boolean }) {
 
   return (
     <div className="space-y-1.5">
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-accent-faint dark:text-accent-subtle px-2">Theme</p>
+      <p className="text-xs font-semibold uppercase tracking-widest text-accent-faint dark:text-accent-subtle px-2">Theme</p>
       {options.map((opt) => (
         <button
           key={opt.value}

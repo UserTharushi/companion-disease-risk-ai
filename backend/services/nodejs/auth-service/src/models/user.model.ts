@@ -20,7 +20,9 @@ export interface UserDocument extends Document {
   doctorRegistrationNumber?: string;
   age?: string;
   gender?: string;
-  status: "active" | "inactive";
+  // pending/rejected apply to self-registered veterinarians only: the account
+  // exists but cannot sign in until an administrator approves it.
+  status: "pending" | "active" | "inactive" | "rejected";
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidate: string): Promise<boolean>;
@@ -43,7 +45,7 @@ const userSchema = new Schema<UserDocument>(
     doctorRegistrationNumber: { type: String, trim: true },
     age:          { type: String, trim: true },
     gender:       { type: String, trim: true },
-    status:       { type: String, enum: ["active", "inactive"], default: "active" },
+    status:       { type: String, enum: ["pending", "active", "inactive", "rejected"], default: "active" },
   },
   { timestamps: true },
 );

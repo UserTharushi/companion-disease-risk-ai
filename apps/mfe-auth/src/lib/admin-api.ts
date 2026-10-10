@@ -12,6 +12,8 @@ export type ApprovalItem = {
   decidedBy?: string;
   decidedAt?: string;
   notes?: string;
+  // Set for a veterinarian's self sign-up: the auth-service account to review.
+  subjectUid?: string;
 };
 
 export type Ticket = {
@@ -119,6 +121,8 @@ export async function createAnnouncement(input: {
   body: string;
   audience?: Announcement["audience"];
   severity?: Announcement["severity"];
+  /** ISO date the announcement stops showing. */
+  expiresAt?: string;
 }): Promise<Announcement> {
   return request<Announcement>("/api/announcements", { method: "POST", body: JSON.stringify(input) });
 }

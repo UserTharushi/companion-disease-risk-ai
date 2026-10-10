@@ -23,7 +23,7 @@ export function LanguageSwitcher({ compact }: { compact?: boolean }) {
             aria-pressed={language === opt.value}
             title={t(language, "language")}
             className={cn(
-              "rounded-md px-2 py-1 text-[11px] font-medium transition-all",
+              "rounded-md px-2 py-1 text-xs font-medium transition-all",
               language === opt.value
                 ? "bg-surface text-accent shadow-xs dark:bg-neutral-700 dark:text-white"
                 : "text-accent-faint hover:text-accent-muted dark:hover:text-neutral-300",
@@ -38,7 +38,7 @@ export function LanguageSwitcher({ compact }: { compact?: boolean }) {
 
   return (
     <div className="space-y-1.5">
-      <p className="px-2 text-[10px] font-semibold uppercase tracking-widest text-accent-faint dark:text-accent-subtle">{t(language, "language")}</p>
+      <p className="px-2 text-xs font-semibold uppercase tracking-widest text-accent-faint dark:text-accent-subtle">{t(language, "language")}</p>
       <div className="space-y-0.5">
         {options.map((opt) => (
           <button

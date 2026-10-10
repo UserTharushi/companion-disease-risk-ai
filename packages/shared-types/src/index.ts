@@ -37,6 +37,8 @@ export interface Pet {
   vaccinationDate?: string;
   vaccinationFrequency?: string;
   nextVaccinationDate?: string;
+  /** Owner's short note about the pet (temperament, likes, care tips). */
+  notes?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -113,6 +115,20 @@ export interface VaccinationRecord {
 }
 
 // ── Clinic & Booking ──────────────────────────
+/** One day of the week; `day` 0 = Monday … 6 = Sunday. Times are "HH:MM". */
+export interface OpeningDay {
+  day: number;
+  closed: boolean;
+  open: string;
+  close: string;
+}
+
+/** Weekly opening hours of a clinic or boarding place. */
+export interface OpeningHours {
+  alwaysOpen: boolean;
+  days: OpeningDay[];
+}
+
 export interface VetClinic {
   id: string;
   name: string;
@@ -123,6 +139,12 @@ export interface VetClinic {
   email?: string;
   specializations: string[];
   isOpen: boolean;
+  /** Small cover image, sent in clinic lists. */
+  thumbnail?: string;
+  /** Full photo gallery, sent only when a single clinic is fetched. */
+  photos?: string[];
+  /** Weekly opening hours; absent when the clinic hasn't given them. */
+  openingHours?: OpeningHours | null;
   surgeons: Surgeon[];
 }
 

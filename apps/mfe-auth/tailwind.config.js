@@ -4,35 +4,55 @@ export default {
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
   theme: {
     extend: {
+      // One typeface for everything: headings differ by weight and size, not family.
       fontFamily: {
-        sans: ['"Nunito Sans"', '"Segoe UI"', 'sans-serif'],
-        heading: ['"Baloo 2"', '"Nunito Sans"', '"Segoe UI"', 'sans-serif'],
+        // Pre-sign-in screens (welcome-screen design).
+        display: ["Figtree", "\"Noto Sans Sinhala\"", "\"Noto Sans Tamil\"", "ui-sans-serif", "system-ui", "sans-serif"],
+        brand: ["Poppins", "Figtree", "ui-sans-serif", "system-ui", "sans-serif"],
+        // Figtree (the design PNGs' typeface) for Latin; Sinhala and Tamil glyphs
+        // come from the matching Noto families instead of whatever the device has.
+        sans: ['"Figtree"', '"Noto Sans Sinhala"', '"Noto Sans Tamil"', 'ui-sans-serif', 'system-ui', '"Segoe UI"', 'sans-serif'],
+        heading: ['"Figtree"', '"Noto Sans Sinhala"', '"Noto Sans Tamil"', 'ui-sans-serif', 'system-ui', '"Segoe UI"', 'sans-serif'],
+      },
+      // Standard type scale: 14px body, 12px captions (professional apps sit
+      // here; 15/13 read as oversized). Line heights are slightly roomier than
+      // Tailwind's defaults for Sinhala and Tamil glyphs.
+      fontSize: {
+        xs: ["0.75rem", { lineHeight: "1.125rem" }],
+        sm: ["0.875rem", { lineHeight: "1.375rem" }],
+        base: ["1rem", { lineHeight: "1.5rem" }],
+        lg: ["1.125rem", { lineHeight: "1.75rem" }],
+        xl: ["1.25rem", { lineHeight: "1.75rem" }],
+        "2xl": ["1.5rem", { lineHeight: "2rem" }],
+        "3xl": ["1.875rem", { lineHeight: "2.25rem" }],
       },
       colors: {
+        // True slate neutrals (the old scale was tinted blue, which made every
+        // grey surface and border read as faintly blue).
         neutral: {
-          50: "#f4f8ff",
-          100: "#e9f0ff",
-          200: "#d5e1f8",
-          300: "#b8c8e6",
-          400: "#8fa4ca",
-          500: "#667da8",
-          600: "#4c6289",
-          700: "#36486a",
-          800: "#243451",
-          900: "#16233b",
-          950: "#0f172a",
+          50: "#f8fafc",
+          100: "#f1f5f9",
+          200: "#e2e8f0",
+          300: "#cbd5e1",
+          400: "#94a3b8",
+          500: "#64748b",
+          600: "#475569",
+          700: "#334155",
+          800: "#1e293b",
+          900: "#0f172a",
+          950: "#020617",
         },
         slate: {
-          50: "#f4f8ff",
-          100: "#e9f0ff",
-          200: "#d5e1f8",
-          300: "#b8c8e6",
-          400: "#8fa4ca",
-          500: "#667da8",
-          600: "#4c6289",
-          700: "#36486a",
-          800: "#243451",
-          900: "#16233b",
+          50: "#f8fafc",
+          100: "#f1f5f9",
+          200: "#e2e8f0",
+          300: "#cbd5e1",
+          400: "#94a3b8",
+          500: "#64748b",
+          600: "#475569",
+          700: "#334155",
+          800: "#1e293b",
+          900: "#0f172a",
         },
         blue: {
           50: "#eff6ff",
@@ -87,17 +107,20 @@ export default {
           subtle: "rgb(var(--color-accent-subtle) / <alpha-value>)",
           faint: "rgb(var(--color-accent-faint) / <alpha-value>)",
         },
+        // Brand: teal-green from the welcome-screen design (between the logo's
+        // blue and green). Distinct from the yellower green used for success /
+        // low risk and from the amber/red risk levels.
         primary: {
-          50: "#eff6ff",
-          100: "#dbeafe",
-          200: "#bfdbfe",
-          300: "#93c5fd",
-          400: "#60a5fa",
-          500: "#3b82f6",
-          600: "#2563eb",
-          700: "#1d4ed8",
-          800: "#1e40af",
-          900: "#1e3a8a",
+          50: "#effaf7",
+          100: "#d5f1ea",
+          200: "#ace3d6",
+          300: "#76cdb9",
+          400: "#3fb29b",
+          500: "#1d9480",
+          600: "#117365",
+          700: "#0c5a4f",
+          800: "#0b4840",
+          900: "#0a3b35",
           DEFAULT: "rgb(var(--color-primary) / <alpha-value>)",
           hover: "rgb(var(--color-primary-hover) / <alpha-value>)",
           fg: "rgb(var(--color-primary-fg) / <alpha-value>)",
@@ -122,6 +145,18 @@ export default {
           light: "rgb(var(--color-danger-light) / <alpha-value>)",
           fg: "rgb(var(--color-danger-fg) / <alpha-value>)",
         },
+        // Wordmark only: "Sath" in the logo blue, "Suwā" in the logo green.
+        brand: {
+          DEFAULT: "rgb(var(--color-brand) / <alpha-value>)",
+          ink: "rgb(var(--color-brand-ink) / <alpha-value>)",
+        },
+        // Rating stars only.
+        star: "rgb(var(--color-star) / <alpha-value>)",
+        // Warm accent for friendly touches (never for status or actions).
+        peach: {
+          DEFAULT: "rgb(var(--color-peach) / <alpha-value>)",
+          light: "rgb(var(--color-peach-light) / <alpha-value>)",
+        },
         pet: {
           peach: "#ff9b68",
           sky: "#72b5ff",
@@ -131,11 +166,11 @@ export default {
         },
       },
       boxShadow: {
-        xs: "0 1px 2px 0 rgb(0 0 0 / 0.03)",
-        sm: "0 1px 3px 0 rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.03)",
-        md: "0 4px 6px -1px rgb(0 0 0 / 0.04), 0 2px 4px -2px rgb(0 0 0 / 0.03)",
-        lg: "0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.03)",
-        panel: "0 0 0 1px rgb(0 0 0 / 0.03), 0 2px 4px rgb(0 0 0 / 0.02), 0 12px 24px rgb(0 0 0 / 0.04)",
+        xs: "0 1px 2px 0 rgb(15 23 42 / 0.04)",
+        sm: "0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.04)",
+        md: "0 4px 6px -1px rgb(15 23 42 / 0.06), 0 2px 4px -2px rgb(15 23 42 / 0.04)",
+        lg: "0 10px 15px -3px rgb(15 23 42 / 0.08), 0 4px 6px -4px rgb(15 23 42 / 0.04)",
+        panel: "0 0 0 1px rgb(15 23 42 / 0.04), 0 2px 4px rgb(15 23 42 / 0.03), 0 12px 24px rgb(15 23 42 / 0.06)",
       },
       animation: {
         "in": "animIn 0.2s ease-out",

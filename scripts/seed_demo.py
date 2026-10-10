@@ -67,7 +67,7 @@ def call(gateway: str, method: str, path: str, body=None, token: str | None = No
 
 
 def ensure_account(gateway, email, display_name, role, admin_token=None):
-    """Register the account (reuse if it already exists) and return its token."""
+    """Register the account (reuse if it already exists) and return its login data ({uid, token, ...})."""
     payload = {"email": email, "password": PASSWORD, "displayName": display_name, "role": role}
     if role == "veterinarian":
         payload["mustChangePassword"] = False  # keep the demo vet a direct login
@@ -81,7 +81,7 @@ def ensure_account(gateway, email, display_name, role, admin_token=None):
     if status != 200:
         print(f"  ! login failed for {email}: {body.get('message')}")
         return None
-    return body["data"]["token"]
+    return body["data"]
 
 
 def main() -> int:
@@ -92,27 +92,29 @@ def main() -> int:
 
     print("Seeding demo data via", gw)
     print("Accounts:")
-    admin_token = ensure_account(gw, *ACCOUNTS["admin"])
-    owner_token = ensure_account(gw, *ACCOUNTS["owner"])
+    admin = ensure_account(gw, *ACCOUNTS["admin"])
+    owner = ensure_account(gw, *ACCOUNTS["owner"])
     # Veterinarian is admin-provisioned (requires the admin's token)
-    ensure_account(gw, *ACCOUNTS["vet"], admin_token=admin_token)
+    ensure_account(gw, *ACCOUNTS["vet"], admin_token=admin and admin["token"])
 
-    if not owner_token:
+    if not owner:
         print("Cannot seed pets/predictions without an owner token.")
         return 1
+    owner_token, owner_id = owner["token"], owner["uid"]
 
     # Pets (skip if the owner already has some, so re-runs don't duplicate)
     _, existing = call(gw, "GET", "/api/pets", token=owner_token)
-    have = {p.get("name") for p in (existing.get("data") or [])}
-    pet_ids = [p.get("id") for p in (existing.get("data") or [])]
+    # Keyed by name, not list position: the pets API doesn't promise an order, and
+    # PREDICTIONS index into PETS.
+    pet_ids = {p.get("name"): p.get("id") for p in (existing.get("data") or [])}
     print("Pets:")
     for pet in PETS:
-        if pet["name"] in have:
+        if pet["name"] in pet_ids:
             print(f"  exists  {pet['name']}")
             continue
         status, body = call(gw, "POST", "/api/pets", pet, token=owner_token)
         if status in (200, 201):
-            pet_ids.append(body["data"]["id"])
+            pet_ids[pet["name"]] = body["data"]["id"]
             print(f"  created {pet['name']} ({pet['species']})")
         else:
             print(f"  ! failed {pet['name']}: {body.get('message')}")
@@ -120,15 +122,26 @@ def main() -> int:
     # Predictions (so dashboards show real AI results)
     print("Predictions:")
     for idx, symptoms in PREDICTIONS:
-        if idx >= len(pet_ids):
+        pet = PETS[idx]
+        pet_id = pet_ids.get(pet["name"])
+        if not pet_id:
             continue
-        payload = {"pet_id": pet_ids[idx], "species": "dog", "age_years": 5, "language": "en", **symptoms}
+        # Skip pets that already have an assessment, so re-runs don't duplicate
+        _, history = call(gw, "GET", f"/api/predictions/history?petId={pet_id}&limit=1", token=owner_token)
+        if history.get("data"):
+            print(f"  exists  {pet['name']} assessment")
+            continue
+        # owner_id is required: ai-service stores it from the body, and the owner's
+        # history is filtered on it — without it the assessment is saved but never shown.
+        # Species/breed/age/weight come from the pet: the models use them.
+        payload = {"pet_id": pet_id, "owner_id": owner_id, "species": pet["species"], "breed": pet["breed"],
+                   "age_years": pet["ageYears"], "weight_kg": pet["weightKg"], "language": "en", **symptoms}
         status, body = call(gw, "POST", "/api/predict", payload, token=owner_token)
         if status == 200:
             top = (body.get("predicted_diseases") or [{}])[0].get("disease", "?")
-            print(f"  pet[{idx}] -> {body.get('risk_level')} risk, top: {top}")
+            print(f"  {pet['name']} -> {body.get('risk_level')} risk, top: {top}")
         else:
-            print(f"  ! prediction failed for pet[{idx}]: {body.get('message', status)}")
+            print(f"  ! prediction failed for {pet['name']}: {body.get('message', status)}")
 
     print("\nDone. Demo logins (password for all: %s):" % PASSWORD)
     for role, (email, _n, _r) in ACCOUNTS.items():

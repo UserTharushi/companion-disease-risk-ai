@@ -30,7 +30,8 @@ export type ManagedUser = {
   specialization: string;
   address: string;
   photoDataUrl?: string;
-  status: "active" | "inactive";
+  // pending/rejected: a vet who signed up themselves, awaiting or refused approval.
+  status: "pending" | "active" | "inactive" | "rejected";
   createdAt: string;
 };
 
@@ -47,6 +48,18 @@ type AuthResponse = {
   token: string;
   mustChangePassword?: boolean;
 };
+
+// A self-registered veterinarian gets status "pending" and no token: they can't
+// sign in until an administrator approves the account.
+type RegisterResponse = Omit<AuthResponse, "token"> & { token?: string; status?: "pending" };
+
+/** Auth failure carrying the server's machine-readable reason, e.g. "account_pending". */
+export class AuthError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+    this.name = "AuthError";
+  }
+}
 
 export type AuthProfile = {
   uid: string;
@@ -90,12 +103,12 @@ async function authFetch<T>(endpoint: string, body: unknown): Promise<T> {
 
   const data = await response.json();
   if (!response.ok || !data.success) {
-    throw new Error(data.message || "Request failed");
+    throw new AuthError(data.message || "Request failed", data.code);
   }
   return data.data as T;
 }
 
-export async function registerUser(payload: RegisterPayload): Promise<AuthResponse> {
+export async function registerUser(payload: RegisterPayload): Promise<RegisterResponse> {
   // Admin-provisioned accounts (veterinarians) require the admin's token
   const { getAccessToken } = await import("./session");
   const callerToken = getAccessToken();
@@ -109,9 +122,9 @@ export async function registerUser(payload: RegisterPayload): Promise<AuthRespon
   });
   const data = await response.json();
   if (!response.ok || !data.success) {
-    throw new Error(data.message || "Request failed");
+    throw new AuthError(data.message || "Request failed", data.code);
   }
-  return data.data as AuthResponse;
+  return data.data as RegisterResponse;
 }
 
 export async function changePassword(token: string, currentPassword: string, newPassword: string): Promise<void> {

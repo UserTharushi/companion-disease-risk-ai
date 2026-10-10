@@ -14,6 +14,9 @@ export interface ApprovalDocument extends Document {
   decidedBy?: string;
   decidedAt?: string;
   notes?: string;
+  // The auth-service account this request is about — set for a veterinarian's
+  // self sign-up, whose account stays pending until this approval is decided.
+  subjectUid?: string;
 }
 
 const ApprovalSchema = new Schema<ApprovalDocument>(
@@ -23,6 +26,7 @@ const ApprovalSchema = new Schema<ApprovalDocument>(
     submittedAt: { type: String, required: true },
     status:      { type: String, required: true, enum: ["pending", "approved", "rejected"], default: "pending", index: true },
     submittedBy: { type: String },
+    subjectUid:  { type: String, index: true },
     decidedBy:   { type: String },
     decidedAt:   { type: String },
     notes:       { type: String },
@@ -43,6 +47,7 @@ export function toApproval(doc: ApprovalDocument) {
     decidedBy: doc.decidedBy,
     decidedAt: doc.decidedAt,
     notes: doc.notes,
+    subjectUid: doc.subjectUid,
   };
 }
 
@@ -122,6 +127,20 @@ const AnnouncementSchema = new Schema<AnnouncementDocument>(
 
 export const AnnouncementModel = model<AnnouncementDocument>("Announcement", AnnouncementSchema);
 
+/**
+ * Announcements are time-bound: one without an explicit end date expires this
+ * many days after publishing. Before this, an undated notice ("Dr. X is in on
+ * 5 August") stayed on every dashboard indefinitely, long after the event.
+ */
+export const DEFAULT_ANNOUNCEMENT_DAYS = 30;
+
+/** When the announcement stops showing: its own end date, or the default. */
+export function effectiveExpiry(doc: { publishedAt: string; expiresAt?: string }): string {
+  if (doc.expiresAt) return doc.expiresAt;
+  const published = new Date(doc.publishedAt).getTime();
+  return new Date(published + DEFAULT_ANNOUNCEMENT_DAYS * 24 * 60 * 60 * 1000).toISOString();
+}
+
 export function toAnnouncement(doc: AnnouncementDocument) {
   return {
     id: String(doc._id),
@@ -132,7 +151,7 @@ export function toAnnouncement(doc: AnnouncementDocument) {
     active: doc.active,
     createdBy: doc.createdBy,
     publishedAt: doc.publishedAt,
-    expiresAt: doc.expiresAt,
+    expiresAt: effectiveExpiry(doc),
   };
 }
 

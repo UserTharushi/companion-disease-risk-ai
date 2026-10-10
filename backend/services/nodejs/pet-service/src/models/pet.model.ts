@@ -18,6 +18,9 @@ const PetSchema = new Schema<PetDocument>(
     vaccinationDate: { type: String },
     vaccinationFrequency: { type: String },
     nextVaccinationDate: { type: String },
+    // Owner's short note about the pet (temperament, likes, care tips), shown
+    // on the profile and in the boarding health summary's context.
+    notes: { type: String, trim: true, maxlength: 500 },
   },
   { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" } }
 );
