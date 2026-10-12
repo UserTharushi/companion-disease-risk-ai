@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
+import { ConfirmHost } from "./components/ConfirmHost";
 import App from "./App";
 import { Toaster } from "./components/Toaster";
 import { TooltipProvider } from "./components/ui/tooltip";
@@ -66,6 +67,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <TooltipProvider delayDuration={300}>
           <App />
           <Toaster />
+          <ConfirmHost />
         </TooltipProvider>
       </BrowserRouter>
     </ErrorBoundary>

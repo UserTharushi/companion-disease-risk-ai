@@ -1,6 +1,6 @@
 import { Router, type Request } from "express";
 import { AppointmentModel, PetAccessGrantModel, SurgeonModel, TimeSlotModel, grantAccessForAppointment } from "../models/clinic.models";
-import { notifyCopy, recipientLanguage } from "../services/notify-i18n";
+import { notifyCopy, reasonLine, recipientLanguage } from "../services/notify-i18n";
 
 const SERVICE_KEY = process.env.SERVICE_KEY || "internal-dev-key";
 
@@ -41,6 +41,7 @@ function mapAppointment(appointment: any) {
     slotId: appointment.slotId,
     status: appointment.status,
     notes: appointment.notes,
+    cancelReason: appointment.cancelReason || undefined,
     createdAt: appointment.createdAt,
   };
 }
@@ -62,7 +63,7 @@ const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || "http://localhost:4001"
  * Returns an empty map on failure so the appointment list still renders - a
  * missing owner name is a presentation gap, not a reason to fail the request.
  */
-async function resolveOwners(ids: string[]): Promise<Map<string, { name: string; phone: string }>> {
+export async function resolveOwners(ids: string[]): Promise<Map<string, { name: string; phone: string }>> {
   const result = new Map<string, { name: string; phone: string }>();
   if (!ids.length) return result;
   try {
@@ -92,13 +93,17 @@ async function notifyOwner(params: {
   ownerId: string;
   appointmentId: string;
   type: "appointment_cancelled" | "appointment_rescheduled";
+  reason?: string;
 }) {
   if (!params.ownerId) return;
   try {
     // Written in the owner's own language — an English notice about a cancelled
     // appointment is of little use to someone using the app in Sinhala.
     const language = await recipientLanguage(params.ownerId);
-    const { title, body } = notifyCopy(params.type, language);
+    const copy = notifyCopy(params.type, language);
+    const title = copy.title;
+    const body = params.reason ? `${copy.body}
+${reasonLine(language, params.reason)}` : copy.body;
     await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -353,6 +358,9 @@ appointmentRouter.patch("/:appointmentId", async (req, res, next) => {
     appointment.slotId = nextSlotId;
     appointment.status = nextStatus;
     if (req.body.notes !== undefined) appointment.notes = String(req.body.notes);
+    if (nextStatus === "cancelled" && typeof req.body.cancelReason === "string") {
+      appointment.cancelReason = req.body.cancelReason.trim().slice(0, 300) || undefined;
+    }
 
     await appointment.save();
 
@@ -364,6 +372,7 @@ appointmentRouter.patch("/:appointmentId", async (req, res, next) => {
         ownerId: appointment.ownerId,
         appointmentId: String(appointment._id),
         type: "appointment_cancelled",
+        reason: appointment.cancelReason,
       });
     } else if (changedByStaff && slotChanged) {
       await notifyOwner({

@@ -143,6 +143,7 @@ app.use("/api/appointments", proxyTo(CLINIC_URL));
 app.use("/api/inquiries",    proxyTo(CLINIC_URL));
 app.use("/api/access-grants", proxyTo(CLINIC_URL));
 app.use("/api/boarding",     proxyTo(CLINIC_URL));
+app.use("/api/shop",         proxyTo(CLINIC_URL));
 app.use("/api/notifications",proxyTo(NOTIFICATION_URL));
 app.use("/api/vaccinations", proxyTo(VACCINATION_URL));
 app.use("/api/approvals",    proxyTo(ADMIN_URL));

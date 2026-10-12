@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { OfflineBanner, useDocumentTitle } from "../components/AppStatus";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, ArrowRight, Plus, ThumbsDown, ThumbsUp, Calendar, Camera, Check, Mail, MapPin, Pencil, Phone, Share2, Stethoscope, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Plus, ThumbsDown, ThumbsUp, Calendar, Camera, Check, Loader2, Mail, MapPin, Pencil, Phone, Share2, Stethoscope, Trash2, Upload } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Label } from "../components/ui/label";
@@ -31,12 +31,15 @@ import { OpeningHoursTable } from "../components/OpeningHours";
 import { SelectField } from "../components/ui/select-field";
 import { DateField } from "../components/ui/date-field";
 import { BookingConfirmDialog } from "../components/BookingConfirmDialog";
+import { SlotPicker } from "../components/SlotPicker";
+import { addMonths, monthsUntilNext } from "../lib/vaccine-schedule";
 import { RISK } from "../components/owner/PetsGrid";
 import { relativeDay } from "../components/owner/OwnerOverview";
 import { BannerDecor } from "../components/ui/page";
 import { Activity, BellPlus, CalendarDays, CalendarPlus, Cat, ChevronRight, ClipboardList, Clock, Dog, Heart, HeartPulse, Home, Lightbulb, Mars, PawPrint, Scale, ShieldCheck, ShieldPlus, Syringe, Venus, Zap, type LucideIcon } from "lucide-react";
 import type { OpeningHours } from "../lib/opening-hours";
 import type { Appointment, VetClinic } from "@companion-ai/shared-types";
+import { confirmAction, fill } from "../components/ConfirmHost";
 
 type Pet = {
   id: string;
@@ -63,7 +66,7 @@ type Surgeon = {
   specialization: string;
   qualifications: string[];
   slots: string[];
-  slotRecords?: Array<{ id: string; label: string }>;
+  slotRecords?: Array<{ id: string; label: string; datetime: string }>;
 };
 
 type Clinic = {
@@ -107,8 +110,11 @@ function formatSlotLabel(datetime: string) {
     return datetime;
   }
 
+  // Date included: with two weeks of slots, "Mon 8:00 AM" alone matched two days.
   return new Intl.DateTimeFormat(undefined, {
     weekday: "short",
+    day: "numeric",
+    month: "short",
     hour: "numeric",
     minute: "2-digit",
   }).format(value);
@@ -133,7 +139,7 @@ function mapClinicDirectory(clinics: Awaited<ReturnType<typeof listClinics>>): C
       specialization: surgeon.specialization,
       qualifications: surgeon.qualifications ?? [],
       slots: surgeon.availableSlots.filter((slot) => !slot.isBooked).map((slot) => formatSlotLabel(slot.datetime)),
-      slotRecords: surgeon.availableSlots.filter((slot) => !slot.isBooked).map((slot) => ({ id: slot.id, label: formatSlotLabel(slot.datetime) })),
+      slotRecords: surgeon.availableSlots.filter((slot) => !slot.isBooked).map((slot) => ({ id: slot.id, label: formatSlotLabel(slot.datetime), datetime: slot.datetime })),
     })),
   }));
 }
@@ -236,6 +242,10 @@ function useFlowPets() {
   return pets;
 }
 
+function pickText(language: string, en: string, si: string, ta: string) {
+  return language === "si" ? si : language === "ta" ? ta : en;
+}
+
 function EmptyPetState({
   title,
   message,
@@ -327,6 +337,17 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
   const [vaccineRecords, setVaccineRecords] = useState<VaccinationRecord[]>([]);
   const [showAddVaccine, setShowAddVaccine] = useState(false);
   const [newVaccine, setNewVaccine] = useState({ vaccineName: "", administeredAt: "", nextDueAt: "" });
+  // Next due date suggested from the vaccine and the date given; it keeps
+  // following those two until the owner types their own date.
+  type VaccineDraft = { vaccineName: string; administeredAt: string; nextDueAt: string };
+  const suggestedDue = (v: VaccineDraft) => (v.administeredAt ? addMonths(v.administeredAt, monthsUntilNext(v.vaccineName)) : "");
+  const withAutoDue = (prev: VaccineDraft, patch: Partial<VaccineDraft>): VaccineDraft => {
+    const next = { ...prev, ...patch };
+    return !prev.nextDueAt || prev.nextDueAt === suggestedDue(prev) ? { ...next, nextDueAt: suggestedDue(next) } : next;
+  };
+  const dueHint = (v: VaccineDraft) => (v.nextDueAt && v.nextDueAt === suggestedDue(v)
+    ? <p className="mt-1 text-xs text-accent-subtle">{tr("autoDueHint").replace("{n}", String(monthsUntilNext(v.vaccineName)))}</p>
+    : null);
   const [savingVaccine, setSavingVaccine] = useState(false);
   const [editingVaccineId, setEditingVaccineId] = useState<string | null>(null);
   const [editVaccineDraft, setEditVaccineDraft] = useState({ vaccineName: "", administeredAt: "", nextDueAt: "" });
@@ -404,18 +425,19 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
       setShareVetId("");
       await refreshGrants();
     } catch (err) {
-      toast({ title: (err as Error).message || "Could not share", variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     } finally {
       setSharingBusy(false);
     }
   }
 
-  async function handleRevoke(grantId: string) {
+  async function handleRevoke(grantId: string, vet: string) {
+    if (!(await confirmAction({ tone: "danger", title: fill(tr("cfRevokeTitle"), { name: vet }), description: tr("cfRevokeDesc"), confirmLabel: tr("cfRevokeLabel") }))) return;
     try {
       await revokeAccessGrant(grantId);
       await refreshGrants();
     } catch (err) {
-      toast({ title: (err as Error).message || "Could not revoke", variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     }
   }
 
@@ -438,7 +460,7 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
       setSavedNote({ petId: pet.id, text });
       setEditingNote(false);
     } catch (err) {
-      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     } finally {
       setSavingNote(false);
     }
@@ -515,14 +537,14 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
       setVaccineRecords((prev) => prev.map((r) => (r.id === recordId ? updated : r)));
       setEditingVaccineId(null);
     } catch (err) {
-      toast({ title: (err as Error).message || "Could not update record", variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     } finally {
       setSavingVaccine(false);
     }
   }
 
   async function removeVaccineRecord(recordId: string, name: string) {
-    if (!window.confirm(`${pickLang("Delete", "මකන්න", "நீக்கு")}: "${name}"?`)) return;
+    if (!(await confirmAction({ tone: "danger", title: fill(tr("cfDeleteVaccineTitle"), { name }), description: tr("cfDeleteVaccineDesc"), confirmLabel: tr("delete") }))) return;
     try {
       // Nothing exists in vaccination-service for the placeholder — clearing the
       // fields on the pet is what actually removes it.
@@ -539,7 +561,7 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
       await deleteVaccination(recordId);
       setVaccineRecords((prev) => prev.filter((r) => r.id !== recordId));
     } catch (err) {
-      toast({ title: (err as Error).message || "Could not delete record", variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     }
   }
 
@@ -630,16 +652,17 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
             <div className="space-y-3">
               <div>
                 <Label className="text-sm">{pickLang("Vaccine name", "එන්නතේ නම", "தடுப்பூசி பெயர்")}</Label>
-                <input className={`mt-1 ${selectClass}`} value={editVaccineDraft.vaccineName} onChange={(e) => setEditVaccineDraft((d) => ({ ...d, vaccineName: e.target.value }))} />
+                <input className={`mt-1 ${selectClass}`} value={editVaccineDraft.vaccineName} onChange={(e) => setEditVaccineDraft((d) => withAutoDue(d, { vaccineName: e.target.value }))} />
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <Label className="text-sm">{pickLang("Date administered", "ලබා දුන් දිනය", "வழங்கிய தேதி")}</Label>
-                  <DateField className="mt-1" max={new Date().toISOString().slice(0, 10)} value={editVaccineDraft.administeredAt} onChange={(val) => setEditVaccineDraft((d) => ({ ...d, administeredAt: val }))} />
+                  <DateField className="mt-1" max={new Date().toISOString().slice(0, 10)} value={editVaccineDraft.administeredAt} onChange={(val) => setEditVaccineDraft((d) => withAutoDue(d, { administeredAt: val }))} />
                 </div>
                 <div>
                   <Label className="text-sm">{pickLang("Next due date", "ඊළඟ නියමිත දිනය", "அடுத்த தேதி")}</Label>
                   <DateField className="mt-1" min={editVaccineDraft.administeredAt || undefined} value={editVaccineDraft.nextDueAt} onChange={(val) => setEditVaccineDraft((d) => ({ ...d, nextDueAt: val }))} />
+                  {dueHint(editVaccineDraft)}
                 </div>
               </div>
               <div className="flex gap-2">
@@ -669,18 +692,19 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
   const addVaccineForm = showAddVaccine && (
     <div className="mb-4 rounded-2xl border border-primary/30 bg-primary/[0.05] p-4">
       <Label className="text-sm">{pickLang("Vaccine name", "එන්නතේ නම", "தடுப்பூசி பெயர்")}</Label>
-      <input className={`mt-1 ${selectClass}`} value={newVaccine.vaccineName} onChange={(e) => setNewVaccine((v) => ({ ...v, vaccineName: e.target.value }))} placeholder={tr("egRabiesVaccine")} list="vaccine-name-options" />
+      <input className={`mt-1 ${selectClass}`} value={newVaccine.vaccineName} onChange={(e) => setNewVaccine((v) => withAutoDue(v, { vaccineName: e.target.value }))} placeholder={tr("egRabiesVaccine")} list="vaccine-name-options" />
       <datalist id="vaccine-name-options">
         {["Rabies Vaccine", "DHPP Vaccine", "Leptospirosis Vaccine", "Bordetella Vaccine", "FVRCP Vaccine", "FeLV Vaccine", "Deworming Treatment", "Flea & Tick Prevention"].map((name) => <option key={name} value={name} />)}
       </datalist>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div>
           <Label className="text-sm">{pickLang("Date administered", "ලබා දුන් දිනය", "வழங்கிய தேதி")}</Label>
-          <DateField className="mt-1" max={new Date().toISOString().slice(0, 10)} value={newVaccine.administeredAt} onChange={(val) => setNewVaccine((v) => ({ ...v, administeredAt: val }))} />
+          <DateField className="mt-1" max={new Date().toISOString().slice(0, 10)} value={newVaccine.administeredAt} onChange={(val) => setNewVaccine((v) => withAutoDue(v, { administeredAt: val }))} />
         </div>
         <div>
           <Label className="text-sm">{pickLang("Next due date", "ඊළඟ නියමිත දිනය", "அடுத்த தேதி")}</Label>
           <DateField className="mt-1" min={newVaccine.administeredAt || undefined} value={newVaccine.nextDueAt} onChange={(val) => setNewVaccine((v) => ({ ...v, nextDueAt: val }))} />
+          {dueHint(newVaccine)}
         </div>
       </div>
       <Button className="mt-3 w-full" onClick={saveVaccineRecord} disabled={savingVaccine}>
@@ -955,7 +979,7 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
                         <p className="text-xs text-accent-subtle">{grant.source === "appointment" ? pickLang("via appointment", "හමුවීම හරහා", "சந்திப்பு வழியாக") : pickLang("shared by you", "ඔබ විසින් බෙදාගත්", "நீங்கள் பகிர்ந்தது")}</p>
                       </div>
                       {grant.source === "owner_consent" ? (
-                        <Button size="sm" variant="dangerOutline" onClick={() => handleRevoke(grant.id)}>{pickLang("Revoke", "අවලංගු කරන්න", "நீக்கு")}</Button>
+                        <Button size="sm" variant="dangerOutline" onClick={() => void handleRevoke(grant.id, vetName(grant.vetUserId))}>{pickLang("Revoke", "අවලංගු කරන්න", "நீக்கு")}</Button>
                       ) : (
                         <Badge variant="info">{pickLang("Appointment", "හමුවීම", "சந்திப்பு")}</Badge>
                       )}
@@ -1090,9 +1114,9 @@ const TILE_TONES = {
 function OverviewTile({ tone, icon: Icon, label, value }: { tone: keyof typeof TILE_TONES; icon: LucideIcon; label: string; value: string }) {
   const t = TILE_TONES[tone];
   return (
-    <div className={cn("flex flex-col items-start gap-2 rounded-xl p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5", t.box)}>
-      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", t.icon)}><Icon className="h-5 w-5" /></span>
-      <span className="min-w-0">
+    <div className={cn("flex min-w-0 flex-col items-start gap-2 rounded-xl p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5 lg:flex-col lg:items-start lg:gap-2 2xl:flex-row 2xl:items-center 2xl:gap-3", t.box)}>
+      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full lg:h-10 lg:w-10 2xl:h-11 2xl:w-11", t.icon)}><Icon className="h-5 w-5" /></span>
+      <span className="min-w-0 max-w-full [overflow-wrap:anywhere]">
         <span className="block text-[13px] text-[#0e4c5f] dark:text-accent">{label}</span>
         <span className={cn("block text-sm font-semibold leading-snug", t.value)}>{value}</span>
       </span>
@@ -1346,17 +1370,12 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
 
             <div className="mt-4">
               <p className="mb-2 text-base font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වේලාවන්" : language === "ta" ? "கிடைக்கும் நேர இடங்கள்" : "Available time slots"}</p>
-              {selectedSurgeon && selectedSurgeon.slots.length > 0 ? (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {selectedSurgeon.slots.map((slot) => (
-                    <button key={slot} onClick={() => setSelectedSlot(slot)} className={`rounded-xl border px-3 py-2 text-sm font-medium transition ${selectedSlot === slot ? "border-primary bg-primary text-white" : "border-border bg-surface text-accent dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200"}`}>
-                      {slot}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-sm text-accent-subtle">{language === "si" ? "දැනට ලබා ගත හැකි වේලාවන් නොමැත." : language === "ta" ? "தற்போது கிடைக்கும் நேரம் இல்லை." : "No open slots right now."}</p>
-              )}
+              <SlotPicker
+                slots={(selectedSurgeon?.slotRecords ?? []).map((slot) => ({ key: slot.label, datetime: slot.datetime }))}
+                selected={selectedSlot}
+                onPick={setSelectedSlot}
+                emptyLabel={language === "si" ? "දැනට ලබා ගත හැකි වේලාවන් නොමැත." : language === "ta" ? "தற்போது கிடைக்கும் நேரம் இல்லை." : "No open slots right now."}
+              />
             </div>
 
             <Button size="xl" className="mt-4 w-full" onClick={() => { setBookingError(""); setAskingToBook(true); }} disabled={!selectedSlot}>{language === "si" ? "හමුවීම් වෙන් කරන්න" : language === "ta" ? "நேரம் பதிவு செய்யவும்" : "Book appointment"}</Button>
@@ -1864,13 +1883,18 @@ export function PredictionResultPage() {
   const navigate = useNavigate();
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
-  const localData = safeRead<ResultData | null>(LAST_SYMPTOM_KEY, null);
-  // When opened from a saved assessment (?prediction=<id>), load THAT specific
-  // prediction instead of the last-submitted one cached in localStorage.
-  const [historyData, setHistoryData] = useState<ResultData | null>(null);
-  const data = historyData ?? localData;
+  const cached = safeRead<ResultData | null>(LAST_SYMPTOM_KEY, null);
+  // The cached case is only the result of the check just submitted, and only
+  // for this pet. It used to be shown for any pet and with no result at all,
+  // where a local formula then invented "Low risk · 30/100" from nothing.
   const pets = useFlowPets();
   const pet = pets.find((p) => p.id === petId) ?? pets[0];
+  const localData = cached && pet && cached.petId === pet.id && (cached.result || cached.offline) ? cached : null;
+  // When opened from a saved assessment (?prediction=<id>), load THAT specific
+  // prediction — and show nothing else while it loads.
+  const [historyData, setHistoryData] = useState<ResultData | null>(null);
+  const [lookup, setLookup] = useState<"loading" | "missing" | "done">(historyId || !localData ? "loading" : "done");
+  const data = historyId ? historyData : localData;
   const result = data?.result ?? null;
 
   const [agent, setAgent] = useState<AgentResponse | null>(null);
@@ -1902,12 +1926,33 @@ export function PredictionResultPage() {
     }
   }
 
+  // No saved id and nothing just submitted: open this pet's latest real check,
+  // or say there isn't one.
+  useEffect(() => {
+    const shownId = pet?.id;
+    if (historyId || localData || !shownId) return;
+    let active = true;
+    setLookup("loading");
+    getPredictionHistory(shownId, 1)
+      .then((items) => {
+        if (!active) return;
+        if (items[0]?.id) navigate(`/pets/prediction/${shownId}?prediction=${encodeURIComponent(items[0].id)}`, { replace: true });
+        else setLookup("missing");
+      })
+      .catch(() => { if (active) setLookup("missing"); });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyId, pet?.id]);
+
   useEffect(() => {
     if (!historyId) return;
     let active = true;
+    setHistoryData(null);
+    setLookup("loading");
     getPrediction(historyId)
       .then((doc) => {
         if (!active) return;
+        setLookup("done");
         setHistoryData({
           petId: doc.pet_id,
           symptoms: doc.payload?.symptoms ?? [],
@@ -1933,7 +1978,7 @@ export function PredictionResultPage() {
           },
         });
       })
-      .catch(() => undefined);
+      .catch(() => { if (active) setLookup("missing"); });
     return () => { active = false; };
   }, [historyId]);
 
@@ -1985,6 +2030,36 @@ export function PredictionResultPage() {
       />
     );
   }
+  if (!data) {
+    const title = pickText(language, "Health check result", "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය", "சுகாதாரச் சோதனை முடிவு");
+    return (
+      <PageShell title={title}>
+        <section className={`${cardClassP6} text-center`}>
+          {lookup === "loading" ? (
+            <div className="flex flex-col items-center gap-3 py-6 text-accent-subtle">
+              <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <p className="text-sm">{tr("loadingData")}</p>
+            </div>
+          ) : (
+            <>
+              <h2 className="text-xl font-semibold text-accent">
+                {historyId
+                  ? pickText(language, "This health check couldn't be found", "මෙම සෞඛ්‍ය පරීක්ෂාව සොයාගත නොහැකි විය", "இந்தச் சுகாதாரச் சோதனையைக் கண்டுபிடிக்க முடியவில்லை")
+                  : pickText(language, `No health check for ${pet.name} yet`, `${pet.name} සඳහා තවම සෞඛ්‍ය පරීක්ෂාවක් නැත`, `${pet.name}-க்கு இன்னும் சுகாதாரச் சோதனை இல்லை`)}
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-sm text-accent-subtle">
+                {historyId
+                  ? pickText(language, "It may have been deleted. You can start a new check at any time.", "එය මකා දමා තිබිය හැක. ඕනෑම වේලාවක නව පරීක්ෂාවක් ආරම්භ කළ හැක.", "அது நீக்கப்பட்டிருக்கலாம். எப்போது வேண்டுமானாலும் புதிய சோதனையைத் தொடங்கலாம்.")
+                  : pickText(language, "Describe the symptoms and you'll get an explainable risk assessment.", "රෝග ලක්ෂණ විස්තර කර පැහැදිලි කළ හැකි අවදානම් තක්සේරුවක් ලබා ගන්න.", "அறிகுறிகளை விவரித்து விளக்கக்கூடிய அபாய மதிப்பீட்டைப் பெறுங்கள்.")}
+              </p>
+              <Button size="xl" className="mt-5" onClick={() => navigate(`/pets/symptoms/${pet.id}`)}>{tr("startHealthCheck")}</Button>
+            </>
+          )}
+        </section>
+      </PageShell>
+    );
+  }
+
   const symptomCount = data?.symptoms?.length ?? 0;
   const severityScore = {
     none: 0,

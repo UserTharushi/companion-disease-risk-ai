@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { syncVcslRegister, vcslStatus } from "../services/vcsl";
 import { register, login, logout, refreshToken, verifyToken, forgotPassword, getProfile, updateProfile, resetPassword, changePassword } from "../controllers/auth.controller";
 import { decideVetRegistration, getUserLanguage } from "../services/auth.service";
 import { UserModel } from "../models/user.model";
@@ -50,6 +51,10 @@ function toManagedUser(user: Record<string, any>) {
     specialization: user.specialization || "",
     address: user.address || "",
     photoDataUrl: user.photoURL || "",
+    vcslVerified: Boolean(user.vcslVerified),
+    vcslVerifiedAt: user.vcslVerifiedAt ? new Date(user.vcslVerifiedAt).toISOString() : undefined,
+    vcslRegisteredName: user.vcslRegisteredName || undefined,
+    hasVcslCertificate: Boolean(user.vcslCertificate),
     status: ["pending", "inactive", "rejected"].includes(user.status) ? user.status : "active",
     createdAt: user.createdAt ? new Date(user.createdAt).toISOString() : new Date().toISOString(),
   };
@@ -148,6 +153,32 @@ authRouter.get("/vets/photos", async (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, message: (err as Error).message });
   }
+});
+
+// VCSL register copy: status for admins, and a manual refresh.
+function adminOnly(req: import("express").Request, res: import("express").Response): boolean {
+  if (req.headers["x-user-role"] !== "admin") {
+    res.status(403).json({ success: false, message: "Admin role required" });
+    return false;
+  }
+  return true;
+}
+authRouter.get("/vcsl/status", async (req, res) => {
+  if (!adminOnly(req, res)) return;
+  res.json({ success: true, data: await vcslStatus() });
+});
+authRouter.post("/vcsl/sync", async (req, res) => {
+  if (!adminOnly(req, res)) return;
+  // Runs in the background (it takes a few minutes, one page every few seconds).
+  void syncVcslRegister().catch(() => undefined);
+  res.status(202).json({ success: true, data: await vcslStatus() });
+});
+// A vet's VCSL certificate photo, for the admin to compare with the register.
+authRouter.get("/users/:uid/vcsl-certificate", async (req, res) => {
+  if (!adminOnly(req, res)) return;
+  const user = await UserModel.findById(req.params.uid).select("vcslCertificate").lean().catch(() => null);
+  if (!user?.vcslCertificate) return res.status(404).json({ success: false, message: "No certificate uploaded" });
+  res.json({ success: true, data: { image: user.vcslCertificate } });
 });
 
 // Admin roster: list accounts by role (used for the managed-veterinarian list,

@@ -80,6 +80,19 @@ async function grantedPetIds(vetUserId: string): Promise<string[]> {
   }
 }
 
+/**
+ * Age today: the age the owner entered plus the time since they entered it.
+ * Pets saved before ageSetAt existed count from their creation date. Whole
+ * years from 2 up; one decimal below that, where months matter.
+ */
+export function currentAge(pet: { ageYears?: number; ageSetAt?: Date | string; createdAt?: Date | string }, now = Date.now()): number {
+  const base = Number(pet.ageYears) || 0;
+  const since = pet.ageSetAt ?? pet.createdAt;
+  const elapsedYears = since ? Math.max(0, (now - new Date(since).getTime()) / (365.25 * 86_400_000)) : 0;
+  const age = base + elapsedYears;
+  return age >= 2 ? Math.floor(age) : Math.round(age * 10) / 10;
+}
+
 function mapPet(pet: any) {
   return {
     id: pet._id.toString(),
@@ -87,7 +100,7 @@ function mapPet(pet: any) {
     name: pet.name,
     species: pet.species,
     breed: pet.breed,
-    ageYears: pet.ageYears,
+    ageYears: currentAge(pet),
     weightKg: pet.weightKg,
     sex: pet.sex,
     neutered: pet.neutered,
@@ -154,7 +167,8 @@ petRouter.get("/:id", async (req, res, next) => {
 petRouter.post("/", async (req, res, next) => {
   try {
     const user = identity(req);
-    const body = user?.role === "owner" ? { ...req.body, ownerId: user.uid } : req.body;
+    const body = user?.role === "owner" ? { ...req.body, ownerId: user.uid } : { ...req.body };
+    body.ageSetAt = new Date();
     const pet = await PetModel.create(body);
     res.status(201).json({ success: true, data: mapPet(pet) });
   } catch (err) { next(err); }
@@ -168,7 +182,15 @@ petRouter.patch("/:id", async (req, res, next) => {
     if (isOwnerRole(req) && existing.ownerId !== identity(req)?.uid) {
       return res.status(403).json({ success: false, message: "You can only modify your own pets" });
     }
-    const pet = await PetModel.findByIdAndUpdate(req.params.id, req.body, { new: true }).lean();
+    const update = { ...req.body };
+    delete update.ageSetAt;
+    // The edit form sends back the age it was showing. Only a real change
+    // restarts the clock; otherwise saving a photo would freeze the age.
+    if (update.ageYears !== undefined) {
+      if (Number(update.ageYears) === currentAge(existing)) delete update.ageYears;
+      else update.ageSetAt = new Date();
+    }
+    const pet = await PetModel.findByIdAndUpdate(req.params.id, update, { new: true }).lean();
     res.json({ success: true, data: mapPet(pet) });
   } catch (err) { next(err); }
 });

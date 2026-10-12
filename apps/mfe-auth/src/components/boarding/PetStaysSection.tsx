@@ -100,7 +100,7 @@ export function PetStaysSection({
             />
           </div>
           <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-4 -z-10 hidden items-end gap-2 xl:flex">
-            <img src={greetingPets} alt="" className="h-32 w-auto object-contain 2xl:h-40" />
+            <img src={greetingPets} alt="" className="h-32 w-auto object-contain [mask-image:linear-gradient(to_right,transparent,#000_14%,#000_86%,transparent)] dark:opacity-80 2xl:h-40" />
             <p className="mb-10 hidden w-48 shrink-0 whitespace-pre-line font-brand text-xl font-medium italic leading-snug text-[#0e4c5f] -rotate-6 dark:text-accent 2xl:block">
               {tr("bdHeroNote")} <Heart className="inline h-5 w-5 align-[-2px] text-primary" />
             </p>

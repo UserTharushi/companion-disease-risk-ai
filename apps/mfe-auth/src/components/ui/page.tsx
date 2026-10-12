@@ -391,7 +391,7 @@ export function HeroBanner({ icon: Icon, iconClassName, eyebrow, title, subtitle
         <PawPrint className="absolute right-6 top-6 h-8 w-8 rotate-12 fill-current text-primary/15" />
       </div>
       <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-[12%] -z-10 hidden h-[136px] w-[230px] overflow-hidden xl:block">
-        <img src={greetingPets} alt="" className="h-full w-full object-cover object-[52%_100%]" />
+        <img src={greetingPets} alt="" className="h-full w-full object-cover object-[52%_100%] [mask-image:linear-gradient(to_right,transparent,#000_14%,#000_86%,transparent)] dark:opacity-80" />
       </span>
       <div className="flex items-center gap-4 sm:gap-5">
         <span className={cn("flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#d5efe4] text-primary sm:h-20 sm:w-20 dark:bg-primary/15", iconClassName)}>
@@ -433,7 +433,7 @@ export function GreetingHeader({ greeting, name, subtitle, eyebrow }: {
         <h2 className="text-xl font-bold tracking-tight text-accent sm:text-[24px]">{greeting}, {name}</h2>
         <p className="mt-1 text-base text-[#5a7389] dark:text-accent-subtle">{subtitle}</p>
       </div>
-      <img src={greetingPets} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 hidden h-[104px] w-auto select-none dark:opacity-80 lg:block" />
+      <img src={greetingPets} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 hidden h-[104px] w-auto select-none [mask-image:linear-gradient(to_right,transparent,#000_14%,#000_86%,transparent)] dark:opacity-80 lg:block" />
     </div>
   );
 }

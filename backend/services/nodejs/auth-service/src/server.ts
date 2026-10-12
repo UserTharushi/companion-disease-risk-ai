@@ -1,6 +1,7 @@
 import "dotenv/config";
 import mongoose from "mongoose";
 import app from "./app";
+import { startVcslSync } from "./services/vcsl";
 
 const PORT = process.env.AUTH_SERVICE_PORT || 4001;
 
@@ -22,6 +23,7 @@ async function startServer() {
 					await mongoose.connect(uri, { serverSelectionTimeoutMS: 3000 });
 					console.log(`[auth-service] MongoDB connected (${uri.includes("@mongodb:") ? "docker" : "local/env"})`);
 					app.listen(PORT, () => console.log(`[auth-service] running on port ${PORT}`));
+					startVcslSync();
 					return;
 				} catch (err) {
 					lastError = err;

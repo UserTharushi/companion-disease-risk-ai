@@ -1,0 +1,191 @@
+import { Schema, model, type Document } from "mongoose";
+
+/**
+ * Pet shop — everyday care products owners can order and pay for by bank
+ * transfer.
+ *
+ *   ShopProduct   — added by an admin. Everyday care only (see SHOP_CATEGORIES):
+ *                   medicines and supplements are deliberately not a category,
+ *                   because health products should come from a vet, and the AI
+ *                   risk check must never lead to a purchase.
+ *   ShopOrder     — an owner's order. Prices are copied onto the order when it
+ *                   is placed (a later price change never alters an order), and
+ *                   stock is reserved at that moment and returned if the order
+ *                   is cancelled.
+ *   ShopSettings  — one document: the bank account owners pay into, and the
+ *                   delivery fee.
+ *
+ * Payment is a bank transfer — the owner attaches a photo of the deposit slip
+ * (at checkout or later) and an admin confirms it against the bank statement —
+ * or a card. Cards go through a TEST-MODE gateway only (SHOP_CARD_TEST_MODE,
+ * on by default): the browser accepts documented test card numbers, and only
+ * the brand, last four digits and the gateway token reach this service. A real
+ * integration replaces that token with a server-verified gateway callback
+ * (e.g. PayHere notify_url + md5sig); card numbers must never reach the app.
+ */
+
+export const SHOP_CATEGORIES = ["food", "treats", "accessories", "grooming", "toys", "beds", "travel"] as const;
+export type ShopCategory = (typeof SHOP_CATEGORIES)[number];
+
+export const SHOP_SPECIES = ["dog", "cat", "all"] as const;
+export type ShopSpecies = (typeof SHOP_SPECIES)[number];
+
+/**
+ *   awaiting_payment  → placed; the owner has not sent a deposit slip yet
+ *   payment_submitted → slip uploaded; an admin needs to check it
+ *   paid              → admin confirmed the money arrived
+ *   packed → shipped → delivered
+ *   cancelled         → by the owner (before payment is confirmed), an admin,
+ *                       or automatically when no payment arrives in time
+ */
+export const ORDER_STATUSES = ["awaiting_payment", "payment_submitted", "paid", "packed", "shipped", "delivered", "cancelled"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export interface ShopProductDocument extends Document {
+  name: string;
+  nameSi?: string;
+  nameTa?: string;
+  description: string;
+  category: ShopCategory;
+  species: ShopSpecies;
+  /** LKR, whole rupees. */
+  price: number;
+  stock: number;
+  photos: string[];
+  thumbnail?: string;
+  active: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ProductSchema = new Schema<ShopProductDocument>(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    nameSi: { type: String, trim: true, maxlength: 120 },
+    nameTa: { type: String, trim: true, maxlength: 120 },
+    description: { type: String, default: "", maxlength: 1500 },
+    category: { type: String, enum: SHOP_CATEGORIES, required: true },
+    species: { type: String, enum: SHOP_SPECIES, default: "all" },
+    price: { type: Number, required: true, min: 0 },
+    stock: { type: Number, required: true, min: 0, default: 0 },
+    photos: { type: [String], default: [] },
+    thumbnail: { type: String },
+    active: { type: Boolean, default: true },
+  },
+  { timestamps: true },
+);
+ProductSchema.index({ active: 1, category: 1 });
+
+export const ShopProductModel = model<ShopProductDocument>("ShopProduct", ProductSchema);
+
+export interface OrderItem {
+  productId: string;
+  name: string;
+  price: number;
+  qty: number;
+  thumbnail?: string;
+}
+
+export interface OrderEvent {
+  status: OrderStatus;
+  at: Date;
+  by: "owner" | "admin" | "system";
+  note?: string;
+}
+
+export interface ShopOrderDocument extends Document {
+  orderNumber: string;
+  ownerId: string;
+  items: OrderItem[];
+  subtotal: number;
+  deliveryFee: number;
+  total: number;
+  delivery: { name: string; phone: string; address: string; city: string; notes?: string };
+  paymentMethod: "bank_transfer" | "card";
+  /** Card payments: brand and last four digits only — the card number is never sent here. */
+  cardBrand?: string;
+  cardLast4?: string;
+  paymentSlip?: string;
+  paymentReference?: string;
+  paymentSubmittedAt?: Date;
+  status: OrderStatus;
+  history: OrderEvent[];
+  /** Latest note from the shop to the owner (e.g. why a slip was not accepted). */
+  adminNote?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const OrderSchema = new Schema<ShopOrderDocument>(
+  {
+    orderNumber: { type: String, required: true, unique: true },
+    ownerId: { type: String, required: true, index: true },
+    items: {
+      type: [{ productId: String, name: String, price: Number, qty: Number, thumbnail: String, _id: false }],
+      required: true,
+    },
+    subtotal: { type: Number, required: true },
+    deliveryFee: { type: Number, required: true },
+    total: { type: Number, required: true },
+    delivery: {
+      name: { type: String, required: true },
+      phone: { type: String, required: true },
+      address: { type: String, required: true },
+      city: { type: String, required: true },
+      notes: { type: String },
+    },
+    paymentMethod: { type: String, enum: ["bank_transfer", "card"], default: "bank_transfer" },
+    cardBrand: { type: String, maxlength: 20 },
+    cardLast4: { type: String, maxlength: 4 },
+    paymentSlip: { type: String },
+    paymentReference: { type: String, maxlength: 80 },
+    paymentSubmittedAt: { type: Date },
+    status: { type: String, enum: ORDER_STATUSES, default: "awaiting_payment", index: true },
+    history: {
+      type: [{ status: String, at: Date, by: String, note: String, _id: false }],
+      default: [],
+    },
+    adminNote: { type: String, maxlength: 300 },
+  },
+  { timestamps: true },
+);
+
+export const ShopOrderModel = model<ShopOrderDocument>("ShopOrder", OrderSchema);
+
+export interface ShopSettingsDocument extends Document<string> {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  branch: string;
+  /** LKR added to every order... */
+  deliveryFee: number;
+  /** ...unless the subtotal reaches this (0 = never free). */
+  freeDeliveryOver: number;
+  /** Days an order waits for payment before it is cancelled and its stock returned. */
+  paymentDays: number;
+}
+
+const SettingsSchema = new Schema<ShopSettingsDocument>(
+  {
+    _id: { type: String, default: "shop" },
+    bankName: { type: String, default: "" },
+    accountName: { type: String, default: "" },
+    accountNumber: { type: String, default: "" },
+    branch: { type: String, default: "" },
+    deliveryFee: { type: Number, default: 350 },
+    freeDeliveryOver: { type: Number, default: 0 },
+    paymentDays: { type: Number, default: 3 },
+  },
+  { collection: "shop_settings" },
+);
+
+export const ShopSettingsModel = model<ShopSettingsDocument>("ShopSettings", SettingsSchema);
+
+/** Order numbers: SS-000001, SS-000002, … */
+const CounterSchema = new Schema<{ _id: string; seq: number }>({ _id: String, seq: Number }, { collection: "shop_counters" });
+const CounterModel = model("ShopCounter", CounterSchema);
+
+export async function nextOrderNumber(): Promise<string> {
+  const counter = await CounterModel.findOneAndUpdate({ _id: "order" }, { $inc: { seq: 1 } }, { upsert: true, new: true });
+  return `SS-${String(counter.seq).padStart(6, "0")}`;
+}

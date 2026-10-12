@@ -33,10 +33,13 @@ export function SelectField({
   "aria-invalid"?: boolean;
 }) {
   const current = options.find((o) => o.value === value);
+  // "" means "nothing chosen" (show the placeholder) unless an option really is "".
+  const hasEmptyOption = options.some((o) => o.value === "");
+  const rootValue = value === "" ? (hasEmptyOption ? EMPTY : "") : value;
   const height = size === "sm" ? "h-9 text-[13px]" : size === "lg" ? "h-11 text-sm" : "h-10 text-sm";
   return (
     <div className={className}>
-      <Select.Root value={value === "" ? EMPTY : value} onValueChange={(v) => onValueChange(v === EMPTY ? "" : v)} disabled={disabled}>
+      <Select.Root value={rootValue} onValueChange={(v) => onValueChange(v === EMPTY ? "" : v)} disabled={disabled}>
         <Select.Trigger
           id={id}
           aria-label={ariaLabel}

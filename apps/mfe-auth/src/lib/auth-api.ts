@@ -16,6 +16,8 @@ type RegisterPayload = {
   specialization?: string;
   address?: string;
   photoURL?: string;
+  /** Optional VCSL certificate photo (vet self sign-up). */
+  vcslCertificate?: string;
 };
 
 export type ManagedUser = {
@@ -32,6 +34,11 @@ export type ManagedUser = {
   photoDataUrl?: string;
   // pending/rejected: a vet who signed up themselves, awaiting or refused approval.
   status: "pending" | "active" | "inactive" | "rejected";
+  /** Matched the VCSL public register at sign-up, so no admin approval was needed. */
+  vcslVerified?: boolean;
+  vcslVerifiedAt?: string;
+  vcslRegisteredName?: string;
+  hasVcslCertificate?: boolean;
   createdAt: string;
 };
 
@@ -51,7 +58,8 @@ type AuthResponse = {
 
 // A self-registered veterinarian gets status "pending" and no token: they can't
 // sign in until an administrator approves the account.
-type RegisterResponse = Omit<AuthResponse, "token"> & { token?: string; status?: "pending" };
+// One whose VCSL number and name match the register comes back "active".
+type RegisterResponse = Omit<AuthResponse, "token"> & { token?: string; status?: "pending" | "active"; vcslVerified?: boolean };
 
 /** Auth failure carrying the server's machine-readable reason, e.g. "account_pending". */
 export class AuthError extends Error {
@@ -127,6 +135,26 @@ export async function registerUser(payload: RegisterPayload): Promise<RegisterRe
   return data.data as RegisterResponse;
 }
 
+export type VcslRegisterStatus = { lastSyncAt: string | null; count: number; lastError: string | null; running: boolean };
+
+async function adminAuthRequest<T>(path: string, method: "GET" | "POST" = "GET"): Promise<T> {
+  const { getAccessToken } = await import("./session");
+  const token = getAccessToken();
+  const response = await fetch(`${API_BASE_URL}/api/auth${path}`, {
+    method,
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.message || "Request failed");
+  return data.data as T;
+}
+
+/** The local copy of the VCSL register used for automatic vet verification. */
+export const getVcslStatus = () => adminAuthRequest<VcslRegisterStatus>("/vcsl/status");
+export const refreshVcslRegister = () => adminAuthRequest<VcslRegisterStatus>("/vcsl/sync", "POST");
+export const getVcslCertificate = (uid: string) =>
+  adminAuthRequest<{ image: string }>(`/users/${encodeURIComponent(uid)}/vcsl-certificate`).then((d) => d.image);
+
 export async function changePassword(token: string, currentPassword: string, newPassword: string): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/api/auth/change-password`, {
     method: "POST",
@@ -135,7 +163,7 @@ export async function changePassword(token: string, currentPassword: string, new
   });
   const data = await response.json();
   if (!response.ok || !data.success) {
-    throw new Error(data.message || "Password change failed");
+    throw new AuthError(data.message || "Password change failed", data.code);
   }
 }
 

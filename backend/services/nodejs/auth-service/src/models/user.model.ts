@@ -23,6 +23,13 @@ export interface UserDocument extends Document {
   // pending/rejected apply to self-registered veterinarians only: the account
   // exists but cannot sign in until an administrator approves it.
   status: "pending" | "active" | "inactive" | "rejected";
+  /** Set when sign-up matched the VCSL public register (no admin needed). */
+  vcslVerified?: boolean;
+  vcslVerifiedAt?: Date;
+  /** Name as it appears on the VCSL register, for the admin to compare. */
+  vcslRegisteredName?: string;
+  /** Optional photo of the VCSL registration certificate, for admin spot checks. */
+  vcslCertificate?: string;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidate: string): Promise<boolean>;
@@ -46,6 +53,10 @@ const userSchema = new Schema<UserDocument>(
     age:          { type: String, trim: true },
     gender:       { type: String, trim: true },
     status:       { type: String, enum: ["pending", "active", "inactive", "rejected"], default: "active" },
+    vcslVerified: { type: Boolean, default: false },
+    vcslVerifiedAt: { type: Date },
+    vcslRegisteredName: { type: String },
+    vcslCertificate: { type: String },
   },
   { timestamps: true },
 );

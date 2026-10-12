@@ -1,0 +1,515 @@
+import { Router, type Request, type Response, type NextFunction } from "express";
+import {
+  ORDER_STATUSES,
+  SHOP_CATEGORIES,
+  SHOP_SPECIES,
+  ShopOrderModel,
+  ShopProductModel,
+  ShopSettingsModel,
+  nextOrderNumber,
+  type OrderStatus,
+  type ShopOrderDocument,
+  type ShopProductDocument,
+} from "../models/shop.models";
+import { notifyCopy, recipientLanguage } from "../services/notify-i18n";
+import { resolveOwners } from "./appointment.routes";
+
+/**
+ * /api/shop — products, orders and bank-transfer payment.
+ * See models/shop.models.ts for the rules behind each collection.
+ */
+export const shopRouter = Router();
+
+const NOTIFICATION_SERVICE_URL = process.env.NOTIFICATION_SERVICE_URL || "http://localhost:4004";
+/** Card payments are simulated (test cards only) unless explicitly turned off. */
+const CARD_TEST_MODE = process.env.SHOP_CARD_TEST_MODE !== "false";
+/** The only token the test gateway issues for an approved test card. */
+const TEST_APPROVED_TOKEN = "tok_test_approved";
+const CARD_BRANDS = ["visa", "mastercard", "amex"];
+
+type Identity = { uid: string; role: string };
+
+function identity(req: Request): Identity | null {
+  const uid = req.headers["x-user-id"];
+  const role = req.headers["x-user-role"];
+  if (typeof uid === "string" && uid) return { uid, role: typeof role === "string" ? role : "owner" };
+  return null;
+}
+
+function requireRole(...roles: string[]) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const user = identity(req);
+    if (!user) return res.status(401).json({ success: false, message: "Sign in required" });
+    if (roles.length && !roles.includes(user.role)) return res.status(403).json({ success: false, message: "Not allowed for this account" });
+    (req as Request & { user: Identity }).user = user;
+    next();
+  };
+}
+const userOf = (req: Request) => (req as Request & { user: Identity }).user;
+
+function fail(res: Response, status: number, message: string, code?: string) {
+  return res.status(status).json({ success: false, message, ...(code ? { code } : {}) });
+}
+
+// ── Input cleaning ─────────────────────────────────────────────────────────
+const PHOTO_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_PHOTO_CHARS = 1_500_000;
+const MAX_PHOTOS = 4;
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const wholeNumber = (v: unknown): number | null => {
+  const n = Number(v);
+  return v === "" || v === null || v === undefined || !Number.isFinite(n) || n < 0 ? null : Math.round(n);
+};
+const isPhoto = (v: unknown): v is string => typeof v === "string" && v.length <= MAX_PHOTO_CHARS && PHOTO_RE.test(v);
+
+function productFields(body: any, partial: boolean): { fields: Record<string, unknown> } | { error: string } {
+  const f: Record<string, unknown> = {};
+  const has = (k: string) => body?.[k] !== undefined;
+  if (!partial || has("name")) {
+    const name = text(body?.name, 120);
+    if (name.length < 2) return { error: "Product name is required" };
+    f.name = name;
+  }
+  if (has("nameSi")) f.nameSi = text(body.nameSi, 120) || undefined;
+  if (has("nameTa")) f.nameTa = text(body.nameTa, 120) || undefined;
+  if (has("description")) f.description = text(body.description, 1500);
+  if (!partial || has("category")) {
+    if (!SHOP_CATEGORIES.includes(body?.category)) return { error: "Choose a category" };
+    f.category = body.category;
+  }
+  if (has("species")) {
+    if (!SHOP_SPECIES.includes(body.species)) return { error: "Invalid pet type" };
+    f.species = body.species;
+  }
+  if (!partial || has("price")) {
+    const price = wholeNumber(body?.price);
+    if (price === null || price < 1) return { error: "Enter a price" };
+    f.price = price;
+  }
+  if (!partial || has("stock")) {
+    const stock = wholeNumber(body?.stock);
+    if (stock === null) return { error: "Enter the stock" };
+    f.stock = stock;
+  }
+  if (has("photos")) {
+    if (!Array.isArray(body.photos) || !body.photos.every(isPhoto)) return { error: "Photos must be JPEG, PNG or WebP images" };
+    f.photos = body.photos.slice(0, MAX_PHOTOS);
+  }
+  if (has("thumbnail")) {
+    if (body.thumbnail && !isPhoto(body.thumbnail)) return { error: "Invalid thumbnail" };
+    f.thumbnail = body.thumbnail || undefined;
+  }
+  if (has("active")) f.active = Boolean(body.active);
+  return { fields: f };
+}
+
+// ── Mapping ────────────────────────────────────────────────────────────────
+function mapProduct(p: any, withPhotos = false) {
+  return {
+    id: String(p._id),
+    name: p.name,
+    nameSi: p.nameSi || undefined,
+    nameTa: p.nameTa || undefined,
+    description: p.description || "",
+    category: p.category,
+    species: p.species,
+    price: p.price,
+    stock: p.stock,
+    active: p.active,
+    thumbnail: p.thumbnail || p.photos?.[0] || undefined,
+    photoCount: p.photos?.length ?? 0,
+    ...(withPhotos ? { photos: p.photos ?? [] } : {}),
+    updatedAt: p.updatedAt,
+  };
+}
+
+function mapOrder(o: any, extra: Record<string, unknown> = {}) {
+  return {
+    id: String(o._id),
+    orderNumber: o.orderNumber,
+    ownerId: o.ownerId,
+    items: o.items,
+    subtotal: o.subtotal,
+    deliveryFee: o.deliveryFee,
+    total: o.total,
+    delivery: o.delivery,
+    paymentMethod: o.paymentMethod,
+    cardBrand: o.cardBrand || undefined,
+    cardLast4: o.cardLast4 || undefined,
+    paymentReference: o.paymentReference || undefined,
+    paymentSubmittedAt: o.paymentSubmittedAt || undefined,
+    hasPaymentSlip: Boolean(o.paymentSlip) || Boolean(o.hasSlip),
+    status: o.status,
+    history: o.history ?? [],
+    adminNote: o.adminNote || undefined,
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt,
+    ...extra,
+  };
+}
+
+async function settings() {
+  return (await ShopSettingsModel.findById("shop").lean()) ?? (await ShopSettingsModel.create({ _id: "shop" })).toObject();
+}
+
+const bankReady = (s: { bankName?: string; accountName?: string; accountNumber?: string }) =>
+  Boolean(s.bankName && s.accountName && s.accountNumber);
+
+// ── Notifications ──────────────────────────────────────────────────────────
+type ShopNotice = "shop_order_confirmed" | "shop_order_received_slip" | "shop_order_received_pay" | "shop_payment_confirmed" | "shop_payment_rejected" | "shop_order_shipped" | "shop_order_delivered" | "shop_order_cancelled" | "shop_order_expired";
+
+async function notifyOwner(order: ShopOrderDocument | any, key: ShopNotice) {
+  try {
+    const language = await recipientLanguage(order.ownerId);
+    const { title, body } = notifyCopy(key, language, order.orderNumber);
+    await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: order.ownerId,
+        type: key,
+        title,
+        body,
+        data: { orderId: String(order._id), orderNumber: order.orderNumber },
+        dedupeKey: `${key}:${String(order._id)}:${order.history?.length ?? 0}`,
+      }),
+    });
+  } catch (err) {
+    console.warn("[clinic-service] shop notification failed", err);
+  }
+}
+
+/** Put reserved stock back (cancelled / expired orders). */
+async function restock(order: { items: Array<{ productId: string; qty: number }> }) {
+  await Promise.all(order.items.map((item) => ShopProductModel.updateOne({ _id: item.productId }, { $inc: { stock: item.qty } }).catch(() => undefined)));
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────
+shopRouter.get("/settings", requireRole(), async (_req, res, next) => {
+  try {
+    const s = await settings();
+    res.json({ success: true, data: { ...s, _id: undefined, bankReady: bankReady(s), cardTestMode: CARD_TEST_MODE } });
+  } catch (err) { next(err); }
+});
+
+shopRouter.put("/settings", requireRole("admin"), async (req, res, next) => {
+  try {
+    const b = req.body ?? {};
+    const update = {
+      bankName: text(b.bankName, 80),
+      accountName: text(b.accountName, 80),
+      accountNumber: text(b.accountNumber, 40),
+      branch: text(b.branch, 80),
+      deliveryFee: wholeNumber(b.deliveryFee) ?? 0,
+      freeDeliveryOver: wholeNumber(b.freeDeliveryOver) ?? 0,
+      paymentDays: Math.min(14, Math.max(1, wholeNumber(b.paymentDays) ?? 3)),
+    };
+    const s = await ShopSettingsModel.findByIdAndUpdate("shop", { $set: update }, { upsert: true, new: true }).lean();
+    res.json({ success: true, data: { ...s, _id: undefined, bankReady: bankReady(s!) } });
+  } catch (err) { next(err); }
+});
+
+// ── Products ───────────────────────────────────────────────────────────────
+shopRouter.get("/products", requireRole(), async (req, res, next) => {
+  try {
+    const user = userOf(req);
+    const filter: Record<string, unknown> = {};
+    // Owners see what is on sale; admins can ask for everything (?all=1).
+    if (!(user.role === "admin" && req.query.all === "1")) filter.active = true;
+    if (SHOP_CATEGORIES.includes(req.query.category as any)) filter.category = req.query.category;
+    if (req.query.species === "dog" || req.query.species === "cat") filter.species = { $in: [req.query.species, "all"] };
+    const q = text(req.query.q, 60);
+    if (q) {
+      const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+      filter.$or = [{ name: re }, { nameSi: re }, { nameTa: re }, { description: re }];
+    }
+    // The gallery stays out of lists; the thumbnail is enough for cards.
+    const products = await ShopProductModel.find(filter).select("-photos").sort({ createdAt: -1 }).lean();
+    const counts = await ShopProductModel.aggregate([{ $match: { _id: { $in: products.map((p) => p._id) } } }, { $project: { n: { $size: "$photos" } } }]);
+    const photoCount = new Map(counts.map((c) => [String(c._id), c.n as number]));
+    res.json({ success: true, data: products.map((p) => ({ ...mapProduct(p), photoCount: photoCount.get(String(p._id)) ?? 0 })) });
+  } catch (err) { next(err); }
+});
+
+shopRouter.get("/products/:id", requireRole(), async (req, res, next) => {
+  try {
+    const p = await ShopProductModel.findById(req.params.id).lean().catch(() => null);
+    if (!p || (!p.active && userOf(req).role !== "admin")) return fail(res, 404, "Product not found");
+    res.json({ success: true, data: mapProduct(p, true) });
+  } catch (err) { next(err); }
+});
+
+shopRouter.post("/products", requireRole("admin"), async (req, res, next) => {
+  try {
+    const parsed = productFields(req.body, false);
+    if ("error" in parsed) return fail(res, 400, parsed.error);
+    const p = await ShopProductModel.create(parsed.fields);
+    res.status(201).json({ success: true, data: mapProduct(p.toObject(), true) });
+  } catch (err) { next(err); }
+});
+
+shopRouter.patch("/products/:id", requireRole("admin"), async (req, res, next) => {
+  try {
+    const parsed = productFields(req.body, true);
+    if ("error" in parsed) return fail(res, 400, parsed.error);
+    const p = await ShopProductModel.findByIdAndUpdate(req.params.id, { $set: parsed.fields }, { new: true, runValidators: true }).lean().catch(() => null);
+    if (!p) return fail(res, 404, "Product not found");
+    res.json({ success: true, data: mapProduct(p, true) });
+  } catch (err) { next(err); }
+});
+
+// Orders keep their own copy of name and price, so deleting a product never
+// changes an order that was already placed.
+shopRouter.delete("/products/:id", requireRole("admin"), async (req, res, next) => {
+  try {
+    await ShopProductModel.findByIdAndDelete(req.params.id).catch(() => null);
+    res.json({ success: true });
+  } catch (err) { next(err); }
+});
+
+// ── Orders ─────────────────────────────────────────────────────────────────
+shopRouter.post("/orders", requireRole("owner"), async (req, res, next) => {
+  try {
+    const user = userOf(req);
+    const s = await settings();
+
+    // Payment: bank transfer (receipt now or later) or a test-mode card.
+    const pay = req.body?.payment ?? { method: "bank_transfer" };
+    const method: "bank_transfer" | "card" = pay?.method === "card" ? "card" : "bank_transfer";
+    let slip: string | undefined;
+    let card: { brand: string; last4: string } | undefined;
+    if (method === "bank_transfer") {
+      if (!bankReady(s)) return fail(res, 409, "The shop is not taking orders yet", "shop_not_ready");
+      if (pay?.slip !== undefined && pay.slip !== null && pay.slip !== "") {
+        if (!isPhoto(pay.slip)) return fail(res, 400, "The receipt must be a JPEG, PNG or WebP photo", "slip_invalid");
+        slip = pay.slip;
+      }
+    } else {
+      if (!CARD_TEST_MODE) return fail(res, 409, "Card payments are not available yet", "card_unavailable");
+      const brand = String(pay?.brand || "").toLowerCase();
+      const last4 = String(pay?.last4 || "");
+      if (pay?.token !== TEST_APPROVED_TOKEN) return fail(res, 402, "The card payment was not approved", "card_declined");
+      if (!CARD_BRANDS.includes(brand) || !/^\d{4}$/.test(last4)) return fail(res, 400, "Card details are incomplete", "card_invalid");
+      card = { brand, last4 };
+    }
+
+    const d = req.body?.delivery ?? {};
+    const delivery = {
+      name: text(d.name, 80),
+      phone: text(d.phone, 20).replace(/[^\d+]/g, ""),
+      address: text(d.address, 200),
+      city: text(d.city, 60),
+      notes: text(d.notes, 300) || undefined,
+    };
+    if (delivery.name.length < 2 || !/^\+?\d{9,12}$/.test(delivery.phone) || delivery.address.length < 5 || delivery.city.length < 2) {
+      return fail(res, 400, "Delivery details are incomplete", "delivery_incomplete");
+    }
+
+    // Merge duplicate lines, cap quantities.
+    const wanted = new Map<string, number>();
+    for (const line of Array.isArray(req.body?.items) ? req.body.items : []) {
+      const qty = Math.min(20, wholeNumber(line?.qty) ?? 0);
+      if (typeof line?.productId === "string" && qty > 0) wanted.set(line.productId, (wanted.get(line.productId) ?? 0) + qty);
+    }
+    if (!wanted.size) return fail(res, 400, "Your cart is empty", "cart_empty");
+
+    const products = await ShopProductModel.find({ _id: { $in: [...wanted.keys()] } }).select("-photos").lean().catch(() => []);
+    const byId = new Map(products.map((p) => [String(p._id), p]));
+
+    // Reserve stock one line at a time; undo everything if any line fails, so
+    // two owners can never both buy the last item.
+    const reserved: Array<{ productId: string; qty: number }> = [];
+    const items = [];
+    for (const [productId, qty] of wanted) {
+      const p = byId.get(productId);
+      const ok = p && p.active && (await ShopProductModel.updateOne({ _id: productId, active: true, stock: { $gte: qty } }, { $inc: { stock: -qty } })).modifiedCount === 1;
+      if (!ok) {
+        await restock({ items: reserved });
+        return fail(res, 409, `${p?.name ?? "An item"} is out of stock or no longer available`, "out_of_stock");
+      }
+      reserved.push({ productId, qty });
+      items.push({ productId, name: p!.name, price: p!.price, qty, thumbnail: p!.thumbnail || undefined });
+    }
+
+    const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+    const deliveryFee = s.freeDeliveryOver > 0 && subtotal >= s.freeDeliveryOver ? 0 : s.deliveryFee;
+    try {
+      const order = await ShopOrderModel.create({
+        orderNumber: await nextOrderNumber(),
+        ownerId: user.uid,
+        items,
+        subtotal,
+        deliveryFee,
+        total: subtotal + deliveryFee,
+        delivery,
+        paymentMethod: method,
+        ...(card ? { cardBrand: card.brand, cardLast4: card.last4 } : {}),
+        ...(slip ? { paymentSlip: slip, paymentReference: text(pay?.reference, 80) || undefined, paymentSubmittedAt: new Date() } : {}),
+        status: card ? "paid" : slip ? "payment_submitted" : "awaiting_payment",
+        history: [
+          { status: "awaiting_payment", at: new Date(), by: "owner" },
+          ...(card ? [{ status: "paid" as const, at: new Date(), by: "system" as const, note: `Card ${card.brand} •••• ${card.last4} (test mode)` }] : []),
+          ...(slip ? [{ status: "payment_submitted" as const, at: new Date(), by: "owner" as const }] : []),
+        ],
+      });
+      // Tell the owner straight away — confirmed (card) or received (bank).
+      await notifyOwner(order, card ? "shop_order_confirmed" : slip ? "shop_order_received_slip" : "shop_order_received_pay");
+      res.status(201).json({ success: true, data: mapOrder(order.toObject()) });
+    } catch (err) {
+      await restock({ items: reserved });
+      throw err;
+    }
+  } catch (err) { next(err); }
+});
+
+shopRouter.get("/orders", requireRole("owner", "admin"), async (req, res, next) => {
+  try {
+    const user = userOf(req);
+    const filter: Record<string, unknown> = user.role === "owner" ? { ownerId: user.uid } : {};
+    if (ORDER_STATUSES.includes(req.query.status as OrderStatus)) filter.status = req.query.status;
+    const orders = await ShopOrderModel.aggregate([
+      { $match: filter },
+      { $sort: { createdAt: -1 } },
+      { $limit: 200 },
+      { $addFields: { hasSlip: { $gt: [{ $strLenCP: { $ifNull: ["$paymentSlip", ""] } }, 0] } } },
+      { $project: { paymentSlip: 0 } },
+    ]);
+    let names = new Map<string, { name: string; phone: string }>();
+    if (user.role === "admin") names = await resolveOwners([...new Set(orders.map((o) => o.ownerId))]);
+    res.json({ success: true, data: orders.map((o) => mapOrder(o, user.role === "admin" ? { ownerName: names.get(o.ownerId)?.name } : {})) });
+  } catch (err) { next(err); }
+});
+
+async function loadOrder(req: Request, res: Response): Promise<ShopOrderDocument | null> {
+  const user = userOf(req);
+  const order = await ShopOrderModel.findById(req.params.id).catch(() => null);
+  if (!order || (user.role === "owner" && order.ownerId !== user.uid)) {
+    fail(res, 404, "Order not found");
+    return null;
+  }
+  return order;
+}
+
+shopRouter.get("/orders/:id", requireRole("owner", "admin"), async (req, res, next) => {
+  try {
+    const order = await loadOrder(req, res);
+    if (!order) return;
+    res.json({ success: true, data: mapOrder(order.toObject()) });
+  } catch (err) { next(err); }
+});
+
+shopRouter.get("/orders/:id/slip", requireRole("owner", "admin"), async (req, res, next) => {
+  try {
+    const order = await loadOrder(req, res);
+    if (!order) return;
+    if (!order.paymentSlip) return fail(res, 404, "No deposit slip uploaded");
+    res.json({ success: true, data: { image: order.paymentSlip } });
+  } catch (err) { next(err); }
+});
+
+// Owner sends (or re-sends) the deposit slip.
+shopRouter.post("/orders/:id/payment", requireRole("owner"), async (req, res, next) => {
+  try {
+    const order = await loadOrder(req, res);
+    if (!order) return;
+    if (!["awaiting_payment", "payment_submitted"].includes(order.status)) return fail(res, 409, "This order is not waiting for payment", "not_awaiting_payment");
+    if (!isPhoto(req.body?.slip)) return fail(res, 400, "Attach a photo of the deposit slip", "slip_required");
+    order.paymentSlip = req.body.slip;
+    order.paymentReference = text(req.body?.reference, 80) || undefined;
+    order.paymentSubmittedAt = new Date();
+    order.status = "payment_submitted";
+    order.adminNote = undefined;
+    order.history.push({ status: "payment_submitted", at: new Date(), by: "owner" });
+    await order.save();
+    res.json({ success: true, data: mapOrder(order.toObject()) });
+  } catch (err) { next(err); }
+});
+
+// Owner confirms the parcel arrived (the admin can also mark it delivered).
+shopRouter.post("/orders/:id/received", requireRole("owner"), async (req, res, next) => {
+  try {
+    const order = await loadOrder(req, res);
+    if (!order) return;
+    if (order.status !== "shipped") return fail(res, 409, "This order is not on its way yet", "not_shipped");
+    order.status = "delivered";
+    order.history.push({ status: "delivered", at: new Date(), by: "owner", note: "Received by the owner" });
+    await order.save();
+    res.json({ success: true, data: mapOrder(order.toObject()) });
+  } catch (err) { next(err); }
+});
+
+// Owner: only before an admin has confirmed the payment. Admin: until it ships.
+shopRouter.post("/orders/:id/cancel", requireRole("owner", "admin"), async (req, res, next) => {
+  try {
+    const user = userOf(req);
+    const order = await loadOrder(req, res);
+    if (!order) return;
+    const cancellable = user.role === "owner"
+      ? ["awaiting_payment", "payment_submitted"].includes(order.status)
+      : ["awaiting_payment", "payment_submitted", "paid", "packed"].includes(order.status);
+    if (!cancellable) return fail(res, 409, "This order can no longer be cancelled", "not_cancellable");
+    const note = text(req.body?.note, 300) || undefined;
+    order.status = "cancelled";
+    if (user.role === "admin") order.adminNote = note;
+    order.history.push({ status: "cancelled", at: new Date(), by: user.role === "admin" ? "admin" : "owner", note });
+    await order.save();
+    await restock(order);
+    if (user.role === "admin") await notifyOwner(order, "shop_order_cancelled");
+    res.json({ success: true, data: mapOrder(order.toObject()) });
+  } catch (err) { next(err); }
+});
+
+/**
+ * Admin moves an order on. Allowed steps:
+ *   awaiting_payment | payment_submitted → paid      (money seen in the account)
+ *   payment_submitted → awaiting_payment              (slip not accepted; note required)
+ *   paid → packed → shipped → delivered
+ */
+const NEXT: Partial<Record<OrderStatus, OrderStatus[]>> = {
+  awaiting_payment: ["paid"],
+  payment_submitted: ["paid", "awaiting_payment"],
+  paid: ["packed"],
+  packed: ["shipped"],
+  shipped: ["delivered"],
+};
+
+shopRouter.post("/orders/:id/status", requireRole("admin"), async (req, res, next) => {
+  try {
+    const order = await loadOrder(req, res);
+    if (!order) return;
+    const to = req.body?.status as OrderStatus;
+    if (!NEXT[order.status]?.includes(to)) return fail(res, 409, `Cannot move an order from ${order.status} to ${to}`, "bad_transition");
+    const note = text(req.body?.note, 300) || undefined;
+    const rejecting = order.status === "payment_submitted" && to === "awaiting_payment";
+    if (rejecting && !note) return fail(res, 400, "Tell the owner why the slip was not accepted", "note_required");
+    order.status = to;
+    order.adminNote = rejecting ? note : order.adminNote;
+    order.history.push({ status: to, at: new Date(), by: "admin", note });
+    await order.save();
+    const notice: ShopNotice | null = rejecting ? "shop_payment_rejected" : to === "paid" ? "shop_payment_confirmed" : to === "shipped" ? "shop_order_shipped" : to === "delivered" ? "shop_order_delivered" : null;
+    if (notice) await notifyOwner(order, notice);
+    res.json({ success: true, data: mapOrder(order.toObject()) });
+  } catch (err) { next(err); }
+});
+
+/**
+ * Cancel orders that never got a payment slip within the shop's payment window
+ * and return their stock, so items aren't held forever by abandoned orders.
+ * Run hourly from services/jobs.ts.
+ */
+export async function expireUnpaidOrders(): Promise<number> {
+  const s = await settings();
+  const cutoff = new Date(Date.now() - (s.paymentDays || 3) * 86_400_000);
+  // Last activity, not creation: a slip rejected today restarts the clock.
+  const stale = await ShopOrderModel.find({ status: "awaiting_payment", updatedAt: { $lt: cutoff } });
+  for (const order of stale) {
+    order.status = "cancelled";
+    order.history.push({ status: "cancelled", at: new Date(), by: "system", note: "No payment received in time" });
+    await order.save();
+    await restock(order);
+    await notifyOwner(order, "shop_order_expired");
+  }
+  return stale.length;
+}
+
+export type { ShopProductDocument };

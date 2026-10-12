@@ -111,6 +111,7 @@ services:
       - MONGODB_URI=mongodb://root:rootpassword@mongodb:27017/companion_ai?authSource=admin
       - AUTH_SERVICE_URL=http://auth-service:4001
       - NOTIFICATION_SERVICE_URL=http://notification-service:4004
+      - PET_SERVICE_URL=http://pet-service:4002
     depends_on:
       - mongodb
 

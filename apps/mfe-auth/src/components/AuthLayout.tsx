@@ -120,7 +120,9 @@ export function AuthLayout({ children, minimal, heroOnMobile, wide, heroSubtitle
   return (
     <div className="flex min-h-screen w-full flex-col bg-[#f8fbfb] font-display dark:bg-surface-secondary lg:flex-row">
       {heroOnMobile && <AuthHero className="p-6 sm:p-8 lg:hidden" compact />}
-      <AuthHero subtitleKey={heroSubtitleKey} className="hidden px-[clamp(32px,3.4vw,60px)] pt-[clamp(18px,1.5vw,28px)] lg:flex lg:w-[55%]" />
+      {/* Pinned at screen height: on a long form (vet sign-up) the panel used
+          to stretch with the page, zooming the photo and scrolling it away. */}
+      <AuthHero subtitleKey={heroSubtitleKey} className="hidden px-[clamp(32px,3.4vw,60px)] pt-[clamp(18px,1.5vw,28px)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[55%] lg:self-start" />
 
       <div className="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Corner details from the design: a soft wave and paw prints. */}

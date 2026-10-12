@@ -7,6 +7,10 @@ export interface ToastItem {
   title: string;
   description?: string;
   variant?: ToastVariant;
+  /** One button in the toast, e.g. "Undo". The toast closes when it is pressed. */
+  action?: { label: string; onClick: () => void };
+  /** How long it stays, in ms (default 4000). */
+  duration?: number;
 }
 
 interface ToastStore {

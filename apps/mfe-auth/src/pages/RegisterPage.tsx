@@ -4,8 +4,9 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, Loader2, Check, AlertTriangle, BadgeCheck, Heart, Lock, Mail, PawPrint, PhoneCall, Stethoscope, User, UserCog, UserPlus } from "lucide-react";
-import { registerUser } from "../lib/auth-api";
+import { Eye, EyeOff, Loader2, Check, AlertTriangle, BadgeCheck, FileImage, Heart, Lock, Mail, PawPrint, PhoneCall, Stethoscope, User, UserCog, UserPlus, X } from "lucide-react";
+import { AuthError, registerUser } from "../lib/auth-api";
+import { resizeImageFile } from "../lib/image";
 import { toast } from "../lib/use-toast";
 import { getAccessToken, getSelectedRole, saveUserCredentials, saveProfileName } from "../lib/session";
 import { AuthLayout } from "../components/AuthLayout";
@@ -52,6 +53,7 @@ export function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [certificate, setCertificate] = useState<string | null>(null);
 
   const savedRole = getSelectedRole();
   const defaultRole: RegisterForm["role"] =
@@ -89,12 +91,15 @@ export function RegisterPage() {
         phoneNumber: values.phoneNumber,
         role: values.role,
         ...(values.role === "veterinarian"
-          ? { doctorRegistrationNumber: values.doctorRegistrationNumber, specialization: values.specialization || undefined }
+          ? { doctorRegistrationNumber: values.doctorRegistrationNumber, specialization: values.specialization || undefined, vcslCertificate: certificate || undefined }
           : {}),
       });
       saveUserCredentials(values.email, values.role);
       saveProfileName(values.displayName, values.role);
-      if (result.status === "pending") {
+      if (result.vcslVerified) {
+        // Number and name matched the VCSL register: the account is ready.
+        toast({ title: tr("vcslVerifiedToast"), description: tr("vcslVerifiedDesc"), variant: "success" });
+      } else if (result.status === "pending") {
         // Vet sign-up: nothing to sign in to until an administrator approves.
         toast({ title: tr("vetSignupSubmittedToast"), description: tr("vetSignupSubmittedDesc"), variant: "success" });
       } else {
@@ -103,7 +108,9 @@ export function RegisterPage() {
       navigate("/auth/login", { replace: true });
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : tr("registrationFailed");
-      setErrorMessage(msg === "role_already_assigned_for_email" ? tr("emailDifferentRole") : msg);
+      if (error instanceof AuthError && error.code === "vcsl_number_in_use") setErrorMessage(tr("errVcslNumberInUse"));
+      else if (error instanceof AuthError && error.code === "email_in_use") setErrorMessage(tr("errEmailInUse"));
+      else setErrorMessage(msg === "role_already_assigned_for_email" ? tr("emailDifferentRole") : msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -161,11 +168,39 @@ export function RegisterPage() {
                 <Label htmlFor="doctorRegistrationNumber">{tr("vetRegNoLabel")}{req}</Label>
                 <Input {...register("doctorRegistrationNumber")} aria-invalid={errors.doctorRegistrationNumber ? true : undefined} id="doctorRegistrationNumber" placeholder={tr("vetRegNoPlaceholder")} className={inputCls} />
                 <FieldError>{errors.doctorRegistrationNumber ? tr(errors.doctorRegistrationNumber.message ?? "") : null}</FieldError>
+                {!errors.doctorRegistrationNumber && <p className="text-xs text-accent-subtle">{tr("vcslRegNoHint")}</p>}
               </>)}
               {field(<Stethoscope className="h-5 w-5" />, <>
                 <Label htmlFor="specialization">{tr("specializationOptionalLabel")}</Label>
                 <Input {...register("specialization")} id="specialization" placeholder={tr("specializationPlaceholder")} className={inputCls} />
               </>)}
+              {field(<FileImage className="h-5 w-5" />, <>
+                <Label htmlFor="vcslCertificate">{tr("vcslCertLabel")}</Label>
+                {certificate ? (
+                  <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-2">
+                    <img src={certificate} alt={tr("vcslCertLabel")} className="h-12 w-16 rounded-lg object-cover" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-accent-muted">{tr("vcslCertAttached")}</span>
+                    <Button type="button" size="sm" variant="dangerGhost" aria-label={tr("removeImage")} onClick={() => setCertificate(null)}><X /></Button>
+                  </div>
+                ) : (
+                  <label htmlFor="vcslCertificate" className="flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-dashed border-border-strong bg-surface px-3 text-sm text-accent-subtle hover:border-primary hover:text-primary">
+                    <FileImage className="h-4 w-4" />{tr("vcslCertAttach")}
+                  </label>
+                )}
+                <input
+                  id="vcslCertificate"
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    try { setCertificate(await resizeImageFile(file, 1600, 0.8)); } catch { setErrorMessage(tr("vcslCertUnreadable")); }
+                  }}
+                />
+                <p className="text-xs text-accent-subtle">{tr("vcslCertHint")}</p>
+              </>, "sm:col-span-2")}
             </div>
           )}
 

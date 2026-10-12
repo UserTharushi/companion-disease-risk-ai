@@ -36,6 +36,7 @@ const ACCOUNT_STATE_MESSAGES: Record<string, string> = {
   account_pending: "accountPendingApproval",
   account_rejected: "accountRejected",
   account_inactive: "accountDeactivated",
+  invalid_credentials: "errInvalidCredentials",
 };
 
 export function LoginPage() {

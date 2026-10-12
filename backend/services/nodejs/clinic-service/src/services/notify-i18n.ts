@@ -22,6 +22,51 @@ type Entry = Record<NotifyLanguage, Copy>;
 
 /** {pet} is substituted where a pet name is known; otherwise the neutral form is used. */
 const MESSAGES: Record<string, Entry> = {
+  shop_order_confirmed: {
+    en: { title: "Order confirmed", body: "Thank you! Your card payment was received and order {order} is confirmed. We'll let you know when it's on its way." },
+    si: { title: "ඇණවුම තහවුරුයි", body: "ස්තූතියි! ඔබගේ කාඩ්පත් ගෙවීම ලැබුණු අතර ඇණවුම {order} තහවුරුයි. එය පිටත් වූ විට අපි දන්වන්නෙමු." },
+    ta: { title: "ஆர்டர் உறுதிசெய்யப்பட்டது", body: "நன்றி! உங்கள் அட்டைக் கட்டணம் பெறப்பட்டது, ஆர்டர் {order} உறுதிசெய்யப்பட்டது. அது அனுப்பப்பட்டதும் தெரிவிப்போம்." },
+  },
+  shop_order_received_slip: {
+    en: { title: "Order received", body: "We've received order {order} and your deposit receipt. We'll confirm once the payment shows in our account." },
+    si: { title: "ඇණවුම ලැබුණි", body: "ඇණවුම {order} සහ ඔබගේ තැන්පතු රිසිට්පත ලැබුණි. ගෙවීම අපගේ ගිණුමේ පෙන්වූ පසු අපි තහවුරු කරන්නෙමු." },
+    ta: { title: "ஆர்டர் பெறப்பட்டது", body: "ஆர்டர் {order}-ஐயும் உங்கள் வைப்பு ரசீதையும் பெற்றோம். கட்டணம் எங்கள் கணக்கில் தெரிந்ததும் உறுதிப்படுத்துவோம்." },
+  },
+  shop_order_received_pay: {
+    en: { title: "Order received — payment needed", body: "We've received order {order}. Please make the bank deposit and upload the receipt from My orders." },
+    si: { title: "ඇණවුම ලැබුණි — ගෙවීම අවශ්‍යයි", body: "ඇණවුම {order} ලැබුණි. කරුණාකර බැංකු තැන්පතුව කර මගේ ඇණවුම් තුළින් රිසිට්පත උඩුගත කරන්න." },
+    ta: { title: "ஆர்டர் பெறப்பட்டது — கட்டணம் தேவை", body: "ஆர்டர் {order}-ஐப் பெற்றோம். வங்கி வைப்பைச் செய்து என் ஆர்டர்களிலிருந்து ரசீதைப் பதிவேற்றவும்." },
+  },
+  shop_payment_confirmed: {
+    en: { title: "Payment received", body: "We've confirmed your payment for order {order}. We'll pack it next." },
+    si: { title: "ගෙවීම ලැබුණි", body: "ඇණවුම {order} සඳහා ඔබගේ ගෙවීම තහවුරු කළෙමු. ඊළඟට අපි එය ඇසුරුම් කරන්නෙමු." },
+    ta: { title: "கட்டணம் பெறப்பட்டது", body: "ஆர்டர் {order}-க்கான உங்கள் கட்டணத்தை உறுதிப்படுத்தினோம். அடுத்து அதைப் பொதி செய்வோம்." },
+  },
+  shop_payment_rejected: {
+    en: { title: "Please check your payment", body: "We couldn't accept the deposit slip for order {order}. Open your orders to see why and send it again." },
+    si: { title: "කරුණාකර ඔබගේ ගෙවීම පරීක්ෂා කරන්න", body: "ඇණවුම {order} සඳහා තැන්පතු පත්‍රිකාව පිළිගත නොහැකි විය. හේතුව බලා නැවත යැවීමට ඔබගේ ඇණවුම් විවෘත කරන්න." },
+    ta: { title: "உங்கள் கட்டணத்தைச் சரிபார்க்கவும்", body: "ஆர்டர் {order}-க்கான வைப்புச் சீட்டை ஏற்க முடியவில்லை. காரணத்தைப் பார்த்து மீண்டும் அனுப்ப உங்கள் ஆர்டர்களைத் திறக்கவும்." },
+  },
+  shop_order_shipped: {
+    en: { title: "Your order is on its way", body: "Order {order} has been sent for delivery." },
+    si: { title: "ඔබගේ ඇණවුම පැමිණෙමින් පවතී", body: "ඇණවුම {order} බෙදාහැරීම සඳහා යවා ඇත." },
+    ta: { title: "உங்கள் ஆர்டர் வந்துகொண்டிருக்கிறது", body: "ஆர்டர் {order} விநியோகத்திற்கு அனுப்பப்பட்டது." },
+  },
+  shop_order_delivered: {
+    en: { title: "Order delivered", body: "Order {order} has been delivered. We hope your pet enjoys it!" },
+    si: { title: "ඇණවුම භාර දෙන ලදී", body: "ඇණවුම {order} භාර දී ඇත. ඔබගේ සුරතලා එයට කැමති වේ යැයි බලාපොරොත්තු වෙමු!" },
+    ta: { title: "ஆர்டர் வழங்கப்பட்டது", body: "ஆர்டர் {order} வழங்கப்பட்டது. உங்கள் செல்லப்பிராணி அதை விரும்பும் என நம்புகிறோம்!" },
+  },
+  shop_order_cancelled: {
+    en: { title: "Order cancelled", body: "Order {order} was cancelled by the shop. Open your orders for details." },
+    si: { title: "ඇණවුම අවලංගු කරන ලදී", body: "ඇණවුම {order} සාප්පුව විසින් අවලංගු කරන ලදී. විස්තර සඳහා ඔබගේ ඇණවුම් විවෘත කරන්න." },
+    ta: { title: "ஆர்டர் ரத்து செய்யப்பட்டது", body: "ஆர்டர் {order} கடையால் ரத்து செய்யப்பட்டது. விவரங்களுக்கு உங்கள் ஆர்டர்களைத் திறக்கவும்." },
+  },
+  shop_order_expired: {
+    en: { title: "Order cancelled — no payment received", body: "Order {order} was cancelled because no deposit slip arrived in time. You can order again any time." },
+    si: { title: "ඇණවුම අවලංගුයි — ගෙවීමක් නොලැබුණි", body: "නියමිත කාලය තුළ තැන්පතු පත්‍රිකාවක් නොලැබුණු බැවින් ඇණවුම {order} අවලංගු කරන ලදී. ඕනෑම වේලාවක නැවත ඇණවුම් කළ හැක." },
+    ta: { title: "ஆர்டர் ரத்து — கட்டணம் பெறப்படவில்லை", body: "நேரத்திற்குள் வைப்புச் சீட்டு வராததால் ஆர்டர் {order} ரத்து செய்யப்பட்டது. எப்போது வேண்டுமானாலும் மீண்டும் ஆர்டர் செய்யலாம்." },
+  },
   appointment_cancelled: {
     en: {
       title: "Appointment cancelled",
@@ -93,11 +138,19 @@ const MESSAGES: Record<string, Entry> = {
 };
 
 /** `name` fills the message's single placeholder: {pet} or {place}. */
+const REASON_LABEL: Record<NotifyLanguage, string> = { en: "Message from the vet", si: "පශු වෛද්‍යවරයාගේ පණිවිඩය", ta: "மருத்துவரின் செய்தி" };
+
+/** "Message from the vet: …", in the recipient's language. */
+export function reasonLine(language: string, reason: string): string {
+  const lang = (["en", "si", "ta"].includes(language) ? language : "en") as NotifyLanguage;
+  return `${REASON_LABEL[lang]}: ${reason}`;
+}
+
 export function notifyCopy(key: string, language: string, name?: string): Copy {
   const lang = (["en", "si", "ta"].includes(language) ? language : "en") as NotifyLanguage;
   const entry = MESSAGES[key] ?? MESSAGES.inquiry_message_generic;
   const copy = entry[lang];
-  return { title: copy.title, body: copy.body.replace(/\{(pet|place)\}/, name ?? "") };
+  return { title: copy.title.replace(/\{(pet|place|order)\}/, name ?? ""), body: copy.body.replace(/\{(pet|place|order)\}/, name ?? "") };
 }
 
 // Cached per process: a language preference changes rarely, and this avoids an

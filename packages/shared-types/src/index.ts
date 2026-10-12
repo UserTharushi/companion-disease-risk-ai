@@ -182,6 +182,8 @@ export interface Appointment {
   slotId: string;
   status: "pending" | "confirmed" | "cancelled" | "completed";
   notes?: string;
+  /** Vet's optional message when declining or cancelling. */
+  cancelReason?: string;
   createdAt: string;
 }
 
@@ -195,6 +197,8 @@ export interface SurgeonInquiry {
   surgeonName: string;
   petId: string;
   petName: string;
+  /** Attached for vet/admin callers only. */
+  ownerName?: string;
   /** The original question, mirrored from messages[0]. */
   message: string;
   messages: InquiryThreadMessage[];

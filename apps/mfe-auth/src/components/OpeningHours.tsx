@@ -24,12 +24,12 @@ export function OpenStatusPill({ hours, className }: { hours: OpeningHours | nul
   const status = openStatus(hours);
   if (status.state === "unknown") return null;
 
-  let tone = "bg-[#dff4ec] text-[#17734f]";
+  let tone = "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg";
   let label: string;
   if (status.state === "always") {
     label = tr("open24h");
   } else if (status.state === "open") {
-    if (status.soon) tone = "bg-[#fde9c8] text-[#b45309]";
+    if (status.soon) tone = "bg-[#fde9c8] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg";
     label = `${status.soon ? tr("closesSoon") : tr("openNow")} · ${tr("closesAt").replace("{time}", formatTime(status.closesAt, locale))}`;
   } else {
     tone = "bg-danger-light text-danger-fg";

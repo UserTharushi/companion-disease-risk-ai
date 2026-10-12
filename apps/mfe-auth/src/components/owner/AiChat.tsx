@@ -8,6 +8,7 @@ import { sendChatMessage } from "../../lib/agent-api";
 import { BrandMark } from "../AppShell";
 import { Button } from "../ui/button";
 import greetingPets from "../../assets/images/greeting-pets.png";
+import { confirmAction } from "../ConfirmHost";
 
 type Sender = "owner" | "assistant";
 type Message = { id: string; sender: Sender; text: string };
@@ -95,7 +96,8 @@ export function AiChat({ tr, locale, ownerId, onFindClinic }: { tr: (k: string) 
   }
 
   function newChat() { setCurrent(null); setInput(""); setTopic("general"); }
-  function removeConversation(id: string) {
+  async function removeConversation(id: string) {
+    if (!(await confirmAction({ tone: "danger", title: tr("cfDeleteChatTitle"), description: tr("cfDeleteChatDesc"), confirmLabel: tr("delete") }))) return;
     setConversations((prev) => { const next = prev.filter((c) => c.id !== id); saveConversations(ownerId, next); return next; });
     if (current?.id === id) newChat();
   }
@@ -133,7 +135,7 @@ export function AiChat({ tr, locale, ownerId, onFindClinic }: { tr: (k: string) 
             </div>
           </div>
           <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-28 -z-10 hidden h-[136px] w-[230px] overflow-hidden xl:block">
-            <img src={greetingPets} alt="" className="h-full w-full object-cover object-[52%_100%]" />
+            <img src={greetingPets} alt="" className="h-full w-full object-cover object-[52%_100%] [mask-image:linear-gradient(to_right,transparent,#000_14%,#000_86%,transparent)] dark:opacity-80" />
           </span>
           <p aria-hidden="true" className="pointer-events-none absolute right-5 top-5 -z-10 hidden w-40 whitespace-pre-line text-right font-brand text-lg font-medium italic leading-snug text-[#0e4c5f] -rotate-6 dark:text-accent 2xl:block">{tr("healthyPetsHappier")}</p>
         </section>
@@ -244,7 +246,7 @@ export function AiChat({ tr, locale, ownerId, onFindClinic }: { tr: (k: string) 
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint" />
                     </button>
-                    <button type="button" onClick={() => removeConversation(c.id)} aria-label={tr("delete")} className="rounded-full p-1.5 text-danger-fg opacity-60 transition hover:bg-danger-light hover:opacity-100"><Trash2 className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => void removeConversation(c.id)} aria-label={tr("delete")} className="rounded-full p-1.5 text-danger-fg opacity-60 transition hover:bg-danger-light hover:opacity-100"><Trash2 className="h-4 w-4" /></button>
                   </li>
                 );
               })}

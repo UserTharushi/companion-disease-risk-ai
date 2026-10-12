@@ -49,6 +49,8 @@ export interface AppointmentDocument extends Document {
   slotId: string;
   status: "pending" | "confirmed" | "cancelled" | "completed";
   notes?: string;
+  /** Vet's optional message when declining or cancelling; sent to the owner. */
+  cancelReason?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -104,6 +106,7 @@ const AppointmentSchema = new Schema<AppointmentDocument>(
     slotId: { type: String, required: true, index: true },
     status: { type: String, enum: ["pending", "confirmed", "cancelled", "completed"], default: "pending" },
     notes: { type: String },
+    cancelReason: { type: String, trim: true, maxlength: 300 },
   },
   { timestamps: true }
 );

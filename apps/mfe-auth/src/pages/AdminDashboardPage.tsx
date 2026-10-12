@@ -2,7 +2,7 @@ import { AppShell } from "../components/AppShell";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { OpenStatusPill, OpeningHoursEditor } from "../components/OpeningHours";
 import type { OpeningHours } from "../lib/opening-hours";
-import { EmptyState, FilterChips, GreetingHeader, Panel, ProfileCover, SearchInput, SectionHeader, SegmentedTabs, StatTile } from "../components/ui/page";
+import { EmptyState, FilterChips, GreetingHeader, Panel, ProfileCover, SearchInput, SectionHeader, SegmentedTabs, Skeleton, StatTile } from "../components/ui/page";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -16,7 +16,7 @@ import { NotificationCenter } from "../components/NotificationCenter";
 import { AdminBoardingSection, boardingAttentionCount } from "../components/boarding/AdminBoardingSection";
 import { PhotoListInput } from "../components/boarding/BoardingUI";
 import { makeThumbnail } from "../lib/image";
-import { deleteManagedUser, getMyProfile, listUsersByRole, registerUser, updateManagedUser, updateMyProfile, type ManagedUser } from "../lib/auth-api";
+import { deleteManagedUser, getMyProfile, getVcslCertificate, getVcslStatus, listUsersByRole, refreshVcslRegister, registerUser, updateManagedUser, updateMyProfile, type ManagedUser, type VcslRegisterStatus } from "../lib/auth-api";
 import {
   addSurgeon,
   addTimeSlot,
@@ -90,6 +90,10 @@ import {
   User,
   X,
 } from "lucide-react";
+import { ShoppingBag as ShopBagIcon } from "lucide-react";
+import { AdminShopSection, shopAttentionCount } from "../components/shop/AdminShopSection";
+import { ShieldCheck as VcslShield, RefreshCw as VcslRefreshIcon, FileImage as VcslCertIcon } from "lucide-react";
+import { confirmAction, fill } from "../components/ConfirmHost";
 
 const ADMIN_PROFILE_KEY = "companion_ai_admin_profile";
 
@@ -105,7 +109,7 @@ const ADMIN_PROFILE_KEY = "companion_ai_admin_profile";
  *   AI & audit     live model metrics, prediction feedback, audit trail
  *   Profile        the admin's own account
  */
-const ADMIN_SECTIONS = ["overview", "approvals", "veterinarians", "clinics", "stays", "support", "announcements", "ai-insights", "profile"] as const;
+const ADMIN_SECTIONS = ["overview", "approvals", "veterinarians", "clinics", "stays", "shop", "support", "announcements", "ai-insights", "profile"] as const;
 type AdminSection = (typeof ADMIN_SECTIONS)[number];
 
 // ApprovalItem, Ticket and AuditEntry now come from ../lib/admin-api — the
@@ -191,6 +195,9 @@ export function AdminDashboardPage() {
   // Pet-stay listings awaiting approval + reported reviews, for the nav badge.
   const [boardingAttention, setBoardingAttention] = useState(0);
   useEffect(() => { boardingAttentionCount().then(setBoardingAttention).catch(() => undefined); }, []);
+  // Deposit slips waiting to be checked.
+  const [shopAttention, setShopAttention] = useState(0);
+  useEffect(() => { shopAttentionCount().then(setShopAttention).catch(() => undefined); }, []);
 
   // ── Live platform data ──
   const [clinics, setClinics] = useState<VetClinic[]>([]);
@@ -277,6 +284,9 @@ export function AdminDashboardPage() {
   const [editingVetDraft, setEditingVetDraft] = useState<ManagedUser | null>(null);
   // Vet whose photo is being changed from the card's camera button.
   const [photoVetId, setPhotoVetId] = useState<string | null>(null);
+  // VCSL register copy (automatic vet verification) and a certificate being viewed.
+  const [vcsl, setVcsl] = useState<VcslRegisterStatus | null>(null);
+  const [certView, setCertView] = useState<{ name: string; image: string | null } | null>(null);
   const [savingVetPhoto, setSavingVetPhoto] = useState(false);
   const [vetDraft, setVetDraft] = useState({
     doctorRegistrationNumber: "", name: "", age: "", email: "", phone: "",
@@ -400,6 +410,7 @@ export function AdminDashboardPage() {
     { id: "veterinarians", label: tr("veterinarians"), shortLabel: tr("vetsShort"), icon: Stethoscope },
     { id: "clinics", label: tr("clinics"), icon: Building2 },
     { id: "stays", label: tr("navStays"), icon: Luggage, badge: boardingAttention },
+    { id: "shop", label: tr("navShop"), icon: ShopBagIcon, badge: shopAttention },
     { id: "support", label: tr("navSupport"), icon: LifeBuoy, badge: openTicketCount },
     { id: "announcements", label: tr("navAnnouncements"), icon: Megaphone },
     { id: "ai-insights", label: tr("navAiAudit"), icon: Brain },
@@ -455,20 +466,26 @@ export function AdminDashboardPage() {
 
   async function decideFromDetails(decision: "approved" | "rejected") {
     if (!reviewingApproval) return;
-    await handleApprovalDecision(reviewingApproval.id, decision);
-    setReviewingApprovalId(null);
+    if (await handleApprovalDecision(reviewingApproval.id, decision)) setReviewingApprovalId(null);
   }
 
   async function handleApprovalDecision(id: string, decision: "approved" | "rejected") {
     const item = approvals.find((a) => a.id === id);
+    const name = item?.name || tr("veterinarian");
+    const ok = await confirmAction(decision === "approved"
+      ? { tone: "success", title: fill(tr("cfApproveTitle"), { name }), description: tr(item?.type === "clinic" ? "cfApproveClinicDesc" : "cfApproveVetDesc"), confirmLabel: tr("approve") }
+      : { tone: "danger", title: fill(tr("cfRejectTitle"), { name }), description: tr("cfRejectDesc"), confirmLabel: tr("reject") });
+    if (!ok) return false;
     try {
       const updated = await decideApproval(id, decision);
       setApprovals((prev) => prev.map((a) => (a.id === id ? updated : a)));
       if (item) audit(decision === "approved" ? tr("approve") : tr("reject"), item.name);
       // A vet sign-up decision changes that account's status in the roster.
       if (item?.type === "veterinarian") void refreshVeterinarians();
+      return true;
     } catch (err) {
-      toast({ title: (err as Error).message || "Could not save decision", variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
+      return false;
     }
   }
 
@@ -476,12 +493,15 @@ export function AdminDashboardPage() {
     const ticket = tickets.find((t) => t.id === id);
     if (!ticket || ticket.status === "resolved") return;
     const next = ticket.status === "open" ? "in-progress" : "resolved";
+    if (next === "resolved" && !(await confirmAction({
+      tone: "success", title: tr("cfResolveTitle"), description: fill(tr("cfResolveDesc"), { name: ticket.subject }), confirmLabel: tr("resolveTicket"),
+    }))) return;
     try {
       const updated = await updateTicketStatus(id, next);
       setTickets((prev) => prev.map((t) => (t.id === id ? updated : t)));
       audit(next === "resolved" ? tr("resolveTicket") : tr("markInProgress"), ticket.subject);
     } catch (err) {
-      toast({ title: (err as Error).message || "Could not update ticket", variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     }
   }
 
@@ -509,11 +529,12 @@ export function AdminDashboardPage() {
       await refreshAnnouncements();
       toast({ title: tr("broadcastSent"), variant: "success" });
     } catch (err) {
-      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     }
   }
 
   async function handleWithdrawAnnouncement(id: string, title: string) {
+    if (!(await confirmAction({ tone: "danger", title: tr("cfWithdrawTitle"), description: tr("cfWithdrawDesc"), confirmLabel: tr("withdraw") }))) return;
     try {
       await setAnnouncementActive(id, false);
       audit(tr("withdrawAnnouncement"), title);
@@ -555,7 +576,7 @@ export function AdminDashboardPage() {
       }
       setGeocodeMatches(matches);
     } catch (err) {
-      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
       setGeocodeTarget(null);
     }
   }
@@ -688,7 +709,7 @@ export function AdminDashboardPage() {
   }
 
   async function handleDeleteClinic(clinic: VetClinic) {
-    if (!window.confirm(`${tr("deleteClinic")}: "${clinic.name}"?`)) return;
+    if (!(await confirmAction({ tone: "danger", title: fill(tr("cfDeleteClinicTitle"), { name: clinic.name }), description: tr("cfDeleteClinicDesc"), confirmLabel: tr("delete") }))) return;
     try {
       await deleteClinic(clinic.id);
       audit(tr("deleteClinic"), clinic.name);
@@ -752,7 +773,7 @@ export function AdminDashboardPage() {
   }
 
   async function handleRemoveSurgeon(surgeonId: string, surgeonName: string) {
-    if (!window.confirm(`${tr("delete")}: "${surgeonName}"?`)) return;
+    if (!(await confirmAction({ tone: "danger", title: fill(tr("cfRemoveDoctorTitle"), { name: surgeonName }), description: tr("cfRemoveDoctorDesc"), confirmLabel: tr("cfRemoveLabel") }))) return;
     try {
       await deleteSurgeon(surgeonId);
       audit(tr("surgeonRemoved"), surgeonName);
@@ -816,7 +837,7 @@ export function AdminDashboardPage() {
         photoURL: vetDraft.photoDataUrl || undefined,
       });
     } catch (error: unknown) {
-      toast({ title: error instanceof Error ? error.message : tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: error instanceof Error ? error.message : undefined, variant: "error" });
       return;
     }
 
@@ -857,7 +878,7 @@ export function AdminDashboardPage() {
       setEditingVetId(null);
       setEditingVetDraft(null);
     } catch (error: unknown) {
-      toast({ title: error instanceof Error ? error.message : tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: error instanceof Error ? error.message : undefined, variant: "error" });
     }
   }
 
@@ -871,7 +892,7 @@ export function AdminDashboardPage() {
       audit(dataUrl ? tr("changePhoto") : tr("removePhoto"), updated.name);
       setPhotoVetId(null);
     } catch (error: unknown) {
-      toast({ title: error instanceof Error ? error.message : tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: error instanceof Error ? error.message : undefined, variant: "error" });
     } finally {
       setSavingVetPhoto(false);
     }
@@ -882,14 +903,14 @@ export function AdminDashboardPage() {
   // metric joins on that text, not on the vet's id. Use the status toggle
   // instead when the intent is to suspend rather than remove.
   async function handleDeleteVeterinarian(id: string, name: string) {
-    if (!window.confirm(`${tr("delete")}: "${name}"?`)) return;
+    if (!(await confirmAction({ tone: "danger", title: fill(tr("cfDeleteVetTitle"), { name }), description: tr("cfDeleteVetDesc"), confirmLabel: tr("delete") }))) return;
     try {
       await deleteManagedUser(id);
       setVeterinarians((prev) => prev.filter((vet) => vet.id !== id));
       audit(tr("delete"), name);
       toast({ title: tr("delete"), description: name, variant: "success" });
     } catch (error: unknown) {
-      toast({ title: error instanceof Error ? error.message : tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: error instanceof Error ? error.message : undefined, variant: "error" });
     }
   }
 
@@ -897,12 +918,16 @@ export function AdminDashboardPage() {
     const vet = veterinarians.find((v) => v.id === id);
     if (!vet) return;
     const next = vet.status === "active" ? "inactive" : "active";
+    const ok = await confirmAction(next === "inactive"
+      ? { tone: "danger", title: fill(tr("cfDeactivateTitle"), { name: vet.name }), description: tr("cfDeactivateDesc"), confirmLabel: tr("deactivateAction") }
+      : { tone: "success", title: fill(tr("cfActivateTitle"), { name: vet.name }), description: tr("cfActivateDesc"), confirmLabel: tr("activateAction") });
+    if (!ok) return;
     try {
       const updated = await updateManagedUser(id, { status: next });
       setVeterinarians((prev) => prev.map((v) => (v.id === id ? updated : v)));
       audit(next === "active" ? tr("activate") : tr("deactivate"), vet.name);
     } catch (error: unknown) {
-      toast({ title: error instanceof Error ? error.message : tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: error instanceof Error ? error.message : undefined, variant: "error" });
     }
   }
 
@@ -947,8 +972,8 @@ export function AdminDashboardPage() {
     }
   }
 
-  function handleDeleteProfile() {
-    if (!window.confirm(`${tr("deleteProfile")}?`)) return;
+  async function handleDeleteProfile() {
+    if (!(await confirmAction({ tone: "danger", title: tr("cfResetProfileTitle"), description: tr("cfResetProfileDesc"), confirmLabel: tr("delete") }))) return;
     const resetProfile: AdminProfile = {
       name: defaultAdminName, email: "", phone: "", designation: "", bio: "", photoDataUrl: "",
     };
@@ -1202,6 +1227,7 @@ export function AdminDashboardPage() {
 
             {/* ─── Announcements ─── */}
             {activeSection === "stays" && <AdminBoardingSection onAttentionChange={setBoardingAttention} />}
+            {activeSection === "shop" && <AdminShopSection onAttentionChange={setShopAttention} />}
 
             {activeSection === "announcements" && (
               <div className="animate-in">
@@ -1615,6 +1641,7 @@ export function AdminDashboardPage() {
                   subtitle={tr("vetsSubtitle")}
                   action={<Button onClick={() => setAddingVet(true)}><Plus />{tr("addVet")}</Button>}
                 />
+                <VcslRegisterBar status={vcsl} onStatus={setVcsl} />
                 <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                   <FilterChips
                     value={vetFilter}
@@ -1691,8 +1718,10 @@ export function AdminDashboardPage() {
                                       ) : (
                                         <Badge variant={vet.status === "active" ? "success" : "outline"}>{vet.status === "active" ? tr("active") : tr("inactive")}</Badge>
                                       )}
+                                      {vet.vcslVerified ? <Badge variant="success" title={vet.vcslRegisteredName ? `${tr("vcslRegisterName")}: ${vet.vcslRegisteredName}` : undefined}><VcslShield className="h-3 w-3" />{tr("vcslVerifiedBadge")}</Badge> : null}
                                       {vet.specialization ? <Badge variant="info">{vet.specialization}</Badge> : null}
                                     </div>
+                                    {vet.vcslVerified && vet.vcslRegisteredName ? <p className="mt-1 truncate text-xs text-accent-subtle">{tr("vcslRegisterName")}: {vet.vcslRegisteredName}</p> : null}
                                   </div>
                                 </div>
                                 <ul className="space-y-1.5 px-4 pb-4 text-sm text-accent-muted">
@@ -1702,6 +1731,22 @@ export function AdminDashboardPage() {
                                   ) : null}
                                   {vet.phone ? (
                                     <li className="flex items-center gap-2.5"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary"><Phone className="h-3.5 w-3.5" /></span><span className="truncate">{vet.phone}</span></li>
+                                  ) : null}
+                                  {vet.hasVcslCertificate ? (
+                                    <li>
+                                      <button
+                                        type="button"
+                                        className="flex items-center gap-2.5 py-1 font-medium text-primary hover:underline"
+                                        onClick={() => {
+                                          setCertView({ name: vet.name, image: null });
+                                          getVcslCertificate(vet.id)
+                                            .then((image) => setCertView({ name: vet.name, image }))
+                                            .catch(() => { setCertView(null); toast({ title: tr("vcslCertLoadFailed"), variant: "error" }); });
+                                        }}
+                                      >
+                                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10"><VcslCertIcon className="h-3.5 w-3.5" /></span>{tr("vcslViewCertificate")}
+                                      </button>
+                                    </li>
                                   ) : null}
                                 </ul>
                                 <div className="mt-auto flex items-center justify-end gap-1.5 border-t border-border bg-surface-secondary/50 px-4 py-3">
@@ -1727,6 +1772,18 @@ export function AdminDashboardPage() {
                 )}
               </div>
             )}
+
+            <Dialog open={Boolean(certView)} onOpenChange={(open) => { if (!open) setCertView(null); }}>
+              <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle>{tr("vcslCertificateTitle")}</DialogTitle>
+                  <DialogDescription>{certView?.name}</DialogDescription>
+                </DialogHeader>
+                {certView?.image
+                  ? <img src={certView.image} alt={tr("vcslCertificateTitle")} className="max-h-[70vh] w-full rounded-xl object-contain" />
+                  : <Skeleton className="h-72 w-full rounded-xl" />}
+              </DialogContent>
+            </Dialog>
 
             {/* ─── AI & audit ─── */}
             {activeSection === "ai-insights" && (
@@ -2053,5 +2110,57 @@ export function AdminDashboardPage() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/**
+ * Status of the local VCSL register copy that self-registered vets are checked
+ * against, with a manual refresh (the copy otherwise updates itself weekly).
+ */
+function VcslRegisterBar({ status, onStatus }: { status: VcslRegisterStatus | null; onStatus: (s: VcslRegisterStatus) => void }) {
+  const language = useLanguageStore((state) => state.language);
+  const tr = (key: string) => t(language, key);
+  const [failed, setFailed] = useState(false);
+  const running = Boolean(status?.running);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = () => getVcslStatus().then((s) => { if (!cancelled) { onStatus(s); setFailed(false); } }).catch(() => { if (!cancelled) setFailed(true); });
+    load();
+    // While a refresh runs (a few minutes), check back for the result.
+    const timer = running ? window.setInterval(load, 15_000) : undefined;
+    return () => { cancelled = true; if (timer) window.clearInterval(timer); };
+  }, [running, onStatus]);
+
+  if (failed && !status) return null;
+  const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
+  const summary = !status
+    ? null
+    : status.count
+      ? tr("vcslRegisterSummary").replace("{count}", status.count.toLocaleString(locale)).replace("{date}", status.lastSyncAt ? new Date(status.lastSyncAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "—")
+      : tr("vcslRegisterEmpty");
+
+  return (
+    <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 sm:flex-row sm:items-center">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-success/10 text-success"><VcslShield className="h-5 w-5" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-accent">{tr("vcslRegisterTitle")}</p>
+        <p className="text-xs text-accent-subtle">{tr("vcslRegisterDesc")}</p>
+        {status ? (
+          <p className="mt-1 text-xs text-accent-muted">
+            {running ? tr("vcslRefreshing") : summary}
+            {!running && status.lastError ? <span className="text-danger"> · {tr("vcslLastUpdateFailed")}</span> : null}
+          </p>
+        ) : <Skeleton className="mt-1 h-3 w-40" />}
+      </div>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={!status || running}
+        onClick={() => refreshVcslRegister().then((s) => onStatus({ ...s, running: true })).catch(() => toast({ title: tr("vcslRefreshFailed"), variant: "error" }))}
+      >
+        <VcslRefreshIcon className={cn(running && "animate-spin")} />{tr("vcslRefresh")}
+      </Button>
+    </div>
   );
 }

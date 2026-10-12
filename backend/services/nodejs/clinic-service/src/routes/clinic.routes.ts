@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { cleanOpeningHours } from "../services/hours";
+import { generateSlotsForClinic } from "../services/slots";
 import { AppointmentModel, ClinicModel, SurgeonModel, TimeSlotModel, grantAccessForAppointment } from "../models/clinic.models";
 import { fetchOsmPois, haversineKm, locateAddress, nominatimSearch } from "../services/geo";
 
@@ -337,6 +338,8 @@ clinicRouter.patch("/:clinicId", requireStaff, async (req, res, next) => {
 
     const clinic = await ClinicModel.findByIdAndUpdate(req.params.clinicId, body, { new: true }).lean();
     if (!clinic) return res.status(404).json({ success: false, message: "Clinic not found" });
+    // New or changed opening hours: offer bookable times straight away.
+    if (body.openingHours !== undefined) void generateSlotsForClinic(req.params.clinicId).catch(() => undefined);
     res.json({ success: true, data: mapClinic(clinic, [], [], true) });
   } catch (err) {
     next(err);
@@ -372,6 +375,8 @@ clinicRouter.post("/:clinicId/surgeons", requireStaff, async (req, res, next) =>
       // Optional link to the veterinarian's auth account.
       userId: req.body.userId ? String(req.body.userId) : undefined,
     });
+    // A new vet at a clinic with opening hours gets bookable times at once.
+    void generateSlotsForClinic(req.params.clinicId).catch(() => undefined);
     res.status(201).json({ success: true, data: mapSurgeon(surgeon.toObject(), []) });
   } catch (err) {
     next(err);

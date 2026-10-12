@@ -1,7 +1,10 @@
 import { Schema, model, Document } from "mongoose";
 import type { Pet } from "@companion-ai/shared-types";
 
-export interface PetDocument extends Omit<Pet, "id">, Document {}
+export interface PetDocument extends Omit<Pet, "id">, Document {
+  /** When ageYears was entered; the shown age counts on from here. */
+  ageSetAt?: Date;
+}
 
 const PetSchema = new Schema<PetDocument>(
   {
@@ -10,6 +13,9 @@ const PetSchema = new Schema<PetDocument>(
     species:  { type: String, enum: ["dog", "cat"], required: true },
     breed:    { type: String, required: true },
     ageYears: { type: Number, required: true },
+    // When ageYears was entered. The age shown is ageYears plus the time since,
+    // so a pet added as "4 years" is 5 a year later (see currentAge in the routes).
+    ageSetAt: { type: Date },
     weightKg: { type: Number, required: true },
     sex:      { type: String, enum: ["male", "female"], required: true },
     neutered: { type: Boolean, default: false },

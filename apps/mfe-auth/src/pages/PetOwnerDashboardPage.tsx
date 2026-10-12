@@ -13,7 +13,9 @@ import {
   BadgeCheck,
   Cake,
   Calendar,
+  CalendarDays,
   Cat,
+  Check,
   ChevronDown,
   Clock,
   Dog,
@@ -45,6 +47,10 @@ import {
   Trash2,
   User,
 } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
+import { ShopSection } from "../components/shop/ShopSection";
+import { ProductPage } from "../components/shop/ProductPage";
+import { CheckoutPage } from "../components/shop/CheckoutPage";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -84,6 +90,9 @@ import { VetAvatar, useVetPhotos } from "../components/VetAvatar";
 import { OpeningHoursTable } from "../components/OpeningHours";
 import { SelectField } from "../components/ui/select-field";
 import { BookingConfirmDialog } from "../components/BookingConfirmDialog";
+import { SlotPicker } from "../components/SlotPicker";
+import { addMonths, monthsForFrequency } from "../lib/vaccine-schedule";
+import { CancelAppointmentDialog } from "../components/CancelAppointmentDialog";
 import { DateField } from "../components/ui/date-field";
 import { formatTime, openStatus, todayHours } from "../lib/opening-hours";
 import { SortMenu } from "../components/ui/sort-menu";
@@ -110,14 +119,14 @@ interface ClinicDirectoryRecord {
   id: string; name: string; address: string; phone: string; specialization: string;
   status: "active" | "inactive"; latitude?: number; longitude?: number; thumbnail?: string;
   openingHours?: VetClinic["openingHours"];
-  surgeons: Array<{ id: string; userId?: string; name: string; specialization: string; availableSlots: string[] }>;
+  surgeons: Array<{ id: string; userId?: string; name: string; specialization: string; availableSlots: string[]; slotTimes?: Record<string, string> }>;
 }
 interface PetRecord { id: string; name: string; species: string; breed: string; age: string; sex?: string; weightKg: string; emoji: string; photoDataUrl?: string; vaccinationName?: string; vaccinationDate?: string; vaccinationFrequency?: string; nextVaccinationDate?: string; }
 interface OwnerProfile { displayName: string; email: string; phone: string; address: string; dateOfBirth: string; photoDataUrl?: string; }
 interface AppointmentRecord extends BackendAppointment { slot: string; bookedAt: string; clinicName: string; surgeonName: string; petName: string; ownerName: string; ownerPhone?: string; }
 interface InquiryThreadMessageRecord { senderRole: "owner" | "vet"; body: string; createdAt: string; }
 interface SurgeonInquiryRecord { id: string; clinicId: string; clinicName: string; surgeonId: string; surgeonName: string; petId: string; petName: string; message: string; messages: InquiryThreadMessageRecord[]; status: "awaiting_vet" | "answered" | "closed"; remainingMessages: number; maxMessages: number; createdAt: string; }
-const OWNER_TABS = ["home", "pets", "ai", "clinics", "stays", "profile"] as const;
+const OWNER_TABS = ["home", "pets", "ai", "clinics", "stays", "shop", "profile"] as const;
 type Tab = (typeof OWNER_TABS)[number];
 type SlotLookup = Record<string, Record<string, Record<string, string>>>;
 
@@ -206,6 +215,7 @@ function mapClinicFromBackend(clinic: VetClinic): ClinicDirectoryRecord {
       name: surgeon.name,
       specialization: surgeon.specialization,
       availableSlots: surgeon.availableSlots.map((slot) => formatClinicSlotLabel(slot)),
+      slotTimes: Object.fromEntries(surgeon.availableSlots.map((slot) => [formatClinicSlotLabel(slot), slot.datetime])),
     })),
   };
 }
@@ -275,6 +285,7 @@ const navItems: Array<{ id: Tab; labelKey: string; icon: typeof Home }> = [
   { id: "ai", labelKey: "navAiChat", icon: MessageCircleMore },
   { id: "clinics", labelKey: "navClinics", icon: MapPin },
   { id: "stays", labelKey: "navStays", icon: HouseHeart },
+  { id: "shop", labelKey: "navShop", icon: ShoppingBag },
   { id: "profile", labelKey: "navAccount", icon: User },
 ];
 
@@ -440,6 +451,10 @@ export function PetOwnerDashboardPage() {
     petName: string;
   } | null>(null);
   const [rescheduleSlotByAppointment, setRescheduleSlotByAppointment] = useState<Record<string, string>>({});
+  const [cancellingOwnAppt, setCancellingOwnAppt] = useState<AppointmentRecord | null>(null);
+  // Reschedule: pick a new day and time in a dialog (two weeks of slots is too many for a list).
+  const [reschedulingAppt, setReschedulingAppt] = useState<AppointmentRecord | null>(null);
+  const [cancelBusy, setCancelBusy] = useState(false);
   const [inquiryBySurgeon, setInquiryBySurgeon] = useState<Record<string, string>>({});
   const [surgeonInquiries, setSurgeonInquiries] = useState<SurgeonInquiryRecord[]>(() => loadJson(inquiriesStorageKey, []));
   const [followUpByInquiry, setFollowUpByInquiry] = useState<Record<string, string>>({});
@@ -694,6 +709,19 @@ export function PetOwnerDashboardPage() {
     return userId ? vetPhotos.get(userId) || undefined : undefined;
   }
 
+  // Next vaccination date from the last date and the chosen frequency; it
+  // follows those until the owner picks their own date ("Custom" never fills).
+  type PetVaccineFields = { vaccinationDate?: string; vaccinationFrequency?: string; nextVaccinationDate?: string };
+  function petSuggestedDue(p: PetVaccineFields): string {
+    const months = monthsForFrequency(p.vaccinationFrequency ?? "");
+    return p.vaccinationDate && months ? addMonths(p.vaccinationDate, months) : "";
+  }
+  function withPetAutoDue<T extends PetVaccineFields>(prev: T, patch: Partial<T>): T {
+    const next = { ...prev, ...patch };
+    const auto = !prev.nextVaccinationDate || prev.nextVaccinationDate === petSuggestedDue(prev);
+    return auto ? { ...next, nextVaccinationDate: petSuggestedDue(next) } : next;
+  }
+
   function persistPets(next: PetRecord[]) { setPets(next); localStorage.setItem(petsStorageKey, JSON.stringify(next)); }
   async function handleAddPet(): Promise<boolean> {
     if (!newPet.name.trim() || !newPet.breed.trim() || !newPet.age.trim() || !newPet.weightKg.trim()) {
@@ -909,7 +937,9 @@ export function PetOwnerDashboardPage() {
   // Cancelling removes the booking rather than leaving a cancelled row in the
   // list. The slot is released and the appointment-based access grant revoked
   // server-side when no other live appointment links this pet to that vet.
+  // Asked first (cancellingOwnAppt dialog): cancelling frees the slot for others.
   function handleCancelAppointment(id: string) {
+    setCancelBusy(true);
     cancelAppointment(id)
       .then(() => {
         setAppointments((prev) => prev.filter((a) => a.id !== id));
@@ -917,7 +947,8 @@ export function PetOwnerDashboardPage() {
       })
       .catch((error: unknown) => {
         toast({ title: tr("failedCancelAppointment"), description: error instanceof Error ? error.message : "Unable to cancel appointment", variant: "error" });
-      });
+      })
+      .finally(() => { setCancelBusy(false); setCancellingOwnAppt(null); });
   }
   function handleRescheduleAppointment(appt: AppointmentRecord) {
     const slot = rescheduleSlotByAppointment[appt.id]; if (!slot) return;
@@ -966,7 +997,7 @@ export function PetOwnerDashboardPage() {
       setDeletingAssessment(null);
       toast({ title: tr("assessmentRemoved"), variant: "success" });
     } catch (err) {
-      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     } finally {
       setDeletingId(null);
     }
@@ -981,7 +1012,7 @@ export function PetOwnerDashboardPage() {
       setClearingInquiry(null);
       toast({ title: tr("inquiryCleared"), variant: "success" });
     } catch (err) {
-      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     } finally {
       setClearingInquiryId(null);
     }
@@ -997,7 +1028,7 @@ export function PetOwnerDashboardPage() {
       setFollowUpByInquiry((prev) => ({ ...prev, [inquiryId]: "" }));
       toast({ title: tr("messageSent"), variant: "success" });
     } catch (err) {
-      toast({ title: (err as Error).message || tr("actionFailed"), variant: "error" });
+      toast({ title: tr("actionFailed"), description: (err as Error).message || undefined, variant: "error" });
     } finally {
       setSendingFollowUpId(null);
     }
@@ -1013,14 +1044,20 @@ export function PetOwnerDashboardPage() {
   const petProfileRoutePetId = location.pathname.match(/^\/pets\/profile\/([^/]+)$/)?.[1];
   const clinicRouteClinicId = location.pathname.match(/^\/pets\/clinic\/([^/]+)$/)?.[1];
   const stayPlaceRouteId = location.pathname.match(/^\/pets\/stays\/place\/([^/]+)$/)?.[1];
+  const shopProductRouteId = location.pathname.match(/^\/pets\/shop\/product\/([^/]+)$/)?.[1];
+  const isCheckoutRoute = location.pathname === "/pets/shop/checkout";
   const isCreatePetRoute = location.pathname === "/pets/create";
-  const isFlowRoute = Boolean(petProfileRoutePetId || clinicRouteClinicId || stayPlaceRouteId || isCreatePetRoute);
+  const isFlowRoute = Boolean(petProfileRoutePetId || clinicRouteClinicId || stayPlaceRouteId || shopProductRouteId || isCheckoutRoute || isCreatePetRoute);
   const headerTitle = petProfileRoutePetId
     ? tr("petDetailsTitle")
     : clinicRouteClinicId
       ? tr("clinicDetailsTitle")
     : stayPlaceRouteId
       ? tr("bdPlaceTitle")
+    : shopProductRouteId
+      ? tr("shProductTitle")
+    : isCheckoutRoute
+      ? tr("shCheckout")
       : isCreatePetRoute
         ? tr(editingPetId ? "editPetTitle" : "createPetTitle")
         : tr(navItems.find((n) => n.id === activeTab)?.labelKey ?? "navOverview");
@@ -1085,7 +1122,7 @@ export function PetOwnerDashboardPage() {
         navItems={navItems.map((item) => ({ id: item.id, label: tr(item.labelKey), icon: item.icon }))}
         // Sub-pages (pet profile, add/edit pet, clinic details) belong to a
         // section even though they are not tabs; highlight that section.
-        activeId={petProfileRoutePetId || isCreatePetRoute ? "pets" : clinicRouteClinicId ? "clinics" : stayPlaceRouteId ? "stays" : activeTab}
+        activeId={petProfileRoutePetId || isCreatePetRoute ? "pets" : clinicRouteClinicId ? "clinics" : stayPlaceRouteId ? "stays" : shopProductRouteId || isCheckoutRoute ? "shop" : activeTab}
         onNavigate={handleSelectTab}
         title={headerTitle}
         user={{ name: resolvedDisplayName, roleLabel: tr("petOwner"), photoUrl: profile.photoDataUrl || undefined }}
@@ -1103,6 +1140,14 @@ export function PetOwnerDashboardPage() {
 
             {stayPlaceRouteId && (
               <BoardingPlacePage placeId={stayPlaceRouteId} pets={petOptions} ownerName={resolvedDisplayName} onBack={goBack} />
+            )}
+
+            {shopProductRouteId && (
+              <ProductPage productId={shopProductRouteId} onBack={() => navigate("/pets?tab=shop")} />
+            )}
+
+            {isCheckoutRoute && (
+              <CheckoutPage ownerName={resolvedDisplayName} ownerPhone={profile.phone || undefined} ownerAddress={profile.address || undefined} />
             )}
 
             {isCreatePetRoute && (
@@ -1157,17 +1202,20 @@ export function PetOwnerDashboardPage() {
                   <Panel title={tr("vaccinationDetails")}>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5"><Label>{tr("vaccineName")}</Label><Input value={newPet.vaccinationName} onChange={(e) => setNewPet((p) => ({ ...p, vaccinationName: e.target.value }))} placeholder={tr("egRabies")} /></div>
-                      <div className="space-y-1.5"><Label>{tr("lastVaccinationDate")}</Label><DateField aria-label={tr("lastVaccinationDate")} value={newPet.vaccinationDate} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setNewPet((p) => ({ ...p, vaccinationDate: v }))} /></div>
+                      <div className="space-y-1.5"><Label>{tr("lastVaccinationDate")}</Label><DateField aria-label={tr("lastVaccinationDate")} value={newPet.vaccinationDate} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setNewPet((p) => withPetAutoDue(p, { vaccinationDate: v }))} /></div>
                       <div className="space-y-1.5">
                         <Label>{tr("frequency")}</Label>
                         <SelectField
                           aria-label={tr("frequency")}
                           value={newPet.vaccinationFrequency}
-                          onValueChange={(v) => setNewPet((p) => ({ ...p, vaccinationFrequency: v }))}
+                          onValueChange={(v) => setNewPet((p) => withPetAutoDue(p, { vaccinationFrequency: v }))}
                           options={[{ value: "Annual", label: tr("annual") }, { value: "Every 6 months", label: tr("everySixMonths") }, { value: "Custom", label: tr("custom") }]}
                         />
                       </div>
-                      <div className="space-y-1.5"><Label>{tr("nextDueDateOptional")}</Label><DateField aria-label={tr("nextDueDateOptional")} value={newPet.nextVaccinationDate} min={newPet.vaccinationDate || undefined} onChange={(v) => setNewPet((p) => ({ ...p, nextVaccinationDate: v }))} /></div>
+                      <div className="space-y-1.5"><Label>{tr("nextDueDateOptional")}</Label><DateField aria-label={tr("nextDueDateOptional")} value={newPet.nextVaccinationDate} min={newPet.vaccinationDate || undefined} onChange={(v) => setNewPet((p) => ({ ...p, nextVaccinationDate: v }))} />
+                        {newPet.nextVaccinationDate && newPet.nextVaccinationDate === petSuggestedDue(newPet) && (
+                          <p className="text-xs text-accent-subtle">{tr("autoDueHint").replace("{n}", String(monthsForFrequency(newPet.vaccinationFrequency)))}</p>
+                        )}</div>
                     </div>
                   </Panel>
 
@@ -1525,22 +1573,11 @@ export function PetOwnerDashboardPage() {
                                             </div>
                                             <p className="mb-2 mt-3 text-xs font-medium text-accent-faint">{tr("availableTimes")}</p>
                                             <div className="flex flex-wrap gap-2">
-                                              {surgeon.availableSlots.length === 0 ? <span className="text-sm text-accent-faint">{tr("noSlots")}</span> : surgeon.availableSlots.map((slot) => {
-                                                const booked = isSlotBooked(clinic.id, surgeon.id, slot);
-                                                return (
-                                                  <button
-                                                    key={slot}
-                                                    onClick={() => requestBooking(clinic, surgeon, slot)}
-                                                    disabled={booked}
-                                                    className={cn(
-                                                      "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-                                                      booked ? "cursor-not-allowed border-border bg-surface-tertiary text-accent-faint line-through" : "border-primary/30 bg-primary/5 text-primary hover:bg-primary hover:text-primary-fg",
-                                                    )}
-                                                  >
-                                                    <Clock className="h-3.5 w-3.5" />{slot}
-                                                  </button>
-                                                );
-                                              })}
+                                              <SlotPicker
+                                                className="w-full"
+                                                slots={surgeon.availableSlots.map((slot) => ({ key: slot, datetime: surgeon.slotTimes?.[slot] ?? "", disabled: isSlotBooked(clinic.id, surgeon.id, slot) }))}
+                                                onPick={(slot) => requestBooking(clinic, surgeon, slot)}
+                                              />
                                             </div>
                                             <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void handleSendInquiry(clinic, surgeon); }}>
                                               <Input value={inquiryBySurgeon[`${clinic.id}_${surgeon.id}`] || ""} onChange={(e) => setInquiryBySurgeon((p) => ({ ...p, [`${clinic.id}_${surgeon.id}`]: e.target.value }))} placeholder={tr("sendInquiryPlaceholder")} className="h-10 flex-1 rounded-full" aria-label={tr("askQuestion")} />
@@ -1666,25 +1703,19 @@ export function PetOwnerDashboardPage() {
                                   </span>
                                   <div className="min-w-0">
                                     <p className="truncate font-semibold text-accent">{appt.clinicName}</p>
-                                    <p className="truncate text-sm text-accent-muted">{appt.surgeonName} · {appt.petName}</p>
+                                    <p className="truncate text-sm text-accent-muted">{appt.surgeonName} · {pets.find((pt) => pt.id === appt.petId)?.name ?? appt.petName}</p>
                                     <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-accent-faint"><Clock className="h-3.5 w-3.5 shrink-0" />{appt.slot}</p>
                                   </div>
                                 </div>
                                 <Badge variant={appt.status === "confirmed" ? "success" : appt.status === "cancelled" ? "danger" : "warning"}>{statusLabel(appt.status)}</Badge>
                               </div>
-                              {appt.status !== "cancelled" && slots.length > 0 && (
+                              {/* Cancel is always available; reschedule only when the vet has other free times. */}
+                              {appt.status !== "cancelled" && appt.status !== "completed" && (
                                 <div className="mt-3 flex flex-wrap items-center gap-2 sm:pl-[58px]">
-                                  <SelectField
-                                    size="sm"
-                                    className="min-w-[200px] flex-1 sm:flex-none"
-                                    aria-label={tr("rescheduleTo")}
-                                    value={rescheduleSlotByAppointment[appt.id] || ""}
-                                    onValueChange={(v) => setRescheduleSlotByAppointment((p) => ({ ...p, [appt.id]: v }))}
-                                    placeholder={tr("rescheduleTo")}
-                                    options={slots.map((sl) => ({ value: sl, label: sl, icon: Clock }))}
-                                  />
-                                  <Button size="sm" variant="secondary" onClick={() => handleRescheduleAppointment(appt)}>{tr("reschedule")}</Button>
-                                  <Button size="sm" variant="dangerGhost" onClick={() => handleCancelAppointment(appt.id)}>{tr("cancel")}</Button>
+                                  {slots.length > 0 && (
+                                    <Button size="sm" variant="secondary" onClick={() => { setRescheduleSlotByAppointment((p) => ({ ...p, [appt.id]: "" })); setReschedulingAppt(appt); }}><CalendarDays />{tr("reschedule")}</Button>
+                                  )}
+                                  <Button size="sm" variant="dangerOutline" onClick={() => setCancellingOwnAppt(appt)}>{tr("cancelAppointment")}</Button>
                                 </div>
                               )}
                             </li>
@@ -1753,6 +1784,10 @@ export function PetOwnerDashboardPage() {
                 onOpenPlace={(placeId) => navigate(`/pets/stays/place/${placeId}`)}
                 onAddPet={() => navigate("/pets/create")}
               />
+            )}
+
+            {activeTab === "shop" && !isFlowRoute && (
+              <ShopSection />
             )}
 
             {activeTab === "profile" && !isFlowRoute && (
@@ -1860,6 +1895,43 @@ export function PetOwnerDashboardPage() {
           </div>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={Boolean(reschedulingAppt)} onOpenChange={(o) => { if (!o) setReschedulingAppt(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{tr("rescheduleTitle")}</DialogTitle>
+            <DialogDescription>{reschedulingAppt ? tr("rescheduleDesc").replace("{clinic}", reschedulingAppt.clinicName).replace("{when}", reschedulingAppt.slot) : ""}</DialogDescription>
+          </DialogHeader>
+          {reschedulingAppt && (() => {
+            const surgeon = clinics.find((c) => c.id === reschedulingAppt.clinicId)?.surgeons.find((sg) => sg.id === reschedulingAppt.surgeonId);
+            const picked = rescheduleSlotByAppointment[reschedulingAppt.id] || "";
+            return (
+              <>
+                <SlotPicker
+                  className="mt-4"
+                  slots={(surgeon?.availableSlots ?? []).filter((sl) => sl !== reschedulingAppt.slot).map((sl) => ({ key: sl, datetime: surgeon?.slotTimes?.[sl] ?? "", disabled: isSlotBooked(reschedulingAppt.clinicId, reschedulingAppt.surgeonId, sl) }))}
+                  selected={picked}
+                  onPick={(sl) => setRescheduleSlotByAppointment((p) => ({ ...p, [reschedulingAppt.id]: sl }))}
+                />
+                <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+                  <Button variant="outline" className="h-11 flex-1 rounded-full border-border-strong" onClick={() => setReschedulingAppt(null)}>{tr("cancel")}</Button>
+                  <Button className="h-11 flex-1 rounded-full" disabled={!picked} onClick={() => { handleRescheduleAppointment(reschedulingAppt); setReschedulingAppt(null); }}><Check />{tr("moveToThisTime")}</Button>
+                </div>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
+
+      <CancelAppointmentDialog
+        open={Boolean(cancellingOwnAppt)}
+        busy={cancelBusy}
+        title={tr("ownerCancelTitle").replace("{pet}", (cancellingOwnAppt && pets.find((pt) => pt.id === cancellingOwnAppt.petId)?.name) || cancellingOwnAppt?.petName || "")}
+        description={tr("ownerCancelDesc").replace("{clinic}", cancellingOwnAppt?.clinicName ?? "").replace("{when}", cancellingOwnAppt?.slot ?? "")}
+        confirmLabel={tr("cancelAppointment")}
+        onConfirm={() => cancellingOwnAppt && handleCancelAppointment(cancellingOwnAppt.id)}
+        onClose={() => setCancellingOwnAppt(null)}
+      />
 
       {/* Booking confirmation: nothing is booked until the owner confirms. */}
       <BookingConfirmDialog

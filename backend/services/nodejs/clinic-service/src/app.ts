@@ -8,6 +8,7 @@ import { appointmentRouter } from "./routes/appointment.routes";
 import { inquiryRouter } from "./routes/inquiry.routes";
 import { accessRouter } from "./routes/access.routes";
 import { boardingRouter } from "./routes/boarding.routes";
+import { shopRouter } from "./routes/shop.routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { seedClinicData, migrateInquiryThreads } from "./models/clinic.models";
 
@@ -57,6 +58,7 @@ app.use("/api/appointments", appointmentRouter);
 app.use("/api/inquiries",    inquiryRouter);
 app.use("/api/access-grants", accessRouter);
 app.use("/api/boarding",     boardingRouter);
+app.use("/api/shop",         shopRouter);
 app.use(errorHandler);
 
 export default app;

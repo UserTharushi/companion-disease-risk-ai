@@ -8,6 +8,7 @@ import {
   type InquiryMessage,
 } from "../models/clinic.models";
 import { notifyCopy, recipientLanguage } from "../services/notify-i18n";
+import { resolveOwners } from "./appointment.routes";
 
 export const inquiryRouter = Router();
 
@@ -115,7 +116,17 @@ inquiryRouter.get("/", async (req, res, next) => {
     }
 
     const inquiries = await InquiryModel.find(filter).sort({ updatedAt: -1 }).lean();
-    res.json({ success: true, data: inquiries.map(mapInquiry) });
+    const rows = inquiries.map(mapInquiry);
+    // Vets see who asked — only for threads already addressed to them, the
+    // same rule as owner names on appointments.
+    if (user?.role === "vet" || user?.role === "admin") {
+      const owners = await resolveOwners([...new Set(rows.map((r) => r.ownerId).filter(Boolean))]);
+      for (const row of rows) {
+        const owner = owners.get(row.ownerId);
+        if (owner) (row as Record<string, unknown>).ownerName = owner.name;
+      }
+    }
+    res.json({ success: true, data: rows });
   } catch (err) {
     next(err);
   }

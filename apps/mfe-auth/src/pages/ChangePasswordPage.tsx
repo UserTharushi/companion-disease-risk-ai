@@ -9,7 +9,7 @@ import { AuthLayout } from "../components/AuthLayout";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { useLanguageStore } from "../lib/language";
+import { t, useLanguageStore } from "../lib/language";
 import { FieldError } from "../components/ui/field";
 
 export function ChangePasswordPage() {
@@ -47,7 +47,7 @@ export function ChangePasswordPage() {
       });
       redirectToPets(navigate);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Password change failed");
+      setError((err as { code?: string })?.code === "wrong_current_password" ? t(language, "errWrongCurrentPassword") : err instanceof Error ? err.message : "Password change failed");
     } finally {
       setSubmitting(false);
     }

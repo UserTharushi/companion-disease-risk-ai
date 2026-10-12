@@ -2,6 +2,7 @@ import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 import type { User } from "@companion-ai/shared-types";
 import { UserModel } from "../models/user.model";
+import { verifyAgainstRegister } from "./vcsl";
 
 type UiRole = "pet-owner" | "veterinarian" | "admin";
 type SystemRole = "owner" | "vet" | "admin";
@@ -21,6 +22,8 @@ type RegisterBody = {
   specialization?: string;
   address?: string;
   photoURL?: string;
+  /** Optional photo of the VCSL certificate (data URL), vet self sign-up only. */
+  vcslCertificate?: string;
 };
 
 type LoginBody = {
@@ -66,24 +69,32 @@ const VET_APPROVAL_TEXT: Record<Lang, {
   requestBody: (name: string, regNo: string) => string;
   approvedTitle: string;
   approvedBody: string;
+  autoTitle: string;
+  autoBody: (name: string, regNo: string) => string;
 }> = {
   en: {
     requestTitle: "New veterinarian awaiting approval",
     requestBody: (name, regNo) => `${name} (registration no. ${regNo}) signed up as a veterinarian. Review the request in Approvals.`,
     approvedTitle: "Your veterinarian account is approved",
     approvedBody: "An administrator approved your registration. Welcome to SathSuwā.",
+    autoTitle: "Veterinarian verified automatically",
+    autoBody: (name, regNo) => `${name} signed up with VCSL registration no. ${regNo}, which matched the Veterinary Council register. The account is active; you can review or deactivate it in Veterinarians.`,
   },
   si: {
     requestTitle: "අනුමැතිය බලාපොරොත්තුවෙන් සිටින නව පශු වෛද්‍යවරයෙක්",
     requestBody: (name, regNo) => `${name} (ලියාපදිංචි අංකය ${regNo}) පශු වෛද්‍යවරයෙකු ලෙස ලියාපදිංචි විය. අනුමැතීන් කොටසේ ඉල්ලීම සමාලෝචනය කරන්න.`,
     approvedTitle: "ඔබගේ පශු වෛද්‍ය ගිණුම අනුමත කර ඇත",
     approvedBody: "පරිපාලකයෙකු ඔබගේ ලියාපදිංචිය අනුමත කළේය. SathSuwā වෙත සාදරයෙන් පිළිගනිමු.",
+    autoTitle: "පශු වෛද්‍යවරයා ස්වයංක්‍රීයව තහවුරු විය",
+    autoBody: (name, regNo) => `${name} VCSL ලියාපදිංචි අංකය ${regNo} සමඟ ලියාපදිංචි විය, එය පශු වෛද්‍ය සභා ලේඛනයට ගැළපේ. ගිණුම සක්‍රියයි; පශු වෛද්‍යවරු කොටසේ එය සමාලෝචනය කිරීමට හෝ අක්‍රිය කිරීමට හැක.`,
   },
   ta: {
     requestTitle: "ஒப்புதலுக்காக காத்திருக்கும் புதிய கால்நடை மருத்துவர்",
     requestBody: (name, regNo) => `${name} (பதிவு எண் ${regNo}) கால்நடை மருத்துவராக பதிவு செய்துள்ளார். ஒப்புதல்கள் பகுதியில் கோரிக்கையை பரிசீலிக்கவும்.`,
     approvedTitle: "உங்கள் கால்நடை மருத்துவர் கணக்கு அங்கீகரிக்கப்பட்டது",
     approvedBody: "ஒரு நிர்வாகி உங்கள் பதிவை அங்கீகரித்தார். SathSuwā-க்கு வரவேற்கிறோம்.",
+    autoTitle: "கால்நடை மருத்துவர் தானாகச் சரிபார்க்கப்பட்டார்",
+    autoBody: (name, regNo) => `${name} VCSL பதிவு எண் ${regNo} உடன் பதிவு செய்தார், இது கால்நடை மருத்துவ சபைப் பதிவேட்டுடன் பொருந்தியது. கணக்கு செயலில் உள்ளது; கால்நடை மருத்துவர்கள் பகுதியில் பரிசீலிக்கலாம் அல்லது செயலிழக்கச் செய்யலாம்.`,
   },
 };
 
@@ -177,6 +188,35 @@ async function notifyAdminsOfVetSignup(user: { _id: unknown; displayName: string
   }
 }
 
+/** Tell admins (for information) that a vet was verified against VCSL and is active. */
+async function notifyAdminsOfAutoVerifiedVet(user: { _id: unknown; displayName: string; doctorRegistrationNumber?: string }) {
+  try {
+    const admins = await UserModel.find({ role: "admin", status: { $nin: ["inactive", "pending", "rejected"] } })
+      .select("_id preferredLanguage")
+      .lean();
+    await Promise.all(admins.map(async (admin) => {
+      const text = VET_APPROVAL_TEXT[langOf(admin.preferredLanguage)];
+      await fetch(`${NOTIFICATION_SERVICE_URL.replace(/\/$/, "")}/api/notifications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: String(admin._id),
+          type: "vet_auto_verified",
+          title: text.autoTitle,
+          body: text.autoBody(user.displayName, user.doctorRegistrationNumber || "-"),
+          data: { vetUid: String(user._id) },
+          dedupeKey: `vet-auto:${String(user._id)}:${String(admin._id)}`,
+        }),
+      });
+    }));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(`[auth-service] admin notification failed: ${message}`);
+  }
+}
+
+const CERT_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
 export async function register(body: RegisterBody, callerToken?: string) {
   if (!body.email || !body.password || !body.displayName) {
     throw httpError("email, password, and displayName are required", 400);
@@ -213,8 +253,23 @@ export async function register(body: RegisterBody, callerToken?: string) {
 
   const existing = await UserModel.findOne({ email: body.email.trim().toLowerCase() });
   if (existing) {
-    throw httpError("An account with this email already exists", 409);
+    throw httpError("An account with this email already exists", 409, "email_in_use");
   }
+
+  // One account per VCSL registration number: a number already in use (by an
+  // active, pending or inactive account) cannot sign up again.
+  const regNo = body.doctorRegistrationNumber?.replace(/\D/g, "") || "";
+  if (role === "vet" && regNo) {
+    const taken = await UserModel.exists({ role: "vet", doctorRegistrationNumber: { $in: [regNo, body.doctorRegistrationNumber?.trim()] }, status: { $ne: "rejected" } });
+    if (taken) throw httpError("An account already uses this VCSL registration number", 409, "vcsl_number_in_use");
+  }
+
+  // Self sign-up: a number and name that match the VCSL public register
+  // activate the account at once; anything else goes to an administrator.
+  const registerMatch = vetSelfSignup ? await verifyAgainstRegister(regNo, body.displayName).catch(() => null) : null;
+  const certificate = vetSelfSignup && typeof body.vcslCertificate === "string" && body.vcslCertificate.length <= 2_000_000 && CERT_RE.test(body.vcslCertificate)
+    ? body.vcslCertificate
+    : undefined;
 
   const passwordHash = await bcrypt.hash(body.password, SALT_ROUNDS);
 
@@ -227,15 +282,33 @@ export async function register(body: RegisterBody, callerToken?: string) {
     // A self-registered vet chose their own password; forcing a change only
     // makes sense for credentials an administrator handed out.
     mustChangePassword: vetSelfSignup ? false : Boolean(body.mustChangePassword),
-    doctorRegistrationNumber: body.doctorRegistrationNumber?.trim() || undefined,
+    doctorRegistrationNumber: (role === "vet" ? regNo : body.doctorRegistrationNumber?.trim()) || undefined,
     age: body.age,
     gender: body.gender,
     dateOfBirth: body.dateOfBirth,
     specialization: body.specialization,
     address: body.address,
     photoURL: body.photoURL,
-    status: vetSelfSignup ? "pending" : "active",
+    status: vetSelfSignup && !registerMatch ? "pending" : "active",
+    vcslVerified: Boolean(registerMatch),
+    vcslVerifiedAt: registerMatch ? new Date() : undefined,
+    vcslRegisteredName: registerMatch?.name,
+    vcslCertificate: certificate,
   });
+
+  if (vetSelfSignup && registerMatch) {
+    await notifyAdminsOfAutoVerifiedVet(user);
+    const token = jwt.sign({ uid: user._id, role }, JWT_SECRET, { expiresIn: JWT_EXPIRY });
+    return {
+      uid: user._id,
+      email: user.email,
+      displayName: user.displayName,
+      role,
+      token,
+      status: "active" as const,
+      vcslVerified: true,
+    };
+  }
 
   if (vetSelfSignup) {
     let approvalId: string;
@@ -331,12 +404,12 @@ export async function login(body: LoginBody) {
 
   const user = await UserModel.findOne({ email: body.email.trim().toLowerCase() });
   if (!user) {
-    throw httpError("Invalid email or password", 401);
+    throw httpError("Invalid email or password", 401, "invalid_credentials");
   }
 
   const isMatch = await user.comparePassword(body.password);
   if (!isMatch) {
-    throw httpError("Invalid email or password", 401);
+    throw httpError("Invalid email or password", 401, "invalid_credentials");
   }
 
   // Deactivating an account only changed a field the login path never read, so
@@ -504,7 +577,7 @@ export async function changePassword(token: string, currentPassword: string, new
   }
   const valid = await user.comparePassword(currentPassword);
   if (!valid) {
-    throw httpError("Current password is incorrect", 401);
+    throw httpError("Current password is incorrect", 401, "wrong_current_password");
   }
   user.passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
   user.mustChangePassword = false;

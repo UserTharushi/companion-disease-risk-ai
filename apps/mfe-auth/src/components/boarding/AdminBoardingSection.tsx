@@ -12,6 +12,7 @@ import {
   decidePlace, deletePlace, deleteReview, listManagedPlaces, listMyClinics, listReportedReviews, moderateReview,
   type BoardingPlace, type BoardingReview, type ManagedClinic,
 } from "../../lib/boarding-api";
+import { confirmAction, fill } from "../ConfirmHost";
 
 type Status = "all" | "pending" | "approved" | "rejected";
 
@@ -55,6 +56,10 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
   const count = (s: Status) => (places ?? []).filter((p) => s === "all" || p.status === s).length;
 
   async function decide(place: BoardingPlace, decision: "approved" | "rejected", note?: string) {
+    // Rejecting already goes through its own dialog (with the note to the vet).
+    if (decision === "approved" && !(await confirmAction({
+      tone: "success", title: fill(tr("cfApproveTitle"), { name: place.name }), description: tr("cfApprovePlaceDesc"), confirmLabel: tr("approve"),
+    }))) return;
     setBusyId(place.id);
     try {
       await decidePlace(place.id, decision, note);
@@ -69,6 +74,8 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
   }
 
   async function moderate(review: BoardingReview, action: "hide" | "restore" | "dismiss") {
+    if (action === "hide" && !(await confirmAction({ tone: "danger", title: tr("cfHideReviewTitle"), description: tr("cfHideReviewDesc"), confirmLabel: tr("bdHideReview") }))) return;
+    if (action === "dismiss" && !(await confirmAction({ tone: "primary", title: tr("cfKeepReviewTitle"), description: tr("cfKeepReviewDesc"), confirmLabel: tr("bdKeepReview") }))) return;
     setBusyId(review.id);
     try {
       await moderateReview(review.id, action);
