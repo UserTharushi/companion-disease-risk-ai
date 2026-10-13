@@ -162,6 +162,13 @@ appointmentRouter.get("/", async (req, res, next) => {
     const appointments = await AppointmentModel.find(filter).sort({ createdAt: -1 }).lean();
     const rows = appointments.map(mapAppointment);
 
+    // The visit's date and time. Clients used to look it up in the clinic's
+    // slot listing, which leaves out past slots — so a past visit showed its
+    // slot id where the time belongs.
+    const slots = await TimeSlotModel.find({ _id: { $in: rows.map((r) => r.slotId).filter(Boolean) } }).select("datetime").lean().catch(() => []);
+    const when = new Map(slots.map((s) => [String(s._id), s.datetime]));
+    for (const row of rows) (row as Record<string, unknown>).datetime = when.get(row.slotId) ?? null;
+
     // Staff need to know who is bringing the animal. Resolved here rather than
     // by the client so a vet only ever sees owners attached to appointments -
     // there is no endpoint they could use to enumerate accounts.

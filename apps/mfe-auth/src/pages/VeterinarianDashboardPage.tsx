@@ -28,6 +28,7 @@ import { getPrediction, getPredictionHistory, recordVetDiagnosis, type StoredPre
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { getMyProfile, updateMyProfile } from "../lib/auth-api";
 import { VetBoardingPanel } from "../components/boarding/VetBoardingPanel";
+import { VetRecommendations } from "../components/shop/Recommendations";
 import type { Appointment as BackendAppointment, SurgeonInquiry, VetClinic } from "@companion-ai/shared-types";
 import {
   Activity, AlertTriangle, ArrowLeft, Bell, Calendar, CalendarCheck, Check, ChevronRight, CircleCheck, ClipboardCheck, Clock, FileText, Funnel, HeartHandshake, Inbox, Info, LayoutDashboard, Mars, MessageSquare, MoreVertical, PawPrint, Phone, Search, Send, Stethoscope, Syringe, Trash2, User, Venus, X, type LucideIcon,
@@ -293,7 +294,7 @@ export function VeterinarianDashboardPage() {
           photoUrl: petPhoto(petById.get(appt.petId)),
           clinicName: clinicById.get(appt.clinicId)?.name ?? "—",
           surgeonName: surgeonById.get(appt.surgeonId)?.name ?? "—",
-          datetime: slotById.get(appt.slotId)?.datetime ?? null,
+          datetime: slotById.get(appt.slotId)?.datetime ?? appt.datetime ?? null,
           status: appt.status,
           notes: appt.notes,
           ownerName: (appt as { ownerName?: string }).ownerName,
@@ -1557,6 +1558,8 @@ export function VeterinarianDashboardPage() {
                   </div>
                   <Badge variant={vaccineBadge(openPatient.vaccineStatus).variant}>{vaccineBadge(openPatient.vaccineStatus).label}</Badge>
                 </div>
+
+                <VetRecommendations petId={openPatient.id} petName={openPatient.petName} species={openPatient.species} />
 
                 {/* AI assessment */}
                 <section>

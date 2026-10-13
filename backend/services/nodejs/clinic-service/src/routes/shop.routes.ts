@@ -6,6 +6,7 @@ import {
   ShopOrderModel,
   ShopProductModel,
   ShopSettingsModel,
+  ShopRecommendationModel,
   nextOrderNumber,
   type OrderStatus,
   type ShopOrderDocument,
@@ -13,6 +14,8 @@ import {
 } from "../models/shop.models";
 import { notifyCopy, recipientLanguage } from "../services/notify-i18n";
 import { resolveOwners } from "./appointment.routes";
+import { PetAccessGrantModel } from "../models/clinic.models";
+import { petName } from "../services/reminders";
 
 /**
  * /api/shop — products, orders and bank-transfer payment.
@@ -489,6 +492,103 @@ shopRouter.post("/orders/:id/status", requireRole("admin"), async (req, res, nex
     const notice: ShopNotice | null = rejecting ? "shop_payment_rejected" : to === "paid" ? "shop_payment_confirmed" : to === "shipped" ? "shop_order_shipped" : to === "delivered" ? "shop_order_delivered" : null;
     if (notice) await notifyOwner(order, notice);
     res.json({ success: true, data: mapOrder(order.toObject()) });
+  } catch (err) { next(err); }
+});
+
+// ── Vet recommendations ────────────────────────────────────────────────────
+const activeGrant = (vetUserId: string, petId: string) =>
+  PetAccessGrantModel.findOne({ vetUserId, petId, revokedAt: { $exists: false } }).lean();
+
+async function mapRecommendations(recs: any[], viewer: Identity) {
+  if (!recs.length) return [];
+  const products = await ShopProductModel.find({ _id: { $in: recs.map((r) => r.productId) } }).select("-photos").lean().catch(() => []);
+  const byId = new Map(products.map((p) => [String(p._id), p]));
+  const vets = await resolveOwners([...new Set(recs.map((r) => r.vetUserId))]);
+  return recs
+    .map((r) => {
+      const p = byId.get(r.productId);
+      return {
+        id: String(r._id),
+        petId: r.petId,
+        productId: r.productId,
+        note: r.note || undefined,
+        vetUserId: r.vetUserId,
+        vetName: vets.get(r.vetUserId)?.name,
+        byMe: r.vetUserId === viewer.uid,
+        createdAt: r.createdAt,
+        // Current shop details; a removed product drops out of the list.
+        product: p ? { ...mapProduct(p), photoCount: undefined } : null,
+      };
+    })
+    .filter((r) => r.product);
+}
+
+// Owner: recommendations for their pets (optionally one pet). Vet: for a pet they can see.
+shopRouter.get("/recommendations", requireRole("owner", "vet"), async (req, res, next) => {
+  try {
+    const user = userOf(req);
+    const petId = text(req.query.petId, 40);
+    let filter: Record<string, unknown>;
+    if (user.role === "owner") {
+      filter = { ownerId: user.uid, ...(petId ? { petId } : {}) };
+    } else {
+      if (!petId) return fail(res, 400, "petId is required");
+      if (!(await activeGrant(user.uid, petId))) return fail(res, 403, "No active access to this pet", "no_access");
+      filter = { petId };
+    }
+    const recs = await ShopRecommendationModel.find(filter).sort({ updatedAt: -1 }).lean();
+    res.json({ success: true, data: await mapRecommendations(recs, user) });
+  } catch (err) { next(err); }
+});
+
+shopRouter.post("/recommendations", requireRole("vet"), async (req, res, next) => {
+  try {
+    const user = userOf(req);
+    const petId = text(req.body?.petId, 40);
+    const productId = text(req.body?.productId, 40);
+    const note = text(req.body?.note, 300) || undefined;
+    const grant = petId ? await activeGrant(user.uid, petId) : null;
+    if (!grant) return fail(res, 403, "No active access to this pet", "no_access");
+    const product = await ShopProductModel.findById(productId).select("name active").lean().catch(() => null);
+    if (!product || !product.active) return fail(res, 404, "Product not found", "product_not_found");
+    const rec = await ShopRecommendationModel.findOneAndUpdate(
+      { petId, productId },
+      { $set: { ownerId: grant.ownerId, vetUserId: user.uid, note } },
+      { upsert: true, new: true },
+    ).lean();
+    // Tell the owner (once per item per day, so editing a note doesn't spam).
+    try {
+      const language = await recipientLanguage(grant.ownerId);
+      const { title, body } = notifyCopy("shop_vet_recommendation", language, (await petName(petId)) ?? undefined);
+      await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: grant.ownerId,
+          type: "shop_vet_recommendation",
+          title,
+          body,
+          data: { petId, productId },
+          dedupeKey: `shop_vet_recommendation:${petId}:${productId}:${new Date().toISOString().slice(0, 10)}`,
+        }),
+      });
+    } catch (err) {
+      console.warn("[clinic-service] recommendation notification failed", err);
+    }
+    res.status(201).json({ success: true, data: (await mapRecommendations([rec], user))[0] ?? null });
+  } catch (err) { next(err); }
+});
+
+// The vet who made it can withdraw it; the owner can remove it from their pet's list.
+shopRouter.delete("/recommendations/:id", requireRole("owner", "vet"), async (req, res, next) => {
+  try {
+    const user = userOf(req);
+    const rec = await ShopRecommendationModel.findById(req.params.id).catch(() => null);
+    if (!rec) return res.json({ success: true });
+    const allowed = user.role === "owner" ? rec.ownerId === user.uid : rec.vetUserId === user.uid;
+    if (!allowed) return fail(res, 403, "Not allowed");
+    await rec.deleteOne();
+    res.json({ success: true });
   } catch (err) { next(err); }
 });
 

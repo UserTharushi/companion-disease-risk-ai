@@ -22,6 +22,11 @@ type Entry = Record<NotifyLanguage, Copy>;
 
 /** {pet} is substituted where a pet name is known; otherwise the neutral form is used. */
 const MESSAGES: Record<string, Entry> = {
+  shop_vet_recommendation: {
+    en: { title: "Your vet recommended an item for {pet}", body: "Open {pet}'s profile to see what your vet suggested and add it to your cart." },
+    si: { title: "ඔබගේ පශු වෛද්‍යවරයා {pet} සඳහා භාණ්ඩයක් නිර්දේශ කළා", body: "ඔබගේ පශු වෛද්‍යවරයා යෝජනා කළ දේ බැලීමට සහ කරත්තයට එක් කිරීමට {pet}ගේ පැතිකඩ විවෘත කරන්න." },
+    ta: { title: "உங்கள் கால்நடை மருத்துவர் {pet}-க்கு ஒரு பொருளைப் பரிந்துரைத்தார்", body: "மருத்துவர் பரிந்துரைத்ததைப் பார்த்து கூடையில் சேர்க்க {pet}-இன் சுயவிவரத்தைத் திறக்கவும்." },
+  },
   shop_order_confirmed: {
     en: { title: "Order confirmed", body: "Thank you! Your card payment was received and order {order} is confirmed. We'll let you know when it's on its way." },
     si: { title: "ඇණවුම තහවුරුයි", body: "ස්තූතියි! ඔබගේ කාඩ්පත් ගෙවීම ලැබුණු අතර ඇණවුම {order} තහවුරුයි. එය පිටත් වූ විට අපි දන්වන්නෙමු." },
@@ -150,7 +155,7 @@ export function notifyCopy(key: string, language: string, name?: string): Copy {
   const lang = (["en", "si", "ta"].includes(language) ? language : "en") as NotifyLanguage;
   const entry = MESSAGES[key] ?? MESSAGES.inquiry_message_generic;
   const copy = entry[lang];
-  return { title: copy.title.replace(/\{(pet|place|order)\}/, name ?? ""), body: copy.body.replace(/\{(pet|place|order)\}/, name ?? "") };
+  return { title: copy.title.replace(/\{(pet|place|order)\}/g, name ?? ""), body: copy.body.replace(/\{(pet|place|order)\}/g, name ?? "") };
 }
 
 // Cached per process: a language preference changes rarely, and this avoids an

@@ -12,8 +12,6 @@ import {
   ArrowRight,
   BadgeCheck,
   Cake,
-  Calendar,
-  CalendarDays,
   Cat,
   Check,
   ChevronDown,
@@ -30,7 +28,6 @@ import {
   MapPin,
   MapPinned,
   MessageCircleMore,
-  MessageSquare,
   Navigation,
   PawPrint,
   Pencil,
@@ -49,6 +46,8 @@ import {
 } from "lucide-react";
 import { ShoppingBag } from "lucide-react";
 import { ShopSection } from "../components/shop/ShopSection";
+import { OwnerAppointments } from "../components/owner/OwnerAppointments";
+import { OwnerMessages } from "../components/owner/OwnerMessages";
 import { ProductPage } from "../components/shop/ProductPage";
 import { CheckoutPage } from "../components/shop/CheckoutPage";
 import { Button } from "../components/ui/button";
@@ -257,7 +256,12 @@ function mapAppointmentFromBackend(
   return {
     ...appointment,
     bookedAt: appointment.createdAt,
-    slot: resolveSlotLabelFromLookup(slotLookup, appointment.clinicId, appointment.surgeonId, appointment.slotId),
+    slot: (() => {
+      const label = resolveSlotLabelFromLookup(slotLookup, appointment.clinicId, appointment.surgeonId, appointment.slotId);
+      return label === appointment.slotId && appointment.datetime
+        ? new Date(appointment.datetime).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })
+        : label;
+    })(),
     clinicName: clinic?.name || appointment.clinicId,
     surgeonName: surgeon?.name || appointment.surgeonId,
     petName,
@@ -350,6 +354,8 @@ export function PetOwnerDashboardPage() {
   const [deletingAssessment, setDeletingAssessment] = useState<PredictionDisplay | null>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [clinicsView, setClinicsView] = useState<"find" | "appointments" | "messages">("find");
+  // The conversation open under Messages (null = the list of conversations).
+  const [openInquiryId, setOpenInquiryId] = useState<string | null>(null);
   const [showAllChecks, setShowAllChecks] = useState(false);
   const [confirmingPetDelete, setConfirmingPetDelete] = useState<PetRecord | null>(null);
   const [clearingInquiry, setClearingInquiry] = useState<SurgeonInquiryRecord | null>(null);
@@ -359,12 +365,6 @@ export function PetOwnerDashboardPage() {
   const tr = (key: string) => t(language, key);
 
   // Localize backend enum values so nothing renders as raw English in si/ta.
-  const STATUS_KEY: Record<string, string> = {
-    pending: "statusPending", confirmed: "statusConfirmed", cancelled: "statusCancelled",
-    completed: "statusCompleted", open: "statusOpen", replied: "statusReplied",
-    awaiting_vet: "statusAwaitingVet", answered: "statusAnswered", closed: "statusClosed",
-  };
-  const statusLabel = (status: string) => (STATUS_KEY[status] ? tr(STATUS_KEY[status]) : status);
 
   const [checksLoading, setChecksLoading] = useState(true);
   useEffect(() => {
@@ -1368,6 +1368,7 @@ export function PetOwnerDashboardPage() {
             {/* ═══ CLINICS ═══ */}
             {activeTab === "clinics" && !isFlowRoute && (
               <div className="animate-in">
+                {!(clinicsView === "messages" && openInquiryId) && (
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-4">
                     <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Hospital className="h-7 w-7" /></span>
@@ -1387,6 +1388,7 @@ export function PetOwnerDashboardPage() {
                   ]}
                 />
                 </div>
+                )}
 
                 {clinicsView === "find" && (() => {
                   const distOf = (c: ClinicDirectoryRecord) =>
@@ -1684,94 +1686,43 @@ export function PetOwnerDashboardPage() {
                 })()}
 
                 {clinicsView === "appointments" && (
-                  <Panel bodyClassName="p-0">
-                    {appointments.length === 0 ? (
-                      <EmptyState icon={Calendar} title={tr("noOwnerAppointments")} description={tr("noOwnerAppointmentsDesc")} action={<Button variant="secondary" onClick={() => setClinicsView("find")}>{tr("tabFindVet")}</Button>} />
-                    ) : (
-                      <ul className="divide-y divide-border">
-                        {appointments.map((appt) => {
-                          const clinic = clinics.find((c) => c.id === appt.clinicId);
-                          const surgeon = clinic?.surgeons.find((s) => s.id === appt.surgeonId);
-                          const slots = surgeon?.availableSlots ?? [];
-                          return (
-                            <li key={appt.id} className="px-5 py-4">
-                              <div className="flex items-start justify-between gap-3">
-                                <div className="flex min-w-0 items-center gap-3.5">
-                                  <span className="relative shrink-0">
-                                    <VetAvatar name={appt.surgeonName} photoUrl={vetPhotoFor(appt.clinicId, appt.surgeonId)} className="h-12 w-12" />
-                                    <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-fg shadow-sm ring-2 ring-surface"><Calendar className="h-3.5 w-3.5" /></span>
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="truncate font-semibold text-accent">{appt.clinicName}</p>
-                                    <p className="truncate text-sm text-accent-muted">{appt.surgeonName} · {pets.find((pt) => pt.id === appt.petId)?.name ?? appt.petName}</p>
-                                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-accent-faint"><Clock className="h-3.5 w-3.5 shrink-0" />{appt.slot}</p>
-                                  </div>
-                                </div>
-                                <Badge variant={appt.status === "confirmed" ? "success" : appt.status === "cancelled" ? "danger" : "warning"}>{statusLabel(appt.status)}</Badge>
-                              </div>
-                              {/* Cancel is always available; reschedule only when the vet has other free times. */}
-                              {appt.status !== "cancelled" && appt.status !== "completed" && (
-                                <div className="mt-3 flex flex-wrap items-center gap-2 sm:pl-[58px]">
-                                  {slots.length > 0 && (
-                                    <Button size="sm" variant="secondary" onClick={() => { setRescheduleSlotByAppointment((p) => ({ ...p, [appt.id]: "" })); setReschedulingAppt(appt); }}><CalendarDays />{tr("reschedule")}</Button>
-                                  )}
-                                  <Button size="sm" variant="dangerOutline" onClick={() => setCancellingOwnAppt(appt)}>{tr("cancelAppointment")}</Button>
-                                </div>
-                              )}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </Panel>
+                  <OwnerAppointments
+                    appointments={appointments}
+                    pets={pets}
+                    clinics={clinics}
+                    vetPhotoFor={vetPhotoFor}
+                    canReschedule={(a) => (clinics.find((c) => c.id === a.clinicId)?.surgeons.find((sg) => sg.id === a.surgeonId)?.availableSlots.length ?? 0) > 0}
+                    threadFor={(a) => surgeonInquiries.find((inq) => inq.petId === a.petId && inq.surgeonId === a.surgeonId)?.id ?? null}
+                    onReschedule={(a) => {
+                      const appt = appointments.find((x) => x.id === a.id);
+                      if (!appt) return;
+                      setRescheduleSlotByAppointment((p) => ({ ...p, [appt.id]: "" }));
+                      setReschedulingAppt(appt);
+                    }}
+                    onCancel={(a) => { const appt = appointments.find((x) => x.id === a.id); if (appt) setCancellingOwnAppt(appt); }}
+                    onOpenThread={(id) => { setOpenInquiryId(id); setClinicsView("messages"); window.scrollTo({ top: 0 }); }}
+                    onFindVet={() => setClinicsView("find")}
+                  />
                 )}
 
                 {clinicsView === "messages" && (
-                  surgeonInquiries.length === 0 ? (
-                    <Panel><EmptyState icon={MessageSquare} title={tr("noOwnerMessages")} description={tr("noOwnerMessagesDesc")} /></Panel>
-                  ) : (
-                    <div className="space-y-4">
-                      {/* A bounded thread rather than a single question: a vet's
-                          answer is usually a clarifying question, and without a
-                          way to answer it the conversation dead-ended here. */}
-                      {surgeonInquiries.slice(0, 8).map((inq) => (
-                        <div key={inq.id} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
-                          <div className="flex items-center gap-3 border-b border-border px-5 py-3.5">
-                            <VetAvatar name={inq.surgeonName} photoUrl={vetPhotoFor(inq.clinicId, inq.surgeonId)} className="h-10 w-10" />
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate font-semibold text-accent">{inq.surgeonName}</p>
-                              <p className="truncate text-sm text-accent-subtle">{inq.petName}</p>
-                            </div>
-                            <Badge variant={inq.status === "answered" ? "success" : inq.status === "closed" ? "default" : "warning"}>{statusLabel(inq.status)}</Badge>
-                            <Button size="sm" variant="dangerGhost" onClick={() => setClearingInquiry(inq)} disabled={clearingInquiryId === inq.id} aria-label={tr("clearAction")}><Trash2 /></Button>
-                          </div>
-                          <div className="space-y-3 bg-surface-secondary px-5 py-4">
-                            {(inq.messages ?? []).map((msg, index) => {
-                              const mine = msg.senderRole !== "vet";
-                              return (
-                                <div key={index} className={cn("flex", mine ? "justify-end" : "justify-start")}>
-                                  <div className={cn("max-w-[80%] rounded-2xl px-4 py-2.5 text-sm shadow-xs", mine ? "rounded-br-md bg-primary text-primary-fg" : "rounded-bl-md border border-border bg-surface text-accent")}>
-                                    <p className="whitespace-pre-wrap">{msg.body}</p>
-                                    <p className={cn("mt-1 text-xs", mine ? "text-primary-fg/80" : "text-accent-faint")}>
-                                      {mine ? tr("threadYouLabel") : tr("vetReply")} · {new Date(msg.createdAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
-                                    </p>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                          {inq.status === "closed" ? (
-                            <p className="border-t border-border px-5 py-3.5 text-sm text-accent-subtle">{tr("threadClosedOwner")}</p>
-                          ) : (
-                            <form className="flex gap-2 border-t border-border p-3" onSubmit={(e) => { e.preventDefault(); void handleSendFollowUp(inq.id); }}>
-                              <Input value={followUpByInquiry[inq.id] || ""} onChange={(e) => setFollowUpByInquiry((p) => ({ ...p, [inq.id]: e.target.value }))} placeholder={tr("followUpPlaceholder")} className="flex-1" />
-                              <Button type="submit" disabled={!(followUpByInquiry[inq.id] || "").trim() || sendingFollowUpId === inq.id} aria-label={tr("send")}><Send /></Button>
-                            </form>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )
+                  <OwnerMessages
+                    threads={surgeonInquiries}
+                    openId={openInquiryId}
+                    onOpen={(id) => { setOpenInquiryId(id); window.scrollTo({ top: 0 }); }}
+                    onBack={() => setOpenInquiryId(null)}
+                    pets={pets}
+                    clinics={clinics}
+                    vetPhotoFor={vetPhotoFor}
+                    ownerName={resolvedDisplayName}
+                    ownerPhoto={profile.photoDataUrl || undefined}
+                    draft={(id) => followUpByInquiry[id] || ""}
+                    onDraft={(id, v) => setFollowUpByInquiry((p) => ({ ...p, [id]: v }))}
+                    onSend={(id) => void handleSendFollowUp(id)}
+                    sending={sendingFollowUpId}
+                    onDelete={(th) => { const inq = surgeonInquiries.find((x) => x.id === th.id); if (inq) setClearingInquiry(inq); }}
+                    deletingId={clearingInquiryId}
+                  />
                 )}
               </div>
             )}

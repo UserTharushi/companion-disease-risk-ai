@@ -189,3 +189,35 @@ export async function nextOrderNumber(): Promise<string> {
   const counter = await CounterModel.findOneAndUpdate({ _id: "order" }, { $inc: { seq: 1 } }, { upsert: true, new: true });
   return `SS-${String(counter.seq).padStart(6, "0")}`;
 }
+
+/**
+ * A shop item a vet recommends for one pet ("Recommended by Dr. …" on the
+ * pet's profile). Only a vet holding an active access grant for the pet can
+ * add one, and ownerId is copied from that grant, so owners only ever see
+ * recommendations for their own pets. One per pet and product: recommending
+ * again updates the note. This is the only route from health care to the shop —
+ * a person decides, never the AI risk check.
+ */
+export interface ShopRecommendationDocument extends Document {
+  petId: string;
+  ownerId: string;
+  vetUserId: string;
+  productId: string;
+  note?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const RecommendationSchema = new Schema<ShopRecommendationDocument>(
+  {
+    petId: { type: String, required: true, index: true },
+    ownerId: { type: String, required: true, index: true },
+    vetUserId: { type: String, required: true },
+    productId: { type: String, required: true },
+    note: { type: String, maxlength: 300 },
+  },
+  { timestamps: true },
+);
+RecommendationSchema.index({ petId: 1, productId: 1 }, { unique: true });
+
+export const ShopRecommendationModel = model<ShopRecommendationDocument>("ShopRecommendation", RecommendationSchema);

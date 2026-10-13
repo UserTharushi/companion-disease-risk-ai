@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight, BadgeCheck, CalendarDays, Cat, CheckCircle2, ChevronRight, ClipboardCheck, Dog, FileText, Heart, HeartPulse, HouseHeart, Loader2, LocateFixed, Luggage, MapPin, Navigation, PawPrint, Pencil, Phone, Plus, Search, ShieldCheck, Sparkles, Star, Trash2, TriangleAlert, Wallet,
 } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { toast } from "../../lib/use-toast";
 import { Button } from "../ui/button";
@@ -34,8 +35,15 @@ const RADII = [10, 25, 50, 100] as const;
 
 /** Trip-checklist items the owner ticks off; vaccine readiness is checked separately from records. */
 export const CHECKLIST_ITEMS = [
-  "confirm_booking", "share_summary", "pack_food", "pack_meds", "pack_comfort", "flea_tick", "emergency_contact",
+  "confirm_booking", "share_summary", "pack_food", "pack_meds", "pack_comfort", "pack_travel", "flea_tick", "emergency_contact",
 ] as const;
+
+/** Checklist items the shop can help with, and the shop category to open. */
+const CHECKLIST_SHOP: Partial<Record<string, "food" | "toys" | "travel">> = {
+  pack_food: "food",
+  pack_comfort: "toys",
+  pack_travel: "travel",
+};
 
 function loadPosition(): Position | null {
   try {
@@ -711,11 +719,22 @@ function UpcomingStayCard({
 
           <ul className="space-y-1">
             {CHECKLIST_ITEMS.map((item) => (
-              <li key={item}>
-                <label className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-surface-secondary">
+              <li key={item} className="flex items-center gap-2">
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm hover:bg-surface-secondary">
                   <input type="checkbox" checked={checked.includes(item)} onChange={() => void toggle(item)} className="h-4 w-4 accent-[rgb(var(--color-primary))]" />
                   <span className={cn(checked.includes(item) ? "text-accent-faint line-through" : "text-accent")}>{tr(`bdCheck_${item}`)}</span>
                 </label>
+                {/* Only for things the shop sells — never medicines or flea treatment. */}
+                {CHECKLIST_SHOP[item] && !checked.includes(item) && (
+                  <Button
+                    size="sm"
+                    variant="tertiary"
+                    className="shrink-0"
+                    onClick={() => navigate(`/pets?tab=shop&category=${CHECKLIST_SHOP[item]}&species=${stay.petSpecies}`)}
+                  >
+                    <ShoppingBag />{tr("bdShopFor")}
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

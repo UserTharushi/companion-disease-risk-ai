@@ -184,6 +184,8 @@ export interface Appointment {
   notes?: string;
   /** Vet's optional message when declining or cancelling. */
   cancelReason?: string;
+  /** The booked slot's date and time (ISO), when known. */
+  datetime?: string | null;
   createdAt: string;
 }
 

@@ -122,6 +122,26 @@ export const cancelOrder = (id: string, note?: string) => request<ShopOrder>(`/o
 export const setOrderStatus = (id: string, status: OrderStatus, note?: string) =>
   request<ShopOrder>(`/orders/${encodeURIComponent(id)}/status`, json("POST", { status, note }));
 
+/** A shop item a vet recommended for one pet. */
+export type ShopRecommendation = {
+  id: string;
+  petId: string;
+  productId: string;
+  note?: string;
+  vetUserId: string;
+  vetName?: string;
+  /** True when the signed-in vet made it (only they can withdraw it). */
+  byMe: boolean;
+  createdAt: string;
+  product: ShopProduct;
+};
+
+export const listRecommendations = (petId?: string) =>
+  request<ShopRecommendation[]>(`/recommendations${petId ? `?petId=${encodeURIComponent(petId)}` : ""}`);
+export const recommendProduct = (petId: string, productId: string, note?: string) =>
+  request<ShopRecommendation>("/recommendations", json("POST", { petId, productId, note }));
+export const deleteRecommendation = (id: string) => request<void>(`/recommendations/${encodeURIComponent(id)}`, { method: "DELETE" });
+
 /** LKR 1,250 — whole rupees, grouped for the reader's locale. */
 export function formatLKR(amount: number, language: string): string {
   const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-LK";

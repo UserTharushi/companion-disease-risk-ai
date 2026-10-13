@@ -37,7 +37,7 @@ const COPY: Record<NotifyLanguage, { title: string; body: string; withVet: strin
 };
 const LOCALE: Record<NotifyLanguage, string> = { en: "en-GB", si: "si-LK", ta: "ta-LK" };
 
-async function petName(petId: string): Promise<string | null> {
+export async function petName(petId: string): Promise<string | null> {
   try {
     const res = await fetch(`${PET_SERVICE_URL}/api/pets/${encodeURIComponent(petId)}`, { headers: { "x-service-key": SERVICE_KEY } });
     if (!res.ok) return null;

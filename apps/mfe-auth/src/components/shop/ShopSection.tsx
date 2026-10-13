@@ -14,6 +14,7 @@ import { EmptyState, HeroBanner, SegmentedTabs, Skeleton } from "../ui/page";
 import { SortMenu } from "../ui/sort-menu";
 import { confirmAction, fill } from "../ConfirmHost";
 import { CardBrandLogo } from "./CardBrandLogo";
+import { ShopRecommendedStrip } from "./Recommendations";
 import { BankDetails, CATEGORY_ICONS, FloatingCartButton, OrderProgress, ProductCard, SlipDialog, StatusPill, useShopTr } from "./ShopUI";
 
 type View = "shop" | "orders";
@@ -39,12 +40,18 @@ export function ShopSection() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
-  // The order confirmation links here with ?view=orders.
+  // Links into the shop: ?view=orders (order confirmation), ?category= and
+  // ?species= (the pet boarding trip checklist).
   useEffect(() => {
-    if (params.get("view") !== "orders") return;
-    setView("orders");
+    const v = params.get("view");
+    const c = params.get("category");
+    const sp = params.get("species");
+    if (!v && !c && !sp) return;
+    if (v === "orders") setView("orders");
+    if (c && (SHOP_CATEGORIES as readonly string[]).includes(c)) { setView("shop"); setCategory(c as ShopCategory); }
+    if (sp === "dog" || sp === "cat") setSpecies(sp);
     const next = new URLSearchParams(params);
-    next.delete("view");
+    ["view", "category", "species"].forEach((k) => next.delete(k));
     setParams(next, { replace: true });
   }, [params, setParams]);
 
@@ -131,6 +138,8 @@ export function ShopSection() {
               />
             </div>
           </div>
+
+          <ShopRecommendedStrip />
 
           <p className="flex items-start gap-2.5 rounded-xl bg-[#eef6f4] px-4 py-3 text-xs leading-relaxed text-[#0e4c5f] dark:bg-surface-tertiary dark:text-accent-muted">
             <Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{tr("shNoMedicines")}

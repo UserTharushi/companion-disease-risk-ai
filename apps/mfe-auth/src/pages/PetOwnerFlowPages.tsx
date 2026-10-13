@@ -11,6 +11,7 @@ import { getOwnerId, listOwnerPets, updateOwnerPet, type BackendPet } from "../l
 import { createAppointment, getClinic, listAppointments, listClinics } from "../lib/clinic-api";
 import { PhotoViewer, PlaceCover } from "../components/boarding/BoardingUI";
 import { submitPrediction, getPrediction, getPredictionHistory, submitPredictionFeedback, type PredictionHistoryItem, type PredictionResult } from "../lib/prediction-api";
+import { PetRecommendations } from "../components/shop/Recommendations";
 import { analyzeCase, getRecommendations, type AgentResponse } from "../lib/agent-api";
 import { createVaccination, deleteVaccination, listVaccinations, updateVaccination, type VaccinationRecord } from "../lib/vaccination-api";
 import {
@@ -1022,6 +1023,8 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
               <ChevronRight className="h-5 w-5 shrink-0 text-accent-faint group-hover:text-accent" />
             </button>
           ) : null}
+
+          <PetRecommendations petId={pet.id} petName={pet.name} className={card} />
 
           <section className={card}>
             <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent"><Zap className="h-5 w-5 text-primary" />{tr("quickActions")}</h3>
