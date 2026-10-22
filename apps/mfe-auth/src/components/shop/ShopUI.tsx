@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { create } from "zustand";
+import { useNavigate } from "react-router-dom";
 import { productName, formatLKR, type ShopProduct } from "../../lib/shop-api";
 import {
-  Bed, Bone, Cat, Check, Clock, Dog, FileImage, Loader2, Minus, Package, PawPrint, Plane, Plus, Scissors, ShoppingBag, ShoppingCart, Truck, Utensils, Wallet, X, type LucideIcon,
+  Bone, Cat, Check, Clock, Dog, FileImage, Heart, LayoutGrid, Loader2, Luggage, Minus, Package, Plus, Ribbon, ShoppingBag, ShoppingCart, Sofa, SprayCan, Star, Truck, Utensils, Volleyball, Wallet, X, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { MAX_PER_ITEM, useCart } from "../../lib/cart";
+import { useWishlist } from "../../lib/wishlist";
 import { t, useLanguageStore } from "../../lib/language";
 import { resizeImageFile } from "../../lib/image";
 import type { OrderStatus, ShopCategory, ShopOrder } from "../../lib/shop-api";
@@ -21,11 +25,11 @@ export function useShopTr() {
 export const CATEGORY_ICONS: Record<ShopCategory, LucideIcon> = {
   food: Utensils,
   treats: Bone,
-  accessories: PawPrint,
-  grooming: Scissors,
-  toys: ShoppingBag,
-  beds: Bed,
-  travel: Plane,
+  accessories: Ribbon,
+  grooming: SprayCan,
+  toys: Volleyball,
+  beds: Sofa,
+  travel: Luggage,
 };
 
 export const STATUS_TONE: Record<OrderStatus, string> = {
@@ -38,11 +42,26 @@ export const STATUS_TONE: Record<OrderStatus, string> = {
   cancelled: "bg-danger-light text-danger-fg",
 };
 
-export function StatusPill({ status, className }: { status: OrderStatus; className?: string }) {
+export const STATUS_ICON: Record<OrderStatus, LucideIcon> = {
+  awaiting_payment: Clock,
+  payment_submitted: FileImage,
+  paid: Check,
+  packed: Package,
+  shipped: Truck,
+  delivered: Truck,
+  cancelled: X,
+};
+
+/** Order status pill: a dot by default, or the status icon (admin orders table). */
+export function StatusPill({ status, className, withIcon }: { status: OrderStatus; className?: string; withIcon?: boolean }) {
   const { tr } = useShopTr();
+  const Icon = STATUS_ICON[status];
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", STATUS_TONE[status], className)}>
-      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />{tr(`shSt_${status}`)}
+      {withIcon
+        ? <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.25} />
+        : <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />}
+      {tr(`shSt_${status}`)}
     </span>
   );
 }
@@ -55,11 +74,11 @@ export function ProductImage({ src, category, alt, className }: { src?: string; 
     : <span className={cn("flex items-center justify-center bg-primary/[0.07] text-primary/60", className)}><Icon className="h-1/3 w-1/3" strokeWidth={1.6} /></span>;
 }
 
-export function QtyStepper({ value, onChange, max, size = "md" }: { value: number; onChange: (n: number) => void; max: number; size?: "sm" | "md" }) {
+export function QtyStepper({ value, onChange, max, size = "md" }: { value: number; onChange: (n: number) => void; max: number; size?: "sm" | "md" | "lg" }) {
   const { tr } = useShopTr();
-  const btn = cn("flex items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 disabled:opacity-40", size === "sm" ? "h-8 w-8" : "h-9 w-9");
+  const btn = cn("flex items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 disabled:opacity-40", size === "sm" ? "h-8 w-8" : size === "lg" ? "h-10 w-10" : "h-9 w-9");
   return (
-    <span className="inline-flex items-center rounded-full border border-border bg-surface">
+    <span className={cn("inline-flex items-center border border-border bg-surface", size === "lg" ? "h-12 justify-between gap-3 rounded-xl px-1 sm:w-[136px]" : "rounded-full")}>
       <button type="button" className={btn} aria-label={tr("shLess")} disabled={value <= 1} onClick={() => onChange(value - 1)}><Minus className="h-4 w-4" /></button>
       <span className="min-w-[2ch] text-center text-sm font-semibold tabular-nums text-accent" aria-live="polite">{value}</span>
       <button type="button" className={btn} aria-label={tr("shMore")} disabled={value >= max} onClick={() => onChange(value + 1)}><Plus className="h-4 w-4" /></button>
@@ -93,7 +112,7 @@ export function OrderProgress({ status }: { status: OrderStatus }) {
               </span>
               <span className={cn("h-0.5 flex-1", i === STEPS.length - 1 ? "invisible" : STEPS[i + 1].reached.includes(status) ? "bg-primary" : "bg-border")} />
             </span>
-            <span className={cn("mt-1.5 px-0.5 text-[11px] leading-tight", done ? "font-semibold text-accent" : "text-accent-faint")}>{tr(step.key)}</span>
+            <span className={cn("mt-1.5 px-0.5 text-xs leading-tight", done ? "font-semibold text-accent" : "text-accent-faint")}>{tr(step.key)}</span>
           </li>
         );
       })}
@@ -212,46 +231,238 @@ export function FloatingCartButton({ count, onClick }: { count: number; onClick:
     <button
       type="button"
       onClick={onClick}
-      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 z-30 inline-flex h-12 items-center gap-2 rounded-full bg-primary pl-4 pr-5 text-sm font-semibold text-primary-fg shadow-lg shadow-primary/30 transition-transform hover:scale-[1.03] lg:bottom-8 lg:right-8"
+      className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 z-30 inline-flex lg:hidden h-12 items-center gap-2 rounded-full bg-primary pl-4 pr-5 text-sm font-semibold text-primary-fg shadow-lg shadow-primary/30 transition-transform hover:scale-[1.03] lg:bottom-8 lg:right-8"
     >
       <ShoppingCart className="h-5 w-5" />{tr("shCart")}
-      <span className="flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-white/25 px-1.5 text-xs tabular-nums">{count}</span>
+      <span key={count} className="flex h-6 min-w-[1.5rem] animate-bump items-center justify-center rounded-full bg-white/25 px-1.5 text-xs tabular-nums">{count}</span>
     </button>
   );
 }
 
-/** A product in a grid. The whole card opens the product page — adding to the cart happens there. */
-export function ProductCard({ product: p, inCart, onOpen }: { product: ShopProduct; inCart: number; onOpen: () => void }) {
+/**
+ * The shop's category tiles. Food is split into dog food and cat food (the
+ * design's first two tiles); every other tile is one product category.
+ * Medicines and supplements are deliberately not here (see shop.models.ts).
+ */
+export type ShopTile = "all" | "dogFood" | "catFood" | Exclude<ShopCategory, "food">;
+/** `circle`: the tile's soft disc; `ink`: the icon colour (both from the design PNG). */
+export const SHOP_TILES: Array<{ key: ShopTile; icon: LucideIcon; circle: string; ink: string }> = [
+  { key: "all", icon: LayoutGrid, circle: "", ink: "" },
+  { key: "dogFood", icon: Dog, circle: "bg-[#fdebd8]", ink: "text-[#d9822b]" },
+  { key: "catFood", icon: Cat, circle: "bg-[#d8f0e7]", ink: "text-[#1f8a70]" },
+  { key: "treats", icon: Bone, circle: "bg-[#fde3e7]", ink: "text-[#d9485f]" },
+  { key: "accessories", icon: Ribbon, circle: "bg-[#dcebfb]", ink: "text-[#2f73c9]" },
+  { key: "grooming", icon: SprayCan, circle: "bg-[#e1ecfb]", ink: "text-[#3b6fd6]" },
+  { key: "toys", icon: Volleyball, circle: "bg-[#fde0e3]", ink: "text-[#d93f55]" },
+  { key: "beds", icon: Sofa, circle: "bg-[#fde9d6]", ink: "text-[#e07b24]" },
+  { key: "travel", icon: Luggage, circle: "bg-[#e9e5fd]", ink: "text-[#6c55d6]" },
+];
+export const tileLabelKey = (tile: ShopTile) => (tile === "all" ? "shCatAll" : `shCat_${tile}`);
+export function tileMatches(tile: ShopTile, p: ShopProduct) {
+  if (tile === "all") return true;
+  if (tile === "dogFood") return p.category === "food" && p.species !== "cat";
+  if (tile === "catFood") return p.category === "food" && p.species !== "dog";
+  return p.category === tile;
+}
+/** The tile a product sits under, for its card badge. */
+export function tileOf(p: ShopProduct): ShopTile {
+  if (p.category !== "food") return p.category;
+  return p.species === "cat" ? "catFood" : "dogFood";
+}
+
+/** "Dog food" / "Treats" chip: the tile's icon on its tint, then the name. */
+export function CategoryBadge({ product, className }: { product: ShopProduct; className?: string }) {
+  const { tr } = useShopTr();
+  const tile = SHOP_TILES.find((t) => t.key === tileOf(product))!;
+  // Food for every pet is just "Food".
+  const label = product.category === "food" && product.species === "all" ? tr("shCat_food") : tr(tileLabelKey(tile.key));
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-lg py-0.5 pl-0.5 pr-2 text-[13px] font-medium text-[#0e3b43] dark:text-accent-muted", className)}>
+      <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md dark:bg-primary/15 dark:text-primary", tile.circle, tile.ink)}><tile.icon className="h-3.5 w-3.5" strokeWidth={2.2} /></span>
+      <span className="truncate">{label}</span>
+    </span>
+  );
+}
+
+/** Five stars filled to the rating. */
+export function Stars({ value, size = "sm" }: { value: number; size?: "sm" | "md" }) {
+  const box = size === "md" ? "h-5 w-5" : "h-4 w-4";
+  return (
+    <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((i) => {
+        const fill = Math.max(0, Math.min(1, value - i + 1));
+        return (
+          <span key={i} className={cn("relative inline-block", box)}>
+            <Star className={cn("absolute inset-0 text-[#d9dee3] dark:text-border-strong", box)} fill="currentColor" strokeWidth={0} />
+            <span className="absolute inset-0 overflow-hidden" style={{ width: `${fill * 100}%` }}>
+              <Star className={cn("text-[#f5a524]", box)} fill="currentColor" strokeWidth={0} />
+            </span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** "★ 4.8 (120)" under a product. Nothing until the product has a review. */
+export function RatingLine({ product, className }: { product: Pick<ShopProduct, "ratingAvg" | "ratingCount">; className?: string }) {
+  const { tr } = useShopTr();
+  if (!product.ratingCount || product.ratingAvg === undefined) return null;
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-[13px] text-accent-subtle", className)} aria-label={tr("shRatingAria").replace("{rating}", product.ratingAvg.toFixed(1)).replace("{n}", String(product.ratingCount))}>
+      <Star className="h-4 w-4 text-[#f5a524]" fill="currentColor" strokeWidth={0} />
+      {product.ratingAvg.toFixed(1)} <span>({product.ratingCount})</span>
+    </span>
+  );
+}
+
+/** Heart that saves a product to the owner's wishlist. */
+export function WishlistButton({ productId, className }: { productId: string; className?: string }) {
+  const { tr } = useShopTr();
+  const saved = useWishlist((s) => s.ids.includes(productId));
+  const toggle = useWishlist((s) => s.toggle);
+  return (
+    <button
+      type="button"
+      aria-pressed={saved}
+      aria-label={tr(saved ? "shUnsave" : "shSave")}
+      onClick={(e) => { e.stopPropagation(); toggle(productId); }}
+      className={cn("flex h-9 w-9 items-center justify-center rounded-full text-[#1d8a76] transition-colors hover:bg-primary/10 dark:text-primary", className)}
+    >
+      <Heart className={cn("h-5 w-5", saved && "fill-current")} strokeWidth={1.9} />
+    </button>
+  );
+}
+
+/**
+ * Add one to the cart straight from a product card, with a toast that leads
+ * to the cart. Returns null when nothing more can be added.
+ */
+/**
+ * "Added to cart" is shown in a panel next to the cart (top right on a
+ * computer, above the tab bar on a phone) with the product, quantity and
+ * View cart / Keep shopping — a small toast in the corner was easy to miss.
+ */
+type CartFlash = { product: ShopProduct; qty: number; at: number } | null;
+export const useCartFlash = create<{ flash: CartFlash; show: (product: ShopProduct, qty: number) => void; hide: () => void }>((set) => ({
+  flash: null,
+  show: (product, qty) => set({ flash: { product, qty, at: Date.now() } }),
+  hide: () => set({ flash: null }),
+}));
+
+export function useQuickAdd() {
+  const { lines, add } = useCart();
+  const show = useCartFlash((st) => st.show);
+  return (p: ShopProduct) => {
+    const inCart = lines.find((l) => l.productId === p.id)?.qty ?? 0;
+    const room = Math.min(MAX_PER_ITEM, p.stock) - inCart;
+    if (room < 1) return null;
+    return () => {
+      add(p.id, 1, p.stock);
+      show(p, inCart + 1);
+    };
+  };
+}
+
+/** The "Added to cart" panel. Mounted once per shop page. */
+export function CartAddedPanel({ cartCount }: { cartCount: number }) {
+  const { tr, language } = useShopTr();
+  const navigate = useNavigate();
+  const { flash, hide } = useCartFlash();
+  const [hovered, setHovered] = useState(false);
+  useEffect(() => {
+    if (!flash || hovered) return;
+    const id = window.setTimeout(hide, 6000);
+    return () => window.clearTimeout(id);
+  }, [flash, hovered, hide]);
+  useEffect(() => () => hide(), [hide]);
+  if (!flash) return null;
+  const p = flash.product;
+  return (
+    <div
+      key={flash.at}
+      role="status"
+      aria-live="polite"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className={cn(
+        "fixed z-50 animate-slide-up rounded-2xl border-2 border-primary/30 bg-surface p-4 shadow-2xl",
+        "inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:inset-x-auto lg:bottom-auto lg:right-6 lg:top-20 lg:w-[360px]",
+      )}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-[15px] font-bold text-success-fg">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-success text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
+          {tr("shAddedToast")}
+        </p>
+        <button type="button" onClick={hide} aria-label={tr("supClose")} className="flex h-9 w-9 items-center justify-center rounded-full text-accent-subtle hover:bg-surface-secondary"><X className="h-4 w-4" /></button>
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border bg-surface">
+          <ProductImage src={p.thumbnail} category={p.category} alt="" className="h-full w-full object-contain" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 text-sm font-semibold text-accent">{productName(p, language)}</p>
+          <p className="mt-0.5 text-xs text-accent-subtle">{tr("shQtyInCart").replace("{n}", String(flash.qty))} · {formatLKR(p.price * flash.qty, language)}</p>
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Button variant="secondary" className="h-11 rounded-full" onClick={hide}>{tr("shContinueShopping")}</Button>
+        <Button className="h-11 rounded-full" onClick={() => { hide(); navigate("/pets/shop/checkout"); }}>
+          <ShoppingCart />{tr("shViewCart")}
+          <span className="rounded-full bg-white/25 px-1.5 text-xs tabular-nums">{cartCount}</span>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** A product in a grid (shop design card): category and heart, photo, name, size, price, rating, Add to cart. */
+export function ProductCard({ product: p, onOpen, onAdd, compact }: {
+  product: ShopProduct;
+  onOpen: () => void;
+  /** Adds one to the cart; null when it can't (out of stock or the cart already holds the most allowed). */
+  onAdd: (() => void) | null;
+  /** Smaller card for the "Similar products" row: no category chip. */
+  compact?: boolean;
+}) {
   const { tr, language } = useShopTr();
   const out = p.stock < 1;
   const name = productName(p, language);
+  // Once it is in the cart the card says so, with − / + to change how many.
+  const { lines, setQty } = useCart();
+  const qty = lines.find((l) => l.productId === p.id)?.qty ?? 0;
   return (
-    <li>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="group flex h-full w-full flex-col overflow-hidden rounded-2xl border border-border bg-surface text-left shadow-xs transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-      >
-        <span className="relative block aspect-square overflow-hidden bg-surface-secondary">
-          <ProductImage src={p.thumbnail} category={p.category} alt={name} className="h-full w-full transition-transform duration-300 group-hover:scale-105" />
-          {p.species !== "all" && (
-            <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-surface/90 px-2 py-0.5 text-[11px] font-semibold text-accent shadow-sm">
-              {p.species === "dog" ? <Dog className="h-3 w-3" /> : <Cat className="h-3 w-3" />}{tr(p.species === "dog" ? "shDogs" : "shCats")}
-            </span>
-          )}
-          {inCart > 0 && (
-            <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-fg shadow-sm">
-              <ShoppingCart className="h-3 w-3" />{inCart}
-            </span>
-          )}
-          {out && <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-sm font-semibold text-white">{tr("shOutOfStock")}</span>}
+    <li className={cn("group relative flex h-full flex-col rounded-[18px] border border-[#e3efea] bg-surface shadow-[0_2px_10px_rgba(14,59,67,0.05)] transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-border", compact ? "p-3" : "p-3 sm:p-3.5")}>
+      <div className={cn("flex items-center justify-between gap-1", compact ? "absolute right-2 top-2 z-10" : "min-h-9")}>
+        {compact ? null : <CategoryBadge product={p} className="min-w-0" />}
+        <WishlistButton productId={p.id} className="-mr-1.5 shrink-0" />
+      </div>
+      {/* The upper part opens the product. */}
+      <button type="button" onClick={onOpen} className="flex flex-1 flex-col rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <span className={cn("relative block w-full overflow-hidden rounded-xl bg-surface", compact ? "h-[96px]" : "h-[132px] sm:h-[140px]")}>
+          <ProductImage src={p.thumbnail} category={p.category} alt={name} className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105" />
+          {out && <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40 text-sm font-semibold text-white">{tr("shOutOfStock")}</span>}
         </span>
-        <span className="flex flex-1 flex-col p-3 sm:p-4">
-          <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#0e3b43] group-hover:text-primary dark:text-accent">{name}</span>
-          <span className="mt-auto pt-2 text-[15px] font-bold text-primary">{formatLKR(p.price, language)}</span>
-          {!out && p.stock <= 5 ? <span className="text-xs font-medium text-[#b45309] dark:text-warning-fg">{tr("shOnlyLeft").replace("{n}", String(p.stock))}</span> : null}
-        </span>
+        <span className={cn("line-clamp-2 font-semibold leading-snug text-[#0e3b43] group-hover:text-primary dark:text-accent", compact ? "mt-2 text-[12.5px]" : "mt-3 text-[14px]")}>{name}</span>
+        {p.size && !compact ? <span className="mt-1 text-[13px] text-accent-subtle">{p.size}</span> : null}
+        <span className={cn("mt-auto pt-2 font-bold text-[#17806a] dark:text-primary", compact ? "text-[14px]" : "text-[16px]")}>{formatLKR(p.price, language)}</span>
+        {!compact && <RatingLine product={p} className="mt-1.5" />}
+        {!out && p.stock <= 5 ? <span className="mt-1 text-xs font-medium text-[#b45309] dark:text-warning-fg">{tr("shOnlyLeft").replace("{n}", String(p.stock))}</span> : null}
       </button>
+      {qty > 0 && !out ? (
+        <div className={cn("flex w-full items-center justify-between gap-1 rounded-[10px] border-2 border-success/40 bg-success-light", compact ? "mt-2 h-8" : "mt-3 h-10")}>
+          <button type="button" aria-label={tr("shLess")} onClick={() => setQty(p.id, qty - 1)} className={cn("flex items-center justify-center rounded-[8px] text-success-fg hover:bg-success/15", compact ? "h-7 w-7" : "h-9 w-9")}><Minus className="h-4 w-4" /></button>
+          <span className={cn("flex items-center gap-1 font-semibold text-success-fg", compact ? "text-xs" : "text-[13px]")}>
+            <Check className="h-4 w-4" strokeWidth={3} /><span className="tabular-nums sm:hidden">{qty}</span><span className="hidden sm:inline">{tr("shInCartN").replace("{n}", String(qty))}</span>
+          </span>
+          <button type="button" aria-label={tr("shMore")} disabled={!onAdd} onClick={onAdd ?? undefined} className={cn("flex items-center justify-center rounded-[8px] text-success-fg hover:bg-success/15 disabled:opacity-40", compact ? "h-7 w-7" : "h-9 w-9")}><Plus className="h-4 w-4" /></button>
+        </div>
+      ) : (
+        <Button className={cn("w-full rounded-[10px] bg-[#1b6f5e] font-semibold hover:bg-[#165d4f] dark:bg-primary", compact ? "mt-2 h-8 text-xs" : "mt-3 h-10 text-[14px]")} disabled={!onAdd} onClick={onAdd ?? undefined}>
+          <ShoppingCart className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />{out ? tr("shOutOfStock") : onAdd ? tr("shAddToCart") : tr("shMaxInCart")}
+        </Button>
+      )}
     </li>
   );
 }

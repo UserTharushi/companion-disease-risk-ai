@@ -11,6 +11,7 @@ import {
   getAccessToken, saveAccessToken, saveProfileName, getVerifiedRole,
   saveSelectedRole, syncServerRole, normalizeUserRole,
 } from "../lib/session";
+import petsCutout from "../assets/images/pets-cutout.png";
 import { AuthLayout } from "../components/AuthLayout";
 import { AuthBackLink } from "../components/BackButton";
 import { redirectToPets } from "../lib/post-auth-redirect";
@@ -104,16 +105,25 @@ export function LoginPage() {
     }
   });
 
-  const iconTile = "mt-6 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-primary shadow-sm ring-1 ring-border";
+  const iconTile = "mt-[24px] flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e9f5f0] text-primary max-lg:dark:bg-primary/15 [&>svg]:h-[18px] [&>svg]:w-[18px] lg:mt-6 lg:h-11 lg:w-11 lg:bg-surface lg:shadow-sm lg:ring-1 lg:ring-border";
   const inputCls = "h-11 rounded-xl bg-surface";
 
   return (
     <AuthLayout wide>
       <div className="animate-slide-up">
-        <AuthBackLink fallback="/auth" className="!mb-5" />
-        <p className="text-[13px] font-medium text-primary">{tr("welcomeBackLabel")}</p>
-        <h1 className="mt-1 text-[26px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{tr("signIn")}</h1>
-        <p className="mt-1 text-[15px] text-accent-subtle">{tr("enterCredentials")}</p>
+        {/* Phones: the heading on the left, the retriever and cat on the right (design). */}
+        <div className="relative">
+          <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute -right-4 -top-2 w-[48%] max-w-[220px] lg:hidden" />
+          <div className="relative max-lg:min-h-[92px]">
+            <AuthBackLink fallback="/auth" className="!mb-3 sm:!mb-5" />
+            <p className="text-[13px] font-medium text-primary">{tr("welcomeBackLabel")}</p>
+            <h1 className="mt-1 text-[21px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent lg:text-[26px]/[1.2]">{tr("signIn")}</h1>
+          </div>
+          <p className="relative mt-1 text-[13px] text-accent-subtle sm:text-[15px]">{tr("enterCredentials")}</p>
+        </div>
+
+        {/* Phones: form, divider, sign-up link and the note sit in one white card. */}
+        <div className="max-lg:mt-5 max-lg:rounded-[22px] max-lg:border max-lg:border-[#e3efea] max-lg:bg-surface max-lg:p-4 max-lg:shadow-[0_8px_26px_rgba(14,59,67,0.07)] max-lg:dark:border-border">
 
         {sessionExpired && !errorMessage ? (
           <Alert variant="info" className="mt-5">
@@ -122,7 +132,7 @@ export function LoginPage() {
           </Alert>
         ) : null}
 
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        <form onSubmit={onSubmit} className="space-y-4 max-sm:[&_label]:text-[13px] max-sm:[&_input]:h-10 max-sm:[&_input::placeholder]:text-[13.5px] lg:mt-6">
           <div className="flex items-start gap-3">
             <span className={iconTile}><Mail className="h-5 w-5" /></span>
             <div className="min-w-0 flex-1 space-y-1.5">
@@ -179,32 +189,33 @@ export function LoginPage() {
           )}
 
           {/* Lined up with the input boxes, not the icons beside them (icon 44px + gap 12px). */}
-          <Button type="submit" size="xl" className="!mt-6 ml-14 h-12 w-[calc(100%-3.5rem)] rounded-full text-[15px]" disabled={isSubmitting}>
+          <Button type="submit" size="xl" className="!mt-5 h-11 w-full rounded-full text-[15px] shadow-[0_6px_16px_rgba(17,115,101,0.22)] lg:h-12 transition-transform active:scale-[0.98] lg:ml-14 lg:w-[calc(100%-3.5rem)] lg:shadow-none" disabled={isSubmitting}>
             {isSubmitting ? <><Loader2 className="h-4 w-4 animate-spin" /> {tr("signIn")}...</> : <><LogIn />{tr("signIn")}</>}
           </Button>
         </form>
 
-        <div className="my-6 flex items-center gap-3 text-xs text-accent-faint">
+        <div className="my-5 flex items-center gap-3 text-xs text-accent-faint lg:my-6">
           <span className="h-px flex-1 bg-border" />{tr("orDivider")}<span className="h-px flex-1 bg-border" />
         </div>
 
-        <p className="text-center text-sm text-accent-subtle">
+        <p className="text-center text-[13.5px] text-accent-subtle lg:text-sm">
           {tr("noAccountYet")}{" "}
           <Link to="/auth/register" className="inline-block py-2 font-semibold text-primary hover:underline">
             {tr("createAccount")}
           </Link>
         </p>
 
-        <div className="relative isolate mt-6 overflow-hidden rounded-2xl bg-[#eef6f4] p-5 dark:bg-surface-tertiary">
+        <div className="relative isolate mt-5 overflow-hidden rounded-2xl bg-[#eef6f4] p-4 dark:bg-surface-tertiary lg:mt-6 lg:p-5">
           <PawPrint aria-hidden="true" className="absolute -bottom-2 right-4 -z-10 h-12 w-12 -rotate-12 fill-current text-primary/10" />
           <Heart aria-hidden="true" className="absolute right-4 top-4 h-5 w-5 text-primary" />
           <div className="flex gap-4 pr-8">
-            <PawPrint className="mt-0.5 h-8 w-8 shrink-0 fill-current text-primary" />
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary text-white shadow-sm"><PawPrint className="h-6 w-6 fill-current" /></span>
             <div>
-              <p className="text-[15px] font-semibold text-primary">{tr("petHealthMatters")}</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-accent-subtle">{tr("petHealthMattersDesc")}</p>
+              <p className="text-[14px] font-semibold text-primary sm:text-[15px]">{tr("petHealthMatters")}</p>
+              <p className="mt-1 text-[12.5px] leading-relaxed text-accent-subtle sm:text-[13px]">{tr("petHealthMattersDesc")}</p>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </AuthLayout>

@@ -56,6 +56,10 @@ export interface BoardingPlaceDocument extends Document {
   species: string[];
   priceMin?: number;
   priceMax?: number;
+  /** How many pets it takes at once; absent = not given. */
+  capacity?: number;
+  /** The person who runs the place ("Owned by …"); absent = not given. */
+  ownerName?: string;
   features: string[];
   vaccinesRequired: string[];
   photos: string[];
@@ -87,6 +91,8 @@ const BoardingPlaceSchema = new Schema<BoardingPlaceDocument>(
     species: { type: [String], enum: BOARDING_SPECIES, default: ["dog", "cat"] },
     priceMin: { type: Number, min: 0 },
     priceMax: { type: Number, min: 0 },
+    capacity: { type: Number, min: 1, max: 500 },
+    ownerName: { type: String, maxlength: 80 },
     features: { type: [String], enum: BOARDING_FEATURES, default: [] },
     vaccinesRequired: { type: [String], enum: BOARDING_VACCINES, default: [] },
     photos: { type: [String], default: [] },

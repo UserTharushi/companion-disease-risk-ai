@@ -109,11 +109,29 @@ export function summarizeHours(hours: OpeningHours, locale: string, closedLabel:
   });
 }
 
-/** Today's hours as one string ("8:00 am – 6:00 pm", "Closed", "24h"); null when not given. */
-export function todayHours(hours: OpeningHours | null | undefined, locale: string, now = new Date()): string | null {
+/** Today's hours as one string ("8:00 am – 6:00 pm", closedLabel, "24h"); null when not given. */
+export function todayHours(hours: OpeningHours | null | undefined, locale: string, closedLabel = "Closed", now = new Date()): string | null {
   if (!hasOpeningHours(hours)) return null;
   if (hours.alwaysOpen) return "24h";
   const d = hours.days.find((x) => x.day === dayIndex(now));
   if (!d) return null;
-  return d.closed ? "—" : `${formatTime(d.open, locale)} – ${formatTime(d.close, locale)}`;
+  return d.closed ? closedLabel : `${formatTime(d.open, locale)} – ${formatTime(d.close, locale)}`;
+}
+
+/**
+ * The next day (today included) the place opens, from its weekly hours.
+ * No hours given = no reason to think it is closed, so today.
+ */
+export function nextOpenDay(hours: OpeningHours | null | undefined, now = new Date()): Date {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (!hasOpeningHours(hours) || hours.alwaysOpen) return today;
+  for (let i = 0; i < 7; i += 1) {
+    const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    const day = hours.days[dayIndex(date)];
+    if (!day || day.closed) continue;
+    // Today only counts while it has not closed yet.
+    if (i === 0 && toMinutes(day.close) > toMinutes(day.open) && now.getHours() * 60 + now.getMinutes() >= toMinutes(day.close)) continue;
+    return date;
+  }
+  return today;
 }

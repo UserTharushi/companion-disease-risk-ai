@@ -1,19 +1,21 @@
 import { ClinicModel, SurgeonModel, TimeSlotModel } from "../models/clinic.models";
 import type { OpeningHours } from "./hours";
+import { DEFAULT_SLOT_MINUTES, type DoctorSchedule } from "./schedule";
+import { notifyScheduleConflicts } from "./reminders";
 
 /**
- * Bookable time slots, generated from each clinic's opening hours.
+ * Bookable time slots, generated from each doctor's availability rules.
  *
- * Slots used to be added by an administrator one at a time, so booking quietly
- * stopped working whenever nobody remembered to add more. Every surgeon at a
- * clinic that has opening hours now gets slots for the next SLOT_DAYS days,
- * SLOT_MINUTES apart, inside the hours the clinic is open. Clinics without
- * opening hours are left alone (their slots stay manual), existing slots are
- * never duplicated, and booked slots are never touched.
+ * The rules (services/schedule.ts) are the source of truth: working hours (the
+ * doctor's own, or the clinic's), appointment length, daily breaks and date
+ * exceptions. Every run makes the stored slots for the next SLOT_DAYS days
+ * match those rules: missing slots are added, and unbooked future slots that
+ * no longer fit (a new break, a day off, shorter hours) are removed. Booked
+ * slots are never touched, so a rule change never cancels anyone's visit.
+ * Doctors with no hours at all (no clinic hours, no own hours) are left alone.
  */
 
 const DAYS = Math.max(1, Number(process.env.SLOT_DAYS) || 14);
-const STEP = Math.max(10, Number(process.env.SLOT_MINUTES) || 30);
 /** Minutes east of UTC for clinic opening hours; Sri Lanka is +05:30 all year. */
 const TZ_OFFSET_MIN = Number(process.env.CLINIC_TZ_OFFSET_MINUTES ?? 330);
 /** "Open 24 hours" places get bookable times in normal visiting hours only. */
@@ -47,17 +49,34 @@ function windowsFor(hours: OpeningHours, day: number): Array<[number, number]> {
   return out;
 }
 
-/** Slot start times (UTC ms) for the next DAYS days of these opening hours. */
-export function slotTimes(hours: OpeningHours, now = Date.now()): number[] {
+const usable = (hours: OpeningHours | null | undefined): hours is OpeningHours =>
+  Boolean(hours && (hours.alwaysOpen || hours.days?.length === 7));
+
+/**
+ * Slot start times (UTC ms) for the next DAYS days under these rules.
+ * `hours` = the doctor's own hours when set, else the clinic's.
+ */
+export function slotTimes(hours: OpeningHours, rules: Partial<DoctorSchedule> = {}, now = Date.now()): number[] {
+  const step = rules.slotMinutes || DEFAULT_SLOT_MINUTES;
+  const breaks = (rules.breaks ?? []).map((b) => [toMin(b.start), toMin(b.end)] as const);
+  const exceptions = new Map((rules.exceptions ?? []).map((e) => [e.date, e]));
   const times: number[] = [];
   const local = new Date(now + TZ_OFFSET_MIN * 60_000); // shifted so getUTC* reads local time
   for (let i = 0; i < DAYS; i += 1) {
-    const y = local.getUTCFullYear();
-    const m = local.getUTCMonth();
-    const d = local.getUTCDate() + i;
-    const weekday = (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;
-    for (const [start, end] of windowsFor(hours, weekday)) {
-      for (let t = start; t + STEP <= end; t += STEP) {
+    const date = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + i));
+    const y = date.getUTCFullYear();
+    const m = date.getUTCMonth();
+    const d = date.getUTCDate();
+    const key = date.toISOString().slice(0, 10);
+    const exception = exceptions.get(key);
+    if (exception?.kind === "off") continue;
+    const windows: Array<[number, number]> = exception?.kind === "hours"
+      ? [[toMin(exception.open!), toMin(exception.close!)]]
+      : windowsFor(hours, (date.getUTCDay() + 6) % 7);
+    for (const [start, end] of windows) {
+      for (let t = start; t + step <= end; t += step) {
+        // No appointment may overlap a break.
+        if (breaks.some(([bs, be]) => t < be && t + step > bs)) continue;
         const at = localToUtc(y, m, d, t);
         if (at > now + LEAD_MIN * 60_000) times.push(at);
       }
@@ -66,40 +85,66 @@ export function slotTimes(hours: OpeningHours, now = Date.now()): number[] {
   return times;
 }
 
-/** Fill in missing slots for one clinic's surgeons. Returns how many were added. */
-export async function generateSlotsForClinic(clinicId: string): Promise<number> {
+/**
+ * Make one clinic's stored slots match its doctors' rules: add what's
+ * missing, remove unbooked future slots that no longer fit.
+ */
+export async function generateSlotsForClinic(clinicId: string): Promise<{ added: number; removed: number }> {
   const clinic = await ClinicModel.findById(clinicId).lean();
-  const hours = clinic?.openingHours as OpeningHours | null | undefined;
-  if (!clinic || clinic.isOpen === false || !hours || (!hours.alwaysOpen && hours.days?.length !== 7)) return 0;
-  const surgeons = await SurgeonModel.find({ clinicId: String(clinic._id) }).select("_id").lean();
-  if (!surgeons.length) return 0;
+  if (!clinic || clinic.isOpen === false) return { added: 0, removed: 0 };
+  const clinicHours = clinic.openingHours as OpeningHours | null | undefined;
+  const surgeons = await SurgeonModel.find({ clinicId: String(clinic._id) }).select("_id schedule").lean();
 
-  const times = slotTimes(hours);
-  if (!times.length) return 0;
-  const from = new Date(times[0]).toISOString();
   let added = 0;
+  let removed = 0;
+  const now = Date.now();
   for (const surgeon of surgeons) {
+    const rules = (surgeon as { schedule?: DoctorSchedule }).schedule;
+    const hours = usable(rules?.hours) ? rules!.hours! : clinicHours;
+    if (!usable(hours)) continue; // no hours anywhere: nothing to generate from
     const surgeonId = String(surgeon._id);
-    const existing = await TimeSlotModel.find({ surgeonId, datetime: { $gte: from } }).select("datetime").lean();
-    const taken = new Set(existing.map((s) => Date.parse(s.datetime)));
-    const fresh = times
-      .filter((t) => !taken.has(t))
-      .map((t) => ({ surgeonId, datetime: new Date(t).toISOString(), durationMins: STEP, isBooked: false }));
+    const step = rules?.slotMinutes || DEFAULT_SLOT_MINUTES;
+    const wanted = new Set(slotTimes(hours, rules ?? {}, now));
+    const nowIso = new Date(now).toISOString();
+    const existing = await TimeSlotModel.find({ surgeonId, datetime: { $gte: nowIso } }).select("datetime isBooked").lean();
+
+    // Unbooked future slots the rules no longer allow.
+    const stale = existing.filter((s) => !s.isBooked && !wanted.has(Date.parse(s.datetime))).map((s) => s._id);
+    if (stale.length) {
+      const { deletedCount } = await TimeSlotModel.deleteMany({ _id: { $in: stale }, isBooked: false });
+      removed += deletedCount ?? 0;
+    }
+    // Booked times the new rules no longer allow: keep the booking, but warn
+    // the owner. Times in the next two hours are skipped, because slotTimes
+    // never offers anything that close (LEAD_MIN) and would look like a clash.
+    const horizon = now + DAYS * 86_400_000;
+    const clashes = existing.filter((s) => {
+      const t = Date.parse(s.datetime);
+      return s.isBooked && !wanted.has(t) && t > now + 2 * 3_600_000 && t <= horizon;
+    });
+    if (clashes.length) await notifyScheduleConflicts(surgeonId, clashes).catch(() => 0);
+    const have = new Set(existing.map((s) => Date.parse(s.datetime)));
+    const fresh = [...wanted]
+      .filter((t) => !have.has(t))
+      .map((t) => ({ surgeonId, datetime: new Date(t).toISOString(), durationMins: step, isBooked: false }));
     if (fresh.length) {
       await TimeSlotModel.insertMany(fresh);
       added += fresh.length;
     }
   }
-  return added;
+  return { added, removed };
 }
 
-/** Every clinic with opening hours, plus a clean-up of old unbooked slots. */
+/** Every open clinic, plus a clean-up of old unbooked slots. */
 export async function generateAllSlots(): Promise<{ added: number; removed: number }> {
-  const clinics = await ClinicModel.find({ openingHours: { $ne: null } }).select("_id").lean();
+  const clinics = await ClinicModel.find({ isOpen: { $ne: false } }).select("_id").lean();
   let added = 0;
+  let removed = 0;
   for (const clinic of clinics) {
     try {
-      added += await generateSlotsForClinic(String(clinic._id));
+      const r = await generateSlotsForClinic(String(clinic._id));
+      added += r.added;
+      removed += r.removed;
     } catch (err) {
       console.warn("[clinic-service] slot generation failed for clinic", String(clinic._id), err);
     }
@@ -107,5 +152,5 @@ export async function generateAllSlots(): Promise<{ added: number; removed: numb
   // Unbooked times more than a week old are never shown or used again.
   const cutoff = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { deletedCount } = await TimeSlotModel.deleteMany({ isBooked: false, datetime: { $lt: cutoff } });
-  return { added, removed: deletedCount ?? 0 };
+  return { added, removed: removed + (deletedCount ?? 0) };
 }

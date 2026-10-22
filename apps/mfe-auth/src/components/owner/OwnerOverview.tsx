@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import {
   ArrowRight, Calendar, CalendarDays, ChartColumn, ChevronRight, CircleCheck, CirclePlus, ClipboardCheck, Heart,
-  MessageCircleMore, PawPrint, Plus, Stethoscope, Trash2, TriangleAlert, type LucideIcon,
+  MessageCircleMore, PawPrint, Plus, ShieldPlus, Stethoscope, Trash2, TriangleAlert, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { EmptyState, GreetingHeader, Skeleton } from "../ui/page";
 import { PetAvatar } from "../PetAvatar";
+import petsCutout from "../../assets/images/pets-cutout.png";
 
 /**
  * The pet owner's Overview, following the SathSuwā dashboard design: greeting,
@@ -50,6 +51,8 @@ type Props = {
   onCheckPet: (petId: string) => void;
   onOpenPet: (petId: string) => void;
   onAddPet: () => void;
+  /** Phones: "Manage pets" opens the Pets section. */
+  onManagePets?: () => void;
   onOpenAiChat: () => void;
   onOpenReport: (check: OverviewCheck) => void;
   onDeleteCheck: (check: OverviewCheck) => void;
@@ -160,8 +163,85 @@ export function OwnerOverview(props: Props) {
 
       {props.notices}
 
+      {/* ── Phones (per "SathSuwā Pet Care Dashboard mobile.png") ── */}
+      <div className="space-y-4 lg:hidden">
+        <section className="relative isolate overflow-hidden rounded-[22px] border border-[#d6ebe4] bg-gradient-to-br from-[#f1faf7] to-[#e4f3ec] p-4 shadow-[0_6px_20px_rgba(14,59,67,0.06)] dark:border-border dark:from-surface-tertiary dark:to-surface-tertiary">
+          <div className="flex items-start gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3aa892] to-[#117365] text-white shadow-sm">
+              <ShieldPlus className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-[15px]/[1.25] font-bold text-[#0e4c5f] dark:text-accent">{tr("snrTitle")}</h3>
+              <p className="mt-1 text-[12px] leading-snug text-accent-subtle">{tr("snrBody")}</p>
+            </div>
+          </div>
+          <div className="-mb-4 -mr-4 mt-1 flex items-end justify-between gap-2">
+            <Button
+              className="mb-4 h-10 shrink-0 rounded-full px-5 text-[13.5px] shadow-[0_6px_16px_rgba(17,115,101,0.22)] transition-transform active:scale-[0.98]"
+              onClick={() => (suggestedOrder[0] ? props.onCheckPet(suggestedOrder[0].id) : props.onAddPet())}
+            >
+              {tr("startHealthCheck")}<ArrowRight />
+            </Button>
+            <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none w-[42%] max-w-[180px] shrink-0" />
+          </div>
+        </section>
+
+        <section>
+          <div className="mb-2.5 flex items-center justify-between">
+            <h3 className="text-[15px] font-bold text-[#0e4c5f] dark:text-accent">{tr("yourPets")}</h3>
+            <button type="button" onClick={props.onManagePets ?? props.onAddPet} className="-my-2 inline-flex items-center gap-1 py-2.5 text-[13px] font-semibold text-primary">
+              {tr("managePets")}<ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+          {props.petsLoading && pets.length === 0 ? (
+            <div className="space-y-2.5">{[0, 1].map((i) => <Skeleton key={i} className="h-[72px] w-full rounded-2xl" />)}</div>
+          ) : (
+            <div className="space-y-2.5">
+              {pets.map((pet) => (
+                <button
+                  key={pet.id}
+                  type="button"
+                  onClick={() => props.onOpenPet(pet.id)}
+                  className="flex w-full items-center gap-3 rounded-2xl border border-[#e3efea] bg-surface p-2 pr-3 text-left shadow-[0_2px_10px_rgba(14,59,67,0.04)] transition-transform active:scale-[0.99] dark:border-border"
+                >
+                  <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoUrl} size="lg" className="h-11 w-11 rounded-xl" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-bold text-[#0e3b43] dark:text-accent">{pet.name}</span>
+                    <span className="block truncate text-[12px] text-accent-subtle">{petMeta(pet, tr)}</span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 shrink-0 text-accent-faint" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={props.onAddPet}
+                className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[#bcdccf] bg-transparent p-2 pr-3 text-left transition-colors active:bg-primary/5 dark:border-border-strong"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f2ec] text-primary dark:bg-primary/15"><Plus className="h-6 w-6" strokeWidth={2.5} /></span>
+                <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-primary">{pets.length ? tr("notListedAddPet") : tr("addPet")}</span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-primary/60" />
+              </button>
+            </div>
+          )}
+        </section>
+
+        <section className="relative isolate overflow-hidden rounded-[22px] border border-[#d6ebe4] bg-[#f3faf7] p-4 dark:border-border dark:bg-surface-tertiary">
+          <PawPrint aria-hidden="true" className="absolute right-4 top-4 -z-10 h-7 w-7 rotate-12 fill-current text-primary/15" />
+          <div className="flex items-start gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#d7efe7] text-primary dark:bg-primary/15"><MessageCircleMore className="h-6 w-6" /></span>
+            <div className="min-w-0">
+              <p className="text-[14.5px] font-bold text-[#0e4c5f] dark:text-accent">{tr("orTryAiChat")}</p>
+              <p className="mt-0.5 text-[12px] text-accent-subtle">{tr("aiChatBlurb")}</p>
+            </div>
+          </div>
+          <Button variant="outline" onClick={props.onOpenAiChat} className="mt-3 h-10 w-full rounded-full border-[1.5px] border-primary bg-transparent text-[13.5px] font-semibold text-primary hover:bg-primary/5">
+            {tr("goToAiChat")}<ArrowRight />
+          </Button>
+        </section>
+      </div>
+
       {/* Something not right? + AI chat */}
-      <section className="relative isolate overflow-hidden rounded-2xl border border-[#d6ebe4] bg-gradient-to-br from-[#f1faf7] to-[#e7f5f0] px-4 py-4 dark:border-border dark:from-surface-tertiary dark:to-surface-tertiary sm:px-5">
+      <section className="relative isolate overflow-hidden rounded-2xl border border-[#d6ebe4] max-lg:hidden bg-gradient-to-br from-[#f1faf7] to-[#e7f5f0] px-4 py-4 dark:border-border dark:from-surface-tertiary dark:to-surface-tertiary sm:px-5">
         <CornerBlob />
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
           <div className="min-w-0">
@@ -218,7 +298,7 @@ export function OwnerOverview(props: Props) {
       </section>
 
       {/* Your pets */}
-      <Card>
+      <Card className="max-lg:hidden">
         <CardHeader
           title={tr("yourPets")}
           action={<button type="button" onClick={props.onAddPet} className="-my-2 inline-flex items-center gap-1.5 py-2.5 text-sm font-semibold text-[#0e4c5f] hover:text-primary dark:text-accent"><Plus className="h-4 w-4" />{tr("addPet")}</button>}
@@ -279,19 +359,23 @@ export function OwnerOverview(props: Props) {
                 const at = parseIso(check.createdAt);
                 const when = `${relativeDay(check.createdAt, locale)} • ${at.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }).replace(/[\u00a0\u202f]/g, " ")}`;
                 return (
-                  <li key={check.id} className="flex flex-col gap-3 rounded-xl border border-border p-3 sm:flex-row sm:items-center">
-                    <div className="flex min-w-0 flex-1 items-start gap-3">
-                      <PetAvatar name={check.pet} species={pet?.species} photoUrl={pet?.photoUrl} size="lg" className="h-[68px] w-[68px] rounded-xl" />
-                      <div className="min-w-0">
-                        <p className="font-bold text-accent">{check.pet}</p>
-                        <p className="text-[13px] text-accent-subtle">{tr("possibleCondition")}: <span className="font-semibold text-accent">{check.title}</span></p>
-                        <span className="mt-1 block"><RiskPill risk={check.risk} tr={tr} /></span>
-                        <p className="mt-1 flex items-center gap-1.5 text-xs text-accent-faint"><Calendar className="h-3.5 w-3.5" />{tr("checkedAt").replace("{when}", when)}</p>
+                  <li key={check.id} className="flex flex-col gap-3 rounded-2xl border border-[#e3efea] bg-surface p-3 dark:border-border sm:flex-row sm:items-center">
+                    <div className="flex min-w-0 flex-1 items-center gap-3 sm:items-start">
+                      <PetAvatar name={check.pet} species={pet?.species} photoUrl={pet?.photoUrl} size="lg" className="h-11 w-11 shrink-0 rounded-xl sm:h-[68px] sm:w-[68px]" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="truncate text-[14px] font-bold text-accent sm:text-base">{check.pet}</p>
+                          <span className="shrink-0 sm:hidden"><RiskPill risk={check.risk} tr={tr} /></span>
+                        </div>
+                        <p className="truncate text-[12.5px] text-accent-subtle sm:text-[13px]">{tr("possibleCondition")}: <span className="font-semibold text-accent">{check.title}</span></p>
+                        <span className="mt-1 hidden sm:block"><RiskPill risk={check.risk} tr={tr} /></span>
+                        <p className="mt-1 hidden items-center gap-1.5 text-xs text-accent-faint sm:flex"><Calendar className="h-3.5 w-3.5" />{tr("checkedAt").replace("{when}", when)}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1.5 self-end sm:self-center">
+                    <p className="-mt-1 flex items-center gap-1.5 border-t border-[#eef4f1] pt-2.5 text-xs text-accent-faint dark:border-border sm:hidden"><Calendar className="h-3.5 w-3.5" />{tr("checkedAt").replace("{when}", when)}</p>
+                    <div className="flex items-center gap-2 sm:gap-1.5 sm:self-center">
                       <Button size="sm" variant="dangerGhost" aria-label={tr("deleteAssessment")} disabled={props.deletingId === check.id} onClick={() => props.onDeleteCheck(check)}><Trash2 /></Button>
-                      <Button className="h-9 rounded-full px-4 text-[13px]" onClick={() => props.onOpenReport(check)}>{tr("viewDetailedReport")}<ArrowRight /></Button>
+                      <Button className="h-10 flex-1 rounded-full px-4 text-[13px] sm:h-9 sm:flex-none" onClick={() => props.onOpenReport(check)}>{tr("viewDetailedReport")}<ArrowRight /></Button>
                     </div>
                   </li>
                 );
@@ -305,11 +389,13 @@ export function OwnerOverview(props: Props) {
           <CardHeader
             title={tr("comingUp")}
             icon={CalendarDays}
-            action={props.upcoming.length > 0 ? <ViewAll label={tr("viewAll")} count={props.upcoming.length} onClick={props.onViewAllUpcoming} /> : undefined}
+            action={props.upcoming.length > 0
+              ? <ViewAll label={tr("viewAll")} count={props.upcoming.length} onClick={props.onViewAllUpcoming} />
+              : <button type="button" onClick={props.onAddAppointment} className="-my-2 inline-flex items-center gap-1 py-2.5 text-[13px] font-semibold text-primary lg:hidden"><Plus className="h-4 w-4" />{tr("addAppointment")}</button>}
           />
           {props.upcoming.length === 0 ? (
-            <div className="flex items-center gap-3 rounded-xl border border-dashed border-border-strong p-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-tertiary text-accent-faint"><Calendar className="h-5 w-5" /></span>
+            <div className="flex items-center gap-3 rounded-xl bg-surface-secondary p-3 lg:border lg:border-dashed lg:border-border-strong lg:bg-transparent">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e3f2ec] text-primary dark:bg-primary/15 lg:h-11 lg:w-11 lg:rounded-xl lg:bg-surface-tertiary lg:text-accent-faint"><Calendar className="h-5 w-5" /></span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold text-accent">{tr("nothingComingUp")}</span>
                 <span className="block text-xs text-accent-faint">{tr("nothingComingUpDesc")}</span>
@@ -318,7 +404,7 @@ export function OwnerOverview(props: Props) {
           ) : (
             <ul className="space-y-3">
               {props.upcoming.slice(0, 2).map((item) => (
-                <li key={item.key} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-surface-secondary/60 p-3">
+                <li key={item.key} className="flex items-center gap-3 rounded-xl border border-border bg-surface-secondary/60 p-3 max-sm:flex-wrap">
                   {item.avatar ?? <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><item.icon className="h-5 w-5" /></span>}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold text-accent">{item.title}</span>
@@ -332,14 +418,14 @@ export function OwnerOverview(props: Props) {
               ))}
             </ul>
           )}
-          <button type="button" onClick={props.onAddAppointment} className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#edf7f7] py-2 text-[13px] font-semibold text-primary transition-colors hover:bg-[#e1f2f1] dark:bg-surface-tertiary">
+          <button type="button" onClick={props.onAddAppointment} className={cn("mt-2.5 w-full items-center justify-center gap-1.5 rounded-xl bg-[#edf7f7] py-2 text-[13px] font-semibold text-primary transition-colors hover:bg-[#e1f2f1] dark:bg-surface-tertiary", props.upcoming.length === 0 ? "hidden lg:flex" : "flex")}>
             <Plus className="h-4 w-4" />{tr("addAppointment")}
           </button>
         </Card>
       </div>
 
       {/* Health overview */}
-      <Card className="relative isolate overflow-hidden">
+      <Card className="relative isolate overflow-hidden max-lg:hidden">
         <CornerBlob />
         <h3 className="flex items-center gap-2 text-[14px] font-bold text-[#0e4c5f] dark:text-accent"><ChartColumn className="h-4 w-4 text-primary" />{tr("healthOverview")}</h3>
         <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-center">

@@ -1,6 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { cleanOpeningHours } from "../services/hours";
 import { generateSlotsForClinic } from "../services/slots";
+import { cleanSchedule } from "../services/schedule";
 import { AppointmentModel, ClinicModel, SurgeonModel, TimeSlotModel, grantAccessForAppointment } from "../models/clinic.models";
 import { fetchOsmPois, haversineKm, locateAddress, nominatimSearch } from "../services/geo";
 
@@ -48,6 +49,7 @@ function mapSurgeon(surgeon: any, slots: any[]) {
     qualifications: surgeon.qualifications,
     photoURL: surgeon.photoURL,
     userId: surgeon.userId,
+    schedule: surgeon.schedule ?? null,
     availableSlots: slots
       .filter((slot) => slot.surgeonId === surgeon._id.toString() && isUpcomingSlot(slot))
       .map(mapSlot),
@@ -93,6 +95,9 @@ function mapClinic(clinic: any, surgeons: any[], slots: any[], full = false) {
     email: clinic.email,
     specializations: clinic.specializations,
     isOpen: clinic.isOpen,
+    // Only from real visit reviews; absent until the first one.
+    ratingAvg: clinic.ratingCount ? Math.round(clinic.ratingAvg * 10) / 10 : undefined,
+    ratingCount: clinic.ratingCount ?? 0,
     thumbnail: clinic.thumbnail || undefined,
     openingHours: clinic.openingHours ?? undefined,
     photos: full ? clinic.photos ?? [] : undefined,
@@ -385,6 +390,25 @@ clinicRouter.post("/:clinicId/surgeons", requireStaff, async (req, res, next) =>
 
 // PATCH /api/clinics/surgeons/:surgeonId — edit details or link/unlink the
 // veterinarian's account. Pass userId: null to unlink.
+/**
+ * PUT /api/clinics/surgeons/:surgeonId/schedule — save a doctor's availability
+ * rules, then regenerate that clinic's slots straight away so the change shows.
+ */
+clinicRouter.put("/surgeons/:surgeonId/schedule", requireStaff, async (req, res, next) => {
+  try {
+    const today = new Date(Date.now() + Number(process.env.CLINIC_TZ_OFFSET_MINUTES ?? 330) * 60_000).toISOString().slice(0, 10);
+    const parsed = cleanSchedule(req.body, today);
+    if ("error" in parsed) return res.status(400).json({ success: false, message: parsed.error, code: "schedule_invalid" });
+    const surgeon = await SurgeonModel.findByIdAndUpdate(req.params.surgeonId, { $set: { schedule: parsed.schedule } }, { new: true }).lean();
+    if (!surgeon) return res.status(404).json({ success: false, message: "Surgeon not found" });
+    await generateSlotsForClinic(surgeon.clinicId).catch((err) => console.warn("[clinic-service] slot regeneration failed", err));
+    const slots = await TimeSlotModel.find({ surgeonId: req.params.surgeonId }).lean();
+    res.json({ success: true, data: mapSurgeon(surgeon, slots) });
+  } catch (err) {
+    next(err);
+  }
+});
+
 clinicRouter.patch("/surgeons/:surgeonId", requireStaff, async (req, res, next) => {
   try {
     const set: Record<string, unknown> = {};

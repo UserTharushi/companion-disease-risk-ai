@@ -1,3 +1,4 @@
+import { nameCaseOnInput } from "../../lib/name-case";
 import { useEffect, useState } from "react";
 import { Cat, Dog, Hospital, Loader2, MapPin } from "lucide-react";
 import { SelectField } from "../ui/select-field";
@@ -17,11 +18,11 @@ import {
   type BoardingFeature, type BoardingPlace, type BoardingVaccine, type ManagedClinic, type PlaceWritePayload,
 } from "../../lib/boarding-api";
 
-type Draft = Omit<PlaceWritePayload, "priceMin" | "priceMax"> & { priceMin: string; priceMax: string; sameWhatsapp: boolean };
+type Draft = Omit<PlaceWritePayload, "priceMin" | "priceMax" | "capacity"> & { priceMin: string; priceMax: string; capacity: string; sameWhatsapp: boolean };
 
 const EMPTY: Draft = {
   name: "", description: "", address: "", phone: "", whatsapp: "", email: "", species: ["dog", "cat"],
-  priceMin: "", priceMax: "", features: [], vaccinesRequired: ["rabies"], photos: [], clinicId: "", sameWhatsapp: true,
+  priceMin: "", priceMax: "", capacity: "", ownerName: "", features: [], vaccinesRequired: ["rabies"], photos: [], clinicId: "", sameWhatsapp: true,
   openingHours: null,
 };
 
@@ -103,6 +104,7 @@ export function PlaceFormDialog({
         name: full.name, description: full.description, address: full.address, phone: full.phone,
         whatsapp: full.whatsapp ?? "", email: full.email ?? "", species: full.species,
         priceMin: full.priceMin?.toString() ?? "", priceMax: full.priceMax?.toString() ?? "",
+        capacity: full.capacity?.toString() ?? "", ownerName: full.ownerName ?? "",
         features: full.features, vaccinesRequired: full.vaccinesRequired, photos: full.photos ?? [],
         clinicId: full.clinicId ?? "", sameWhatsapp: !full.whatsapp || full.whatsapp === full.phone,
         openingHours: full.openingHours ?? null,
@@ -134,6 +136,8 @@ export function PlaceFormDialog({
     const min = draft.priceMin === "" ? "" : Number(draft.priceMin);
     const max = draft.priceMax === "" ? "" : Number(draft.priceMax);
     if (min !== "" && max !== "" && max < min) return setError(tr("bdErrPrice"));
+    const capacity = draft.capacity.trim() === "" ? "" : Number(draft.capacity);
+    if (capacity !== "" && (!Number.isInteger(capacity) || capacity < 1 || capacity > 500)) return setError(tr("bdErrCapacity"));
 
     // Without a pin the server places it from the address (down to the town).
     const coords = pin ? { latitude: pin.latitude, longitude: pin.longitude } : {};
@@ -153,6 +157,8 @@ export function PlaceFormDialog({
       species: draft.species,
       priceMin: min,
       priceMax: max,
+      capacity,
+      ownerName: draft.ownerName?.trim() ?? "",
       features: draft.features,
       vaccinesRequired: draft.vaccinesRequired,
       photos: draft.photos,
@@ -260,6 +266,16 @@ export function PlaceFormDialog({
                 </div>
               </div>
               <FieldHint>{tr("bdPriceHint")}</FieldHint>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="pl-cap">{tr("bdCapacity")} ({tr("bdOptional")})</Label>
+                  <Input id="pl-cap" type="number" min={1} max={500} step={1} inputMode="numeric" value={draft.capacity} onChange={(e) => set("capacity", e.target.value)} placeholder="10" />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pl-owner">{tr("bdOwnerName")} ({tr("bdOptional")})</Label>
+                  <Input id="pl-owner" maxLength={80} onInput={nameCaseOnInput} value={draft.ownerName ?? ""} onChange={(e) => set("ownerName", e.target.value)} placeholder="Mrs. Perera" />
+                </div>
+              </div>
               <div className="space-y-2">
                 <Label>{tr("bdFeatures")}</Label>
                 <div className="flex flex-wrap gap-2">

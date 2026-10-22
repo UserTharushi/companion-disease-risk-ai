@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { OfflineBanner, useDocumentTitle } from "../components/AppStatus";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { ClinicRatingLine, ClinicReviewsSection } from "../components/ClinicReviews";
 import { AlertTriangle, ArrowLeft, ArrowRight, Plus, ThumbsDown, ThumbsUp, Calendar, Camera, Check, Loader2, Mail, MapPin, Pencil, Phone, Share2, Stethoscope, Trash2, Upload } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -36,8 +37,13 @@ import { SlotPicker } from "../components/SlotPicker";
 import { addMonths, monthsUntilNext } from "../lib/vaccine-schedule";
 import { RISK } from "../components/owner/PetsGrid";
 import { relativeDay } from "../components/owner/OwnerOverview";
-import { BannerDecor } from "../components/ui/page";
-import { Activity, BellPlus, CalendarDays, CalendarPlus, Cat, ChevronRight, ClipboardList, Clock, Dog, Heart, HeartPulse, Home, Lightbulb, Mars, PawPrint, Scale, ShieldCheck, ShieldPlus, Syringe, Venus, Zap, type LucideIcon } from "lucide-react";
+import { BannerDecor, FeatureBanner, Skeleton } from "../components/ui/page";
+import { PushPrompt } from "../components/PushControls";
+import { conditionInfo } from "../lib/condition-info";
+import { HealthTrend } from "../components/owner/HealthTrend";
+import { CalendarCheck, ChevronDown, Download, FileText, Info, Minus, Target } from "lucide-react";
+import { CalendarClock, Droplet, Droplets, Footprints, GlassWater, HeartPulse, ListChecks, NotebookPen, Soup, Waves } from "lucide-react";
+import { Activity, BellPlus, CalendarDays, MessageCircle, CalendarPlus, Cat, ChevronRight, ClipboardList, Clock, Dog, Heart, Home, Lightbulb, Mars, PawPrint, Scale, ShieldCheck, ShieldPlus, Syringe, Venus, Zap, type LucideIcon } from "lucide-react";
 import type { OpeningHours } from "../lib/opening-hours";
 import type { Appointment, VetClinic } from "@companion-ai/shared-types";
 import { confirmAction, fill } from "../components/ConfirmHost";
@@ -81,6 +87,8 @@ type Clinic = {
   latitude?: number;
   longitude?: number;
   openingHours?: OpeningHours | null;
+  ratingAvg?: number;
+  ratingCount?: number;
   surgeons: Surgeon[];
 };
 
@@ -129,6 +137,8 @@ function mapClinicDirectory(clinics: Awaited<ReturnType<typeof listClinics>>): C
     phone: clinic.phone,
     email: clinic.email,
     openingHours: clinic.openingHours ?? null,
+    ratingAvg: clinic.ratingAvg,
+    ratingCount: clinic.ratingCount,
     specializations: clinic.specializations ?? [],
     isOpen: clinic.isOpen,
     latitude: clinic.latitude,
@@ -389,7 +399,11 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
 
   // This pet's AI health checks (the "Health history" list and the stats).
   const [history, setHistory] = useState<PredictionHistoryItem[] | null>(null);
-  const [profileTab, setProfileTab] = useState<ProfileTab>("overview");
+  const [profileSearch] = useSearchParams();
+  const [profileTab, setProfileTab] = useState<ProfileTab>(() => {
+    const asked = profileSearch.get("section") as ProfileTab | null;
+    return asked && ["overview", "records", "vaccinations", "appointments", "sharing"].includes(asked) ? asked : "overview";
+  });
   // The pet's appointments, with clinics to name them and find slot times.
   const [appointments, setAppointments] = useState<Appointment[] | null>(null);
   const [apptClinics, setApptClinics] = useState<VetClinic[]>([]);
@@ -618,7 +632,7 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
       const clinic = apptClinics.find((c) => c.id === a.clinicId);
       const surgeon = clinic?.surgeons.find((s) => s.id === a.surgeonId);
       const slot = surgeon?.availableSlots.find((s) => s.id === a.slotId);
-      return { ...a, clinicName: clinic?.name ?? "—", surgeonName: surgeon?.name ?? "", at: slot?.datetime };
+      return { ...a, clinicName: clinic?.name ?? "-", surgeonName: surgeon?.name ?? "", at: slot?.datetime };
     })
     .sort((a, b) => (b.at ?? b.createdAt).localeCompare(a.at ?? a.createdAt));
   const nextAppointment = petAppointments
@@ -633,7 +647,7 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
     { key: "sharing", icon: ShieldCheck, label: tr("tabSharing") },
   ];
 
-  const card = "rounded-2xl border border-border bg-surface p-5 shadow-xs";
+  const card = "rounded-[20px] border border-[#e3efea] bg-surface p-5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border";
   const heading = "flex items-center gap-2.5 text-lg font-bold text-[#0e3b43] dark:text-accent";
   const sub = "mt-0.5 text-[13px] text-accent-subtle";
 
@@ -714,56 +728,67 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
     </div>
   );
 
+  // ── Overview figures (only what the app really knows) ──
+  const overdueVaccines = upcomingVaccines.filter((v) => v.overdue);
+  const nextVaccine = upcomingVaccines.find((v) => !v.overdue);
+  const vaccineState = overdueVaccines.length ? "overdue" : upcomingVaccines.length || vaccineRecords.length ? "ok" : "none";
+  // Recent records: health checks and vaccinations together, newest first.
+  const recentRecords = [
+    ...checks.map((c) => ({ id: `c-${c.id}`, kind: "check" as const, title: c.title, at: c.createdAt, risk: c.risk, open: () => openReport(c.id) })),
+    ...vaccineRecords.map((r) => ({ id: `v-${r.id}`, kind: "vaccine" as const, title: r.vaccineName, at: r.administeredAt, risk: null, open: () => goTab("vaccinations") })),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 3);
+  const ageText = pet.age ? `${pet.age} ${tr("yearsWord")}` : "";
+
   const content = (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      {/* ═══ Hero (full width) ═══ */}
+      <section className="relative isolate overflow-hidden rounded-[20px] border border-[#e3efea] bg-gradient-to-r from-surface via-surface to-[#e9f6f0] p-4 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border dark:to-surface-secondary sm:p-5">
+        <BannerDecor shapesOnly />
+        <PawPrint aria-hidden="true" className="absolute right-[30%] top-8 -z-10 hidden h-8 w-8 rotate-12 fill-current text-primary/[0.10] md:block" />
+        <PawPrint aria-hidden="true" className="absolute bottom-10 right-[22%] -z-10 hidden h-7 w-7 -rotate-12 fill-current text-primary/[0.10] md:block" />
+        <Heart aria-hidden="true" className="absolute right-[10%] top-[45%] -z-10 hidden h-7 w-7 text-primary/[0.14] md:block" />
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+          <div className="h-32 w-full shrink-0 overflow-hidden rounded-2xl shadow-sm sm:h-[140px] sm:w-[180px]">
+            {pet.photoDataUrl ? (
+              <img src={pet.photoDataUrl} alt={pet.name} className="h-full w-full object-cover" />
+            ) : (
+              <span className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", isCat ? "from-[#f1edff] to-[#e3dcfd] text-[#6c5ce7]" : "from-[#e9f6f1] to-[#d5ede4] text-primary")}>
+                <SpeciesIcon className="h-16 w-16" strokeWidth={1.5} />
+              </span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-[26px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[30px]/[1.2]">
+                <span className="truncate">{pet.name}</span>
+                <button type="button" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} aria-label={tr("editProfile")} className="rounded-full p-2 text-[#0e3b43] transition-colors hover:bg-surface-secondary hover:text-primary dark:text-accent"><Pencil className="h-4 w-4" /></button>
+              </h2>
+              <Button variant="secondary" size="sm" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} className="hidden h-10 shrink-0 rounded-full px-4 sm:inline-flex"><Pencil />{tr("editProfile")}</Button>
+            </div>
+            <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px] text-[#0e3b43] dark:text-accent">
+              <span className="inline-flex items-center gap-1.5"><SpeciesIcon className="h-[18px] w-[18px]" strokeWidth={1.7} />{tr(isCat ? "cat" : "dog")}</span>
+              {pet.sex ? <span className="inline-flex items-center gap-1.5">{isFemale ? <Venus className="h-[18px] w-[18px]" strokeWidth={1.7} /> : <Mars className="h-[18px] w-[18px]" strokeWidth={1.7} />}{isFemale ? tr("female") : tr("male")}</span> : null}
+              {ageText ? <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-[18px] w-[18px]" strokeWidth={1.7} />{ageText}</span> : null}
+              {pet.weightKg ? <span className="inline-flex items-center gap-1.5"><Scale className="h-[18px] w-[18px]" strokeWidth={1.7} />{pet.weightKg} kg</span> : null}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {latestRisk ? (
+                <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium", latestRisk.cls)}><latestRisk.icon className="h-4 w-4" />{tr(latestRisk.key)}</span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-tertiary px-3.5 py-1.5 text-[13px] font-medium text-accent-muted"><Clock className="h-4 w-4" />{tr("notCheckedYet")}</span>
+              )}
+              {pet.breed ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef4f1] px-3.5 py-1.5 text-[13px] font-medium text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted"><PawPrint className="h-4 w-4" />{pet.breed}</span> : null}
+              {pet.neutered ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef4f1] px-3.5 py-1.5 text-[13px] font-medium text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted"><ShieldCheck className="h-4 w-4" />{isFemale ? tr("spayed") : tr("neuteredLabel")}</span> : null}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
         {/* ═══ Main column ═══ */}
         <div className="min-w-0 space-y-5">
-          {/* Hero */}
-          <section className="relative isolate overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-surface via-surface to-[#eef8f4] p-5 shadow-xs dark:to-surface-secondary sm:p-6">
-            <BannerDecor shapesOnly />
-            <PawPrint aria-hidden="true" className="absolute right-40 top-6 -z-10 hidden h-10 w-10 rotate-12 fill-current text-primary/[0.08] sm:block" />
-            <PawPrint aria-hidden="true" className="absolute bottom-6 right-16 -z-10 hidden h-12 w-12 -rotate-12 fill-current text-primary/[0.08] sm:block" />
-            <div className="flex flex-col gap-5 sm:flex-row">
-              <div className="h-28 w-28 shrink-0 overflow-hidden rounded-2xl shadow-sm sm:h-40 sm:w-40">
-                {pet.photoDataUrl ? (
-                  <img src={pet.photoDataUrl} alt={pet.name} className="h-full w-full object-cover" />
-                ) : (
-                  <span className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", isCat ? "from-[#f1edff] to-[#e3dcfd] text-[#6c5ce7]" : "from-[#e9f6f1] to-[#d5ede4] text-primary")}>
-                    <SpeciesIcon className="h-16 w-16" strokeWidth={1.5} />
-                  </span>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="flex items-center gap-2 text-[22px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[22px]/[1.2]">
-                    {pet.name}
-                    <button type="button" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} aria-label={tr("editProfile")} className="rounded-full p-2.5 text-accent-subtle transition-colors hover:bg-surface-secondary hover:text-primary"><Pencil className="h-4 w-4" /></button>
-                  </h2>
-                  <Button variant="outline" size="sm" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} className="hidden h-9 shrink-0 rounded-full border-primary/50 px-4 text-primary hover:bg-primary/5 sm:inline-flex"><Pencil />{tr("editProfile")}</Button>
-                </div>
-                <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[14px] text-accent-subtle">
-                  <span>{pet.breed || tr(isCat ? "cat" : "dog")}</span>
-                  {pet.age && <><span aria-hidden="true">•</span><span>{pet.age} {tr("yearsWord")}</span></>}
-                  {pet.sex && <><span aria-hidden="true">•</span><span className="inline-flex items-center gap-1">{isFemale ? tr("female") : tr("male")}{isFemale ? <Venus className="h-4 w-4 text-[#e0559a]" /> : <Mars className="h-4 w-4 text-[#2b86b8]" />}</span></>}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-secondary px-3 py-1.5 text-xs font-medium text-[#0e4c5f] dark:text-accent-muted"><SpeciesIcon className="h-3.5 w-3.5 text-primary" />{tr(isCat ? "cat" : "dog")}</span>
-                  {pet.weightKg && <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-secondary px-3 py-1.5 text-xs font-medium text-[#0e4c5f] dark:text-accent-muted"><Scale className="h-3.5 w-3.5 text-primary" />{pet.weightKg} kg</span>}
-                  {pet.neutered && <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-secondary px-3 py-1.5 text-xs font-medium text-[#0e4c5f] dark:text-accent-muted"><ShieldCheck className="h-3.5 w-3.5 text-primary" />{isFemale ? tr("spayed") : tr("neuteredLabel")}</span>}
-                  {latestRisk ? (
-                    <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold", latestRisk.cls)}><latestRisk.icon className="h-3.5 w-3.5" />{tr(latestRisk.key)}</span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-tertiary px-3 py-1.5 text-xs font-semibold text-accent-muted"><Clock className="h-3.5 w-3.5" />{tr("notCheckedYet")}</span>
-                  )}
-                </div>
-                {petNotes ? <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-accent-muted">{petNotes}</p> : null}
-              </div>
-            </div>
-          </section>
-
           {/* Tabs */}
-          <div id="pet-profile-tabs" role="tablist" aria-label={pet.name} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1">
+          <div id="pet-profile-tabs" role="tablist" aria-label={pet.name} className="flex gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface px-2 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border">
             {tabs.map((tab) => {
               const active = profileTab === tab.key;
               return (
@@ -774,11 +799,11 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
                   type="button"
                   onClick={() => setProfileTab(tab.key)}
                   className={cn(
-                    "-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors sm:px-4",
-                    active ? "border-primary font-semibold text-primary" : "border-transparent text-accent-subtle hover:text-accent",
+                    "inline-flex shrink-0 items-center gap-2 border-b-[3px] px-3.5 py-4 text-[15px] transition-colors sm:px-5",
+                    active ? "border-[#1b6f5e] font-semibold text-[#1b6f5e] dark:border-primary dark:text-primary" : "border-transparent text-[#0e3b43] hover:text-primary dark:text-accent-muted",
                   )}
                 >
-                  <tab.icon className="h-4 w-4" />{tab.label}
+                  <tab.icon className="h-[18px] w-[18px]" />{tab.label}
                 </button>
               );
             })}
@@ -788,93 +813,135 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
           {profileTab === "overview" && (
             <div className="space-y-5">
               <section className={card}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-start gap-3">
+                  <Heart className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary" strokeWidth={1.8} />
                   <div>
-                    <h3 className={heading}><Heart className="h-5 w-5 text-primary" />{tr("healthOverview")}</h3>
-                    <p className={sub}>{named("healthOverviewDesc")}</p>
+                    <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{tr("psHealthStatus")}</h3>
+                    <p className={sub}>{tr("psAtGlance")}</p>
                   </div>
-                  {latest && <p className="flex items-center gap-1.5 text-xs text-accent-subtle"><Clock className="h-3.5 w-3.5" />{tr("lastUpdated").replace("{date}", fmtDate(latest.createdAt))}</p>}
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  <OverviewTile tone="mint" icon={HeartPulse} label={tr("healthChecksCount")} value={tr("nCompleted").replace("{n}", String(checks.length))} />
-                  <OverviewTile
-                    tone={latest?.risk === "high" ? "red" : latest?.risk === "moderate" ? "amber" : "mint"}
-                    icon={latestRisk ? latestRisk.icon : Clock}
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <StatusTile
+                    tone="mint"
+                    icon={latest ? Check : Clock}
+                    label={tr("psHealthCheck")}
+                    value={latest ? tr("nCompleted").replace("{n}", String(checks.length)) : tr("notCheckedYet")}
+                    note={latest ? tr("psLastCheck").replace("{date}", fmtDate(latest.createdAt)) : tr("psNoCheckYetNote")}
+                  />
+                  <StatusTile
+                    tone={latest?.risk === "high" ? "red" : "amber"}
+                    icon={AlertTriangle}
                     label={tr("riskLevel")}
                     value={latestRisk ? tr(`riskWord_${latest!.risk}`) : tr("notCheckedYet")}
+                    note={tr("psBasedOnAi")}
                   />
-                  <OverviewTile tone="blue" icon={Syringe} label={tr("vaccinationsTitle")} value={tr("nUpcoming").replace("{n}", String(upcomingVaccines.filter((v) => !v.overdue).length))} />
-                  <OverviewTile tone="violet" icon={CalendarDays} label={tr("nextAppointment")} value={nextAppointment?.at ? fmtDate(nextAppointment.at) : tr("noneYet")} />
+                  <StatusTile
+                    tone="blue"
+                    icon={Syringe}
+                    label={tr("vaccinationsTitle")}
+                    value={tr(vaccineState === "overdue" ? "psVaccOverdue" : vaccineState === "ok" ? "psVaccUpToDate" : "psVaccNone")}
+                    note={nextVaccine ? tr("psNextDue").replace("{date}", fmtDate(nextVaccine.due)) : overdueVaccines[0] ? overdueVaccines[0].name : tr("psAddFirstVaccine")}
+                  />
+                  <StatusTile
+                    tone="violet"
+                    icon={CalendarDays}
+                    label={tr("nextAppointment")}
+                    value={nextAppointment?.at ? fmtDate(nextAppointment.at) : tr("psNoneBooked")}
+                    note={nextAppointment?.clinicName ?? tr("bookVetDesc")}
+                  />
                 </div>
               </section>
 
-              <section className={card}>
-                <h3 className={heading}><Stethoscope className="h-5 w-5 text-primary" />{tr("latestHealthCheck")}</h3>
-                <p className={sub}>{latest ? tr("latestCheckDesc").replace("{when}", relativeDay(latest.createdAt, locale)) : named("noChecksForPet")}</p>
-                {history === null ? (
-                  <div className="mt-4 h-40 animate-pulse rounded-xl bg-surface-tertiary" />
-                ) : !latest ? (
-                  <Button className="mt-4 rounded-full" onClick={startCheck}><Activity />{tr("startHealthCheck")}</Button>
-                ) : (
-                  <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-                    <div className="flex gap-4 rounded-xl border border-border p-4">
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Stethoscope className="h-6 w-6" /></span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm text-accent-subtle">{tr("possibleCondition")}</p>
-                        <p className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{latest.title}</p>
-                        {latestRisk && <span className={cn("mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", latestRisk.cls)}><latestRisk.icon className="h-3.5 w-3.5" />{tr(latestRisk.key)}</span>}
-                        <p className="mt-3 text-sm text-accent-subtle">{tr("confidenceScore")}</p>
-                        <div className="mt-1 flex items-center gap-3">
-                          <span className="text-sm font-bold text-primary tabular-nums">{Math.round(latest.confidence * 100)}%</span>
-                          <span className="h-2 flex-1 overflow-hidden rounded-full bg-primary/10"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.round(latest.confidence * 100)}%` }} /></span>
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+                {/* Latest health check */}
+                <section className={card}>
+                  <div className="flex items-start gap-3">
+                    <Stethoscope className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary" strokeWidth={1.8} />
+                    <div>
+                      <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{tr("latestHealthCheck")}</h3>
+                      <p className={sub}>{latest ? `${tr("psLastCheck").replace("{date}", fmtDate(latest.createdAt))} • ${relativeDay(latest.createdAt, locale)}` : named("noChecksForPet")}</p>
+                    </div>
+                  </div>
+                  {history === null ? (
+                    <Skeleton className="mt-4 h-40 rounded-xl" />
+                  ) : !latest ? (
+                    <Button className="mt-4 rounded-full" onClick={startCheck}><Activity />{tr("startHealthCheck")}</Button>
+                  ) : (
+                    <>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+                        <div className={cn("flex items-center gap-3 rounded-xl p-4", latest.risk === "high" ? "bg-danger-light" : latest.risk === "moderate" ? "bg-[#fff6e8] dark:bg-warning/10" : "bg-[#eef8f4] dark:bg-success/10")}>
+                          {latestRisk ? <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full", latestRisk.cls)}><latestRisk.icon className="h-6 w-6" /></span> : null}
+                          <div className="min-w-0">
+                            <p className="text-xs text-accent-subtle">{tr("possibleCondition")}</p>
+                            <p className="truncate text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{latest.title}</p>
+                            <p className="text-xs text-accent-subtle">{latestRisk ? tr(latestRisk.key) : ""}</p>
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-[#e3efea] p-3.5 dark:border-border">
+                          <p className="text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{tr("top3Conditions")}</p>
+                          <ul className="mt-2 space-y-1.5">
+                            {latest.diseases.map((d) => (
+                              <li key={d.name} className="grid grid-cols-[minmax(0,1fr)_2.5rem] items-center gap-2 text-[13px]">
+                                <span className="truncate text-accent">{d.name}</span>
+                                <span className="text-right font-semibold tabular-nums text-[#1b6f5e] dark:text-primary">{Math.round(d.p * 100)}%</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="mt-2 text-xs text-accent-subtle">{tr("confidenceScore")}: <span className="font-semibold text-accent">{Math.round(latest.confidence * 100)}%</span></p>
                         </div>
                       </div>
-                    </div>
-                    <div>
-                      <p className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{tr("top3Conditions")}</p>
-                      <ol className="mt-3 space-y-3">
-                        {latest.diseases.map((d, i) => (
-                          <li key={d.name} className="grid grid-cols-[minmax(0,1fr)_2.75rem_4.5rem] items-center gap-2 text-sm sm:grid-cols-[minmax(0,1fr)_3rem_minmax(0,7rem)] sm:gap-3">
-                            <span className="leading-snug text-accent">{i + 1}. {d.name}</span>
-                            <span className="text-right text-accent-subtle tabular-nums">{Math.round(d.p * 100)}%</span>
-                            <span className="h-2 overflow-hidden rounded-full bg-primary/10"><span className="block h-full rounded-full bg-[#3aa892]" style={{ width: `${Math.round(d.p * 100)}%` }} /></span>
-                          </li>
-                        ))}
-                      </ol>
-                      <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
-                        <Button className="h-9 rounded-full" onClick={() => openReport(latest.id)}>{tr("viewFullReport")}<ArrowRight /></Button>
-                        <Button variant="outline" className="h-9 rounded-full border-primary/50 text-primary hover:bg-primary/5" onClick={() => goTab("records")}>{tr("tabHealthRecords")}</Button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </section>
+                      <Button variant="secondary" className="mt-4 h-11 w-full rounded-full" onClick={() => openReport(latest.id)}><ClipboardList />{tr("psViewDetailedReport")}<ChevronRight /></Button>
+                    </>
+                  )}
+                </section>
 
-              <section className={card}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className={heading}><Syringe className="h-5 w-5 text-primary" />{tr("upcomingVaccinations")}</h3>
-                    <p className={sub}>{named("upcomingVaccDesc")}</p>
+                {/* Recent health records */}
+                <section className={card}>
+                  <div className="flex items-start gap-3">
+                    <ClipboardList className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary" strokeWidth={1.8} />
+                    <div>
+                      <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{tr("psRecentRecords")}</h3>
+                      <p className={sub}>{tr("psLatestUpdates")}</p>
+                    </div>
                   </div>
-                  <Button variant="outline" size="sm" className="h-9 rounded-full border-primary/50 px-4 text-primary hover:bg-primary/5" onClick={() => goTab("vaccinations")}>{tr("viewAll")}</Button>
-                </div>
-                {upcomingVaccines.length === 0 ? (
-                  <p className="mt-4 rounded-xl bg-surface-secondary px-4 py-3 text-sm text-accent-subtle">{tr("noUpcomingVaccines")}</p>
-                ) : (
-                  <ul className="mt-4 space-y-2.5">
-                    {upcomingVaccines.slice(0, 3).map((v) => (
-                      <li key={v.id} className="flex items-center gap-3.5 rounded-xl border border-border p-3">
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><CalendarDays className="h-5 w-5" /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{v.name}</span>
-                          <span className="flex items-center gap-1.5 text-xs text-accent-subtle"><Calendar className="h-3.5 w-3.5" />{fmtDate(v.due)}</span>
-                        </span>
-                        <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", v.overdue ? "bg-danger-light text-danger-fg" : "bg-[#cfe6fb] text-[#1d4f7a] dark:bg-info/15 dark:text-info-fg")}>{v.overdue ? tr("overdueLabel") : tr("upcomingLabel")}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+                  {history === null ? (
+                    <div className="mt-4 space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-14 rounded-xl" />)}</div>
+                  ) : recentRecords.length === 0 ? (
+                    <p className="mt-4 rounded-xl bg-surface-secondary px-4 py-3 text-sm text-accent-subtle">{tr("psNoRecordsYet")}</p>
+                  ) : (
+                    <ul className="mt-4 space-y-2">
+                      {recentRecords.map((r) => {
+                        const look = r.risk ? RISK[r.risk] : null;
+                        return (
+                          <li key={r.id}>
+                            <button type="button" onClick={r.open} className="flex w-full items-center gap-3 rounded-xl border border-[#e3efea] px-3 py-2.5 text-left transition-colors hover:border-primary/40 dark:border-border">
+                              <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", r.kind === "vaccine" ? "bg-[#e3eefc] text-[#2f62b8] dark:bg-info/15 dark:text-info-fg" : "bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary")}>
+                                {r.kind === "vaccine" ? <Syringe className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[14px] font-medium text-[#0e3b43] dark:text-accent">{r.kind === "vaccine" ? `${tr("psVaccination")} (${r.title})` : r.title}</span>
+                                <span className="block text-xs text-accent-subtle">{fmtDate(r.at)}</span>
+                              </span>
+                              {look ? (
+                                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-medium", look.cls)}>{tr(look.key)}</span>
+                              ) : (
+                                <span className="shrink-0 rounded-full bg-[#e3eefc] px-2.5 py-1 text-xs font-medium text-[#2f62b8] dark:bg-info/15 dark:text-info-fg">{tr("psGiven")}</span>
+                              )}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  <button type="button" onClick={() => goTab("records")} className="mt-3 inline-flex min-h-[40px] items-center gap-1 py-2 text-sm font-medium text-[#1b6f5e] hover:underline dark:text-primary">{tr("psViewAllRecords")}<ChevronRight className="h-4 w-4" /></button>
+                </section>
+              </div>
+
+              {history === null ? (
+                <Skeleton className="h-64 rounded-[20px]" />
+              ) : (
+                <HealthTrend history={history} language={language} locale={locale} petName={pet.name} onOpen={openReport} onCheck={startCheck} cardClass={card} />
+              )}
             </div>
           )}
 
@@ -1006,47 +1073,31 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
 
         {/* ═══ Right column ═══ */}
         <aside className="space-y-5">
-          {latest && latestRisk ? (
-            <button
-              type="button"
-              onClick={() => openReport(latest.id)}
-              className={cn(
-                "group flex w-full items-center gap-4 rounded-2xl border p-4 text-left shadow-xs transition-shadow hover:shadow-md",
-                latest.risk === "high" ? "border-danger/30 bg-danger-light" : latest.risk === "moderate" ? "border-[#f3d9a9] bg-[#fff6e8] dark:border-warning/40 dark:bg-warning/10" : "border-[#bfe5d5] bg-[#eaf7f1] dark:border-success/40 dark:bg-success/10",
-              )}
-            >
-              <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-surface/70", latestRisk.cls.split(" ").filter((c) => c.startsWith("text-") || c.startsWith("dark:text-")).join(" "))}><latestRisk.icon className="h-7 w-7" /></span>
-              <span className="min-w-0 flex-1">
-                <span className={cn("block text-xl font-bold", latestRisk.cls.split(" ").filter((c) => c.startsWith("text-") || c.startsWith("dark:text-")).join(" "))}>{tr(latestRisk.key)}</span>
-                <span className="block text-[13px] text-accent-subtle">{tr("riskBasedOnLatest")}</span>
-              </span>
-              <ChevronRight className="h-5 w-5 shrink-0 text-accent-faint group-hover:text-accent" />
-            </button>
-          ) : null}
-
-          <PetRecommendations petId={pet.id} petName={pet.name} className={card} />
-
           <section className={card}>
-            <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent"><Zap className="h-5 w-5 text-primary" />{tr("quickActions")}</h3>
+            <h3 className="flex items-center gap-2.5 text-lg font-semibold text-[#0e3b43] dark:text-accent"><Zap className="h-5 w-5 text-[#1b6f5e] dark:text-primary" />{tr("quickActions")}</h3>
             <div className="mt-3 space-y-2.5">
               <ProfileAction highlight icon={ShieldPlus} title={tr("runAiCheck")} body={named("runAiCheckDesc")} onClick={startCheck} />
-              <ProfileAction icon={ClipboardList} title={tr("viewHealthRecords")} body={tr("viewHealthRecordsDesc")} onClick={() => goTab("records")} />
               <ProfileAction icon={CalendarPlus} title={tr("bookVetAppointment")} body={tr("bookVetDesc")} onClick={() => navigate("/pets?tab=clinics")} />
               <ProfileAction icon={BellPlus} title={tr("addReminder")} body={tr("addReminderDesc")} onClick={() => { setShowAddVaccine(true); goTab("vaccinations"); }} />
+              <ProfileAction icon={ClipboardList} title={tr("viewHealthRecords")} body={tr("viewHealthRecordsDesc")} onClick={() => goTab("records")} />
+              <ProfileAction icon={MessageCircle} title={tr("psOpenAiChat")} body={named("psOpenAiChatDesc")} onClick={() => navigate("/pets?tab=ai")} />
             </div>
           </section>
 
           <section className={card}>
-            <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent"><PawPrint className="h-5 w-5 fill-current text-primary" />{named("aboutPet")}</h3>
-            <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 text-sm">
-              <dt className="text-accent-subtle">{tr("breedLabel")}</dt><dd className="text-accent">{pet.breed || "—"}</dd>
-              <dt className="text-accent-subtle">{tr("ageLabel")}</dt><dd className="text-accent">{pet.age ? `${pet.age} ${tr("yearsWord")}` : "—"}</dd>
+            <h3 className="flex items-center gap-2.5 text-lg font-semibold text-[#0e3b43] dark:text-accent"><PawPrint className="h-5 w-5 fill-current text-[#1b6f5e] dark:text-primary" />{named("aboutPet")}</h3>
+            <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
+              <dt className="text-accent-subtle">{tr("breedLabel")}</dt><dd className="text-accent">{pet.breed || "-"}</dd>
+              <dt className="text-accent-subtle">{tr("ageLabel")}</dt><dd className="text-accent">{ageText || "-"}</dd>
               <dt className="text-accent-subtle">{tr("genderLabel")}</dt>
-              <dd className="flex items-center gap-1 text-accent">{pet.sex ? (isFemale ? tr("female") : tr("male")) : "—"}{pet.sex ? (isFemale ? <Venus className="h-4 w-4 text-[#e0559a]" /> : <Mars className="h-4 w-4 text-[#2b86b8]" />) : null}</dd>
-              <dt className="text-accent-subtle">{tr("weightLabel")}</dt><dd className="text-accent">{pet.weightKg ? `${pet.weightKg} kg` : "—"}</dd>
-              <dt className="text-accent-subtle">{tr("spayedNeutered")}</dt><dd className="text-accent">{pet.neutered ? (isFemale ? tr("spayed") : tr("neuteredLabel")) : tr("noWord")}</dd>
+              <dd className="flex items-center gap-1 text-accent">{pet.sex ? (isFemale ? tr("female") : tr("male")) : "-"}{pet.sex ? (isFemale ? <Venus className="h-4 w-4 text-[#e0559a]" /> : <Mars className="h-4 w-4 text-[#2b86b8]" />) : null}</dd>
+              <dt className="text-accent-subtle">{tr("weightLabel")}</dt><dd className="text-accent">{pet.weightKg ? `${pet.weightKg} kg` : "-"}</dd>
+              <dt className="text-accent-subtle">{tr("spayedNeutered")}</dt><dd className="text-accent">{pet.neutered ? tr("yesWord") : tr("noWord")}</dd>
             </dl>
+            <Button variant="secondary" className="mt-4 h-10 w-full rounded-full" onClick={() => navigate(`/pets/create?edit=${pet.id}`)}><Pencil />{tr("psEditDetails")}</Button>
           </section>
+
+          <PetRecommendations petId={pet.id} petName={pet.name} className={card} />
 
           <section className="rounded-2xl bg-primary/[0.08] p-5">
             <div className="flex items-center gap-2.5">
@@ -1084,6 +1135,7 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
     </div>
   );
 
+
   if (embedded) {
     return (
       <div className="w-full space-y-6 animate-in">
@@ -1113,21 +1165,21 @@ const TILE_TONES = {
   violet: { box: "bg-[#f3f0ff] dark:bg-primary/10", icon: "bg-[#e1dcfe] text-[#4c3fa8] dark:bg-primary/20 dark:text-primary", value: "text-[#4c3fa8] dark:text-primary" },
 } as const;
 
-/** One tile of the "Health overview" row: tinted box, round icon, label and value. */
-function OverviewTile({ tone, icon: Icon, label, value }: { tone: keyof typeof TILE_TONES; icon: LucideIcon; label: string; value: string }) {
-  const t = TILE_TONES[tone];
+/** Health status tile (pet profile design): tinted box, round icon, label, value and a small note. */
+function StatusTile({ tone, icon: Icon, label, value, note }: { tone: keyof typeof TILE_TONES; icon: LucideIcon; label: string; value: string; note: string }) {
+  const look = TILE_TONES[tone];
   return (
-    <div className={cn("flex min-w-0 flex-col items-start gap-2 rounded-xl p-3 sm:flex-row sm:items-center sm:gap-3 sm:p-3.5 lg:flex-col lg:items-start lg:gap-2 2xl:flex-row 2xl:items-center 2xl:gap-3", t.box)}>
-      <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full lg:h-10 lg:w-10 2xl:h-11 2xl:w-11", t.icon)}><Icon className="h-5 w-5" /></span>
-      <span className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-        <span className="block text-[13px] text-[#0e4c5f] dark:text-accent">{label}</span>
-        <span className={cn("block text-sm font-semibold leading-snug", t.value)}>{value}</span>
-      </span>
+    <div className={cn("flex gap-3 rounded-2xl p-4", look.box)}>
+      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", look.icon)}><Icon className="h-5 w-5" strokeWidth={2.2} /></span>
+      <div className="min-w-0">
+        <p className={cn("text-[13px] font-medium", look.value)}>{label}</p>
+        <p className={cn("truncate text-[16px] font-semibold", look.value)}>{value}</p>
+        <p className="mt-1.5 text-xs text-accent-subtle">{note}</p>
+      </div>
     </div>
   );
 }
 
-/** A row in the profile's "Quick actions" card. */
 function ProfileAction({ icon: Icon, title, body, onClick, highlight }: { icon: LucideIcon; title: string; body: string; onClick: () => void; highlight?: boolean }) {
   return (
     <button
@@ -1149,10 +1201,13 @@ function ProfileAction({ icon: Icon, title, body, onClick, highlight }: { icon: 
 }
 
 function ClinicGallery({ photos, name, onOpen, photosLabel }: { photos: string[] | null; name: string; onOpen: (index: number) => void; photosLabel: string }) {
-  if (photos === null) return <div className="aspect-[16/9] w-full animate-pulse rounded-2xl bg-surface-tertiary sm:aspect-[21/9]" />;
-  if (photos.length <= 1) {
+  if (photos === null) return <div className="aspect-[16/9] max-h-[340px] w-full animate-pulse rounded-2xl bg-surface-tertiary sm:aspect-[21/9]" />;
+  // No photos: a short branded strip. A full-width 21:9 placeholder was over
+  // 500px of nothing on a laptop.
+  if (photos.length === 0) return <div aria-hidden="true" className="h-28 w-full overflow-hidden rounded-2xl sm:h-32"><PlaceCover alt="" /></div>;
+  if (photos.length === 1) {
     return (
-      <button type="button" onClick={() => photos.length && onOpen(0)} className="block aspect-[16/9] w-full overflow-hidden rounded-2xl sm:aspect-[21/9]" aria-label={name}>
+      <button type="button" onClick={() => onOpen(0)} className="block aspect-[16/9] max-h-[340px] w-full overflow-hidden rounded-2xl sm:aspect-[21/9]" aria-label={name}>
         <PlaceCover src={photos[0]} alt={name} />
       </button>
     );
@@ -1202,6 +1257,9 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
   const pets = useFlowPets();
   const clinics = useClinicDirectory();
   const resolvedClinicId = clinicIdOverride ?? clinicId;
+  // From the "How was the visit?" notification: ?review=<appointmentId>.
+  const [clinicSearch] = useSearchParams();
+  const reviewParam = clinicSearch.get("review");
   // The clinic directory loads asynchronously — on the first render it is
   // still empty, so `clinic` can be undefined. Everything below must tolerate
   // that until the guard returns a loading state.
@@ -1235,23 +1293,18 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
     }
   }, [clinic, selectedSurgeonId]);
 
+  // Still loading the directory: placeholders, never an "add a pet" screen.
   if (!clinic) {
     return (
-      <EmptyPetState
-        title={language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரம்" : "Clinic details"}
-        message={language === "si" ? "ක්ලිනික තොරතුරු පූරණය වෙමින්..." : language === "ta" ? "கிளினிக் தகவல் ஏற்றப்படுகிறது..." : "Loading clinic information..."}
-      />
+      <div className="w-full space-y-4">
+        <Skeleton className="h-56 w-full rounded-2xl" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+        <Skeleton className="h-64 w-full rounded-2xl" />
+      </div>
     );
   }
-
-  if (!pets.length) {
-    return (
-      <EmptyPetState
-        title={language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரம்" : "Clinic details"}
-        message={language === "si" ? "හමුවීම් වෙන් කිරීමට පෙර සුරතලෙකු එක් කරන්න." : language === "ta" ? "நியமனம் பதிவு செய்வதற்கு முன் ஒரு செல்லப்பிராணியைச் சேர்க்கவும்." : "Add a pet before booking clinic appointments."}
-      />
-    );
-  }
+  // The clinic is always shown; only booking needs a pet (asked for in the booking card).
+  const hasPets = pets.length > 0;
 
   function confirmBooking() {
     if (!selectedSlot || !selectedSurgeon) return;
@@ -1308,7 +1361,10 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
 
       <section className={cardClassP4}>
         <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg font-semibold text-accent">{clinic.name}</h2>
+          <div>
+            <h2 className="text-lg font-semibold text-accent">{clinic.name}</h2>
+            <ClinicRatingLine avg={clinic.ratingAvg} count={clinic.ratingCount} className="mt-1" />
+          </div>
           <Badge variant={clinic.isOpen ? "success" : "outline"}>
             {clinic.isOpen
               ? (language === "si" ? "විවෘතයි" : language === "ta" ? "திறந்துள்ளது" : "Open")
@@ -1361,6 +1417,12 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
               })}
             </div>
 
+            {!hasPets ? (
+              <div className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-info/30 bg-info-light px-4 py-3.5 text-sm text-info-fg sm:flex-row sm:items-center sm:justify-between">
+                <span>{language === "si" ? "හමුවීමක් වෙන් කිරීමට පෙර සුරතලෙකු එක් කරන්න." : language === "ta" ? "நியமனம் பதிவு செய்வதற்கு முன் ஒரு செல்லப்பிராணியைச் சேர்க்கவும்." : "Add a pet before booking an appointment."}</span>
+                <Button size="sm" onClick={() => navigate("/pets/create")}><Plus />{t(language, "addPet")}</Button>
+              </div>
+            ) : (
             <div className="mt-4 space-y-2">
               <Label className="text-sm">{language === "si" ? "සුරතලය තෝරන්න" : language === "ta" ? "செல்லப்பிராணியைத் தேர்ந்தெடுக்கவும்" : "Select pet"}</Label>
               <SelectField
@@ -1370,10 +1432,12 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
                 options={pets.map((pet) => ({ value: pet.id, label: pet.name, icon: PawPrint }))}
               />
             </div>
+            )}
 
             <div className="mt-4">
               <p className="mb-2 text-base font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වේලාවන්" : language === "ta" ? "கிடைக்கும் நேர இடங்கள்" : "Available time slots"}</p>
               <SlotPicker
+                doctorName={selectedSurgeon?.name}
                 slots={(selectedSurgeon?.slotRecords ?? []).map((slot) => ({ key: slot.label, datetime: slot.datetime }))}
                 selected={selectedSlot}
                 onPick={setSelectedSlot}
@@ -1381,7 +1445,7 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
               />
             </div>
 
-            <Button size="xl" className="mt-4 w-full" onClick={() => { setBookingError(""); setAskingToBook(true); }} disabled={!selectedSlot}>{language === "si" ? "හමුවීම් වෙන් කරන්න" : language === "ta" ? "நேரம் பதிவு செய்யவும்" : "Book appointment"}</Button>
+            <Button size="xl" className="mt-4 w-full" onClick={() => { setBookingError(""); setAskingToBook(true); }} disabled={!selectedSlot || !hasPets}>{language === "si" ? "හමුවීම් වෙන් කරන්න" : language === "ta" ? "நேரம் பதிவு செய்யவும்" : "Book appointment"}</Button>
             {bookingError && !askingToBook ? <p className="mt-2 text-sm text-danger-fg ">{bookingError}</p> : null}
             <BookingConfirmDialog
               open={askingToBook}
@@ -1400,6 +1464,8 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
           </>
         )}
       </section>
+
+      <ClinicReviewsSection clinicId={clinic.id} clinicName={clinic.name} openForAppointment={reviewParam} />
     </>
   );
 
@@ -1439,12 +1505,14 @@ export function BookingConfirmationPage() {
       <section className={cardClassP5}>
         <h3 className="text-sm font-semibold text-accent-subtle">{language === "si" ? "හමුවීමේ සාරාංශය" : language === "ta" ? "நியமன சுருக்கம்" : "Appointment summary"}</h3>
         <div className="mt-3 space-y-2 text-sm text-accent">
-          <p><span className="text-accent-subtle">{language === "si" ? "සුරතලා:" : language === "ta" ? "செல்லப்பிராணி:" : "Pet:"}</span> {booking?.petName ?? "—"}</p>
-          <p><span className="text-accent-subtle">{language === "si" ? "ක්ලිනික්:" : language === "ta" ? "கிளினிக்:" : "Clinic:"}</span> {booking?.clinicName ?? "—"}</p>
-          <p><span className="text-accent-subtle">{language === "si" ? "ශල්‍ය වෛද්‍යවරයා:" : language === "ta" ? "அறுவை மருத்துவர்:" : "Surgeon:"}</span> {booking?.surgeonName ?? "—"}</p>
-          <p><span className="text-accent-subtle">{language === "si" ? "වේලාව:" : language === "ta" ? "நேரம்:" : "Time:"}</span> {booking?.slot ?? "—"}</p>
+          <p><span className="text-accent-subtle">{language === "si" ? "සුරතලා:" : language === "ta" ? "செல்லப்பிராணி:" : "Pet:"}</span> {booking?.petName ?? "-"}</p>
+          <p><span className="text-accent-subtle">{language === "si" ? "ක්ලිනික්:" : language === "ta" ? "கிளினிக்:" : "Clinic:"}</span> {booking?.clinicName ?? "-"}</p>
+          <p><span className="text-accent-subtle">{language === "si" ? "ශල්‍ය වෛද්‍යවරයා:" : language === "ta" ? "அறுவை மருத்துவர்:" : "Surgeon:"}</span> {booking?.surgeonName ?? "-"}</p>
+          <p><span className="text-accent-subtle">{language === "si" ? "වේලාව:" : language === "ta" ? "நேரம்:" : "Time:"}</span> {booking?.slot ?? "-"}</p>
         </div>
       </section>
+
+      <PushPrompt kind="booking" />
 
       <div className="space-y-3 pb-4">
         <Button size="xl" className="w-full" onClick={() => navigate("/pets")}>{language === "si" ? "මුල් පිටුවට යන්න" : language === "ta" ? "முகப்புக்கு திரும்பவும்" : "Back to home"}</Button>
@@ -1453,8 +1521,9 @@ export function BookingConfirmationPage() {
   );
 }
 
-export function SymptomReportPage() {
-  const { petId } = useParams();
+export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: { embedded?: boolean; petIdOverride?: string; onBack?: () => void } = {}) {
+  const { petId: routePetId } = useParams();
+  const petId = petIdOverride ?? routePetId;
   const navigate = useNavigate();
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
@@ -1469,7 +1538,11 @@ export function SymptomReportPage() {
   const [vomitingLevel, setVomitingLevel] = useState("none");
   const [symptoms, setSymptoms] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
+  // Symptoms that aren't on the checklist, in the owner's own words (step 2).
+  const [otherSymptoms, setOtherSymptoms] = useState("");
   const [imageDataUrl, setImageDataUrl] = useState("");
+  const [imageName, setImageName] = useState("");
+  const [dragOver, setDragOver] = useState(false);
   const [formError, setFormError] = useState("");
   const [durationDays, setDurationDays] = useState(1);
   const [analyzing, setAnalyzing] = useState(false);
@@ -1531,7 +1604,7 @@ export function SymptomReportPage() {
       { v: "reduced", en: "Urinating less / straining", si: "අඩුවෙන් / අපහසුවෙන් මුත්‍රා", ta: "குறைவாக / சிரமத்துடன் சிறுநீர்" },
     ],
     vomiting: [
-      { v: "none", en: "None", si: "නැත", ta: "இல்லை" },
+      { v: "none", en: "No vomiting", si: "වමනය නැත", ta: "வாந்தி இல்லை" },
       { v: "once", en: "Once", si: "වරක්", ta: "ஒருமுறை" },
       { v: "multiple", en: "Several times", si: "කිහිප වතාවක්", ta: "பலமுறை" },
       { v: "persistent", en: "Persistent (can't keep food down)", si: "නිරන්තරයෙන්", ta: "தொடர்ச்சியாக" },
@@ -1549,17 +1622,18 @@ export function SymptomReportPage() {
     setSymptoms((prev) => (prev.includes(value) ? prev.filter((s) => s !== value) : [...prev, value]));
   }
 
-  function assistWithAI() {
-    const assisted = language === "si"
-      ? "AI සහායක යෝජනාව: රෝග ලක්ෂණ පැවති කාලය, ආහාර ගැනීම සහ පසුගිය පැය 48 තුළ චලන වෙනස්කම් ඇතුළත් කරන්න."
-      : language === "ta"
-        ? "AI உதவியாளர் பரிந்துரை: அறிகுறி நீடித்த காலம், உணவு உட்கோள்வு, மற்றும் கடந்த 48 மணிநேர இயக்க மாற்றங்களை சேர்க்கவும்."
-        : "AI Assistant Suggestion: include symptom duration, food intake, and mobility changes over last 48 hours.";
-    setNotes((prev) => (prev ? `${prev}\n${assisted}` : assisted));
-  }
-
   function handleImageUpload(file: File | null) {
     if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setFormError(L("Please choose a photo (JPG, PNG or HEIC).", "කරුණාකර ඡායාරූපයක් තෝරන්න (JPG, PNG හෝ HEIC).", "ஒரு புகைப்படத்தைத் தேர்ந்தெடுக்கவும் (JPG, PNG அல்லது HEIC)."));
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setFormError(L("That photo is too large. Please choose one under 20 MB.", "එම ඡායාරූපය විශාල වැඩියි. කරුණාකර 20 MB ට අඩු එකක් තෝරන්න.", "அந்தப் புகைப்படம் மிகப் பெரியது. 20 MB-க்குக் குறைவான ஒன்றைத் தேர்ந்தெடுக்கவும்."));
+      return;
+    }
+    setFormError("");
+    setImageName(file.name);
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result !== "string") return;
@@ -1583,7 +1657,7 @@ export function SymptomReportPage() {
   }
 
   async function analyze() {
-    if (!symptoms.length) {
+    if (!symptoms.length && !otherSymptoms.trim()) {
       setFormError(language === "si" ? "විශ්ලේෂණයට පෙර අවම වශයෙන් එක් පොදු රෝග ලක්ෂණයක් තෝරන්න." : language === "ta" ? "பகுப்பாய்வுக்கு முன் குறைந்தது ஒரு பொதுவான அறிகுறியைத் தேர்ந்தெடுக்கவும்." : "Please select at least one common symptom before analyzing.");
       return;
     }
@@ -1592,11 +1666,14 @@ export function SymptomReportPage() {
     setAnalyzing(true);
 
     const vitals = { activityLevel, appetiteLevel, waterIntake, urinationLevel, diarrheaLevel, vomitingLevel };
+    // Other symptoms and notes go to the model as one piece of text: it reads the
+    // owner's words alongside the checklist, so they do shape the match.
+    const allNotes = [otherSymptoms.trim(), notes.trim()].filter(Boolean).join(". ");
     const submission = {
       petId: pet.id,
       vitals,
       symptoms,
-      notes,
+      notes: allNotes,
       imageDataUrl,
       durationDays,
     };
@@ -1609,7 +1686,7 @@ export function SymptomReportPage() {
       weightKg: Number.parseFloat(pet.weightKg) || undefined,
       vitals,
       symptoms,
-      notes,
+      notes: allNotes,
       symptomDurationDays: durationDays,
     };
 
@@ -1689,156 +1766,323 @@ export function SymptomReportPage() {
     { label: L("Diarrhoea", "පාචනය", "வயிற்றுப்போக்கு"), options: VITALS.diarrhea, value: diarrheaLevel, set: setDiarrheaLevel },
   ];
   const dayLabel = (d: number) => `${d} ${L(d === 1 ? "day" : "days", d === 1 ? "දිනයක්" : "දින", d === 1 ? "நாள்" : "நாட்கள்")}`;
-  const stepTitle = (n: number, title: string, hint?: string) => (
-    <div className="mb-4 flex items-start gap-3">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-fg">{n}</span>
-      <div>
-        <h3 className="text-base font-semibold text-accent">{title}</h3>
-        {hint ? <p className="mt-0.5 text-sm text-accent-subtle">{hint}</p> : null}
-      </div>
-    </div>
+  // ── Health check design: banner, pet card, numbered stepper, icon rows ──
+  const rowIcons: Record<string, LucideIcon> = { activity: Footprints, appetite: Soup, water: GlassWater, urine: Droplet, vomiting: Waves, diarrhea: Droplets };
+  const vitalRows = [
+    { key: "activity", ...vitalFields[0] },
+    { key: "appetite", ...vitalFields[1] },
+    { key: "water", ...vitalFields[2] },
+    { key: "urine", ...vitalFields[3] },
+    { key: "vomiting", ...vitalFields[4] },
+    { key: "diarrhea", ...vitalFields[5] },
+  ];
+  const stepNames = [L("Symptoms", "රෝග ලක්ෂණ", "அறிகுறிகள்"), L("Details", "විස්තර", "விவரங்கள்"), L("Review", "සමාලෝචනය", "மதிப்பாய்வு")];
+  const goodToKnow = [
+    L("These questions help our AI understand what might be going on with your pet. The more details you provide, the more accurate the results will be.",
+      "මෙම ප්‍රශ්න ඔබේ සුරතලාට සිදුවිය හැකි දේ තේරුම් ගැනීමට අපගේ AI ට උපකාරී වේ. ඔබ වැඩි විස්තර ලබා දෙන තරමට ප්‍රතිඵල වඩා නිවැරදි වේ.",
+      "இந்தக் கேள்விகள் உங்கள் செல்லப்பிராணிக்கு என்ன நடக்கிறது என்பதை எங்கள் AI புரிந்துகொள்ள உதவுகின்றன. அதிக விவரங்கள் தந்தால் முடிவுகள் துல்லியமாக இருக்கும்."),
+    L("Tick every sign you have noticed, even small ones. How long it has been going on also changes how urgent it is.",
+      "ඔබ දුටු සියලු ලක්ෂණ, කුඩා ඒවා පවා සලකුණු කරන්න. එය කොපමණ කලක සිට පවතීද යන්නද හදිසිතාවය වෙනස් කරයි.",
+      "நீங்கள் கவனித்த அனைத்து அறிகுறிகளையும், சிறியவற்றையும் குறிக்கவும். எவ்வளவு காலமாக என்பதும் அவசரத்தை மாற்றுகிறது."),
+    L("Check your answers before you send them. This is decision support, not a diagnosis: if you are worried, contact a vet.",
+      "යැවීමට පෙර ඔබේ පිළිතුරු පරීක්ෂා කරන්න. මෙය තීරණ සහාය මිස රෝග විනිශ්චයක් නොවේ: ඔබ කනස්සල්ලෙන් නම් පශු වෛද්‍යවරයෙකු අමතන්න.",
+      "அனுப்பும் முன் உங்கள் பதில்களைச் சரிபார்க்கவும். இது முடிவு ஆதரவு, நோயறிதல் அல்ல: கவலையாக இருந்தால் கால்நடை மருத்துவரைத் தொடர்பு கொள்ளவும்."),
+  ][step - 1];
+  const pill = (active: boolean) => cn(
+    "rounded-full border px-4 py-2 text-[13.5px] font-medium transition-colors",
+    active ? "border-[#1b6f5e] bg-[#1b6f5e] text-white shadow-sm dark:border-primary dark:bg-primary" : "border-[#cfe3dc] bg-surface text-[#0e3b43] hover:border-primary/60 dark:border-border dark:text-accent",
   );
-  const chip = (active: boolean) => cn(
-    "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors",
-    active ? "border-primary bg-primary text-primary-fg" : "border-border-strong bg-surface text-accent-muted hover:border-primary/60 hover:text-accent",
-  );
+  const box = "rounded-[20px] border border-[#e3efea] bg-surface shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border";
+  const goBackStep = () => {
+    setFormError("");
+    if (step === 1) { if (embedded && onBack) onBack(); else navigate(-1); return; }
+    setStep((n) => n - 1);
+    window.scrollTo({ top: 0 });
+  };
+  const SexIcon = pet.sex === "female" ? Venus : Mars;
 
-  return (
-    <PageShell title={L("Health check", "සෞඛ්‍ය පරීක්ෂාව", "ஆரோக்கிய சோதனை")}>
-      {/* Which pet this report is for — the form never said. */}
-      <section className={`${cardClassP5} flex items-center gap-4`}>
+  const body = (
+    <div className="space-y-4">
+      <FeatureBanner
+        icon={HeartPulse}
+        onBack={goBackStep}
+        backLabel={L("Back", "ආපසු", "பின்")}
+        title={L("Health check", "සෞඛ්‍ය පරීක්ෂාව", "ஆரோக்கிய சோதனை")}
+        subtitle={L("Answer a few questions about your pet's symptoms. This helps us find the best possible match.", "ඔබේ සුරතලාගේ රෝග ලක්ෂණ ගැන ප්‍රශ්න කිහිපයකට පිළිතුරු දෙන්න. මෙය හොඳම ගැළපීම සොයා ගැනීමට අපට උපකාරී වේ.", "உங்கள் செல்லப்பிராணியின் அறிகுறிகள் பற்றிய சில கேள்விகளுக்குப் பதிலளிக்கவும். இது சிறந்த பொருத்தத்தைக் கண்டறிய உதவும்.")}
+      />
+
+      {/* Which pet this check is for */}
+      <section className={cn(box, "flex items-center gap-4 p-4")}>
         <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoDataUrl} size="lg" />
         <div className="min-w-0 flex-1">
-          <p className="text-lg font-semibold text-accent">{pet.name}</p>
-          <p className="truncate text-sm text-accent-subtle">{pet.breed || pet.species} · {pet.age} {L("yrs", "අවු.", "வயது")} · {pet.weightKg} kg</p>
+          <p className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{pet.name}</p>
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-accent-subtle">
+            <span>{pet.breed || pet.species}</span>
+            {pet.age ? <><span aria-hidden="true">•</span><span>{pet.age} {L("years", "අවුරුදු", "வயது")}</span></> : null}
+            {pet.weightKg ? <><span aria-hidden="true">•</span><span>{pet.weightKg} kg</span></> : null}
+            {pet.sex ? <SexIcon className="h-4 w-4" aria-label={pet.sex} /> : null}
+          </p>
         </div>
-      </section>
-      <p className="px-1 text-sm text-accent-subtle">
-        {L(
-          "Tell us what you've noticed. The more accurate the details, the better the AI risk check.",
-          "ඔබ දුටු දේ අපට කියන්න. විස්තර වඩාත් නිවැරදි වන තරමට AI අවදානම් පරීක්ෂාව වඩා හොඳ වේ.",
-          "நீங்கள் கவனித்ததைச் சொல்லுங்கள். விவரங்கள் துல்லியமாக இருந்தால் AI ஆபத்து சோதனை சிறப்பாக இருக்கும்.",
+        {pets.length > 1 && (
+          <SelectField
+            className="w-auto"
+            triggerClassName="h-11 rounded-full border-[#cfe3dc] px-4 font-medium"
+            aria-label={L("Change pet", "සුරතලා වෙනස් කරන්න", "செல்லப்பிராணியை மாற்று")}
+            value={pet.id}
+            onValueChange={(id) => { if (id !== pet.id) navigate(`/pets/symptoms/${id}`); }}
+            options={pets.map((p) => ({ value: p.id, label: p.id === pet.id ? L("Change pet", "සුරතලා වෙනස් කරන්න", "செல்லப்பிராணியை மாற்று") : p.name, icon: p.id === pet.id ? Pencil : PawPrint }))}
+          />
         )}
-      </p>
-
-      {/* Progress: which step, how many left */}
-      <div aria-label={`${L("Step", "පියවර", "படி")} ${step} / 3`}>
-        <div className="mb-2 flex items-center justify-between text-sm">
-          <span className="font-medium text-accent">{L("Step", "පියවර", "படி")} {step} / 3</span>
-          <span className="text-accent-faint">{[L("How they're doing", "තත්ත්වය", "நிலை"), L("Symptoms", "රෝග ලක්ෂණ", "அறிகுறிகள்"), L("Review", "සමාලෝචනය", "மதிப்பாய்வு")][step - 1]}</span>
-        </div>
-        <div className="flex gap-1.5">
-          {[1, 2, 3].map((n) => <div key={n} className={cn("h-1.5 flex-1 rounded-full transition-colors", n <= step ? "bg-primary" : "bg-surface-tertiary")} />)}
-        </div>
-      </div>
-
-      {step === 1 && (
-      <section className={cardClassP6}>
-        {stepTitle(1, L("How is your pet doing?", "ඔබේ සුරතලා කෙසේද?", "உங்கள் செல்லப்பிராணி எப்படி இருக்கிறது?"), L("Pick the option that best matches today.", "අදට වඩාත් ගැළපෙන විකල්පය තෝරන්න.", "இன்றைக்கு மிகவும் பொருந்தும் விருப்பத்தைத் தேர்ந்தெடுக்கவும்."))}
-        <div className="space-y-5">
-          {vitalFields.map((field) => (
-            <div key={field.label} role="radiogroup" aria-label={field.label}>
-              <p className="mb-2 text-sm font-medium text-accent-muted">{field.label}</p>
-              <div className="flex flex-wrap gap-2">
-                {field.options.map((o) => (
-                  <button key={o.v} type="button" role="radio" aria-checked={field.value === o.v} onClick={() => field.set(o.v)} className={chip(field.value === o.v)}>
-                    {optLabel(o)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-          <div role="radiogroup" aria-label={L("How long has this been going on?", "මෙය කොපමණ කාලයක් තිස්සේද?", "இது எவ்வளவு காலமாக நடக்கிறது?")}>
-            <p className="mb-2 text-sm font-medium text-accent-muted">{L("How long has this been going on?", "මෙය කොපමණ කාලයක් තිස්සේද?", "இது எவ்வளவு காலமாக நடக்கிறது?")}</p>
-            <div className="flex flex-wrap gap-2">
-              {[1, 2, 3, 5, 7, 14].map((d) => (
-                <button key={d} type="button" role="radio" aria-checked={durationDays === d} onClick={() => setDurationDays(d)} className={chip(durationDays === d)}>
-                  {dayLabel(d)}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
       </section>
-      )}
 
-      {step === 2 && (
-      <section className={cardClassP6}>
-        {stepTitle(2, L("What symptoms have you noticed?", "ඔබ දුටු රෝග ලක්ෂණ මොනවාද?", "நீங்கள் கவனித்த அறிகுறிகள் என்ன?"), L("Select everything that applies.", "අදාළ සියල්ල තෝරන්න.", "பொருந்தும் அனைத்தையும் தேர்ந்தெடுக்கவும்."))}
-        <div className="grid gap-2 sm:grid-cols-2">
-          {symptomOptions.map((option) => {
-            const selected = symptoms.includes(option.id);
+      {/* Stepper */}
+      <section className={cn(box, "flex items-center gap-3 px-4 py-3.5 sm:px-6")} aria-label={`${L("Step", "පියවර", "படி")} ${step} / 3`}>
+        <ol className="flex min-w-0 flex-1 items-center">
+          {stepNames.map((name, i) => {
+            const n = i + 1;
+            const done = n < step;
+            const current = n === step;
             return (
-              <label
-                key={option.id}
-                className={cn(
-                  "flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors",
-                  selected ? "border-primary bg-primary/10 font-medium text-accent" : "border-border bg-surface text-accent-muted hover:border-border-strong",
-                )}
-              >
-                <input type="checkbox" checked={selected} onChange={() => toggleSymptom(option.id)} className="sr-only" />
-                <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", selected ? "border-primary bg-primary text-primary-fg" : "border-border-strong")}>
-                  {selected ? <Check className="h-3.5 w-3.5" /> : null}
+              <li key={name} className="flex min-w-0 flex-1 items-center last:flex-none">
+                <span className="flex items-center gap-2.5">
+                  <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold", done || current ? "bg-[#1b6f5e] text-white dark:bg-primary" : "bg-surface-tertiary text-accent-subtle")}>
+                    {done ? <Check className="h-4 w-4" strokeWidth={3} /> : n}
+                  </span>
+                  <span className={cn("hidden text-[14px] sm:inline", current ? "font-semibold text-[#1b6f5e] dark:text-primary" : done ? "text-[#0e3b43] dark:text-accent" : "text-accent-faint")}>{name}</span>
                 </span>
-                <span>{option.label}</span>
-              </label>
+                {n < 3 && <span className={cn("mx-3 h-px flex-1", done ? "bg-[#1b6f5e] dark:bg-primary" : "bg-border")} />}
+              </li>
             );
           })}
-        </div>
+        </ol>
+        <span className="shrink-0 text-[13px] text-accent-subtle">{L("Step", "පියවර", "படி")} {step} {L("of", "/", "/")} 3</span>
       </section>
-      )}
 
-      {step === 3 && (
-      <section className={cardClassP6}>
-        {stepTitle(3, L("Anything else? (optional)", "වෙනත් යමක්? (විකල්ප)", "வேறு ஏதாவது? (விருப்பம்)"), L("Notes and a photo help the vet too.", "සටහන් සහ ඡායාරූපයක් පශු වෛද්‍යවරයාටද උපකාරී වේ.", "குறிப்புகளும் புகைப்படமும் கால்நடை மருத்துவருக்கும் உதவும்."))}
-        <textarea
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          className={`h-28 ${textAreaClass}`}
-          placeholder={L("e.g. started after a change in food, worse in the mornings…", "උදා. ආහාර වෙනස් කිරීමෙන් පසු ආරම්භ විය, උදෑසන වඩාත් නරකයි…", "எ.கா. உணவு மாற்றத்திற்குப் பிறகு தொடங்கியது, காலையில் மோசமாக உள்ளது…")}
-        />
-        <div className="mt-3 flex flex-wrap gap-2">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border-strong bg-surface px-3.5 py-2 text-sm font-medium text-accent-muted shadow-xs transition-colors hover:bg-surface-tertiary">
-            <Upload className="h-4 w-4" />
-            {imageDataUrl ? L("Change photo", "ඡායාරූපය වෙනස් කරන්න", "புகைப்படத்தை மாற்றவும்") : L("Add a photo", "ඡායාරූපයක් එක් කරන්න", "புகைப்படத்தைச் சேர்க்கவும்")}
-            <input type="file" accept="image/*" className="hidden" onChange={(e) => handleImageUpload(e.target.files?.[0] ?? null)} />
-          </label>
-          <Button variant="tertiary" onClick={assistWithAI}><Stethoscope />{L("What should I mention?", "මා සඳහන් කළ යුත්තේ කුමක්ද?", "நான் என்ன குறிப்பிட வேண்டும்?")}</Button>
-        </div>
-        {imageDataUrl && <img src={imageDataUrl} alt={tr("symptomUploadAlt")} className="mt-3 max-h-56 w-full rounded-xl object-cover" />}
+      <section className={cn(box, "p-4 sm:p-5")}>
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0">
+            {/* Question header */}
+            <div className="mb-4 flex items-start gap-4">
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">
+                {step === 1 ? <Stethoscope className="h-7 w-7" /> : step === 2 ? <ListChecks className="h-7 w-7" /> : <NotebookPen className="h-7 w-7" />}
+              </span>
+              <div>
+                <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">
+                  {step === 1 ? L("1. How is your pet doing?", "1. ඔබේ සුරතලා කෙසේද?", "1. உங்கள் செல்லப்பிராணி எப்படி இருக்கிறது?")
+                    : step === 2 ? L("2. What symptoms have you noticed?", "2. ඔබ දුටු රෝග ලක්ෂණ මොනවාද?", "2. நீங்கள் கவனித்த அறிகுறிகள் என்ன?")
+                    : L("3. Review and send", "3. සමාලෝචනය කර යවන්න", "3. சரிபார்த்து அனுப்பவும்")}
+                </h3>
+                <p className="mt-0.5 text-sm text-accent-subtle">
+                  {step === 1 ? L("Pick the option that best matches today.", "අදට වඩාත් ගැළපෙන විකල්පය තෝරන්න.", "இன்றைக்கு மிகவும் பொருந்தும் விருப்பத்தைத் தேர்ந்தெடுக்கவும்.")
+                    : step === 2 ? L("Select everything that applies, then how long it has been going on.", "අදාළ සියල්ල තෝරා, එය කොපමණ කලක සිටද යන්න තෝරන්න.", "பொருந்தும் அனைத்தையும் தேர்ந்தெடுத்து, எவ்வளவு காலமாக என்பதைத் தேர்ந்தெடுக்கவும்.")
+                    : L("Add anything else the vet should know, then check the risk.", "පශු වෛද්‍යවරයා දැනගත යුතු වෙනත් දේ එක් කර අවදානම පරීක්ෂා කරන්න.", "மருத்துவர் அறிய வேண்டிய வேறு எதையும் சேர்த்து, ஆபத்தைச் சோதிக்கவும்.")}
+                </p>
+              </div>
+            </div>
 
-        {/* What will be sent, so the owner can check it before submitting */}
-        <div className="mt-5 rounded-xl bg-surface-secondary p-4">
-          <p className="text-sm font-semibold text-accent">{L("You reported", "ඔබ වාර්තා කළේ", "நீங்கள் தெரிவித்தவை")}</p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {vitalFields.filter((f) => f.value !== f.options[0].v).map((f) => (
-              <Badge key={f.label} variant="warning">{f.label}: {optLabel(f.options.find((o) => o.v === f.value) ?? f.options[0])}</Badge>
-            ))}
-            {symptomOptions.filter((o) => symptoms.includes(o.id)).map((o) => <Badge key={o.id} variant="info">{o.label}</Badge>)}
-            <Badge>{dayLabel(durationDays)}</Badge>
+            {step === 1 && (
+              <div className="space-y-2">
+                {vitalRows.map((field) => {
+                  const Icon = rowIcons[field.key];
+                  return (
+                    <div key={field.key} role="radiogroup" aria-label={field.label} className="flex flex-col gap-3 rounded-2xl bg-[#f5faf8] px-3 py-3 dark:bg-surface-secondary sm:flex-row sm:items-center">
+                      <span className="flex items-center gap-3 sm:w-48 sm:shrink-0">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-[#1b6f5e] shadow-xs dark:bg-surface-tertiary dark:text-primary"><Icon className="h-5 w-5" /></span>
+                        <span className="text-[14px] font-medium text-[#0e3b43] dark:text-accent">{field.label}</span>
+                      </span>
+                      <span className="flex flex-wrap gap-2">
+                        {field.options.map((o) => (
+                          <button key={o.v} type="button" role="radio" aria-checked={field.value === o.v} onClick={() => field.set(o.v)} className={pill(field.value === o.v)}>
+                            {optLabel(o)}
+                          </button>
+                        ))}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="space-y-4">
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {symptomOptions.map((option) => {
+                    const selected = symptoms.includes(option.id);
+                    return (
+                      <label
+                        key={option.id}
+                        className={cn(
+                          "flex cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm transition-colors",
+                          selected ? "border-[#1b6f5e] bg-[#e6f4ee] font-medium text-[#0e3b43] dark:border-primary dark:bg-primary/15 dark:text-accent" : "border-[#e3efea] bg-[#f5faf8] text-[#0e3b43] hover:border-primary/40 dark:border-border dark:bg-surface-secondary dark:text-accent-muted",
+                        )}
+                      >
+                        <input type="checkbox" checked={selected} onChange={() => toggleSymptom(option.id)} className="sr-only" />
+                        <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", selected ? "border-[#1b6f5e] bg-[#1b6f5e] text-white dark:border-primary dark:bg-primary" : "border-border-strong bg-surface")}>
+                          {selected ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}
+                        </span>
+                        <span>{option.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                <div className="rounded-2xl border border-[#e3efea] p-4 dark:border-border">
+                  <label htmlFor="other-symptoms" className="flex items-center gap-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+                    <NotebookPen className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />
+                    {L("Other symptoms", "වෙනත් රෝග ලක්ෂණ", "பிற அறிகுறிகள்")}
+                    <span className="font-normal text-accent-subtle">{L("(optional)", "(විකල්ප)", "(விருப்பத்தேர்வு)")}</span>
+                  </label>
+                  <p className="mt-1 text-xs text-accent-subtle">{L("Anything not in the list, in your own words. The AI reads this together with your answers.", "ලැයිස්තුවේ නැති ඕනෑම දෙයක් ඔබේම වචනවලින්. AI මෙය ඔබේ පිළිතුරු සමඟ කියවයි.", "பட்டியலில் இல்லாதவற்றை உங்கள் சொந்த வார்த்தைகளில். AI இதை உங்கள் பதில்களுடன் சேர்த்துப் படிக்கும்.")}</p>
+                  <textarea
+                    id="other-symptoms"
+                    value={otherSymptoms}
+                    maxLength={500}
+                    rows={3}
+                    onChange={(e) => { setOtherSymptoms(e.target.value); if (formError) setFormError(""); }}
+                    className={`mt-2 resize-none ${textAreaClass}`}
+                    placeholder={L("e.g. sneezing, red eyes, hair loss on the back, limping on the front left leg", "උදා. කිවිසීම, රතු ඇස්, පිටේ ලොම් හැලීම, ඉදිරි වම් කකුලෙන් කොර ගැසීම", "எ.கா. தும்மல், சிவந்த கண்கள், முதுகில் முடி உதிர்தல், முன் இடது காலில் நொண்டுதல்")}
+                  />
+                  <p className="mt-1 text-right text-xs tabular-nums text-accent-faint">{otherSymptoms.length}/500</p>
+                </div>
+                <div role="radiogroup" aria-label={L("How long has this been going on?", "මෙය කොපමණ කාලයක් තිස්සේද?", "இது எவ்வளவு காலமாக நடக்கிறது?")} className="flex flex-col gap-3 rounded-2xl bg-[#f5faf8] px-3 py-3 dark:bg-surface-secondary sm:flex-row sm:items-center">
+                  <span className="flex items-center gap-3 sm:w-48 sm:shrink-0">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-[#1b6f5e] shadow-xs dark:bg-surface-tertiary dark:text-primary"><CalendarClock className="h-5 w-5" /></span>
+                    <span className="text-[14px] font-medium text-[#0e3b43] dark:text-accent">{L("How long?", "කොපමණ කලක සිටද?", "எவ்வளவு காலம்?")}</span>
+                  </span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    {[1, 2, 3, 5, 7, 14].map((d) => (
+                      <button key={d} type="button" role="radio" aria-checked={durationDays === d} onClick={() => setDurationDays(d)} className={pill(durationDays === d)}>{dayLabel(d)}</button>
+                    ))}
+                    {/* Any other number of days: type it or step it. */}
+                    <span className={cn("inline-flex items-center gap-1 rounded-full border bg-surface p-1", [1, 2, 3, 5, 7, 14].includes(durationDays) ? "border-[#cfe3dc] dark:border-border" : "border-[#1b6f5e] ring-1 ring-[#1b6f5e] dark:border-primary dark:ring-primary")}>
+                      <button type="button" onClick={() => setDurationDays((d) => Math.max(1, d - 1))} disabled={durationDays <= 1} aria-label={L("One day less", "දිනයක් අඩුවෙන්", "ஒரு நாள் குறைவு")} className="flex h-8 w-8 items-center justify-center rounded-full text-[#0e3b43] transition-colors hover:bg-surface-secondary disabled:opacity-40 dark:text-accent"><Minus className="h-4 w-4" /></button>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={365}
+                        value={durationDays}
+                        onChange={(e) => {
+                          const n = Math.round(Number(e.target.value));
+                          if (Number.isFinite(n) && n >= 1) setDurationDays(Math.min(365, n));
+                        }}
+                        aria-label={L("Number of days", "දින ගණන", "நாட்களின் எண்ணிக்கை")}
+                        className="w-12 bg-transparent text-center text-[14px] font-semibold tabular-nums text-[#0e3b43] outline-none [appearance:textfield] dark:text-accent [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                      />
+                      <button type="button" onClick={() => setDurationDays((d) => Math.min(365, d + 1))} disabled={durationDays >= 365} aria-label={L("One day more", "තවත් දිනයක්", "ஒரு நாள் அதிகம்")} className="flex h-8 w-8 items-center justify-center rounded-full text-[#0e3b43] transition-colors hover:bg-surface-secondary disabled:opacity-40 dark:text-accent"><Plus className="h-4 w-4" /></button>
+                      <span className="pr-2 text-[13px] text-accent-subtle">{L(durationDays === 1 ? "day" : "days", durationDays === 1 ? "දිනයක්" : "දින", durationDays === 1 ? "நாள்" : "நாட்கள்")}</span>
+                    </span>
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-[#e3efea] p-4 dark:border-border">
+                  <label htmlFor="extra-notes" className="flex items-center gap-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+                    <NotebookPen className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />
+                    {L("Anything else the vet should know?", "පශු වෛද්‍යවරයා දැනගත යුතු වෙනත් දෙයක්?", "கால்நடை மருத்துவர் அறிய வேண்டிய வேறு ஏதேனும்?")}
+                    <span className="font-normal text-accent-subtle">{L("(optional)", "(විකල්ප)", "(விருப்பத்தேர்வு)")}</span>
+                  </label>
+                  <p className="mt-1 text-xs text-accent-subtle">{L("Helpful: when it started, what changed (food, place, other pets), and whether it is getting better or worse.", "ප්‍රයෝජනවත්: එය ආරම්භ වූයේ කවදාද, වෙනස් වූයේ කුමක්ද (ආහාර, ස්ථානය, වෙනත් සතුන්), සහ එය හොඳ වෙමින්ද නරක් වෙමින්ද යන්න.", "உதவியாக இருக்கும்: எப்போது தொடங்கியது, என்ன மாறியது (உணவு, இடம், பிற விலங்குகள்), நிலை மேம்படுகிறதா மோசமாகிறதா.")}</p>
+                  <textarea
+                    id="extra-notes"
+                    value={notes}
+                    maxLength={1000}
+                    rows={3}
+                    onChange={(e) => setNotes(e.target.value)}
+                    className={`mt-2 resize-none ${textAreaClass}`}
+                    placeholder={L("e.g. started after a change in food, worse in the mornings…", "උදා. ආහාර වෙනස් කිරීමෙන් පසු ආරම්භ විය, උදෑසන වඩාත් නරකයි…", "எ.கா. உணவு மாற்றத்திற்குப் பிறகு தொடங்கியது, காலையில் மோசமாக உள்ளது…")}
+                  />
+                  <p className="mt-1 text-right text-xs tabular-nums text-accent-faint">{notes.length}/1000</p>
+                </div>
+
+                <div className="rounded-2xl border border-[#e3efea] p-4 dark:border-border">
+                  <p className="flex items-center gap-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+                    <Camera className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />
+                    {L("Photo of the problem", "ගැටලුවේ ඡායාරූපය", "பிரச்சினையின் புகைப்படம்")}
+                    <span className="font-normal text-accent-subtle">{L("(optional)", "(විකල්ප)", "(விருப்பத்தேர்வு)")}</span>
+                  </p>
+                  <p className="mt-1 text-xs text-accent-subtle">{L("A clear, close photo of the affected area (skin, eyes, ears, a wound, stool or vomit) is attached to the report for the vet. The condition match itself comes from your answers and notes, not from the photo.", "බලපෑමට ලක් වූ ප්‍රදේශයේ (සම, ඇස්, කන්, තුවාලයක්, මළපහ හෝ වමනය) පැහැදිලි, සමීප ඡායාරූපයක් පශු වෛද්‍යවරයා සඳහා වාර්තාවට අමුණනු ලැබේ. තත්ත්වයේ ගැළපීම ලැබෙන්නේ ඡායාරූපයෙන් නොව ඔබේ පිළිතුරු සහ සටහන් වලිනි.", "பாதிக்கப்பட்ட பகுதியின் (தோல், கண்கள், காதுகள், காயம், மலம் அல்லது வாந்தி) தெளிவான, அருகிலிருந்து எடுத்த புகைப்படம் கால்நடை மருத்துவருக்காக அறிக்கையுடன் இணைக்கப்படும். நிலைமைப் பொருத்தம் புகைப்படத்திலிருந்து அல்ல, உங்கள் பதில்கள் மற்றும் குறிப்புகளிலிருந்தே வருகிறது.")}</p>
+                  {imageDataUrl ? (
+                    <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+                      <img src={imageDataUrl} alt={tr("symptomUploadAlt")} className="h-40 w-full rounded-xl object-cover sm:h-28 sm:w-40" />
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-1.5 text-sm font-medium text-success-fg"><Check className="h-4 w-4" />{L("Photo added", "ඡායාරූපය එක් කළා", "புகைப்படம் சேர்க்கப்பட்டது")}</p>
+                        {imageName ? <p className="truncate text-xs text-accent-subtle">{imageName}</p> : null}
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full bg-primary/10 px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/15 focus-within:ring-2 focus-within:ring-primary/30">
+                            <Upload className="h-4 w-4" />{L("Change photo", "ඡායාරූපය වෙනස් කරන්න", "புகைப்படத்தை மாற்றவும்")}
+                            <input type="file" accept="image/*" className="sr-only" onChange={(e) => { handleImageUpload(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+                          </label>
+                          <Button variant="dangerOutline" className="rounded-full" onClick={() => { setImageDataUrl(""); setImageName(""); }}><Trash2 />{L("Remove", "ඉවත් කරන්න", "அகற்று")}</Button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <label
+                      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                      onDragLeave={() => setDragOver(false)}
+                      onDrop={(e) => { e.preventDefault(); setDragOver(false); handleImageUpload(e.dataTransfer.files?.[0] ?? null); }}
+                      className={cn(
+                        "mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors focus-within:ring-2 focus-within:ring-primary/30",
+                        dragOver ? "border-primary bg-primary/[0.06]" : "border-[#cfe3dc] bg-[#f8fcfa] hover:border-primary/60 dark:border-border dark:bg-surface-secondary",
+                      )}
+                    >
+                      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e3f2ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Upload className="h-5 w-5" /></span>
+                      <span className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{L("Tap to upload or take a photo", "උඩුගත කිරීමට හෝ ඡායාරූපයක් ගැනීමට තට්ටු කරන්න", "பதிவேற்ற அல்லது புகைப்படம் எடுக்கத் தட்டவும்")}</span>
+                      <span className="text-xs text-accent-subtle">{L("or drag a photo here · JPG, PNG or HEIC, up to 20 MB", "නැතහොත් ඡායාරූපයක් මෙතැනට අදින්න · JPG, PNG හෝ HEIC, 20 MB දක්වා", "அல்லது புகைப்படத்தை இங்கே இழுக்கவும் · JPG, PNG அல்லது HEIC, 20 MB வரை")}</span>
+                      <input type="file" accept="image/*" className="sr-only" onChange={(e) => { handleImageUpload(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+                    </label>
+                  )}
+                </div>
+
+                <div className="rounded-2xl bg-[#f5faf8] p-4 dark:bg-surface-secondary">
+                  <p className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{L("You reported", "ඔබ වාර්තා කළේ", "நீங்கள் தெரிவித்தவை")}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {vitalFields.filter((f) => f.value !== f.options[0].v).map((f) => (
+                      <Badge key={f.label} variant="warning">{f.label}: {optLabel(f.options.find((o) => o.v === f.value) ?? f.options[0])}</Badge>
+                    ))}
+                    {symptomOptions.filter((o) => symptoms.includes(o.id)).map((o) => <Badge key={o.id} variant="info">{o.label}</Badge>)}
+                    <Badge>{dayLabel(durationDays)}</Badge>
+                    {imageDataUrl ? <Badge variant="success"><Camera className="mr-1 h-3.5 w-3.5" />{L("Photo attached", "ඡායාරූපය අමුණා ඇත", "புகைப்படம் இணைக்கப்பட்டது")}</Badge> : null}
+                  </div>
+                  {otherSymptoms.trim() ? <p className="mt-2 text-sm text-accent-muted"><span className="font-medium text-[#0e3b43] dark:text-accent">{L("Other symptoms", "වෙනත් රෝග ලක්ෂණ", "பிற அறிகுறிகள்")}:</span> {otherSymptoms.trim()}</p> : null}
+                  <button type="button" onClick={() => setStep(1)} className="mt-2 inline-flex min-h-[40px] items-center py-2 text-sm font-medium text-[#1b6f5e] hover:underline dark:text-primary">{L("Change answers", "පිළිතුරු වෙනස් කරන්න", "பதில்களை மாற்றவும்")}</button>
+                </div>
+              </div>
+            )}
           </div>
-          <button type="button" onClick={() => setStep(1)} className="mt-3 text-sm font-medium text-primary hover:underline">{L("Change answers", "පිළිතුරු වෙනස් කරන්න", "பதில்களை மாற்றவும்")}</button>
-        </div>
-      </section>
-      )}
 
-      <div className="sticky bottom-0 -mx-4 space-y-3 border-t border-border bg-surface-secondary/95 px-4 pb-5 pt-4 backdrop-blur sm:-mx-6 sm:px-6">
+          {/* Good to know */}
+          <aside className="h-fit rounded-2xl bg-[#f3f9f7] p-5 dark:bg-surface-secondary">
+            <p className="flex items-center gap-3 text-[15px] font-semibold text-[#0e3b43] dark:text-accent">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface text-[#1b6f5e] dark:bg-surface-tertiary dark:text-primary"><Lightbulb className="h-5 w-5" /></span>
+              {L("Good to know", "දැනගත යුතු දේ", "அறிய வேண்டியவை")}
+            </p>
+            <p className="mt-3 text-sm leading-relaxed text-[#4b6475] dark:text-accent-muted">{goodToKnow}</p>
+            <div aria-hidden="true" className="relative mx-auto mt-6 flex h-28 w-48 items-end justify-center gap-2 text-[#1b6f5e]/70 dark:text-primary/60">
+              <Heart className="absolute left-1/2 top-0 h-6 w-6 -translate-x-1/2 fill-current text-[#3aa892]/70" />
+              <Dog className="h-20 w-20" strokeWidth={1.1} />
+              <Cat className="h-16 w-16" strokeWidth={1.1} />
+              <PawPrint className="absolute bottom-1 left-2 h-4 w-4 fill-current opacity-40" />
+              <PawPrint className="absolute right-1 top-8 h-3.5 w-3.5 fill-current opacity-40" />
+            </div>
+          </aside>
+        </div>
+
         {formError ? (
-          <div role="alert" className="rounded-xl border border-warning/30 bg-warning-light px-3.5 py-2.5 text-sm text-warning-fg">{formError}</div>
+          <div role="alert" className="mt-4 rounded-xl border border-warning/30 bg-warning-light px-3.5 py-2.5 text-sm text-warning-fg">{formError}</div>
         ) : null}
-        <div className="flex gap-3">
-          {step > 1 && (
-            <Button size="xl" variant="secondary" onClick={() => { setFormError(""); setStep((n) => n - 1); window.scrollTo({ top: 0 }); }}>
-              <ArrowLeft />{L("Back", "ආපසු", "பின்")}
-            </Button>
-          )}
+
+        <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#e3efea] pt-4 dark:border-border">
+          <Button variant="secondary" className="h-11 rounded-full px-6" onClick={goBackStep}><ArrowLeft />{L("Back", "ආපසු", "பின்")}</Button>
           {step < 3 ? (
             <Button
-              size="xl"
-              className="flex-1"
+              className="h-11 rounded-full px-8"
               onClick={() => {
-                if (step === 2 && symptoms.length === 0) {
-                  setFormError(L("Please select at least one symptom.", "කරුණාකර අවම වශයෙන් එක් රෝග ලක්ෂණයක් තෝරන්න.", "குறைந்தது ஒரு அறிகுறியைத் தேர்ந்தெடுக்கவும்."));
+                if (step === 2 && symptoms.length === 0 && !otherSymptoms.trim()) {
+                  setFormError(L("Please tick at least one symptom, or describe it under Other symptoms.", "කරුණාකර අවම වශයෙන් එක් රෝග ලක්ෂණයක් තෝරන්න, නැතහොත් වෙනත් රෝග ලක්ෂණ යටතේ විස්තර කරන්න.", "குறைந்தது ஒரு அறிகுறியைத் தேர்ந்தெடுக்கவும், அல்லது பிற அறிகுறிகள் பகுதியில் விவரிக்கவும்."));
                   return;
                 }
                 setFormError("");
@@ -1849,15 +2093,19 @@ export function SymptomReportPage() {
               {L("Next", "ඊළඟ", "அடுத்து")}{step === 2 && symptoms.length ? ` · ${symptoms.length}` : ""}<ArrowRight />
             </Button>
           ) : (
-            <Button size="xl" className="flex-1" onClick={analyze} disabled={analyzing}>
+            <Button className="h-11 rounded-full px-8" onClick={analyze} disabled={analyzing}>
+              {analyzing ? <Loader2 className="animate-spin" /> : <ShieldPlus />}
               {analyzing ? L("Analysing…", "විශ්ලේෂණය කරමින්…", "பகுப்பாய்வு செய்கிறது…") : L("Check risk", "අවදානම පරීක්ෂා කරන්න", "ஆபத்தைச் சோதிக்கவும்")}
             </Button>
           )}
         </div>
-        <p className="text-center text-xs text-accent-faint">{tr("decisionSupportNote")}</p>
-      </div>
-    </PageShell>
+        <p className="mt-3 text-center text-xs text-accent-faint">{tr("decisionSupportNote")}</p>
+      </section>
+    </div>
   );
+
+  if (embedded) return <div className="w-full animate-in">{body}</div>;
+  return <PageShell title={L("Health check", "සෞඛ්‍ය පරීක්ෂාව", "ஆரோக்கிய சோதனை")}>{body}</PageShell>;
 }
 
 type ResultData = {
@@ -1879,8 +2127,9 @@ type ResultData = {
   };
 };
 
-export function PredictionResultPage() {
-  const { petId } = useParams();
+export function PredictionResultPage({ embedded = false, petIdOverride, onBack }: { embedded?: boolean; petIdOverride?: string; onBack?: () => void } = {}) {
+  const { petId: routePetId } = useParams();
+  const petId = petIdOverride ?? routePetId;
   const [searchParams] = useSearchParams();
   const historyId = searchParams.get("prediction");
   const navigate = useNavigate();
@@ -1902,6 +2151,18 @@ export function PredictionResultPage() {
 
   const [agent, setAgent] = useState<AgentResponse | null>(null);
   const [agentLoading, setAgentLoading] = useState(false);
+  const [showAllConditions, setShowAllConditions] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
+  const [meaningOpen, setMeaningOpen] = useState(false);
+  // The owner's appointments, for the "Next appointment" tile.
+  const [appts, setAppts] = useState<Array<Appointment & { datetime?: string | null }> | null>(null);
+  const [apptClinics, setApptClinics] = useState<VetClinic[]>([]);
+  useEffect(() => {
+    let active = true;
+    Promise.all([listAppointments(getOwnerId()).catch(() => [] as Appointment[]), listClinics().catch(() => [] as VetClinic[])])
+      .then(([rows, clinics]) => { if (active) { setAppts(rows); setApptClinics(clinics); } });
+    return () => { active = false; };
+  }, []);
 
   // Owner feedback on the prediction (closes the AI-vs-actual learning loop)
   const [fbRating, setFbRating] = useState<"helpful" | "not_helpful" | null>(null);
@@ -1921,7 +2182,7 @@ export function PredictionResultPage() {
         comment: fbComment.trim(),
       });
       setFbDone(true);
-      toast({ title: language === "si" ? "ඔබේ ප්‍රතිපෝෂණයට ස්තූතියි — එය ආකෘතිය වැඩිදියුණු කිරීමට උපකාරී වේ." : language === "ta" ? "உங்கள் கருத்துக்கு நன்றி — இது மாதிரியை மேம்படுத்த உதவுகிறது." : "Thanks for your feedback — it helps improve the model." });
+      toast({ title: language === "si" ? "ඔබේ ප්‍රතිපෝෂණයට ස්තූතියි. එය ආකෘතිය වැඩිදියුණු කිරීමට උපකාරී වේ." : language === "ta" ? "உங்கள் கருத்துக்கு நன்றி. இது மாதிரியை மேம்படுத்த உதவுகிறது." : "Thanks for your feedback. It helps improve the model." });
     } catch {
       toast({ title: language === "si" ? "ප්‍රතිපෝෂණය සුරැකිය නොහැක. නැවත උත්සාහ කරන්න." : language === "ta" ? "கருத்தைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்." : "Could not save feedback. Please try again.", variant: "error" });
     } finally {
@@ -2035,8 +2296,9 @@ export function PredictionResultPage() {
   }
   if (!data) {
     const title = pickText(language, "Health check result", "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය", "சுகாதாரச் சோதனை முடிவு");
+    const Wrap = ({ children }: { children: ReactNode }) => (embedded ? <div className="w-full animate-in">{children}</div> : <PageShell title={title}>{children}</PageShell>);
     return (
-      <PageShell title={title}>
+      <Wrap>
         <section className={`${cardClassP6} text-center`}>
           {lookup === "loading" ? (
             <div className="flex flex-col items-center gap-3 py-6 text-accent-subtle">
@@ -2059,7 +2321,7 @@ export function PredictionResultPage() {
             </>
           )}
         </section>
-      </PageShell>
+      </Wrap>
     );
   }
 
@@ -2159,7 +2421,7 @@ export function PredictionResultPage() {
     ? ""
     : `${pickLang("Confidence", "විශ්වාසය", "நம்பகத்தன்மை")}: ${confidence}%\n`;
   const offlineLine = data?.offline
-    ? `${pickLang("Note: the AI service was unreachable — this is an offline estimate, not a model prediction.", "සටහන: AI සේවාව ළඟා විය නොහැකි විය — මෙය දේශීය ඇස්තමේන්තුවකි, ආකෘති පුරෝකථනයක් නොවේ.", "குறிப்பு: AI சேவையை அணுக முடியவில்லை — இது உள்ளூர் மதிப்பீடு, மாதிரிக் கணிப்பு அல்ல.")}\n`
+    ? `${pickLang("Note: the AI service was unreachable. This is an offline estimate, not a model prediction.", "සටහන: AI සේවාව ළඟා විය නොහැකි විය. මෙය දේශීය ඇස්තමේන්තුවකි, ආකෘති පුරෝකථනයක් නොවේ.", "குறிப்பு: AI சேவையை அணுக முடியவில்லை. இது உள்ளூர் மதிப்பீடு, மாதிரிக் கணிப்பு அல்ல.")}\n`
     : "";
   const symptomsLine = localizedSymptoms.length
     ? localizedSymptoms.join(", ")
@@ -2184,279 +2446,536 @@ export function PredictionResultPage() {
     URL.revokeObjectURL(url);
   }
 
-  return (
-    <PageShell title={language === "si" ? "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය" : language === "ta" ? "ஆரோக்கிய சோதனை முடிவு" : "Health check result"}>
+  // ── Layout figures (only what the check and the app really know) ──
+  const isCat = String(pet.species).toLowerCase() === "cat";
+  const SpeciesIcon = isCat ? Cat : Dog;
+  const isFemale = pet.sex === "female";
+  const ageText = pet.age ? `${pet.age} ${tr("yearsWord")}` : "";
+  const riskKey = riskLevel === "HIGH RISK" ? "high" : riskLevel === "MODERATE RISK" ? "moderate" : "low";
+  const riskLook = RISK[riskKey];
+  const riskTone = riskKey === "high"
+    ? { box: "bg-danger-light", ring: "bg-danger/15 text-danger-fg", text: "text-danger-fg", bar: "bg-danger" }
+    : riskKey === "moderate"
+      ? { box: "bg-[#fff6e8] dark:bg-warning/10", ring: "bg-[#fde9c8] text-[#c2700c] dark:bg-warning/20 dark:text-warning-fg", text: "text-[#c2700c] dark:text-warning-fg", bar: "bg-[#f29a1f] dark:bg-warning" }
+      : { box: "bg-[#eef8f4] dark:bg-success/10", ring: "bg-[#d5efe4] text-[#17734f] dark:bg-success/20 dark:text-success-fg", text: "text-[#17734f] dark:text-success-fg", bar: "bg-success" };
+  const diseases = result?.predicted_diseases ?? [];
+  const top = diseases[0];
+  const topInfo = conditionInfo(top?.disease, language);
+  const TopIcon = topInfo?.icon ?? Stethoscope;
+  const topPct = top ? Math.round(top.probability * 100) : null;
+  const others = diseases.slice(1);
+  const shownOthers = showAllConditions ? others : others.slice(0, 2);
+  // A condition's share of the model's probability, in words. It is a match
+  // strength, not a separate risk level, so it never reuses the risk colours.
+  const matchWord = (p: number) => (p >= 0.5
+    ? pickLang("Strong match", "ප්‍රබල ගැළපීමකි", "வலுவான பொருத்தம்")
+    : p >= 0.25
+      ? pickLang("Possible", "විය හැක", "சாத்தியம்")
+      : pickLang("Less likely", "අඩු ඉඩකඩ", "குறைந்த சாத்தியம்"));
+  const OTHER_TONES = ["bg-[#e6f0fb] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg", "bg-[#f1ecff] text-[#6c4fd8] dark:bg-primary/15 dark:text-primary", "bg-[#e9f6f1] text-[#17734f] dark:bg-success/15 dark:text-success-fg"];
+  const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
+  const nextAppt = (appts ?? [])
+    .filter((a) => a.petId === pet.id && a.status !== "cancelled" && a.datetime && new Date(a.datetime).getTime() > Date.now())
+    .sort((a, b) => (a.datetime ?? "").localeCompare(b.datetime ?? ""))[0];
+  const nextApptClinic = nextAppt ? apptClinics.find((c) => c.id === nextAppt.clinicId)?.name : undefined;
+  const lowCertainty = (top?.probability ?? 1) < 0.3;
+  const meaning = riskKey === "high"
+    ? pickLang("The AI found signs that may need prompt attention. Please contact a vet soon and keep a close eye on your pet.", "ඉක්මන් අවධානය අවශ්‍ය විය හැකි ලක්ෂණ AI හඳුනා ගත්තේය. කරුණාකර ඉක්මනින් පශු වෛද්‍යවරයෙකු අමතා ඔබේ සුරතලා හොඳින් නිරීක්ෂණය කරන්න.", "உடனடி கவனம் தேவைப்படக்கூடிய அறிகுறிகளை AI கண்டது. விரைவில் கால்நடை மருத்துவரைத் தொடர்புகொண்டு உங்கள் செல்லப்பிராணியை நன்கு கவனியுங்கள்.")
+    : riskKey === "moderate"
+      ? pickLang("The AI found some possible conditions with moderate risk level. Please follow the advice below and keep an eye on your pet's symptoms.", "AI මධ්‍යම අවදානම් මට්ටමක ඇති විය හැකි තත්ත්ව කිහිපයක් හඳුනා ගත්තේය. පහත උපදෙස් අනුගමනය කර ඔබේ සුරතලාගේ රෝග ලක්ෂණ නිරීක්ෂණය කරන්න.", "AI நடுத்தர அபாய நிலையில் சில சாத்தியமான நிலைமைகளைக் கண்டது. கீழே உள்ள ஆலோசனையைப் பின்பற்றி உங்கள் செல்லப்பிராணியின் அறிகுறிகளைக் கவனியுங்கள்.")
+      : pickLang("The AI found a low risk level. Keep watching your pet at home and check again if anything changes.", "AI අඩු අවදානම් මට්ටමක් හඳුනා ගත්තේය. නිවසේදී ඔබේ සුරතලා නිරීක්ෂණය කර යමක් වෙනස් වුවහොත් නැවත පරීක්ෂා කරන්න.", "AI குறைந்த அபாய நிலையைக் கண்டது. வீட்டில் உங்கள் செல்லப்பிராணியைக் கவனித்து, ஏதேனும் மாறினால் மீண்டும் சோதியுங்கள்.");
+  const urgentSigns = [
+    pickLang("Repeated vomiting", "නැවත නැවත වමනය", "தொடர்ச்சியான வாந்தி"),
+    pickLang("No appetite for 24h+", "පැය 24කට වඩා ආහාර රුචිය නැතිවීම", "24 மணிநேரத்திற்கு மேல் பசியின்மை"),
+    pickLang("Lethargy or weakness", "අලසකම හෝ දුර්වලතාව", "சோம்பல் அல்லது பலவீனம்"),
+    pickLang("Trouble breathing", "හුස්ම ගැනීමේ අපහසුතාව", "மூச்சு விடுவதில் சிரமம்"),
+  ];
+  const card = "rounded-[20px] border border-[#e3efea] bg-surface p-5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border";
+  const sub = "mt-0.5 text-[13px] text-accent-subtle";
+  const profileTabs: Array<{ key: string; icon: LucideIcon; label: string }> = [
+    { key: "overview", icon: Home, label: tr("tabOverview") },
+    { key: "records", icon: ClipboardList, label: tr("tabHealthRecords") },
+    { key: "vaccinations", icon: Syringe, label: tr("vaccinationsTitle") },
+    { key: "appointments", icon: Calendar, label: tr("appointments") },
+    { key: "sharing", icon: ShieldCheck, label: tr("tabSharing") },
+  ];
+  const openDetails = () => { setShowDetails(true); window.setTimeout(() => document.getElementById("detailed-report")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
+
+  const body = (
+    <div className="space-y-5">
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => (onBack ? onBack() : navigate(`/pets/profile/${pet.id}`))} aria-label={tr("back")} className="flex h-10 w-10 items-center justify-center rounded-full text-[#0e3b43] transition-colors hover:bg-surface-secondary dark:text-accent">
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <h1 className="text-xl font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-2xl">{pickLang("Health check result", "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය", "சுகாதாரச் சோதனை முடிவு")}</h1>
+      </div>
+
       {data?.offline ? (
         <div className="rounded-xl border border-warning-fg/30 bg-warning-light px-3 py-2 text-sm text-warning-fg">
-          {language === "si" ? "AI සේවාව ළඟා විය නොහැකි විය — මෙය දේශීය ඇස්තමේන්තුවකි." : language === "ta" ? "AI சேவையை அணுக முடியவில்லை — இது உள்ளூர் மதிப்பீடு." : "AI service was unreachable — this is an offline estimate, not a model prediction."}
+          {pickLang("AI service was unreachable. This is an offline estimate, not a model prediction.", "AI සේවාව ළඟා විය නොහැකි විය. මෙය දේශීය ඇස්තමේන්තුවකි.", "AI சேவையை அணுக முடியவில்லை. இது உள்ளூர் மதிப்பீடு.")}
         </div>
       ) : null}
 
-      {/* Outcome first, then what to do about it (triage pattern): the
-          advice used to sit ninth on the page, under charts and scores. */}
-      <section className={cardClassP6}>
-        <div className="flex items-center gap-3">
-          <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoDataUrl} size="md" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-accent-muted">{pickLang("Result for", "ප්‍රතිඵලය:", "முடிவு:")} {pet.name}</p>
-            {result ? <p className="text-xs text-accent-faint">{pickLang("Confidence", "විශ්වාසය", "நம்பகம்")} {confidence}% · {result.model_version}</p> : null}
-          </div>
-          <Badge variant={riskLevel === "HIGH RISK" ? "danger" : riskLevel === "MODERATE RISK" ? "warning" : "success"}>{riskWord}</Badge>
-        </div>
-
-        {/* "Closest match", not "most likely": this is decision support, and
-            when the top condition is barely ahead of the rest a bold single
-            name overstates what the model knows — so say that too. */}
-        <p className="mt-5 text-sm text-accent-subtle">{pickLang("Closest match", "ආසන්නතම ගැළපීම", "மிக நெருக்கமான பொருத்தம்")}</p>
-        <h2 className="text-xl font-bold tracking-tight text-accent sm:text-2xl">{finding}</h2>
-        {(result?.predicted_diseases?.[0]?.probability ?? 1) < 0.3 ? (
-          <p className="mt-1 text-sm text-accent-subtle">
-            {pickLang("Low certainty — several conditions are similarly likely. A vet can tell them apart.", "අඩු නිශ්චිතභාවය — තත්ත්ව කිහිපයක් සමානව ඉඩ ඇත. පශු වෛද්‍යවරයෙකුට ඒවා වෙන්කර හඳුනාගත හැක.", "குறைந்த உறுதித்தன்மை — பல நிலைமைகள் ஒரே அளவு சாத்தியம். கால்நடை மருத்துவர் அவற்றை வேறுபடுத்த முடியும்.")}
-          </p>
-        ) : null}
-
-        <div className="mt-4">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-accent-subtle">{pickLang("Risk score", "අවදානම් ලකුණු", "அபாய மதிப்பு")}</span>
-            <span className="font-semibold tabular-nums text-accent">{riskScore}/100</span>
-          </div>
-          <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-surface-tertiary">
-            <div className={`h-full rounded-full ${riskLevel === "HIGH RISK" ? "bg-danger" : riskLevel === "MODERATE RISK" ? "bg-warning" : "bg-success"}`} style={{ width: `${Math.min(100, riskScore)}%` }} />
-          </div>
-        </div>
-
-        <div className={`mt-5 flex items-start gap-3 rounded-xl p-4 ${riskLevel === "HIGH RISK" ? "bg-danger-light text-danger-fg" : riskLevel === "MODERATE RISK" ? "bg-warning-light text-warning-fg" : "bg-success-light text-success-fg"}`}>
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-          <div>
-            <p className="text-xs font-semibold opacity-80">{pickLang("What to do next", "ඊළඟට කළ යුත්තේ", "அடுத்து என்ன செய்வது")}</p>
-            <p className="mt-0.5 font-semibold">{vetAdvice}</p>
-          </div>
-        </div>
-
-        <div className="mt-4 grid gap-2 sm:grid-cols-2">
-          <Button size="lg" onClick={() => navigate("/pets?tab=clinics")}>
-            <MapPin />{riskLevel === "HIGH RISK" ? pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்") : pickLang("Find a vet", "පශු වෛද්‍යවරයෙකු සොයන්න", "கால்நடை மருத்துவரைக் கண்டறியவும்")}
-          </Button>
-          <Button size="lg" variant="secondary" onClick={shareReport}><Share2 />{pickLang("Share report", "වාර්තාව බෙදාගන්න", "அறிக்கையைப் பகிரவும்")}</Button>
-        </div>
-      </section>
-
-      {result?.predicted_diseases?.length ? (
-        <section className={cardClassP5}>
-          <h3 className="text-base font-semibold text-accent">{language === "si" ? "පුරෝකථනය කළ තත්ත්ව" : language === "ta" ? "கணிக்கப்பட்ட நிலைமைகள்" : "Predicted conditions"}</h3>
-          <div className="mt-3 space-y-3">
-            {result.predicted_diseases.map((item) => (
-              <div key={item.disease}>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-medium text-accent">{item.disease_localized || item.disease}</span>
-                  <span className="text-accent-subtle">{Math.round(item.probability * 100)}%</span>
-                </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary dark:bg-neutral-800">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round(item.probability * 100)}%` }} />
-                </div>
+      {/* Grid per "Modern Pet Health Dashboard.png": on wide screens three
+          columns, with the advice column beside the hero and tabs and the
+          care recommendations under the overview tiles and advice. */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_400px]">
+          {/* Hero */}
+          <section className="relative isolate overflow-hidden lg:col-span-2 xl:col-start-1 xl:col-end-3 xl:row-start-1 rounded-[20px] border border-[#e3efea] bg-gradient-to-r from-surface via-surface to-[#e9f6f0] p-4 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border dark:to-surface-secondary sm:p-5">
+            <BannerDecor shapesOnly />
+            <PawPrint aria-hidden="true" className="absolute right-[24%] top-[45%] -z-10 hidden h-8 w-8 rotate-12 fill-current text-primary/[0.10] md:block" />
+            <PawPrint aria-hidden="true" className="absolute bottom-8 right-[6%] -z-10 hidden h-7 w-7 -rotate-12 fill-current text-primary/[0.10] md:block" />
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+              <div className="h-32 w-full shrink-0 overflow-hidden rounded-2xl shadow-sm sm:h-[136px] sm:w-[176px]">
+                {pet.photoDataUrl ? (
+                  <img src={pet.photoDataUrl} alt={pet.name} className="h-full w-full object-cover" />
+                ) : (
+                  <span className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", isCat ? "from-[#f1edff] to-[#e3dcfd] text-[#6c5ce7]" : "from-[#e9f6f1] to-[#d5ede4] text-primary")}>
+                    <SpeciesIcon className="h-16 w-16" strokeWidth={1.5} />
+                  </span>
+                )}
               </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {/* Progressive disclosure: the reasoning is there for anyone who wants
-          it, without pushing the advice and actions further down. */}
-      <details className={`${cardClassP5} group`}>
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-base font-semibold text-accent [&::-webkit-details-marker]:hidden">
-          {pickLang("How the AI reached this result", "AI මෙම ප්‍රතිඵලයට පැමිණි ආකාරය", "AI இந்த முடிவுக்கு எப்படி வந்தது")}
-          <span className="text-sm font-medium text-primary group-open:hidden">{pickLang("Show", "පෙන්වන්න", "காட்டு")}</span>
-          <span className="hidden text-sm font-medium text-primary group-open:inline">{pickLang("Hide", "සඟවන්න", "மறை")}</span>
-        </summary>
-        <div className="mt-5 space-y-5">
-      {/* Reference lookup, not a statement about this pet — so it is collapsed by
-          default and phrased as sentences. A bare "80%" badge beside a disease
-          name read as "80% chance your pet has this", which it never meant. */}
-      {result?.ontology_links?.length ? (
-        <div className="border-t border-border pt-5">
-          <details>
-            <summary className="cursor-pointer text-sm font-semibold text-accent">{pickLang("What these symptoms can point to", "මෙම රෝග ලක්ෂණ පෙන්නුම් කළ හැකි දේ", "இந்த அறிகுறிகள் எதைக் குறிக்கலாம்")}</summary>
-            <p className="mt-2 text-xs text-accent-faint">{pickLang("General facts from our veterinary reference — the same for any pet with these symptoms. This is background reading, not a result for your pet.", "අපගේ පශු වෛද්‍ය යොමුවෙන් සාමාන්‍ය කරුණු — මෙම රෝග ලක්ෂණ ඇති ඕනෑම සතෙකුට එකම වේ. මෙය පසුබිම් තොරතුරු මිස ඔබේ සුරතලාගේ ප්‍රතිඵලයක් නොවේ.", "எமது கால்நடை மருத்துவக் குறிப்பிலிருந்து பொதுவான தகவல்கள் — இந்த அறிகுறிகள் உள்ள எந்தச் செல்லப்பிராணிக்கும் ஒரே மாதிரி. இது பின்னணித் தகவலே, உங்கள் செல்லப்பிராணியின் முடிவு அல்ல.")}</p>
-            <ul className="mt-3 space-y-2 text-sm text-accent-subtle">
-              {result.ontology_links.slice(0, 5).map((link) => {
-                const symptom = link.symptom_localized || link.symptom;
-                const disease = link.disease_localized || link.disease;
-                const strength = link.weight >= 0.75
-                  ? pickLang("Common sign", "සුලභ ලක්ෂණයකි", "பொதுவான அறிகுறி")
-                  : link.weight >= 0.55
-                    ? pickLang("Sometimes a sign", "සමහර විට ලක්ෂණයකි", "சில வேளை அறிகுறி")
-                    : pickLang("Occasionally a sign", "කලාතුරකින් ලක්ෂණයකි", "அரிதாக அறிகுறி");
-                return (
-                  <li key={`${link.symptom}-${link.disease}`} className="flex items-center justify-between gap-2">
-                    <span>{pickLang(`${symptom} can be a sign of `, `${symptom} යනු `, `${symptom} `)}<span className="font-medium text-accent">{disease}</span>{pickLang("", " හි ලක්ෂණයක් විය හැක", " இன் அறிகுறியாக இருக்கலாம்")}</span>
-                    <Badge variant="info">{strength}</Badge>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
-        </div>
-      ) : null}
-
-      {topFeatures.length ? (
-        <div className="border-t border-border pt-5">
-          <h3 className="text-base font-semibold text-accent">{pickLang("What led to this result", "මෙම ප්‍රතිඵලයට හේතු වූ දේ", "இந்த முடிவுக்கு வழிவகுத்தவை")}</h3>
-          <p className="mt-1 text-xs text-accent-faint">{pickLang("The answers you gave that mattered most. A longer bar means it mattered more.", "ඔබ දුන් පිළිතුරු අතරින් වඩාත්ම වැදගත් වූ ඒවා. දිගු තීරුවක් යනු එය වඩාත් වැදගත් වූ බවයි.", "நீங்கள் அளித்த பதில்களில் மிக முக்கியமானவை. நீளமான பட்டை என்பது அது அதிகம் பாதித்தது என்பதாகும்.")}</p>
-          <div className="mt-3 space-y-3">
-            {topFeatures.map((f, index) => {
-              // Bar length carries the magnitude; the raw value is a log-odds
-              // contribution, so printing it invited reading "+0.25" as a
-              // probability. Kept in `title` for the demo / thesis walkthrough.
-              const share = Math.round((Math.abs(f.weight) / maxFeatureWeight) * 100);
-              const tag = index === 0
-                ? pickLang("Biggest reason", "ප්‍රධානතම හේතුව", "முக்கியக் காரணம்")
-                : f.weight >= 0
-                  ? pickLang("Also mattered", "මෙයද වැදගත් විය", "இதுவும் முக்கியம்")
-                  : pickLang("Points the other way", "විරුද්ධ දෙසට යොමු කරයි", "எதிர்த் திசையில்");
-              return (
-                <div key={`${f.field ?? ""}:${f.value ?? ""}:${f.feature}`} title={`${f.weight >= 0 ? "+" : "−"}${Math.abs(f.weight).toFixed(3)}`}>
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span className="font-medium text-accent">{getFactorLabel(f)}</span>
-                    <span className={`shrink-0 text-xs ${f.weight >= 0 ? "text-success-fg" : "text-accent-subtle"}`}>{tag}</span>
-                  </div>
-                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary dark:bg-neutral-800">
-                    <div
-                      className={`h-full rounded-full ${f.weight >= 0 ? "bg-success-fg" : "bg-neutral-400 dark:bg-neutral-500"}`}
-                      style={{ width: `${share}%` }}
-                    />
-                  </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <h2 className="flex items-center gap-2 text-[26px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent">
+                    <span className="truncate">{pet.name}</span>
+                    <button type="button" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} aria-label={tr("editProfile")} className="rounded-full p-2 text-[#0e3b43] transition-colors hover:bg-surface-secondary hover:text-primary dark:text-accent"><Pencil className="h-4 w-4" /></button>
+                  </h2>
+                  <span className={cn("inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-semibold", riskLook.cls)}><riskLook.icon className="h-[18px] w-[18px]" />{riskWord}</span>
                 </div>
+                <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px] text-[#0e3b43] dark:text-accent">
+                  <span className="inline-flex items-center gap-1.5"><SpeciesIcon className="h-[18px] w-[18px]" strokeWidth={1.7} />{tr(isCat ? "cat" : "dog")}</span>
+                  {pet.sex ? <span className="inline-flex items-center gap-1.5">{isFemale ? <Venus className="h-[18px] w-[18px]" strokeWidth={1.7} /> : <Mars className="h-[18px] w-[18px]" strokeWidth={1.7} />}{isFemale ? tr("female") : tr("male")}</span> : null}
+                  {ageText ? <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-[18px] w-[18px]" strokeWidth={1.7} />{ageText}</span> : null}
+                  {pet.weightKg ? <span className="inline-flex items-center gap-1.5"><Scale className="h-[18px] w-[18px]" strokeWidth={1.7} />{pet.weightKg} kg</span> : null}
+                </p>
+                {confidence !== null ? (
+                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#dff4ec] px-3.5 py-1.5 text-[13px] font-medium text-[#17734f] dark:bg-success/15 dark:text-success-fg">
+                    <ShieldCheck className="h-4 w-4" />{pickLang("Confidence", "විශ්වාසය", "நம்பகத்தன்மை")} {confidence}%
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
+          {/* Tabs: this page is the pet's overview of one check; the others open the pet profile. */}
+          <div role="tablist" aria-label={pet.name} className="flex h-fit lg:col-span-2 xl:col-start-1 xl:col-end-3 xl:row-start-2 gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border">
+            {profileTabs.map((tab) => {
+              const active = tab.key === "overview";
+              return (
+                <button
+                  key={tab.key}
+                  role="tab"
+                  aria-selected={active}
+                  type="button"
+                  onClick={() => (active ? undefined : navigate(`/pets/profile/${pet.id}?section=${tab.key}`))}
+                  className={cn(
+                    "inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-4 text-[15px] transition-colors sm:px-5",
+                    active ? "bg-[#1b6f5e] font-semibold text-white dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary hover:text-primary dark:text-accent-muted",
+                  )}
+                >
+                  <tab.icon className="h-[18px] w-[18px]" />{tab.label}
+                </button>
               );
             })}
           </div>
-        </div>
-      ) : null}
 
-      <div className="border-t border-border pt-5">
-        <h3 className="text-base font-semibold text-accent">{language === "si" ? "විශ්ලේෂණය කළ රෝග ලක්ෂණ" : language === "ta" ? "பகுப்பாய்வு செய்யப்பட்ட அறிகுறிகள்" : "Symptoms analysed"}</h3>
-        {/* Never invent symptoms here. This used to fall back to a fixed
-            "Stiff gait / Reduced activity / Climbing difficulty" list, which
-            showed clinical input the owner never reported. */}
-        <div className="mt-3 flex flex-wrap gap-2">
-          {localizedSymptoms.length ? (
-            localizedSymptoms.map((symptom) => (
-              <span key={symptom} className="rounded-full border border-border px-3 py-1 text-sm text-accent dark:border-neutral-700 dark:bg-neutral-950">{symptom}</span>
-            ))
-          ) : (
-            <p className="text-sm text-accent-faint">{pickLang("No symptoms were ticked — this assessment used the vital signs you reported.", "රෝග ලක්ෂණ තෝරා නොමැත — මෙම තක්සේරුව ඔබ වාර්තා කළ ලක්ෂණ භාවිතා කළේය.", "அறிகுறிகள் எதுவும் தேர்ந்தெடுக்கப்படவில்லை — இந்த மதிப்பீடு நீங்கள் தெரிவித்த உயிர் அறிகுறிகளைப் பயன்படுத்தியது.")}</p>
-          )}
-        </div>
-      </div>
+        <aside className="min-w-0 space-y-5 lg:col-span-2 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:row-end-4">
+          <section className={cn("rounded-[20px] border p-5", riskKey === "high" ? "border-danger-fg/20 bg-danger-light" : riskKey === "moderate" ? "border-[#f6dfb5] bg-[#fff7ea] dark:border-warning/20 dark:bg-warning/10" : "border-[#cfeadd] bg-[#eef8f4] dark:border-success/20 dark:bg-success/10")}>
+            <button type="button" onClick={() => setMeaningOpen((v) => !v)} aria-expanded={meaningOpen} className="flex w-full items-start gap-3 text-left">
+              <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", riskTone.ring)}><AlertTriangle className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className={cn("block text-[16px] font-semibold", riskTone.text)}>{pickLang("What this means", "මෙහි අර්ථය", "இதன் அர்த்தம்")}</span>
+                <span className="mt-1 block text-sm text-accent-muted">{meaning}</span>
+              </span>
+              <ChevronDown className={cn("mt-1 h-5 w-5 shrink-0 text-accent-subtle transition-transform", meaningOpen && "rotate-180")} />
+            </button>
+            {meaningOpen ? (
+              <div className="mt-3 space-y-2 border-t border-black/5 pt-3 text-sm text-accent-muted dark:border-white/10">
+                {confidence !== null ? (
+                  <p>{pickLang(`The AI is ${confidence}% confident in this risk level. The higher this number, the more clearly your answers matched a known pattern.`, `AI මෙම අවදානම් මට්ටම ගැන ${confidence}% විශ්වාසයෙන් සිටී. මෙම අගය වැඩි වන තරමට ඔබේ පිළිතුරු දන්නා රටාවකට ගැළපේ.`, `இந்த அபாய நிலையில் AI ${confidence}% நம்பிக்கையுடன் உள்ளது. இந்த எண் அதிகமாக இருக்கும் அளவுக்கு உங்கள் பதில்கள் அறியப்பட்ட முறையுடன் பொருந்துகின்றன.`)}</p>
+                ) : null}
+                <p>{pickLang("This is decision support, not a diagnosis. Only a vet can examine your pet and confirm what is wrong.", "මෙය තීරණ සහායකි, රෝග විනිශ්චයක් නොවේ. ඔබේ සුරතලා පරීක්ෂා කර ගැටලුව තහවුරු කළ හැක්කේ පශු වෛද්‍යවරයෙකුට පමණි.", "இது முடிவெடுக்க உதவும் ஆதரவே, நோயறிதல் அல்ல. கால்நடை மருத்துவர் மட்டுமே உங்கள் செல்லப்பிராணியைப் பரிசோதித்து உறுதிப்படுத்த முடியும்.")}</p>
+              </div>
+            ) : null}
+          </section>
 
-        </div>
-      </details>
+          <section className={card}>
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f2ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><CalendarCheck className="h-5 w-5" /></span>
+              <div className="min-w-0">
+                <h3 className="text-[16px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Recommended next step", "නිර්දේශිත ඊළඟ පියවර", "பரிந்துரைக்கப்பட்ட அடுத்த படி")}</h3>
+                <p className="mt-1 flex items-start gap-1.5 text-sm text-accent-muted"><Calendar className="mt-0.5 h-4 w-4 shrink-0" />{vetAdvice}</p>
+                {agent?.urgency_hours != null ? (
+                  <p className="mt-1 flex items-start gap-1.5 text-sm text-accent-muted"><Clock className="mt-0.5 h-4 w-4 shrink-0" />{pickLang(`Seek veterinary advice within ${agent.urgency_hours} hours.`, `පැය ${agent.urgency_hours}ක් ඇතුළත පශු වෛද්‍ය උපදෙස් ලබාගන්න.`, `${agent.urgency_hours} மணிநேரத்திற்குள் கால்நடை ஆலோசனை பெறவும்.`)}</p>
+                ) : null}
+              </div>
+            </div>
+            <div className="mt-4 space-y-2.5">
+              <Button size="lg" className="w-full rounded-xl" onClick={() => navigate("/pets?tab=clinics")}>
+                <CalendarDays />{riskKey === "high" ? pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்") : pickLang("Find a vet", "පශු වෛද්‍යවරයෙකු සොයන්න", "கால்நடை மருத்துவரைக் கண்டறியவும்")}
+              </Button>
+              <Button size="lg" variant="secondary" className="w-full rounded-xl" onClick={() => void shareReport().catch(() => undefined)}><Share2 />{pickLang("Share report", "වාර්තාව බෙදාගන්න", "அறிக்கையைப் பகிரவும்")}</Button>
+            </div>
+          </section>
 
-      <section className={cardClassP5}>
-        <h3 className="text-base font-semibold text-accent">{language === "si" ? "රැකවරණ නිර්දේශ" : language === "ta" ? "பராமரிப்பு பரிந்துரைகள்" : "Care recommendations"}</h3>
-        <ul className="mt-3 space-y-2 text-sm text-accent-subtle">
-          {remedies.map((remedy) => (
-            <li key={remedy} className="flex items-start gap-2">
-              <span className="mt-1 h-2 w-2 rounded-full bg-primary" />
-              <span>{remedy}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+        </aside>
 
-      {result ? (
-        <section className={cardClassP5}>
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-accent">{language === "si" ? "AI නියෝජිත මඟපෙන්වීම" : language === "ta" ? "AI முகவர் வழிகாட்டுதல்" : "AI guidance"}</h3>
-            {agent?.degraded ? <Badge variant="warning">{language === "si" ? "නීති මාදිලිය" : language === "ta" ? "விதி முறை" : "Rule-based mode"}</Badge> : null}
+          {/* Closest match. "Closest match", not "most likely": this is decision
+              support, and a bold single name overstates what the model knows. */}
+          <div className="min-w-0 space-y-5 xl:col-start-1 xl:row-start-3 xl:row-end-5">
+            <section className={card}>
+              <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Closest match", "ආසන්නතම ගැළපීම", "மிக நெருக்கமான பொருத்தம்")}</h3>
+              <p className={sub}>{pickLang("Based on the AI analysis of your pet's symptoms", "ඔබේ සුරතලාගේ රෝග ලක්ෂණවල AI විශ්ලේෂණය මත", "உங்கள் செல்லப்பிராணியின் அறிகுறிகளின் AI பகுப்பாய்வின் அடிப்படையில்")}</p>
+
+              <div className={cn("mt-4 rounded-2xl border border-[#f3e3c6] p-4 dark:border-border", riskTone.box)}>
+                <div className="flex items-start gap-3.5">
+                  <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full", riskTone.ring)}><TopIcon className="h-6 w-6" /></span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent">{finding}</p>
+                      <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", riskLook.cls)}>{riskWord}</span>
+                    </div>
+                    {topInfo ? <p className="mt-1 text-sm text-accent-muted">{topInfo.text}</p> : null}
+                    {lowCertainty ? (
+                      <p className="mt-1 text-xs text-accent-subtle">{pickLang("Low certainty: several conditions are similarly likely. A vet can tell them apart.", "අඩු නිශ්චිතභාවය: තත්ත්ව කිහිපයක් සමානව ඉඩ ඇත. පශු වෛද්‍යවරයෙකුට ඒවා වෙන්කර හඳුනාගත හැක.", "குறைந்த உறுதித்தன்மை: பல நிலைமைகள் ஒரே அளவு சாத்தியம். கால்நடை மருத்துவர் அவற்றை வேறுபடுத்த முடியும்.")}</p>
+                    ) : null}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-xl font-bold tabular-nums text-[#0e3b43] dark:text-accent">{riskScore}/100</p>
+                    <p className="text-xs text-accent-subtle">{pickLang("Risk score", "අවදානම් ලකුණු", "அபாய மதிப்பு")}</p>
+                  </div>
+                </div>
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface/80 dark:bg-surface-tertiary">
+                  <div className={cn("h-full rounded-full", riskTone.bar)} style={{ width: `${Math.min(100, riskScore)}%` }} />
+                </div>
+              </div>
+
+              {others.length ? (
+                <>
+                  <div className="mt-5 flex items-center justify-between">
+                    <p className="text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Other possible conditions", "වෙනත් විය හැකි තත්ත්ව", "பிற சாத்தியமான நிலைமைகள்")}</p>
+                    {others.length > 2 ? (
+                      <Button variant="tertiary" size="sm" className="py-2" onClick={() => setShowAllConditions((v) => !v)}>
+                        {showAllConditions ? pickLang("Show less", "අඩුවෙන් පෙන්වන්න", "குறைவாகக் காட்டு") : pickLang("View all", "සියල්ල බලන්න", "அனைத்தையும் பார்")}
+                      </Button>
+                    ) : null}
+                  </div>
+                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                    {shownOthers.map((item, index) => {
+                      const Icon = conditionInfo(item.disease, language)?.icon ?? Stethoscope;
+                      const pct = Math.round(item.probability * 100);
+                      return (
+                        <div key={item.disease} className="rounded-2xl border border-[#e3efea] p-3.5 dark:border-border">
+                          <div className="flex items-start gap-3">
+                            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", OTHER_TONES[index % OTHER_TONES.length])}><Icon className="h-5 w-5" /></span>
+                            <div className="min-w-0">
+                              <p className="truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{item.disease_localized || item.disease}</p>
+                              <span className="mt-1 inline-block rounded-full bg-surface-secondary px-2 py-0.5 text-xs text-accent-muted">{matchWord(item.probability)}</span>
+                            </div>
+                          </div>
+                          <p className="mt-2 text-right text-[14px] font-semibold tabular-nums text-[#0e3b43] dark:text-accent">{pct}%</p>
+                          <p className="text-right text-xs text-accent-subtle">{pickLang("Likelihood", "ඉඩකඩ", "சாத்தியக்கூறு")}</p>
+                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary">
+                            <div className="h-full rounded-full bg-[#1b6f5e] dark:bg-primary" style={{ width: `${pct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : null}
+            </section>
+
+            <button type="button" onClick={() => (showDetails ? setShowDetails(false) : openDetails())} aria-expanded={showDetails} className={cn(card, "flex w-full items-center gap-3.5 text-left transition-colors hover:border-primary/40")}>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-secondary text-[#0e3b43] dark:text-accent"><FileText className="h-5 w-5" /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Detailed report", "සවිස්තර වාර්තාව", "விரிவான அறிக்கை")}</span>
+                <span className="block text-xs text-accent-subtle">{pickLang("View the full AI analysis and how it was reached", "සම්පූර්ණ AI විශ්ලේෂණය සහ එය ලැබුණු ආකාරය බලන්න", "முழு AI பகுப்பாய்வையும் அது எப்படி வந்தது என்பதையும் பார்க்கவும்")}</span>
+              </span>
+              <ChevronRight className={cn("h-5 w-5 shrink-0 text-accent-subtle transition-transform", showDetails && "rotate-90")} />
+            </button>
           </div>
 
-          {agentLoading ? (
-            <p className="mt-3 text-sm text-accent-subtle">{language === "si" ? "මඟපෙන්වීම ජනනය කරමින්..." : language === "ta" ? "வழிகாட்டுதல் உருவாக்கப்படுகிறது..." : "Generating personalized guidance..."}</p>
-          ) : agent ? (
-            <div className="mt-3 space-y-3">
-              {agent.urgency_hours != null ? (
-                <div className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-sm ${agent.urgency_hours <= 24 ? "border-danger-fg/30 bg-danger-light text-danger-fg" : agent.urgency_hours <= 72 ? "border-warning-fg/30 bg-warning-light text-warning-fg" : "border-success-fg/30 bg-success-light text-success-fg"}`}>
-                  <AlertTriangle className="mt-0.5 h-4 w-4" />
-                  <span>
-                    {language === "si" ? `පැය ${agent.urgency_hours}ක් ඇතුළත පශු වෛද්‍ය උපදෙස් ලබාගන්න.` : language === "ta" ? `${agent.urgency_hours} மணிநேரத்திற்குள் கால்நடை ஆலோசனை பெறவும்.` : `Seek veterinary advice within ${agent.urgency_hours} hours.`}
-                  </span>
-                </div>
-              ) : null}
-
-              {agent.image_findings ? (
-                <div className="rounded-xl border border-info/40 bg-info-light px-3 py-2 text-sm text-accent-muted dark:border-info/30 dark:bg-primary/10 dark:text-neutral-200">
-                  <span className="font-medium text-accent dark:text-white">{language === "si" ? "ඡායාරූප විශ්ලේෂණය: " : language === "ta" ? "புகைப்பட பகுப்பாய்வு: " : "Photo analysis: "}</span>
-                  {agent.image_findings}
-                </div>
-              ) : null}
-
-              {agent.recommendations.map((rec, index) => (
-                <div key={index} className="rounded-xl border border-border p-3 text-sm dark:border-neutral-700">
-                  <div className="flex items-center gap-2">
-                    <Badge variant={rec.type === "emergency" ? "danger" : rec.type === "vet_visit" ? "warning" : rec.type === "vaccination" ? "info" : "success"}>
-                      {rec.type.replace("_", " ")}
-                    </Badge>
-                    {rec.title ? <span className="font-medium text-accent">{rec.title}</span> : null}
-                  </div>
-                  <p className="mt-2 text-accent-subtle">{rec.message}</p>
-                </div>
-              ))}
-
-              {agent.clinic_suggestions?.length ? (
-                <div>
-                  <p className="text-sm font-medium text-accent">{language === "si" ? "යෝජිත ක්ලිනික්" : language === "ta" ? "பரிந்துரைக்கப்பட்ட கிளினிக்குகள்" : "Suggested clinics"}</p>
-                  <div className="mt-2 space-y-2">
-                    {agent.clinic_suggestions.map((clinic) => (
-                      <button key={clinic.id} onClick={() => navigate("/pets?tab=clinics")} className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition hover:border-primary ${clinic.recommended ? "border-primary bg-info-light dark:bg-primary/10" : "border-border dark:border-neutral-700"}`}>
-                        <span>
-                          <span className="flex items-center gap-2 font-medium text-accent">
-                            {clinic.name}
-                            {clinic.recommended ? <Badge variant="info">{language === "si" ? "නිර්දේශිත" : language === "ta" ? "பரிந்துரைக்கப்பட்டது" : "Recommended"}</Badge> : null}
-                            {clinic.external ? <Badge variant="outline">{language === "si" ? "වේදිකාවේ නොමැත" : language === "ta" ? "தளத்தில் இல்லை" : "Not on platform"}</Badge> : null}
-                          </span>
-                          <span className="block text-xs text-accent-subtle">{clinic.address}{clinic.distance_km != null ? ` · ${clinic.distance_km.toFixed(1)} km` : ""}</span>
-                          {clinic.recommended && clinic.match_reason ? <span className="block text-xs font-medium text-primary">{clinic.match_reason}</span> : null}
-                          {clinic.surgeon ? <span className="block text-xs text-accent-subtle">{clinic.surgeon}</span> : null}
-                        </span>
-                        <MapPin className="h-4 w-4 shrink-0 text-primary" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {agent.explanation ? (
-                <details className="rounded-xl border border-border p-3 text-sm dark:border-neutral-700">
-                  <summary className="cursor-pointer font-medium text-accent">{language === "si" ? "AI තීරණය කළ ආකාරය" : language === "ta" ? "AI எப்படி முடிவு செய்தது" : "How the AI decided"}</summary>
-                  {agent.agents?.length ? (
-                    <div className="mt-2 space-y-1.5">
-                      {agent.agents.map((step, index) => (
-                        <div key={index} className="flex items-start gap-2 rounded-lg bg-surface-secondary px-2.5 py-1.5 dark:bg-neutral-800">
-                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">{index + 1}</span>
-                          <span className="min-w-0">
-                            <span className="block text-xs font-semibold text-accent">{step.agent}</span>
-                            <span className="block truncate text-xs text-accent-subtle">{step.summary}</span>
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                  <p className="mt-2 text-accent-subtle">{agent.explanation}</p>
-                  {agent.agent_trace?.length ? (
-                    <ul className="mt-2 space-y-1 text-xs text-accent-faint">
-                      {agent.agent_trace.map((step, index) => <li key={index}>• {step}</li>)}
-                    </ul>
-                  ) : null}
-                </details>
-              ) : null}
+          {/* Health overview tiles */}
+          <section className={cn(card, "h-fit min-w-0 xl:col-start-2 xl:row-start-3")}>
+            <h3 className="text-[16px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Your pet's health overview", "ඔබේ සුරතලාගේ සෞඛ්‍ය දළ විශ්ලේෂණය", "உங்கள் செல்லப்பிராணியின் சுகாதார மேலோட்டம்")}</h3>
+            <p className={sub}>{pickLang("Summary of key results from the health check", "සෞඛ්‍ය පරීක්ෂාවේ ප්‍රධාන ප්‍රතිඵල සාරාංශය", "சுகாதாரச் சோதனையின் முக்கிய முடிவுகளின் சுருக்கம்")}</p>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-2xl border border-[#e3efea] p-3.5 dark:border-border">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-[#17734f] dark:text-success-fg"><Heart className="h-4 w-4" />{pickLang("Condition likelihood", "තත්ත්වයේ ඉඩකඩ", "நிலைமையின் சாத்தியக்கூறு")}</p>
+                <p className="mt-1.5 truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{topPct !== null ? finding : "—"}</p>
+                <p className="text-right text-[14px] font-semibold tabular-nums text-[#0e3b43] dark:text-accent">{topPct !== null ? `${topPct}%` : "—"}</p>
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary"><div className={cn("h-full rounded-full", riskTone.bar)} style={{ width: `${topPct ?? 0}%` }} /></div>
+              </div>
+              <div className={cn("rounded-2xl p-3.5", riskTone.box)}>
+                <p className={cn("flex items-center gap-1.5 text-xs font-medium", riskTone.text)}><AlertTriangle className="h-4 w-4" />{tr("riskLevel")}</p>
+                <p className={cn("mt-1.5 text-[15px] font-semibold", riskTone.text)}>{tr(`riskWord_${riskKey}`)}</p>
+                <p className="mt-1 text-xs text-accent-subtle">{riskScore}/100 · {pickLang("based on AI analysis", "AI විශ්ලේෂණය මත", "AI பகுப்பாய்வின் அடிப்படையில்")}</p>
+              </div>
+              <div className="rounded-2xl border border-[#e3efea] p-3.5 dark:border-border">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-[#17734f] dark:text-success-fg"><Target className="h-4 w-4" />{pickLang("Confidence", "විශ්වාසය", "நம்பகத்தன்மை")}</p>
+                <p className="mt-1.5 text-[15px] font-semibold tabular-nums text-[#0e3b43] dark:text-accent">{confidence !== null ? `${confidence}%` : pickLang("Not available", "නොමැත", "கிடைக்கவில்லை")}</p>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary"><div className="h-full rounded-full bg-success" style={{ width: `${confidence ?? 0}%` }} /></div>
+              </div>
+              <div className="rounded-2xl bg-[#f3f0ff] p-3.5 dark:bg-primary/10">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-[#4c3fa8] dark:text-primary"><CalendarDays className="h-4 w-4" />{tr("nextAppointment")}</p>
+                {appts === null ? (
+                  <Skeleton className="mt-2 h-9 rounded-lg" />
+                ) : nextAppt?.datetime ? (
+                  <>
+                    <p className="mt-1.5 text-[15px] font-semibold text-[#4c3fa8] dark:text-primary">{new Date(nextAppt.datetime).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}</p>
+                    {nextApptClinic ? <p className="mt-0.5 truncate text-xs text-[#4c3fa8]/80 dark:text-primary/80">{nextApptClinic}</p> : null}
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-1.5 text-[15px] font-semibold text-[#4c3fa8] dark:text-primary">{tr("psNoneBooked")}</p>
+                    <button type="button" onClick={() => navigate("/pets?tab=clinics")} className="py-1 text-xs font-medium text-[#4c3fa8] underline-offset-2 hover:underline dark:text-primary">{pickLang("Book a visit", "හමුවක් වෙන් කරන්න", "வருகையைப் பதிவுசெய்")}</button>
+                  </>
+                )}
+              </div>
             </div>
-          ) : (
-            <p className="mt-3 text-sm text-accent-subtle">{language === "si" ? "නියෝජිත සේවාව නොමැත." : language === "ta" ? "முகவர் சேவை கிடைக்கவில்லை." : "Agent guidance unavailable right now."}</p>
-          )}
-        </section>
-      ) : null}
+          </section>
+          {/* Care recommendations */}
+          <section className={cn(card, "h-fit min-w-0 lg:col-span-2 xl:col-start-2 xl:col-end-4 xl:row-start-4")}>
+            <div className="flex items-start gap-3">
+              <Lightbulb className="mt-0.5 h-6 w-6 shrink-0 text-[#0e3b43] dark:text-accent" strokeWidth={1.8} />
+              <div>
+                <h3 className="text-[16px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Care recommendations", "රැකවරණ නිර්දේශ", "பராமரிப்பு பரிந்துரைகள்")}</h3>
+                <p className={sub}>{pickLang("Things you can do while waiting for the vet", "පශු වෛද්‍යවරයා එනතුරු ඔබට කළ හැකි දේ", "கால்நடை மருத்துவருக்காகக் காத்திருக்கும்போது செய்யக்கூடியவை")}</p>
+              </div>
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:divide-x sm:divide-border [&>*]:sm:px-3 [&>*:first-child]:sm:pl-0">
+              <div className="flex gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e3f2ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Home className="h-5 w-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Home care", "නිවසේ රැකවරණය", "வீட்டுப் பராமரிப்பு")}</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-accent-muted">{remedies.map((r) => <li key={r}>{r}</li>)}</ul>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-danger-light text-danger-fg"><AlertTriangle className="h-5 w-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Watch for urgent signs", "හදිසි ලක්ෂණ ගැන අවධානයෙන් සිටින්න", "அவசர அறிகுறிகளைக் கவனியுங்கள்")}</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-accent-muted">{urgentSigns.map((s) => <li key={s}>{s}</li>)}</ul>
+                </div>
+              </div>
+              <div className="flex gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f0fb] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg"><Info className="h-5 w-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{pickLang("When to go immediately", "වහාම යා යුත්තේ කවදාද", "உடனே எப்போது செல்ல வேண்டும்")}</p>
+                  <p className="mt-1 text-xs text-accent-muted">{pickLang("If symptoms get worse, or you see any urgent sign, seek emergency veterinary care right away.", "රෝග ලක්ෂණ උග්‍ර වුවහොත් හෝ හදිසි ලක්ෂණයක් දුටුවහොත් වහාම හදිසි පශු වෛද්‍ය ප්‍රතිකාර ලබා ගන්න.", "அறிகுறிகள் மோசமானால் அல்லது ஏதேனும் அவசர அறிகுறி தென்பட்டால் உடனே அவசர கால்நடை சிகிச்சையை நாடுங்கள்.")}</p>
+                </div>
+              </div>
+            </div>
+          </section>
+      </div>
 
       <Disclaimer />
+
+      {showDetails ? (
+        <section id="detailed-report" className={cn(card, "scroll-mt-24 space-y-5")}>
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Detailed report", "සවිස්තර වාර්තාව", "விரிவான அறிக்கை")}</h3>
+            {result ? <span className="text-xs text-accent-faint">{result.model_version}</span> : null}
+          </div>
+
+          {diseases.length ? (
+            <div>
+              <h4 className="text-base font-semibold text-accent">{pickLang("Predicted conditions", "පුරෝකථනය කළ තත්ත්ව", "கணிக்கப்பட்ட நிலைமைகள்")}</h4>
+              <div className="mt-3 space-y-3">
+                {diseases.map((item) => (
+                  <div key={item.disease}>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-medium text-accent">{item.disease_localized || item.disease}</span>
+                      <span className="text-accent-subtle">{Math.round(item.probability * 100)}%</span>
+                    </div>
+                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.round(item.probability * 100)}%` }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {result?.ontology_links?.length ? (
+            <div className="border-t border-border pt-5">
+              <details>
+                <summary className="cursor-pointer text-sm font-semibold text-accent">{pickLang("What these symptoms can point to", "මෙම රෝග ලක්ෂණ පෙන්නුම් කළ හැකි දේ", "இந்த அறிகுறிகள் எதைக் குறிக்கலாம்")}</summary>
+                <p className="mt-2 text-xs text-accent-faint">{pickLang("General facts from our veterinary reference. They're the same for any pet with these symptoms. This is background reading, not a result for your pet.", "අපගේ පශු වෛද්‍ය යොමුවෙන් සාමාන්‍ය කරුණු. මෙම රෝග ලක්ෂණ ඇති ඕනෑම සතෙකුට එකම වේ. මෙය පසුබිම් තොරතුරු මිස ඔබේ සුරතලාගේ ප්‍රතිඵලයක් නොවේ.", "எமது கால்நடை மருத்துவக் குறிப்பிலிருந்து பொதுவான தகவல்கள். இந்த அறிகுறிகள் உள்ள எந்தச் செல்லப்பிராணிக்கும் ஒரே மாதிரி. இது பின்னணித் தகவலே, உங்கள் செல்லப்பிராணியின் முடிவு அல்ல.")}</p>
+                <ul className="mt-3 space-y-2 text-sm text-accent-subtle">
+                  {result.ontology_links.slice(0, 5).map((link) => {
+                    const symptom = link.symptom_localized || link.symptom;
+                    const disease = link.disease_localized || link.disease;
+                    const strength = link.weight >= 0.75
+                      ? pickLang("Common sign", "සුලභ ලක්ෂණයකි", "பொதுவான அறிகுறி")
+                      : link.weight >= 0.55
+                        ? pickLang("Sometimes a sign", "සමහර විට ලක්ෂණයකි", "சில வேளை அறிகுறி")
+                        : pickLang("Occasionally a sign", "කලාතුරකින් ලක්ෂණයකි", "அரிதாக அறிகுறி");
+                    return (
+                      <li key={`${link.symptom}-${link.disease}`} className="flex items-center justify-between gap-2">
+                        <span>{pickLang(`${symptom} can be a sign of `, `${symptom} යනු `, `${symptom} `)}<span className="font-medium text-accent">{disease}</span>{pickLang("", " හි ලක්ෂණයක් විය හැක", " இன் அறிகுறியாக இருக்கலாம்")}</span>
+                        <Badge variant="info">{strength}</Badge>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            </div>
+          ) : null}
+          {topFeatures.length ? (
+            <div className="border-t border-border pt-5">
+              <h3 className="text-base font-semibold text-accent">{pickLang("What led to this result", "මෙම ප්‍රතිඵලයට හේතු වූ දේ", "இந்த முடிவுக்கு வழிவகுத்தவை")}</h3>
+              <p className="mt-1 text-xs text-accent-faint">{pickLang("The answers you gave that mattered most. A longer bar means it mattered more.", "ඔබ දුන් පිළිතුරු අතරින් වඩාත්ම වැදගත් වූ ඒවා. දිගු තීරුවක් යනු එය වඩාත් වැදගත් වූ බවයි.", "நீங்கள் அளித்த பதில்களில் மிக முக்கியமானவை. நீளமான பட்டை என்பது அது அதிகம் பாதித்தது என்பதாகும்.")}</p>
+              <div className="mt-3 space-y-3">
+                {topFeatures.map((f, index) => {
+                  // Bar length carries the magnitude; the raw value is a log-odds
+                  // contribution, so printing it invited reading "+0.25" as a
+                  // probability. Kept in `title` for the demo / thesis walkthrough.
+                  const share = Math.round((Math.abs(f.weight) / maxFeatureWeight) * 100);
+                  const tag = index === 0
+                    ? pickLang("Biggest reason", "ප්‍රධානතම හේතුව", "முக்கியக் காரணம்")
+                    : f.weight >= 0
+                      ? pickLang("Also mattered", "මෙයද වැදගත් විය", "இதுவும் முக்கியம்")
+                      : pickLang("Points the other way", "විරුද්ධ දෙසට යොමු කරයි", "எதிர்த் திசையில்");
+                  return (
+                    <div key={`${f.field ?? ""}:${f.value ?? ""}:${f.feature}`} title={`${f.weight >= 0 ? "+" : "−"}${Math.abs(f.weight).toFixed(3)}`}>
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <span className="font-medium text-accent">{getFactorLabel(f)}</span>
+                        <span className={`shrink-0 text-xs ${f.weight >= 0 ? "text-success-fg" : "text-accent-subtle"}`}>{tag}</span>
+                      </div>
+                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary dark:bg-neutral-800">
+                        <div
+                          className={`h-full rounded-full ${f.weight >= 0 ? "bg-success-fg" : "bg-neutral-400 dark:bg-neutral-500"}`}
+                          style={{ width: `${share}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+          <div className="border-t border-border pt-5">
+            <h3 className="text-base font-semibold text-accent">{language === "si" ? "විශ්ලේෂණය කළ රෝග ලක්ෂණ" : language === "ta" ? "பகுப்பாய்வு செய்யப்பட்ட அறிகுறிகள்" : "Symptoms analysed"}</h3>
+            {/* Never invent symptoms here. This used to fall back to a fixed
+                "Stiff gait / Reduced activity / Climbing difficulty" list, which
+                showed clinical input the owner never reported. */}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {localizedSymptoms.length ? (
+                localizedSymptoms.map((symptom) => (
+                  <span key={symptom} className="rounded-full border border-border px-3 py-1 text-sm text-accent dark:border-neutral-700 dark:bg-neutral-950">{symptom}</span>
+                ))
+              ) : (
+                <p className="text-sm text-accent-faint">{pickLang("No symptoms were ticked, so this assessment used the vital signs you reported.", "රෝග ලක්ෂණ තෝරා නොමැත. මෙම තක්සේරුව ඔබ වාර්තා කළ ලක්ෂණ භාවිතා කළේය.", "அறிகுறிகள் எதுவும் தேர்ந்தெடுக்கப்படவில்லை. இந்த மதிப்பீடு நீங்கள் தெரிவித்த உயிர் அறிகுறிகளைப் பயன்படுத்தியது.")}</p>
+              )}
+            </div>
+          </div>
+          {result ? (
+            <div className="border-t border-border pt-5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-semibold text-accent">{language === "si" ? "AI නියෝජිත මඟපෙන්වීම" : language === "ta" ? "AI முகவர் வழிகாட்டுதல்" : "AI guidance"}</h3>
+                {agent?.degraded ? <Badge variant="warning">{language === "si" ? "නීති මාදිලිය" : language === "ta" ? "விதி முறை" : "Rule-based mode"}</Badge> : null}
+              </div>
+
+              {agentLoading ? (
+                <p className="mt-3 text-sm text-accent-subtle">{language === "si" ? "මඟපෙන්වීම ජනනය කරමින්..." : language === "ta" ? "வழிகாட்டுதல் உருவாக்கப்படுகிறது..." : "Generating personalized guidance..."}</p>
+              ) : agent ? (
+                <div className="mt-3 space-y-3">
+                  {agent.urgency_hours != null ? (
+                    <div className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-sm ${agent.urgency_hours <= 24 ? "border-danger-fg/30 bg-danger-light text-danger-fg" : agent.urgency_hours <= 72 ? "border-warning-fg/30 bg-warning-light text-warning-fg" : "border-success-fg/30 bg-success-light text-success-fg"}`}>
+                      <AlertTriangle className="mt-0.5 h-4 w-4" />
+                      <span>
+                        {language === "si" ? `පැය ${agent.urgency_hours}ක් ඇතුළත පශු වෛද්‍ය උපදෙස් ලබාගන්න.` : language === "ta" ? `${agent.urgency_hours} மணிநேரத்திற்குள் கால்நடை ஆலோசனை பெறவும்.` : `Seek veterinary advice within ${agent.urgency_hours} hours.`}
+                      </span>
+                    </div>
+                  ) : null}
+
+                  {agent.image_findings ? (
+                    <div className="rounded-xl border border-info/40 bg-info-light px-3 py-2 text-sm text-accent-muted dark:border-info/30 dark:bg-primary/10 dark:text-neutral-200">
+                      <span className="font-medium text-accent dark:text-white">{language === "si" ? "ඡායාරූප විශ්ලේෂණය: " : language === "ta" ? "புகைப்பட பகுப்பாய்வு: " : "Photo analysis: "}</span>
+                      {agent.image_findings}
+                    </div>
+                  ) : null}
+
+                  {agent.recommendations.map((rec, index) => (
+                    <div key={index} className="rounded-xl border border-border p-3 text-sm dark:border-neutral-700">
+                      <div className="flex items-center gap-2">
+                        <Badge variant={rec.type === "emergency" ? "danger" : rec.type === "vet_visit" ? "warning" : rec.type === "vaccination" ? "info" : "success"}>
+                          {rec.type.replace("_", " ")}
+                        </Badge>
+                        {rec.title ? <span className="font-medium text-accent">{rec.title}</span> : null}
+                      </div>
+                      <p className="mt-2 text-accent-subtle">{rec.message}</p>
+                    </div>
+                  ))}
+
+                  {agent.clinic_suggestions?.length ? (
+                    <div>
+                      <p className="text-sm font-medium text-accent">{language === "si" ? "යෝජිත ක්ලිනික්" : language === "ta" ? "பரிந்துரைக்கப்பட்ட கிளினிக்குகள்" : "Suggested clinics"}</p>
+                      <div className="mt-2 space-y-2">
+                        {agent.clinic_suggestions.map((clinic) => (
+                          <button key={clinic.id} onClick={() => navigate("/pets?tab=clinics")} className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left text-sm transition hover:border-primary ${clinic.recommended ? "border-primary bg-info-light dark:bg-primary/10" : "border-border dark:border-neutral-700"}`}>
+                            <span>
+                              <span className="flex items-center gap-2 font-medium text-accent">
+                                {clinic.name}
+                                {clinic.recommended ? <Badge variant="info">{language === "si" ? "නිර්දේශිත" : language === "ta" ? "பரிந்துரைக்கப்பட்டது" : "Recommended"}</Badge> : null}
+                                {clinic.external ? <Badge variant="outline">{language === "si" ? "වේදිකාවේ නොමැත" : language === "ta" ? "தளத்தில் இல்லை" : "Not on platform"}</Badge> : null}
+                              </span>
+                              <span className="block text-xs text-accent-subtle">{clinic.address}{clinic.distance_km != null ? ` · ${clinic.distance_km.toFixed(1)} km` : ""}</span>
+                              {clinic.recommended && clinic.match_reason ? <span className="block text-xs font-medium text-primary">{clinic.match_reason}</span> : null}
+                              {clinic.surgeon ? <span className="block text-xs text-accent-subtle">{clinic.surgeon}</span> : null}
+                            </span>
+                            <MapPin className="h-4 w-4 shrink-0 text-primary" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {agent.explanation ? (
+                    <details className="rounded-xl border border-border p-3 text-sm dark:border-neutral-700">
+                      <summary className="cursor-pointer font-medium text-accent">{language === "si" ? "AI තීරණය කළ ආකාරය" : language === "ta" ? "AI எப்படி முடிவு செய்தது" : "How the AI decided"}</summary>
+                      {agent.agents?.length ? (
+                        <div className="mt-2 space-y-1.5">
+                          {agent.agents.map((step, index) => (
+                            <div key={index} className="flex items-start gap-2 rounded-lg bg-surface-secondary px-2.5 py-1.5 dark:bg-neutral-800">
+                              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white">{index + 1}</span>
+                              <span className="min-w-0">
+                                <span className="block text-xs font-semibold text-accent">{step.agent}</span>
+                                <span className="block truncate text-xs text-accent-subtle">{step.summary}</span>
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                      <p className="mt-2 text-accent-subtle">{agent.explanation}</p>
+                      {agent.agent_trace?.length ? (
+                        <ul className="mt-2 space-y-1 text-xs text-accent-faint">
+                          {agent.agent_trace.map((step, index) => <li key={index}>• {step}</li>)}
+                        </ul>
+                      ) : null}
+                    </details>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mt-3 text-sm text-accent-subtle">{language === "si" ? "නියෝජිත සේවාව නොමැත." : language === "ta" ? "முகவர் சேவை கிடைக்கவில்லை." : "Agent guidance unavailable right now."}</p>
+              )}
+            </div>
+          ) : null}
+          {data?.imageDataUrl ? (
+            <div className="border-t border-border pt-5">
+              <h3 className="text-base font-semibold text-accent">{language === "si" ? "උඩුගත කළ රෝග ලක්ෂණ රූපය" : language === "ta" ? "பதிவேற்றப்பட்ட அறிகுறி படம்" : "Uploaded photo"}</h3>
+              <img src={data.imageDataUrl} alt={tr("symptomUploadAlt")} className="mt-3 h-48 w-full rounded-xl object-cover" />
+            </div>
+          ) : null}
+          <div className="grid gap-2 border-t border-border pt-5 sm:grid-cols-2">
+            <Button variant="secondary" onClick={saveReport}><Download />{pickLang("Save report", "වාර්තාව සුරකින්න", "அறிக்கையைச் சேமிக்கவும்")}</Button>
+            <Button variant="secondary" onClick={() => navigate(`/pets/symptoms/${pet.id}`)}><Activity />{pickLang("Run a new check", "නව පරීක්ෂාවක් කරන්න", "புதிய சோதனை செய்")}</Button>
+          </div>
+        </section>
+      ) : null}
 
       {result?.id ? (
         <section className={cardClassP5}>
@@ -2464,7 +2983,7 @@ export function PredictionResultPage() {
           {fbDone ? (
             <div className="mt-3 flex items-center gap-2 rounded-xl border border-success-fg/30 bg-success-light px-3 py-2 text-sm text-success-fg">
               <Check className="h-4 w-4" />
-              <span>{language === "si" ? "ඔබේ ප්‍රතිපෝෂණයට ස්තූතියි — එය ආකෘතිය වැඩිදියුණු කිරීමට උපකාරී වේ." : language === "ta" ? "உங்கள் கருத்துக்கு நன்றி — இது மாதிரியை மேம்படுத்த உதவுகிறது." : "Thanks for your feedback — it helps improve the model."}</span>
+              <span>{language === "si" ? "ඔබේ ප්‍රතිපෝෂණයට ස්තූතියි. එය ආකෘතිය වැඩිදියුණු කිරීමට උපකාරී වේ." : language === "ta" ? "உங்கள் கருத்துக்கு நன்றி. இது மாதிரியை மேம்படுத்த உதவுகிறது." : "Thanks for your feedback. It helps improve the model."}</span>
             </div>
           ) : (
             <div className="mt-3 space-y-4">
@@ -2528,17 +3047,9 @@ export function PredictionResultPage() {
         </section>
       ) : null}
 
-      {data?.imageDataUrl ? (
-        <section className={cardClassP5}>
-          <h3 className="text-base font-semibold text-accent">{language === "si" ? "උඩුගත කළ රෝග ලක්ෂණ රූපය" : language === "ta" ? "பதிவேற்றப்பட்ட அறிகுறி படம்" : "Uploaded photo"}</h3>
-          <img src={data.imageDataUrl} alt={tr("symptomUploadAlt")} className="mt-3 h-48 w-full rounded-xl object-cover" />
-        </section>
-      ) : null}
-
-      <div className="grid gap-2 pb-4 sm:grid-cols-2">
-        <Button variant="secondary" onClick={saveReport}><Calendar />{pickLang("Save report", "වාර්තාව සුරකින්න", "அறிக்கையைச் சேமிக்கவும்")}</Button>
-        <Button variant="secondary" onClick={() => navigate("/pets")}>{pickLang("Back to dashboard", "උපකරණ පුවරුවට", "டாஷ்போர்டுக்கு")}</Button>
-      </div>
-    </PageShell>
+    </div>
   );
+
+  if (embedded) return <div className="w-full animate-in">{body}</div>;
+  return <PageShell title={pickLang("Health check result", "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය", "சுகாதாரச் சோதனை முடிவு")}>{body}</PageShell>;
 }

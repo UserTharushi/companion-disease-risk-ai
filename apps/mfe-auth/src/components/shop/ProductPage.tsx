@@ -1,18 +1,43 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Cat, CheckCircle2, ChevronLeft, ChevronRight, Dog, Minus, PackageCheck, PawPrint, Plus, RotateCcw, ShoppingBag, ShoppingCart, Truck, ZoomIn } from "lucide-react";
+import {
+  ArrowLeft, ArrowRight, BicepsFlexed, Bone, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Droplet, Heart, Leaf, Loader2, Minus,
+  PackageCheck, PawPrint, Plus, RotateCcw, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Star, Truck, Utensils, Wheat, Zap, ZoomIn, type LucideIcon,
+} from "lucide-react";
 import { cn } from "../../lib/utils";
 import { MAX_PER_ITEM, useCart } from "../../lib/cart";
-import { formatLKR, getProduct, getShopSettings, listProducts, productName, type ShopProduct, type ShopSettings } from "../../lib/shop-api";
+import { useWishlist } from "../../lib/wishlist";
+import { toast } from "../../lib/use-toast";
+import {
+  addReview, formatLKR, getProduct, getShopSettings, listProducts, listReviews, productName,
+  type HighlightIcon, type ShopProduct, type ShopReviews, type ShopSettings,
+} from "../../lib/shop-api";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { EmptyState, Skeleton } from "../ui/page";
-import { FloatingCartButton, ProductCard, ProductImage, QtyStepper, useShopTr } from "./ShopUI";
+import { CategoryBadge, FloatingCartButton, ProductCard, ProductImage, QtyStepper, Stars, useQuickAdd, useShopTr } from "./ShopUI";
+
+/** Icons for the admin-picked highlight / benefit icon keys. */
+export const HIGHLIGHT_ICON: Record<HighlightIcon, LucideIcon> = {
+  protein: BicepsFlexed,
+  energy: Zap,
+  grain: Wheat,
+  paw: PawPrint,
+  heart: Heart,
+  leaf: Leaf,
+  bone: Bone,
+  shield: ShieldCheck,
+  sparkle: Sparkles,
+  drop: Droplet,
+};
+
+type Tab = "details" | "feeding" | "ingredients" | "reviews";
 
 /**
- * One product: zoomable photos, name, price, details, quantity and Add to cart,
- * then similar items. Reached by tapping a product in the shop; the cart itself
- * lives on the shop tab (?tab=shop&cart=1 opens it).
+ * One product (product page design): photo rail and zoomable photo; category,
+ * name, rating, price, stock, highlights, quantity, Add to cart and wishlist;
+ * tabs for details, feeding guide, ingredients and verified-buyer reviews;
+ * then a row of similar products.
  */
 export function ProductPage({ productId, onBack }: { productId: string; onBack: () => void }) {
   const { tr, language } = useShopTr();
@@ -20,16 +45,27 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
   const [product, setProduct] = useState<ShopProduct | null | undefined>(undefined);
   const [similar, setSimilar] = useState<ShopProduct[] | null>(null);
   const [settings, setSettings] = useState<ShopSettings | null>(null);
+  const [reviews, setReviews] = useState<ShopReviews | null>(null);
   const [photo, setPhoto] = useState(0);
   const [qty, setQty] = useState(1);
+  const [tab, setTab] = useState<Tab>("details");
   const [zoomOpen, setZoomOpen] = useState(false);
   const [added, setAdded] = useState<number | null>(null);
   const [cartProducts, setCartProducts] = useState<ShopProduct[]>([]);
   const { lines, add, reload } = useCart();
+  const quickAdd = useQuickAdd();
+  const saved = useWishlist((s) => s.ids.includes(productId));
+  const toggleSaved = useWishlist((s) => s.toggle);
+  const similarRow = useRef<HTMLUListElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+
+  const loadReviews = useCallback(() => {
+    listReviews(productId).then(setReviews).catch(() => setReviews({ reviews: [], breakdown: [], canReview: false }));
+  }, [productId]);
 
   useEffect(() => {
     reload();
-    setProduct(undefined); setSimilar(null); setPhoto(0); setQty(1);
+    setProduct(undefined); setSimilar(null); setReviews(null); setPhoto(0); setQty(1); setTab("details");
     window.scrollTo({ top: 0 });
     let active = true;
     getProduct(productId)
@@ -48,39 +84,41 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
             ...others.filter((x) => x.category !== p.category && fits(x)),
             ...others.filter((x) => x.category === p.category && !fits(x)),
           ];
-          setSimilar(ranked.slice(0, 8));
+          setSimilar(ranked.slice(0, 10));
           setCartProducts(all);
         }).catch(() => setSimilar([]));
       })
       .catch(() => { if (active) setProduct(null); });
     getShopSettings().then((s) => { if (active) setSettings(s); }).catch(() => undefined);
+    loadReviews();
+    // "Rate" from My orders lands on the reviews tab.
+    if (window.location.hash === "#reviews") setTab("reviews");
     return () => { active = false; };
-  }, [productId, reload]);
+  }, [productId, reload, loadReviews]);
 
   const photos = useMemo(() => (product?.photos?.length ? product.photos : product?.thumbnail ? [product.thumbnail] : []), [product]);
   const inCart = lines.find((l) => l.productId === productId)?.qty ?? 0;
 
   const back = (
-    <button type="button" onClick={onBack} className="mb-3 inline-flex min-h-[40px] items-center gap-1.5 py-2 pr-3 text-sm font-medium text-accent-subtle hover:text-accent">
+    <button type="button" onClick={onBack} className="inline-flex min-h-[40px] items-center gap-2 py-2 pr-3 text-[14px] font-medium text-[#0e3b43] hover:text-primary dark:text-accent">
       <ArrowLeft className="h-4 w-4" />{tr("shBackToShop")}
     </button>
   );
+  const frame = "rounded-[22px] border border-[#e3efea] bg-surface p-4 shadow-[0_2px_14px_rgba(14,59,67,0.05)] dark:border-border sm:p-6";
 
   if (product === undefined) {
     return (
-      <div className="animate-in">
+      <div className={cn("animate-in", frame)}>
         {back}
-        <div className="grid gap-6 lg:grid-cols-2"><Skeleton className="aspect-square rounded-2xl" /><div className="space-y-3"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-6 w-1/3" /><Skeleton className="h-40 w-full" /></div></div>
+        <div className="mt-3 grid gap-6 lg:grid-cols-2"><Skeleton className="aspect-square rounded-2xl" /><div className="space-y-3"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-6 w-1/3" /><Skeleton className="h-40 w-full" /></div></div>
       </div>
     );
   }
   if (product === null) {
     return (
-      <div className="animate-in">
+      <div className={cn("animate-in", frame)}>
         {back}
-        <section className="rounded-2xl border border-border bg-surface shadow-xs">
-          <EmptyState icon={ShoppingBag} title={tr("shProductNotFound")} description={tr("shProductNotFoundDesc")} action={<Button onClick={onBack}>{tr("shBackToShop")}</Button>} />
-        </section>
+        <EmptyState icon={ShoppingBag} title={tr("shProductNotFound")} description={tr("shProductNotFoundDesc")} action={<Button onClick={onBack}>{tr("shBackToShop")}</Button>} />
       </div>
     );
   }
@@ -89,7 +127,6 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
   const out = product.stock < 1;
   const room = Math.max(0, Math.min(MAX_PER_ITEM, product.stock) - inCart);
   const speciesLabel = tr(product.species === "dog" ? "shDogs" : product.species === "cat" ? "shCats" : "shAllPets");
-  const SpeciesIcon = product.species === "dog" ? Dog : product.species === "cat" ? Cat : PawPrint;
 
   const addToCart = () => {
     const n = Math.min(qty, room);
@@ -101,103 +138,209 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
   const cartCount = lines.reduce((sum, l) => sum + l.qty, 0);
   const cartTotal = lines.reduce((sum, l) => sum + (cartProducts.find((p) => p.id === l.productId)?.price ?? (l.productId === product.id ? product.price : 0)) * l.qty, 0);
 
+  const deliveryText = settings
+    ? settings.deliveryFee === 0
+      ? tr("shDeliveryFreeAll")
+      : settings.freeDeliveryOver > 0
+        ? tr("shDeliveryLine").replace("{fee}", formatLKR(settings.deliveryFee, language)).replace("{amount}", formatLKR(settings.freeDeliveryOver, language))
+        : tr("shDeliveryFlat").replace("{fee}", formatLKR(settings.deliveryFee, language))
+    : null;
+  const stockText = out ? tr("shOutOfStock") : product.stock <= 5 ? tr("shOnlyLeft").replace("{n}", String(product.stock)) : tr("shInStock");
+  // Admin-written highlights; without them, the one fact every product has.
+  const highlights = product.highlights?.length
+    ? product.highlights
+    : [{ icon: "paw" as const, title: tr("shSuitableFor"), detail: speciesLabel }];
+  const scrollSimilar = (dir: 1 | -1) => similarRow.current?.scrollBy({ left: dir * similarRow.current.clientWidth * 0.8, behavior: "smooth" });
+  const openReviews = () => { setTab("reviews"); tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+
+  const tabs: Array<{ key: Tab; icon: LucideIcon; label: string }> = [
+    { key: "details", icon: ClipboardList, label: tr("shProductDetails") },
+    { key: "feeding", icon: Utensils, label: tr("shFeedingGuide") },
+    { key: "ingredients", icon: Leaf, label: tr("shIngredients") },
+    { key: "reviews", icon: Star, label: tr("shReviews") },
+  ];
+  const textPanel = (title: string, body: string | undefined, empty: string) => (
+    <div className="rounded-2xl bg-[#f1f8f5] p-5 dark:bg-surface-secondary sm:p-6">
+      <h3 className="text-[17px] font-bold text-[#0e3b43] dark:text-accent">{title}</h3>
+      {body
+        ? <p className="mt-3 whitespace-pre-line text-[14px] leading-[1.7] text-[#4b6475] dark:text-accent-muted">{body}</p>
+        : <p className="mt-3 text-[14px] text-accent-faint">{empty}</p>}
+    </div>
+  );
+
   return (
     <div className="animate-in">
-      {back}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-10">
-        {/* Photos */}
-        <div>
-          <ZoomableImage
-            src={photos[photo]}
-            alt={name}
-            category={product.category}
-            onOpen={() => photos.length && setZoomOpen(true)}
-          />
-          {photos.length > 1 && (
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-              {photos.map((src, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setPhoto(i)}
-                  aria-label={`${tr("shPhoto")} ${i + 1}`}
-                  aria-pressed={i === photo}
-                  className={cn("h-16 w-16 shrink-0 overflow-hidden rounded-xl ring-2 transition sm:h-20 sm:w-20", i === photo ? "ring-primary" : "ring-transparent opacity-80 hover:opacity-100")}
-                >
-                  <img src={src} alt="" className="h-full w-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Buying */}
-        <div className="flex flex-col">
-          <p className="flex flex-wrap items-center gap-2 text-xs font-semibold text-primary">
-            <span>{tr(`shCat_${product.category}`)}</span>
-            <span aria-hidden="true" className="text-accent-faint">•</span>
-            <span className="inline-flex items-center gap-1"><SpeciesIcon className="h-3.5 w-3.5" />{speciesLabel}</span>
-          </p>
-          <h2 className="mt-1.5 text-xl font-bold leading-snug text-[#0e3b43] dark:text-accent sm:text-2xl">{name}</h2>
-          <p className="mt-2 text-2xl font-bold text-primary">{formatLKR(product.price, language)}</p>
-          <p className={cn("mt-1 inline-flex items-center gap-1.5 text-sm font-medium", out ? "text-danger-fg" : product.stock <= 5 ? "text-[#b45309] dark:text-warning-fg" : "text-[#17734f] dark:text-success-fg")}>
-            <PackageCheck className="h-4 w-4" />
-            {out ? tr("shOutOfStock") : product.stock <= 5 ? tr("shOnlyLeft").replace("{n}", String(product.stock)) : tr("shInStock")}
-          </p>
-
-          <div className="mt-5 rounded-2xl border border-border bg-surface p-4 shadow-xs">
-            {!out && (
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-sm font-medium text-accent">{tr("shQuantity")}</span>
-                <QtyStepper value={Math.min(qty, Math.max(1, room))} onChange={setQty} max={Math.max(1, room)} />
+      <div className={frame}>
+        {back}
+        <div className="mt-3 grid gap-6 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)] lg:gap-10">
+          {/* Photos: a rail of thumbnails beside the photo (under it on phones) */}
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:gap-4">
+            {photos.length > 1 && (
+              <div className="flex gap-2.5 overflow-x-auto pb-1 sm:flex-col sm:overflow-visible sm:pb-0">
+                {photos.map((src, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => setPhoto(i)}
+                    aria-label={`${tr("shPhoto")} ${i + 1}`}
+                    aria-pressed={i === photo}
+                    className={cn("h-[62px] w-[62px] shrink-0 overflow-hidden rounded-xl border-2 bg-surface p-1 transition", i === photo ? "border-[#1d8a76] dark:border-primary" : "border-[#e3efea] hover:border-primary/40 dark:border-border")}
+                  >
+                    <img src={src} alt="" className="h-full w-full rounded-lg object-contain" />
+                  </button>
+                ))}
               </div>
             )}
-            <Button className="mt-4 h-12 w-full rounded-full text-[15px]" disabled={out || room < 1} onClick={addToCart}>
-              <ShoppingCart />{out ? tr("shOutOfStock") : room < 1 ? tr("shMaxInCart") : `${tr("shAddToCart")} · ${formatLKR(product.price * Math.min(qty, Math.max(1, room)), language)}`}
-            </Button>
+            <div className="relative min-w-0 flex-1">
+              <ZoomableImage src={photos[photo]} alt={name} category={product.category} onOpen={() => photos.length && setZoomOpen(true)} />
+              {photos.length > 1 && (
+                <>
+                  <button type="button" aria-label={tr("shPrevPhoto")} onClick={() => setPhoto((photo - 1 + photos.length) % photos.length)} className="absolute left-4 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-[#0e3b43] shadow-md ring-1 ring-[#e3efea] hover:text-primary dark:text-accent dark:ring-border"><ChevronLeft className="h-5 w-5" /></button>
+                  <button type="button" aria-label={tr("shNextPhoto")} onClick={() => setPhoto((photo + 1) % photos.length)} className="absolute right-4 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-[#0e3b43] shadow-md ring-1 ring-[#e3efea] hover:text-primary dark:text-accent dark:ring-border"><ChevronRight className="h-5 w-5" /></button>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Buying */}
+          <div className="flex min-w-0 flex-col">
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <CategoryBadge product={product} className="rounded-full bg-[#e6f4ee] py-1 pl-1 pr-3 dark:bg-primary/10" />
+                <h1 className="mt-3 text-[22px] font-bold leading-snug text-[#0e3b43] dark:text-accent sm:text-[24px]">{name}</h1>
+                {product.ratingCount ? (
+                  <button type="button" onClick={openReviews} className="mt-2 inline-flex items-center gap-1.5 text-[14px] text-[#4b6475] hover:text-primary dark:text-accent-muted">
+                    <Star className="h-[18px] w-[18px] text-[#f5a524]" fill="currentColor" strokeWidth={0} />
+                    <span className="font-semibold text-[#0e3b43] dark:text-accent">{product.ratingAvg?.toFixed(1)}</span>
+                    ({tr("shReviewsCount").replace("{n}", String(product.ratingCount))})
+                  </button>
+                ) : null}
+              </div>
+              {product.brand ? (
+                <div className="hidden shrink-0 flex-col items-center justify-center rounded-3xl bg-gradient-to-br from-[#eaf6f1] to-[#dcefe7] px-7 py-4 text-center dark:from-surface-secondary dark:to-surface-tertiary sm:flex">
+                  <span className="max-w-[160px] truncate font-brand text-[22px] font-bold leading-none text-[#1b5e6b] dark:text-accent">{product.brand}</span>
+                  <span className="mt-1.5 text-xs font-medium text-[#1d8a76] dark:text-primary">{tr("shBrand")}</span>
+                </div>
+              ) : null}
+            </div>
+            <p className="mt-4 text-[26px] font-bold leading-none text-[#17806a] dark:text-primary">{formatLKR(product.price, language)}</p>
+            <p className={cn("mt-3 inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[13px] font-medium", out ? "bg-danger-light text-danger-fg" : product.stock <= 5 ? "bg-warning-light text-warning-fg" : "bg-[#e3f4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg")}>
+              {out ? <PackageCheck className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4 fill-current text-[#1d8a5a] [&>path]:stroke-white dark:text-success-fg" />}{stockText}
+            </p>
+            {product.description ? <p className="mt-4 line-clamp-4 text-[14px] leading-[1.7] text-[#4b6475] dark:text-accent-muted">{product.description}</p> : null}
+
+            <ul className="mt-5 grid grid-cols-2 gap-y-4 border-b border-[#e3efea] pb-5 dark:border-border sm:flex sm:flex-wrap sm:divide-x sm:divide-[#e3efea] sm:dark:divide-border">
+              {highlights.map((h) => {
+                const Icon = HIGHLIGHT_ICON[h.icon] ?? PawPrint;
+                return (
+                  <li key={h.title} className="flex items-center gap-2.5 sm:flex-1 sm:px-4 sm:first:pl-0 sm:last:pr-0">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1d8a76] dark:bg-primary/15 dark:text-primary"><Icon className="h-5 w-5" strokeWidth={1.8} /></span>
+                    <span className="min-w-0 leading-tight">
+                      <span className="block text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{h.title}</span>
+                      {h.detail ? <span className="mt-0.5 block text-xs text-accent-subtle">{h.detail}</span> : null}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+              {!out && <QtyStepper value={Math.min(qty, Math.max(1, room))} onChange={setQty} max={Math.max(1, room)} size="lg" />}
+              <Button className="h-12 flex-1 rounded-xl bg-[#1b6f5e] text-[15px] font-semibold hover:bg-[#165d4f] dark:bg-primary" disabled={out || room < 1} onClick={addToCart}>
+                <ShoppingCart className="h-5 w-5" />{out ? tr("shOutOfStock") : room < 1 ? tr("shMaxInCart") : `${tr("shAddToCart")} · ${formatLKR(product.price * Math.min(qty, Math.max(1, room)), language)}`}
+              </Button>
+              <button
+                type="button"
+                aria-pressed={saved}
+                onClick={() => toggleSaved(product.id)}
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border-[1.5px] border-[#1d8a76] bg-surface px-6 text-[14px] font-semibold text-[#1b6f5e] transition-colors hover:bg-primary/[0.06] dark:border-primary dark:text-primary sm:w-[210px]"
+              >
+                <Heart className={cn("h-5 w-5", saved && "fill-current")} />{saved ? tr("shInWishlist") : tr("shAddToWishlist")}
+              </button>
+            </div>
             {inCart > 0 && (
-              <button type="button" onClick={() => navigate("/pets/shop/checkout")} className="mt-3 flex w-full items-center justify-center gap-1.5 py-1 text-sm font-semibold text-primary hover:underline">
+              <button type="button" onClick={() => navigate("/pets/shop/checkout")} className="mt-2 flex w-fit items-center gap-1.5 py-2 text-sm font-semibold text-primary hover:underline">
                 <ShoppingCart className="h-4 w-4" />{tr("shInYourCart").replace("{n}", String(inCart))} · {tr("shViewCart")}
               </button>
             )}
-            {settings && (
-              <p className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-xs text-accent-subtle">
-                <Truck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                {settings.deliveryFee === 0
-                  ? tr("shDeliveryFreeAll")
-                  : settings.freeDeliveryOver > 0
-                    ? tr("shDeliveryLine").replace("{fee}", formatLKR(settings.deliveryFee, language)).replace("{amount}", formatLKR(settings.freeDeliveryOver, language))
-                    : tr("shDeliveryFlat").replace("{fee}", formatLKR(settings.deliveryFee, language))}
+            {deliveryText && (
+              <p className="mt-3 flex items-center gap-2.5 text-[14px] text-[#4b6475] dark:text-accent-muted">
+                <Truck className="h-5 w-5 shrink-0 text-[#1d8a76] dark:text-primary" strokeWidth={1.8} />{deliveryText}
               </p>
             )}
           </div>
-
-          <section className="mt-6">
-            <h2 className="text-base font-bold text-[#0e3b43] dark:text-accent">{tr("shDetails")}</h2>
-            {product.description
-              ? <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-accent-muted">{product.description}</p>
-              : <p className="mt-2 text-sm text-accent-faint">{tr("shNoDescription")}</p>}
-            <dl className="mt-4 divide-y divide-border rounded-xl border border-border text-sm">
-              <div className="flex justify-between gap-3 px-4 py-2.5"><dt className="text-accent-subtle">{tr("shCategory")}</dt><dd className="font-medium text-accent">{tr(`shCat_${product.category}`)}</dd></div>
-              <div className="flex justify-between gap-3 px-4 py-2.5"><dt className="text-accent-subtle">{tr("shSuitableFor")}</dt><dd className="font-medium text-accent">{speciesLabel}</dd></div>
-            </dl>
-          </section>
         </div>
-      </div>
 
-      {/* Similar items */}
-      {similar === null ? (
-        <div className="mt-10 grid grid-cols-2 gap-3 md:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-56 rounded-2xl" />)}</div>
-      ) : similar.length > 0 ? (
-        <section className="mt-10">
-          <h2 className="mb-3 text-lg font-bold text-[#0e3b43] dark:text-accent">{tr("shSimilar")}</h2>
-          <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-            {similar.map((p) => (
-              <ProductCard key={p.id} product={p} inCart={lines.find((l) => l.productId === p.id)?.qty ?? 0} onOpen={() => navigate(`/pets/shop/product/${p.id}`)} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
+        {/* Tabs */}
+        <div ref={tabsRef} className="mt-8 scroll-mt-4">
+          <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-[#e3efea] [scrollbar-width:none] dark:border-border sm:gap-6">
+            {tabs.map((t) => {
+              const active = tab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(t.key)}
+                  className={cn(
+                    "-mb-px inline-flex shrink-0 items-center gap-2.5 border-b-[3px] px-4 py-3.5 text-[14px] transition-colors sm:px-6",
+                    active ? "border-[#1d8a76] font-semibold text-[#1b6f5e] dark:border-primary dark:text-primary" : "border-transparent font-medium text-[#0e3b43] hover:text-primary dark:text-accent-muted",
+                  )}
+                >
+                  <t.icon className="h-5 w-5" strokeWidth={1.8} />{t.label}
+                  {t.key === "reviews" && product.ratingCount ? <span className="text-xs font-medium text-accent-faint">({product.ratingCount})</span> : null}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-5">
+            {tab === "details" && (
+              <div className={cn("grid gap-4", product.benefits?.length ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]" : "")}>
+                {textPanel(tr("shProductDetails"), product.description, tr("shNoDescription"))}
+                {product.benefits?.length ? (
+                  <ul className="flex flex-col justify-center gap-3 rounded-2xl bg-[#f1f8f5] p-5 dark:bg-surface-secondary sm:px-10">
+                    {product.benefits.map((b) => {
+                      const Icon = HIGHLIGHT_ICON[b.icon] ?? PawPrint;
+                      return (
+                        <li key={b.label} className="flex items-center gap-3 text-[14px] text-[#1b6f5e] dark:text-accent">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#dceee6] text-[#1d8a76] dark:bg-primary/15 dark:text-primary"><Icon className="h-[18px] w-[18px]" strokeWidth={1.9} /></span>
+                          {b.label}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : null}
+              </div>
+            )}
+            {tab === "feeding" && textPanel(tr("shFeedingGuide"), product.feedingGuide, tr("shNoFeedingGuide"))}
+            {tab === "ingredients" && textPanel(tr("shIngredients"), product.ingredients, tr("shNoIngredients"))}
+            {tab === "reviews" && <ReviewsPanel productId={product.id} reviews={reviews} avg={product.ratingAvg} count={product.ratingCount ?? 0} onPosted={() => { loadReviews(); getProduct(product.id).then(setProduct).catch(() => undefined); }} />}
+          </div>
+        </div>
+
+        {/* Similar products */}
+        {similar === null ? (
+          <div className="mt-8 flex gap-3 overflow-hidden">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-60 w-[190px] shrink-0 rounded-2xl" />)}</div>
+        ) : similar.length > 0 ? (
+          <section className="mt-8">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2.5 text-[18px] font-bold text-[#1b6f5e] dark:text-primary"><PawPrint className="h-6 w-6 fill-current" />{tr("shSimilarProducts")}</h2>
+              <button type="button" onClick={onBack} className="inline-flex items-center gap-1 py-2 text-sm font-medium text-[#0e3b43] hover:text-primary dark:text-accent">{tr("viewAll")}<ArrowRight className="h-4 w-4" /></button>
+            </div>
+            <div className="relative">
+              <ul ref={similarRow} className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&>li]:w-[165px] [&>li]:shrink-0 [&>li]:snap-start sm:gap-4 sm:[&>li]:w-[190px]">
+                {similar.map((p) => (
+                  <ProductCard key={p.id} compact product={p} onOpen={() => navigate(`/pets/shop/product/${p.id}`)} onAdd={quickAdd(p)} />
+                ))}
+              </ul>
+              <button type="button" aria-label={tr("shPrevPhoto")} onClick={() => scrollSimilar(-1)} className="absolute -left-4 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-[#0e3b43] shadow-md ring-1 ring-[#e3efea] hover:text-primary dark:text-accent dark:ring-border sm:flex"><ChevronLeft className="h-5 w-5" /></button>
+              <button type="button" aria-label={tr("shNextPhoto")} onClick={() => scrollSimilar(1)} className="absolute -right-4 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-surface text-[#0e3b43] shadow-md ring-1 ring-[#e3efea] hover:text-primary dark:text-accent dark:ring-border sm:flex"><ChevronRight className="h-5 w-5" /></button>
+            </div>
+          </section>
+        ) : null}
+      </div>
 
       <FloatingCartButton count={cartCount} onClick={() => navigate("/pets/shop/checkout")} />
 
@@ -228,6 +371,132 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
   );
 }
 
+/**
+ * Verified-buyer reviews: the average and a 5→1 breakdown, the form when the
+ * owner has a delivered order to review, then the reviews themselves.
+ */
+function ReviewsPanel({ productId, reviews, avg, count, onPosted }: {
+  productId: string;
+  reviews: ShopReviews | null;
+  avg?: number;
+  count: number;
+  onPosted: () => void;
+}) {
+  const { tr, locale } = useShopTr();
+  const [rating, setRating] = useState(0);
+  const [hoverStar, setHoverStar] = useState(0);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!reviews) return <div className="space-y-3"><Skeleton className="h-28 w-full rounded-2xl" /><Skeleton className="h-20 w-full rounded-2xl" /></div>;
+
+  async function submit() {
+    if (rating < 1) { setError(tr("shReviewPickStars")); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      await addReview(productId, rating, comment.trim());
+      toast({ title: tr("shReviewThanks"), variant: "success" });
+      setRating(0); setComment("");
+      onPosted();
+    } catch (err) {
+      toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const max = Math.max(1, ...reviews.breakdown.map((b) => b.count));
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="space-y-4">
+        <div className="rounded-2xl bg-[#f1f8f5] p-5 dark:bg-surface-secondary">
+          {count > 0 && avg !== undefined ? (
+            <>
+              <div className="flex items-end gap-3">
+                <span className="text-[40px] font-bold leading-none text-[#0e3b43] dark:text-accent">{avg.toFixed(1)}</span>
+                <span className="pb-1"><Stars value={avg} size="md" /><span className="mt-1 block text-[13px] text-accent-subtle">{tr("shReviewsCount").replace("{n}", String(count))}</span></span>
+              </div>
+              <ul className="mt-4 space-y-1.5">
+                {reviews.breakdown.map((b) => (
+                  <li key={b.stars} className="flex items-center gap-2 text-[13px] text-accent-subtle">
+                    <span className="w-3 tabular-nums">{b.stars}</span>
+                    <Star className="h-3.5 w-3.5 text-[#f5a524]" fill="currentColor" strokeWidth={0} />
+                    <span className="h-2 flex-1 overflow-hidden rounded-full bg-[#dceee6] dark:bg-surface-tertiary"><span className="block h-full rounded-full bg-[#f5a524]" style={{ width: `${(b.count / max) * 100}%` }} /></span>
+                    <span className="w-8 text-right tabular-nums">{b.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{tr("shNoReviews")}</p>
+          )}
+          <p className="mt-4 flex items-start gap-2 text-xs text-accent-subtle"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#1d8a76] dark:text-primary" />{count > 0 ? tr("shVerifiedBuyers") : tr("shNoReviewsDesc")}</p>
+        </div>
+
+        {reviews.canReview && (
+          <div className="rounded-2xl border border-[#e3efea] p-5 dark:border-border">
+            <h3 className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shWriteReview")}</h3>
+            <p className="mt-3 text-[13px] text-accent-subtle">{tr("shYourRating")}</p>
+            <div className="mt-1.5 flex gap-1" role="radiogroup" aria-label={tr("shYourRating")} onMouseLeave={() => setHoverStar(0)}>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={rating === n}
+                  aria-label={tr("shStarsN").replace("{n}", String(n))}
+                  onMouseEnter={() => setHoverStar(n)}
+                  onClick={() => { setRating(n); setError(null); }}
+                  className="rounded p-0.5"
+                >
+                  <Star className={cn("h-7 w-7", (hoverStar || rating) >= n ? "text-[#f5a524]" : "text-[#d9dee3] dark:text-border-strong")} fill="currentColor" strokeWidth={0} />
+                </button>
+              ))}
+            </div>
+            <textarea
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              maxLength={1000}
+              rows={3}
+              placeholder={tr("shReviewPh")}
+              aria-label={tr("shReviewPh")}
+              className="mt-3 w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-accent placeholder:text-accent-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+            {error ? <p className="mt-1.5 text-xs text-danger-fg">{error}</p> : null}
+            <Button className="mt-3 h-10 w-full rounded-xl" disabled={busy} onClick={() => void submit()}>{busy && <Loader2 className="animate-spin" />}{tr("shSubmitReview")}</Button>
+          </div>
+        )}
+      </div>
+
+      <div>
+        {reviews.reviews.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[#d6e8e1] dark:border-border"><EmptyState icon={Star} title={tr("shNoReviews")} description={tr("shNoReviewsDesc")} /></div>
+        ) : (
+          <ul className="space-y-3">
+            {reviews.reviews.map((r) => (
+              <li key={r.id} className="rounded-2xl border border-[#e3efea] p-4 dark:border-border">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#1d8a76] dark:bg-primary/15 dark:text-primary">{(r.mine ? tr("shYou") : r.author || "?").charAt(0)}</span>
+                    <span>
+                      <span className="block text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{r.mine ? tr("shYou") : r.author || tr("shOwner")}</span>
+                      <span className="flex items-center gap-1 text-xs text-[#17734f] dark:text-success-fg"><CheckCircle2 className="h-3.5 w-3.5" />{tr("shVerifiedPurchase")} · {new Date(r.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}</span>
+                    </span>
+                  </span>
+                  <Stars value={r.rating} />
+                </div>
+                {r.comment ? <p className="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-[#4b6475] dark:text-accent-muted">{r.comment}</p> : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Desktop: the photo magnifies under the pointer. Any click / tap opens the full-screen zoom. */
 function ZoomableImage({ src, alt, category, onOpen }: { src?: string; alt: string; category: ShopProduct["category"]; onOpen: () => void }) {
   const { tr } = useShopTr();
@@ -246,7 +515,7 @@ function ZoomableImage({ src, alt, category, onOpen }: { src?: string; alt: stri
         const r = e.currentTarget.getBoundingClientRect();
         setOrigin(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`);
       }}
-      className={cn("group relative block aspect-square w-full overflow-hidden rounded-2xl border border-border bg-surface-secondary", src && "cursor-zoom-in")}
+      className={cn("group relative block aspect-square max-h-[420px] w-full overflow-hidden rounded-[20px] border border-[#e3efea] bg-surface dark:border-border", src && "cursor-zoom-in")}
     >
       {src ? (
         <img
@@ -254,14 +523,14 @@ function ZoomableImage({ src, alt, category, onOpen }: { src?: string; alt: stri
           alt={alt}
           draggable={false}
           style={{ transformOrigin: origin, transform: canHover && hover ? "scale(2.2)" : "scale(1)" }}
-          className="h-full w-full object-cover transition-transform duration-150 ease-out"
+          className="h-full w-full object-contain p-6 pb-9 transition-transform duration-150 ease-out"
         />
       ) : (
         <ProductImage category={category} alt={alt} className="h-full w-full" />
       )}
       {src && (
-        <span className="pointer-events-none absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-surface/90 px-3 py-1.5 text-xs font-semibold text-accent shadow-sm transition-opacity group-hover:opacity-0">
-          <ZoomIn className="h-3.5 w-3.5" />{tr(canHover ? "shHoverZoom" : "shTapZoom")}
+        <span className="pointer-events-none absolute bottom-2.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap text-xs text-accent-subtle transition-opacity group-hover:opacity-0">
+          <ZoomIn className="h-3.5 w-3.5" />{tr(canHover ? "shClickEnlarge" : "shTapZoom")}
         </span>
       )}
     </button>

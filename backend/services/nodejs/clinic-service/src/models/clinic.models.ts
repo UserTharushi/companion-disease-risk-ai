@@ -1,4 +1,5 @@
 import { Schema, model, type Document } from "mongoose";
+import { DoctorScheduleSchema, type DoctorSchedule } from "../services/schedule";
 import { OpeningHoursSchema, type OpeningHours } from "../services/hours";
 
 export interface ClinicDocument extends Document {
@@ -9,6 +10,8 @@ export interface ClinicDocument extends Document {
   phone: string;
   email?: string;
   specializations: string[];
+  ratingAvg: number;
+  ratingCount: number;
   isOpen: boolean;
   /** Photo gallery (data URLs, resized in the browser). The first is the cover. */
   photos: string[];
@@ -28,6 +31,8 @@ export interface SurgeonDocument extends Document {
   photoURL?: string;
   /** Optional link to the veterinarian's auth account (users, role=vet). */
   userId?: string;
+  /** Availability rules the bookable slots are generated from (services/schedule.ts). */
+  schedule?: DoctorSchedule;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -64,9 +69,11 @@ const ClinicSchema = new Schema<ClinicDocument>(
     phone: { type: String, required: true },
     email: { type: String },
     specializations: [{ type: String, required: true }],
-    // No rating/reviewCount: there is no review feature in the system, so any
-    // value here would be invented. Add them back alongside a real reviews
-    // implementation, not before.
+    // Average and count of published visit reviews (ClinicReview), kept in step
+    // by updateClinicRating. Never set by hand: a value not backed by real
+    // reviews would be invented.
+    ratingAvg: { type: Number, default: 0 },
+    ratingCount: { type: Number, default: 0 },
     isOpen: { type: Boolean, default: true },
     photos: { type: [String], default: [] },
     thumbnail: { type: String },
@@ -83,6 +90,7 @@ const SurgeonSchema = new Schema<SurgeonDocument>(
     qualifications: [{ type: String, required: true }],
     photoURL: { type: String },
     userId: { type: String, index: true },
+    schedule: { type: DoctorScheduleSchema, default: undefined },
   },
   { timestamps: true }
 );

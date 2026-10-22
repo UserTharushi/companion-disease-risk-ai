@@ -1,5 +1,6 @@
 import { getAccessToken } from "./session";
 import { API_BASE_URL } from "./api-base";
+import type { PayhereCheckout } from "./payhere";
 
 /** Pet shop: products, orders, bank-transfer payment. Served by clinic-service under /api/shop. */
 
@@ -21,11 +22,34 @@ export type ShopProduct = {
   price: number;
   stock: number;
   active: boolean;
+  /** Admin's pick for the "Featured products" row. */
+  featured?: boolean;
+  /** When the product was added (admin "Recently added" sort). */
+  createdAt?: string;
   thumbnail?: string;
   photoCount: number;
+  brand?: string;
+  /** Pack size, e.g. "3 kg". */
+  size?: string;
+  /** Average of verified-buyer reviews; absent until the first review. */
+  ratingAvg?: number;
+  ratingCount?: number;
   /** Only from getProduct. */
   photos?: string[];
+  highlights?: ProductHighlight[];
+  benefits?: ProductBenefit[];
+  feedingGuide?: string;
+  ingredients?: string;
 };
+
+/** Icons an admin can pick for highlights and benefits (same list as the server's HIGHLIGHT_ICONS). */
+export const HIGHLIGHT_ICONS = ["protein", "energy", "grain", "paw", "heart", "leaf", "bone", "shield", "sparkle", "drop"] as const;
+export type HighlightIcon = (typeof HIGHLIGHT_ICONS)[number];
+export type ProductHighlight = { icon: HighlightIcon; title: string; detail?: string };
+export type ProductBenefit = { icon: HighlightIcon; label: string };
+
+export type ShopReview = { id: string; rating: number; comment: string; author: string; mine: boolean; createdAt: string };
+export type ShopReviews = { reviews: ShopReview[]; breakdown: Array<{ stars: number; count: number }>; canReview: boolean };
 
 export type ShopSettings = {
   bankName: string;
@@ -38,6 +62,9 @@ export type ShopSettings = {
   bankReady: boolean;
   /** Card payments run through a test-mode gateway (test cards only). */
   cardTestMode?: boolean;
+  /** Card payments go through PayHere's hosted checkout (preferred when set up). */
+  payhereEnabled?: boolean;
+  payhereSandbox?: boolean;
 };
 
 export type OrderItem = { productId: string; name: string; price: number; qty: number; thumbnail?: string };
@@ -56,6 +83,8 @@ export type ShopOrder = {
   paymentMethod: "bank_transfer" | "card";
   cardBrand?: string;
   cardLast4?: string;
+  /** Card orders: published test cards, or PayHere. */
+  gateway?: "test" | "payhere";
   paymentReference?: string;
   paymentSubmittedAt?: string;
   hasPaymentSlip: boolean;
@@ -101,18 +130,25 @@ export function listProducts(filter: { category?: ShopCategory; species?: "dog" 
   return request<ShopProduct[]>(`/products${qs ? `?${qs}` : ""}`);
 }
 export const getProduct = (id: string) => request<ShopProduct>(`/products/${encodeURIComponent(id)}`);
-export type ProductInput = Omit<ShopProduct, "id" | "photoCount" | "thumbnail"> & { thumbnail?: string };
+export type ProductInput = Omit<ShopProduct, "id" | "photoCount" | "thumbnail" | "ratingAvg" | "ratingCount"> & { thumbnail?: string };
 export const createProduct = (p: ProductInput) => request<ShopProduct>("/products", json("POST", p));
 export const updateProduct = (id: string, p: Partial<ProductInput>) => request<ShopProduct>(`/products/${encodeURIComponent(id)}`, json("PATCH", p));
 export const deleteProduct = (id: string) => request<void>(`/products/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const listReviews = (productId: string) => request<ShopReviews>(`/products/${encodeURIComponent(productId)}/reviews`);
+export const addReview = (productId: string, rating: number, comment: string) =>
+  request<void>(`/products/${encodeURIComponent(productId)}/reviews`, json("POST", { rating, comment }));
 
 /** Bank transfer (receipt now or later) or a test-mode card: only brand, last four and the gateway token. */
 export type OrderPayment =
   | { method: "bank_transfer"; slip?: string; reference?: string }
-  | { method: "card"; token: string; brand: string; last4: string };
+  | { method: "card"; token: string; brand: string; last4: string }
+  | { method: "payhere"; email: string; returnBase: string; notifyBase: string };
 
 export const placeOrder = (items: Array<{ productId: string; qty: number }>, delivery: Delivery, payment: OrderPayment) =>
-  request<ShopOrder>("/orders", json("POST", { items, delivery, payment }));
+  request<ShopOrder & { payhere?: PayhereCheckout }>("/orders", json("POST", { items, delivery, payment }));
+/** A fresh PayHere checkout for an order still waiting for its card payment. */
+export const retryPayhere = (id: string, body: { email: string; returnBase: string; notifyBase: string }) =>
+  request<PayhereCheckout>(`/orders/${encodeURIComponent(id)}/payhere`, json("POST", body));
 export const confirmReceived = (id: string) => request<ShopOrder>(`/orders/${encodeURIComponent(id)}/received`, { method: "POST" });
 export const listOrders = (status?: OrderStatus) => request<ShopOrder[]>(`/orders${status ? `?status=${status}` : ""}`);
 export const getOrderSlip = (id: string) => request<{ image: string }>(`/orders/${encodeURIComponent(id)}/slip`).then((d) => d.image);

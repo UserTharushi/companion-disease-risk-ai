@@ -65,7 +65,7 @@ export function HealthSummaryPage() {
     return () => { active = false; };
   }, [stayId]);
 
-  const fmtDate = (iso?: string) => (iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "—");
+  const fmtDate = (iso?: string) => (iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "-");
 
   if (missing) {
     return (

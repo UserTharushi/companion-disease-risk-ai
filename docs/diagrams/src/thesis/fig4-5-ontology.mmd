@@ -1,0 +1,10 @@
+flowchart LR
+  S1["Symptom<br/>increased thirst"] -- "INDICATES 0.68" --> D1["Disease<br/>Chronic Kidney Disease"]
+  S2["Symptom<br/>increased urination"] -- "INDICATES 0.69" --> D1
+  S3["Symptom<br/>vomiting"] -- "INDICATES 0.68" --> D2["Disease<br/>Pancreatitis"]
+  S4["Symptom<br/>diarrhoea"] -- "INDICATES 0.62" --> D3["Disease<br/>Parvovirus"]
+  S5["Symptom<br/>lethargy"] -- "INDICATES 0.50" --> D3
+  V1["Vaccine<br/>DHPP Vaccine"] -- "PREVENTS" --> D3
+  V1 -- "PREVENTS" --> D4["Disease<br/>Distemper"]
+  N["Every node also carries name_si and name_ta<br/>20 diseases · 24 symptoms · 8 vaccines/preventives<br/>48 INDICATES · 12 PREVENTS"]:::note
+  classDef note fill:#ffffff,stroke:#9fb7b0,stroke-dasharray:4 3,color:#4b6475

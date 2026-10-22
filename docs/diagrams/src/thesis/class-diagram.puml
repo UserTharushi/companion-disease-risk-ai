@@ -1,0 +1,386 @@
+@startuml SathSuwa_Class_Diagram
+title SathSuwā — Class Diagram
+
+' ── Style ─────────────────────────────────────────────
+skinparam shadowing false
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 60
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam titleFontSize 18
+skinparam classAttributeIconSize 0
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #117365
+  ArrowColor #3F4A52
+  HeaderBackgroundColor #E3F2EC
+  FontStyle bold
+}
+skinparam package {
+  BackgroundColor #F7FBF9
+  BorderColor #9CC9BC
+  FontColor #0E3B43
+  FontStyle bold
+}
+hide empty members
+hide circle
+
+' ── auth-service ─────────────────────────────────────
+package "auth-service" {
+  class User {
+    - id : ObjectId
+    - email : string
+    - passwordHash : string
+    - displayName : string
+    - phoneNumber : string
+    - role : Role
+    - status : AccountStatus
+    - preferredLanguage : Language
+    - doctorRegistrationNumber : string
+    - vcslVerified : boolean
+    - mustChangePassword : boolean
+    - lastLoginAt : Date
+    + register()
+    + login() : JWT
+    + changePassword()
+  }
+  enum Role {
+    owner
+    vet
+    admin
+  }
+  enum AccountStatus {
+    pending
+    active
+    inactive
+    rejected
+  }
+}
+
+' ── pet-service ──────────────────────────────────────
+package "pet-service" {
+  class Pet {
+    - id : ObjectId
+    - ownerId : string
+    - name : string
+    - species : Species
+    - breed : string
+    - ageYears : number
+    - ageSetAt : Date
+    - weightKg : number
+    - sex : Sex
+    - neutered : boolean
+    - notes : string
+    + currentAge() : number
+  }
+}
+
+' ── vaccination-service ──────────────────────────────
+package "vaccination-service" {
+  class Vaccination {
+    - id : ObjectId
+    - petId : string
+    - vaccineName : string
+    - administeredAt : Date
+    - nextDueAt : Date
+    + isOverdue() : boolean
+  }
+}
+
+' ── ai-service ───────────────────────────────────────
+package "ai-service" {
+  class Prediction {
+    - id : ObjectId
+    - petId : string
+    - ownerId : string
+    - payload : SymptomInput
+    - riskLevel : RiskLevel
+    - riskScore : number
+    - confidenceScore : number
+    - predictedDiseases : DiseaseRisk[]
+    - topFeatures : Factor[]
+    - feedback : OwnerFeedback
+    - vetDiagnosis : string
+    - createdAt : Date
+    + addFeedback()
+    + recordDiagnosis()
+  }
+  class RiskPredictor {
+    - conditionModel : TF-IDF + LogReg
+    - dangerModel : calibrated classifier
+    + predict(input : SymptomInput) : Prediction
+  }
+  class FeatureBridge {
+    + toTokens(input : SymptomInput) : string[]
+    + toText(input : SymptomInput) : string
+  }
+  class Ontology <<Neo4j>> {
+    + linksFor(symptoms : string[]) : Link[]
+  }
+  enum RiskLevel {
+    low
+    medium
+    high
+  }
+}
+
+' ── agent-service ────────────────────────────────────
+package "agent-service" {
+  class AgentPipeline <<LangGraph>> {
+    + analyze(input : SymptomInput, photo) : AgentResponse
+  }
+  class RiskPredictionAgent {
+    + run(state)
+  }
+  class CareRecommendationAgent {
+    + run(state)
+    + describePhoto(photo) : string
+  }
+  class VetDiscoveryAgent {
+    + rankClinics(state) : ClinicSuggestion[]
+  }
+  class MonitoringAgent {
+    + runCycle()
+  }
+}
+
+' ── clinic-service ───────────────────────────────────
+package "clinic-service" {
+  class Clinic {
+    - id : ObjectId
+    - name : string
+    - address : string
+    - latitude : number
+    - longitude : number
+    - specializations : string[]
+    - openingHours : OpeningHours
+    - ratingAvg : number
+    - ratingCount : number
+  }
+  class Surgeon {
+    - id : ObjectId
+    - clinicId : string
+    - userId : string
+    - name : string
+    - specialization : string
+    - schedule : DoctorSchedule
+  }
+  class DoctorSchedule {
+    - hours : OpeningHours
+    - slotMinutes : number
+    - breaks : TimeRange[]
+    - exceptions : DateException[]
+    + generateSlots(days : number)
+  }
+  class TimeSlot {
+    - id : ObjectId
+    - surgeonId : string
+    - datetime : Date
+    - durationMins : number
+    - isBooked : boolean
+    + claim() : boolean
+    + release()
+  }
+  class Appointment {
+    - id : ObjectId
+    - ownerId : string
+    - petId : string
+    - clinicId : string
+    - surgeonId : string
+    - slotId : string
+    - status : AppointmentStatus
+    - cancelReason : string
+    + book()
+    + reschedule(slotId)
+    + confirm()
+    + cancel(reason)
+  }
+  class PetAccessGrant {
+    - petId : string
+    - ownerId : string
+    - vetUserId : string
+    - source : GrantSource
+    - appointmentId : string
+    - grantedAt : Date
+    - revokedAt : Date
+    + isActive() : boolean
+    + revoke()
+  }
+  class ClinicReview {
+    - appointmentId : string
+    - clinicId : string
+    - overall : number
+    - wouldRecommend : boolean
+    - status : ReviewStatus
+  }
+  class Inquiry {
+    - ownerId : string
+    - surgeonId : string
+    - petId : string
+    - messages : InquiryMessage[]
+    - status : InquiryStatus
+    + reply(body)
+  }
+  enum AppointmentStatus {
+    pending
+    confirmed
+    completed
+    cancelled
+  }
+  enum GrantSource {
+    appointment
+    owner_consent
+  }
+
+  package "Pet shop" {
+    class ShopProduct {
+      - id : ObjectId
+      - name : string
+      - category : Category
+      - species : string
+      - price : number
+      - stock : number
+      - ratingAvg : number
+      + reserveStock(qty) : boolean
+    }
+    class ShopOrder {
+      - orderNumber : string
+      - ownerId : string
+      - items : OrderLine[]
+      - total : number
+      - paymentMethod : PaymentMethod
+      - gateway : string
+      - status : OrderStatus
+      + submitPayment(slip)
+      + confirmPayment()
+      + cancel()
+    }
+    class ShopReview {
+      - productId : string
+      - orderId : string
+      - rating : number
+    }
+    class ShopRecommendation {
+      - petId : string
+      - vetUserId : string
+      - productId : string
+      - note : string
+    }
+  }
+
+  package "Pet stays" {
+    class BoardingPlace {
+      - name : string
+      - address : string
+      - capacity : number
+      - status : ApprovalStatus
+      - openingHours : OpeningHours
+    }
+    class PetStay {
+      - ownerId : string
+      - placeId : string
+      - petId : string
+      - checkIn : Date
+      - checkOut : Date
+      - careNotes : CareNotes
+    }
+    class BoardingReview {
+      - stayId : string
+      - rating : number
+      - wouldReturn : boolean
+    }
+  }
+}
+
+' ── notification-service ─────────────────────────────
+package "notification-service" {
+  class Notification {
+    - userId : string
+    - type : string
+    - title : string
+    - body : string
+    - read : boolean
+    - dedupeKey : string
+    + markRead()
+  }
+  class PushSubscription {
+    - userId : string
+    - endpoint : string
+    + send(message)
+  }
+}
+
+' ── admin-service ────────────────────────────────────
+package "admin-service" {
+  class Approval {
+    - subjectUid : string
+    - status : string
+    + decide(outcome)
+  }
+  class SupportTicket {
+    - number : string
+    - category : string
+    - priority : string
+    - status : string
+  }
+  class AuditEntry <<append-only>> {
+    - actorId : string
+    - action : string
+    - at : Date
+  }
+}
+
+' ── Relationships ────────────────────────────────────
+User "1" -- "0..*" Pet : owns >
+User .. Role
+User .. AccountStatus
+Pet "1" *-- "0..*" Vaccination : has >
+Pet "1" -- "0..*" Prediction : assessed in >
+Prediction .. RiskLevel
+
+RiskPredictor ..> FeatureBridge : uses
+RiskPredictor ..> Ontology : explains with
+RiskPredictor ..> Prediction : creates
+
+AgentPipeline *-- RiskPredictionAgent
+AgentPipeline *-- CareRecommendationAgent
+AgentPipeline *-- VetDiscoveryAgent
+RiskPredictionAgent ..> RiskPredictor : calls
+VetDiscoveryAgent ..> Clinic : ranks
+MonitoringAgent ..> Notification : creates
+
+Clinic "1" *-- "1..*" Surgeon : employs >
+Surgeon "1" *-- "0..1" DoctorSchedule
+Surgeon "1" -- "0..*" TimeSlot : offers >
+Surgeon "0..1" -- "0..1" User : linked vet account >
+TimeSlot "1" -- "0..1" Appointment : booked by <
+Appointment .. AppointmentStatus
+Pet "1" -- "0..*" Appointment
+Appointment "1" -- "0..1" PetAccessGrant : creates >
+PetAccessGrant .. GrantSource
+PetAccessGrant "0..*" -- "1" Pet : for >
+Appointment "1" -- "0..1" ClinicReview : reviewed in >
+Clinic "1" -- "0..*" Inquiry
+
+ShopOrder "0..*" -- "1..*" ShopProduct : contains >
+ShopOrder "1" -- "0..*" ShopReview
+ShopRecommendation "0..*" -- "1" ShopProduct
+ShopRecommendation ..> PetAccessGrant : requires
+
+BoardingPlace "1" -- "0..*" PetStay : hosts >
+PetStay "1" -- "0..1" BoardingReview
+
+User "1" -- "0..*" Notification : receives >
+User "1" -- "0..*" PushSubscription : devices >
+Approval "0..1" -- "1" User : about >
+
+note bottom of PetAccessGrant
+  A vet reads a pet's records only while
+  an active grant links them (fail closed).
+end note
+note bottom of TimeSlot
+  claim() is one conditional update:
+  only one booking can win a slot.
+end note
+@enduml

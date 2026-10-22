@@ -67,9 +67,15 @@ export function symptomLabel(symptom: string, lang: AppLanguage): string {
   return tidy.charAt(0).toUpperCase() + tidy.slice(1);
 }
 
+/** A vital field key ("water_intake", "vomiting", ...) as a readable name. */
+export function vitalFieldLabel(field: string, lang: AppLanguage): string {
+  const known = FIELDS[field];
+  return known ? pick(lang, known) : field;
+}
+
 /** A stored vital value ("none", "lethargic", ...) as a readable word. */
 export function vitalValueLabel(value: string | undefined | null, lang: AppLanguage): string {
-  if (!value) return "—";
+  if (!value) return "-";
   const known = VALUES[value.toLowerCase()];
   return known ? pick(lang, known) : value;
 }

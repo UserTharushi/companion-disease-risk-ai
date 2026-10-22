@@ -1,4 +1,4 @@
-import type { Appointment, OpeningHours, SurgeonInquiry, VetClinic } from "@companion-ai/shared-types";
+import type { Appointment, DoctorSchedule, OpeningHours, Surgeon, SurgeonInquiry, VetClinic } from "@companion-ai/shared-types";
 import { getAccessToken } from "./session";
 import { API_BASE_URL } from "./api-base";
 
@@ -202,4 +202,64 @@ export async function updateAppointment(appointmentId: string, payload: Partial<
     method: "PATCH",
     body: JSON.stringify(payload),
   });
+}
+// ── Clinic reviews (one per visit, after it happened) ──────────────────────
+
+export type ClinicReviewRatings = { care: number; communication: number; waiting: number };
+export type ClinicReview = {
+  id: string;
+  clinicId: string;
+  appointmentId: string;
+  authorName: string;
+  petName: string;
+  surgeonName: string;
+  visitedAt: string;
+  overall: number;
+  ratings: ClinicReviewRatings;
+  wouldRecommend: boolean;
+  text: string;
+  createdAt: string;
+  mine: boolean;
+  /** Admin listing only. */
+  status?: "published" | "hidden";
+  reports?: Array<{ reason: string; at: string }>;
+  clinicName?: string;
+};
+export type ClinicReviewSummary = {
+  count: number;
+  overall: number | null;
+  care: number | null;
+  communication: number | null;
+  waiting: number | null;
+  recommendPercent: number | null;
+  breakdown: Array<{ stars: number; count: number }>;
+};
+export type ReviewableVisit = { appointmentId: string; visitedAt: string; petName: string; surgeonName: string };
+export type ClinicReviewInput = { overall: number; ratings: ClinicReviewRatings; wouldRecommend: boolean; text: string };
+
+export function listClinicReviews(clinicId: string) {
+  return request<{ summary: ClinicReviewSummary; reviews: ClinicReview[]; reviewable: ReviewableVisit[] }>(`/api/clinics/${encodeURIComponent(clinicId)}/reviews`);
+}
+export function createClinicReview(appointmentId: string, input: ClinicReviewInput) {
+  return request<ClinicReview>("/api/clinics/reviews", { method: "POST", body: JSON.stringify({ appointmentId, ...input }) });
+}
+export function updateClinicReview(id: string, input: ClinicReviewInput) {
+  return request<ClinicReview>(`/api/clinics/reviews/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) });
+}
+export async function deleteClinicReview(id: string): Promise<void> {
+  await request<unknown>(`/api/clinics/reviews/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+export async function reportClinicReview(id: string, reason: string): Promise<void> {
+  await request<unknown>(`/api/clinics/reviews/${encodeURIComponent(id)}/report`, { method: "POST", body: JSON.stringify({ reason }) });
+}
+export function listReportedClinicReviews() {
+  return request<ClinicReview[]>("/api/clinics/reviews/manage/reports");
+}
+export function moderateClinicReview(id: string, action: "hide" | "restore" | "dismiss") {
+  return request<{ id: string; status: string }>(`/api/clinics/reviews/${encodeURIComponent(id)}/moderation`, { method: "PATCH", body: JSON.stringify({ action }) });
+}
+
+/** Save a doctor's availability rules; the clinic's slots are regenerated straight away. */
+export function updateSurgeonSchedule(surgeonId: string, schedule: DoctorSchedule) {
+  return request<Surgeon>(`/api/clinics/surgeons/${encodeURIComponent(surgeonId)}/schedule`, { method: "PUT", body: JSON.stringify(schedule) });
 }

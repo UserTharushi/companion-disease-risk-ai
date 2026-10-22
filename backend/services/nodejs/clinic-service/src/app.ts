@@ -4,6 +4,7 @@ import helmet from "helmet";
 import morgan from "morgan";
 import mongoose from "mongoose";
 import { clinicRouter } from "./routes/clinic.routes";
+import { clinicReviewRouter } from "./routes/clinic-review.routes";
 import { appointmentRouter } from "./routes/appointment.routes";
 import { inquiryRouter } from "./routes/inquiry.routes";
 import { accessRouter } from "./routes/access.routes";
@@ -53,6 +54,8 @@ async function connectMongoWithFallback() {
 connectMongoWithFallback();
 
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "clinic-service" }));
+// Reviews first: "/reviews/..." must not be taken for a clinic id.
+app.use("/api/clinics",      clinicReviewRouter);
 app.use("/api/clinics",      clinicRouter);
 app.use("/api/appointments", appointmentRouter);
 app.use("/api/inquiries",    inquiryRouter);

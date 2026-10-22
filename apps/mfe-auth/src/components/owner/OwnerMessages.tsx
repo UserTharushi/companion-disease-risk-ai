@@ -172,7 +172,7 @@ function Conversation({
                   <div className={cn("max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-xs sm:max-w-[65%]", mine ? "rounded-br-md bg-primary text-primary-fg" : "rounded-bl-md border border-border bg-surface text-accent")}>
                     <span className="sr-only">{mine ? tr("threadYouLabel") : thread.surgeonName}: </span>
                     <p className="whitespace-pre-wrap">{m.body}</p>
-                    <p className={cn("mt-1 text-[11px]", mine ? "text-right text-primary-fg/80" : "text-accent-faint")}>{time(m.createdAt)}</p>
+                    <p className={cn("mt-1 text-xs", mine ? "text-right text-primary-fg/80" : "text-accent-faint")}>{time(m.createdAt)}</p>
                   </div>
                   {mine && (ownerPhoto
                     ? <img src={ownerPhoto} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-border" />

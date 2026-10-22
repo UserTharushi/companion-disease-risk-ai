@@ -4,10 +4,10 @@ import { t, useLanguageStore, type AppLanguage } from "../lib/language";
 import { useThemeStore } from "../lib/theme";
 import { cn } from "../lib/utils";
 
-const LANGUAGES: Array<{ value: AppLanguage; label: string }> = [
-  { value: "en", label: "English" },
-  { value: "si", label: "සිංහල" },
-  { value: "ta", label: "தமிழ்" },
+const LANGUAGES: Array<{ value: AppLanguage; label: string; short: string }> = [
+  { value: "en", label: "English", short: "EN" },
+  { value: "si", label: "සිංහල", short: "සිං" },
+  { value: "ta", label: "தமிழ்", short: "த" },
 ];
 
 /** Language picker as a single pill with a menu (welcome-screen design). */
@@ -24,7 +24,9 @@ export function LanguageMenu({ className }: { className?: string }) {
         )}
       >
         <Globe className="h-4 w-4 text-accent-subtle" />
-        {current.label}
+        {/* Phones under 380px wide (e.g. 360px Androids) get the short code. */}
+        <span className="max-[379px]:hidden">{current.label}</span>
+        <span className="hidden max-[379px]:inline">{current.short}</span>
         <ChevronDown className="h-4 w-4 text-accent-faint" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

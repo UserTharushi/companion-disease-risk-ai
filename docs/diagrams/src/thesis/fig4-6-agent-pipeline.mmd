@@ -1,0 +1,11 @@
+flowchart LR
+  START([Health check request]) --> A1["Disease Risk Prediction Agent<br/>calls ai-service /predict<br/>(local heuristic if unreachable)"]
+  A1 --> C["Context agent<br/>pet profile · vaccinations · ontology links"]
+  C --> A2["Explainable Care Recommendation Agent<br/>urgency · explanation · care advice<br/>vaccination analysis · photo description<br/>(Gemini, or rules if unavailable)"]
+  A2 --> Q{needs_vet?<br/>risk medium/high<br/>or urgency ≤ 48 h}
+  Q -- yes --> A3["Veterinary Discovery and Booking Agent<br/>specialisation-aware clinic ranking<br/>one clinic marked recommended"]
+  Q -- no --> R
+  A3 --> R["Response composer<br/>agent_trace · per-agent breakdown · degraded flag"]
+  R --> END([Result to owner])
+  M["Monitoring agent (background, scheduled)<br/>scans pets and vaccinations<br/>creates risk and vaccine notifications"]:::bg
+  classDef bg fill:#fff7ef,stroke:#c46f1c,color:#0e3b43

@@ -1,0 +1,31 @@
+sequenceDiagram
+  autonumber
+  actor Owner
+  participant PWA as Web app
+  participant GW as API gateway
+  participant AG as agent-service
+  participant AI as ai-service
+  participant DB as MongoDB / Neo4j
+  participant PS as pet / vaccination services
+  participant CS as clinic-service
+  participant LLM as Gemini
+  Owner->>PWA: Submit health check
+  PWA->>GW: POST /api/agent/analyze (JWT)
+  GW->>GW: Verify token, stamp x-user-id / x-user-role
+  GW->>AG: Forward request
+  AG->>AI: POST /predict (structured answers)
+  AI->>AI: Feature bridge, Model A, Model B, severity index
+  AI->>DB: Save prediction, query ontology
+  AI-->>AG: Conditions, risk level, confidence, top features
+  AG->>PS: Pet profile and vaccinations
+  PS-->>AG: Profile, records
+  AG->>LLM: Explanation and advice prompt
+  LLM-->>AG: Advice (or rule fallback)
+  alt risk medium/high or urgent
+    AG->>CS: Clinics with surgeons and free times
+    CS-->>AG: Clinic list
+    AG->>AG: Rank by specialisation and distance
+  end
+  AG-->>GW: Result + agent trace
+  GW-->>PWA: Result
+  PWA-->>Owner: Risk, explanation, advice, clinic, disclaimer

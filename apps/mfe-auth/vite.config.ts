@@ -36,6 +36,11 @@ export default defineConfig({
         },
         workbox: {
           globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+          // Push + notification-click handlers (public/push-sw.js).
+          importScripts: ["push-sw.js"],
+          // The app bundle is unminified (build.minify: false) and ~3 MB; the
+          // default 2 MiB cap made production builds (mfe-public) fail.
+          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
           runtimeCaching: [
             {
               urlPattern: /^https?:\/\/localhost:4000\/api\/.*/i,
@@ -50,4 +55,10 @@ export default defineConfig({
       }),
   ],
   build: { target: "esnext", minify: false, cssCodeSplit: false },
+  // `vite preview` is the public build (docker-compose "mfe-public"): it serves
+  // the API from the same origin and accepts the Cloudflare tunnel's hostname.
+  preview: {
+    allowedHosts: [".trycloudflare.com", "identify-whinny-cornhusk.ngrok-free.dev"],
+    proxy: { "/api": { target: process.env.API_PROXY_TARGET || "http://localhost:4000", changeOrigin: true } },
+  },
 });

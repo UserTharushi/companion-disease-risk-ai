@@ -31,11 +31,29 @@ const PRIVATE_ORIGIN =
 
 const allowPrivateNetwork = process.env.NODE_ENV !== "production";
 
+// Hostname suffixes accepted over https, e.g. ".trycloudflare.com" for the
+// tester tunnel (docker-compose "mfe-public"): its address changes on every
+// start, so it cannot be listed in ALLOWED_ORIGINS ahead of time.
+const allowedSuffixes = (process.env.ALLOWED_ORIGIN_SUFFIXES || "")
+  .split(",")
+  .map((suffix) => suffix.trim().toLowerCase())
+  .filter((suffix) => suffix.startsWith("."));
+
+function matchesSuffix(origin: string): boolean {
+  try {
+    const url = new URL(origin);
+    return url.protocol === "https:" && allowedSuffixes.some((suffix) => url.hostname.toLowerCase().endsWith(suffix));
+  } catch {
+    return false;
+  }
+}
+
 function isAllowedOrigin(origin?: string): boolean {
   // No Origin header at all: curl, server-to-server, health checks.
   if (!origin) return true;
   if (configuredOrigins.length === 0) return true;
   if (configuredOrigins.includes(origin)) return true;
+  if (matchesSuffix(origin)) return true;
   return allowPrivateNetwork && PRIVATE_ORIGIN.test(origin);
 }
 

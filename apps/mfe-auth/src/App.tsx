@@ -15,8 +15,6 @@ import { NotFoundPage } from "./pages/NotFoundPage";
 import { HealthSummaryPage } from "./pages/HealthSummaryPage";
 import {
   BookingConfirmationPage,
-  SymptomReportPage,
-  PredictionResultPage,
 } from "./pages/PetOwnerFlowPages";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 
@@ -50,8 +48,6 @@ export default function App() {
         }
       />
       <Route path="/pets/booking-confirmed" element={<ProtectedRoute allowedRoles={["pet-owner"]}><BookingConfirmationPage /></ProtectedRoute>} />
-      <Route path="/pets/symptoms/:petId" element={<ProtectedRoute allowedRoles={["pet-owner"]}><SymptomReportPage /></ProtectedRoute>} />
-      <Route path="/pets/prediction/:petId" element={<ProtectedRoute allowedRoles={["pet-owner"]}><PredictionResultPage /></ProtectedRoute>} />
       <Route path="/pets/stays/summary/:stayId" element={<ProtectedRoute allowedRoles={["pet-owner"]}><HealthSummaryPage /></ProtectedRoute>} />
       <Route
         path="/vet-dashboard/*"

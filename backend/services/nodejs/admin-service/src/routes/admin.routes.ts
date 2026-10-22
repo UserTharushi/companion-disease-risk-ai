@@ -3,7 +3,9 @@ import {
   AnnouncementModel,
   ApprovalModel,
   AuditModel,
+  TICKET_CATEGORIES,
   TicketModel,
+  nextTicketNumber,
   toAnnouncement,
   toApproval,
   toAudit,
@@ -13,6 +15,7 @@ import {
 
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || "http://localhost:4001";
 const SERVICE_KEY = process.env.SERVICE_KEY || "internal-dev-key";
+const NOTIFICATION_SERVICE_URL = process.env.NOTIFICATION_SERVICE_URL || "http://localhost:4004";
 
 export const approvalRouter = Router();
 export const ticketRouter = Router();
@@ -147,26 +150,45 @@ ticketRouter.get("/", requireAdmin, async (req, res, next) => {
   }
 });
 
+// GET /api/tickets/mine — the caller's own tickets (owner "Help requests").
+ticketRouter.get("/mine", async (req, res, next) => {
+  try {
+    const who = identity(req);
+    if (!who) return res.status(401).json({ success: false, message: "Sign in to see your requests" });
+    const docs = await TicketModel.find({ raisedByUid: who.uid }).sort({ createdAt: -1 }).limit(50);
+    res.json({ success: true, data: docs.map(toTicket) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const clean = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+
 // POST /api/tickets — raised by owners or vets, so no admin guard here.
 ticketRouter.post("/", async (req, res, next) => {
   try {
-    const { category, subject, priority, raisedBy, body } = req.body ?? {};
-    const categories = ["booking", "clinic", "billing", "abuse"];
-    if (!categories.includes(category)) {
-      return res.status(400).json({ success: false, message: `category must be one of ${categories.join(", ")}` });
+    const { category, priority } = req.body ?? {};
+    if (!TICKET_CATEGORIES.includes(category)) {
+      return res.status(400).json({ success: false, message: `category must be one of ${TICKET_CATEGORIES.join(", ")}`, code: "bad_category" });
     }
-    if (!subject || typeof subject !== "string") {
-      return res.status(400).json({ success: false, message: "subject is required" });
+    const subject = clean(req.body?.subject, 120);
+    if (subject.length < 3) {
+      return res.status(400).json({ success: false, message: "Add a short subject", code: "subject_required" });
     }
     const who = identity(req);
     const doc = await TicketModel.create({
+      number: await nextTicketNumber(),
       category,
-      subject: subject.trim(),
+      subject,
       priority: ["low", "medium", "high"].includes(priority) ? priority : "medium",
       status: "open",
-      raisedBy: raisedBy || who?.uid || "unknown",
+      raisedBy: clean(req.body?.raisedBy, 80) || who?.uid || "unknown",
       raisedByUid: who?.uid,
-      body,
+      contactPhone: clean(req.body?.contactPhone, 40) || undefined,
+      contactEmail: clean(req.body?.contactEmail, 120) || undefined,
+      orderNumber: clean(req.body?.orderNumber, 20) || undefined,
+      language: ["en", "si", "ta"].includes(req.body?.language) ? req.body.language : "en",
+      body: clean(req.body?.body, 1500) || undefined,
     });
     res.status(201).json({ success: true, data: toTicket(doc) });
   } catch (err) {
@@ -174,19 +196,67 @@ ticketRouter.post("/", async (req, res, next) => {
   }
 });
 
-// PATCH /api/tickets/:id — advance open -> in-progress -> resolved.
+const TICKET_NOTICE: Record<string, Record<"en" | "si" | "ta", { title: string; body: string }>> = {
+  "in-progress": {
+    en: { title: "We're looking into your request", body: "Your help request {n} is now being handled." },
+    si: { title: "ඔබේ ඉල්ලීම සලකා බලමින් සිටී", body: "ඔබේ උදව් ඉල්ලීම {n} දැන් කටයුතු කරමින් පවතී." },
+    ta: { title: "உங்கள் கோரிக்கையைப் பார்க்கிறோம்", body: "உங்கள் உதவிக் கோரிக்கை {n} இப்போது கையாளப்படுகிறது." },
+  },
+  resolved: {
+    en: { title: "Your request is resolved", body: "Your help request {n} has been marked as resolved." },
+    si: { title: "ඔබේ ඉල්ලීම විසඳා ඇත", body: "ඔබේ උදව් ඉල්ලීම {n} විසඳූ ලෙස සලකුණු කර ඇත." },
+    ta: { title: "உங்கள் கோரிக்கை தீர்க்கப்பட்டது", body: "உங்கள் உதவிக் கோரிக்கை {n} தீர்க்கப்பட்டதாகக் குறிக்கப்பட்டுள்ளது." },
+  },
+};
+
+async function notifyTicketOwner(ticket: ReturnType<typeof toTicket> & { raisedByUid?: string; language?: string }) {
+  const copy = TICKET_NOTICE[ticket.status];
+  if (!copy || !ticket.raisedByUid) return;
+  const lang = (["en", "si", "ta"].includes(ticket.language ?? "") ? ticket.language : "en") as "en" | "si" | "ta";
+  try {
+    await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: ticket.raisedByUid,
+        type: `ticket_${ticket.status.replace("-", "_")}`,
+        title: copy[lang].title,
+        body: copy[lang].body.replace("{n}", `#${ticket.number}`),
+        data: { ticketId: ticket.id },
+        dedupeKey: `ticket:${ticket.id}:${ticket.status}`,
+      }),
+    });
+  } catch (err) {
+    console.warn("[admin-service] ticket notification failed", err);
+  }
+}
+
+// PATCH /api/tickets/:id — change status (open / in-progress / resolved) and/or priority.
 ticketRouter.patch("/:id", requireAdmin, async (req, res, next) => {
   try {
-    const { status } = req.body ?? {};
-    if (!["open", "in-progress", "resolved"].includes(status)) {
-      return res.status(400).json({ success: false, message: "status must be open, in-progress or resolved" });
+    const { status, priority } = req.body ?? {};
+    const update: Record<string, unknown> = {};
+    if (status !== undefined) {
+      if (!["open", "in-progress", "resolved"].includes(status)) {
+        return res.status(400).json({ success: false, message: "status must be open, in-progress or resolved" });
+      }
+      update.status = status;
+      update.resolvedAt = status === "resolved" ? new Date().toISOString() : undefined;
     }
-    const doc = await TicketModel.findByIdAndUpdate(
-      req.params.id,
-      { status, ...(status === "resolved" ? { resolvedAt: new Date().toISOString() } : {}) },
-      { new: true }
-    );
+    if (priority !== undefined) {
+      if (!["low", "medium", "high"].includes(priority)) {
+        return res.status(400).json({ success: false, message: "priority must be low, medium or high" });
+      }
+      update.priority = priority;
+    }
+    if (!Object.keys(update).length) return res.status(400).json({ success: false, message: "Nothing to change" });
+    const before = await TicketModel.findById(req.params.id);
+    if (!before) return res.status(404).json({ success: false, message: "Ticket not found" });
+    const doc = await TicketModel.findByIdAndUpdate(req.params.id, update, { new: true });
     if (!doc) return res.status(404).json({ success: false, message: "Ticket not found" });
+    if (status !== undefined && status !== before.status) {
+      await notifyTicketOwner({ ...toTicket(doc), raisedByUid: doc.raisedByUid, language: doc.language });
+    }
     res.json({ success: true, data: toTicket(doc) });
   } catch (err) {
     next(err);
@@ -231,6 +301,9 @@ announcementRouter.post("/", requireAdmin, async (req, res, next) => {
     const { title, body, audience, severity, expiresAt } = req.body ?? {};
     if (!body || typeof body !== "string" || !body.trim()) {
       return res.status(400).json({ success: false, message: "body is required" });
+    }
+    if (String(body).trim().length > 500 || (title && String(title).trim().length > 100)) {
+      return res.status(400).json({ success: false, message: "title must be 100 characters or fewer and body 500 or fewer" });
     }
     // An end date must be a real date in the future; without one the
     // announcement gets the default lifetime (effectiveExpiry).

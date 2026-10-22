@@ -4,7 +4,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, Loader2, Check, AlertTriangle, BadgeCheck, FileImage, Heart, Lock, Mail, PawPrint, PhoneCall, Stethoscope, User, UserCog, UserPlus, X } from "lucide-react";
+import { Eye, EyeOff, Loader2, Check, AlertTriangle, ShieldCheck, Info, BadgeCheck, FileImage, Heart, Lock, Mail, PawPrint, PhoneCall, Stethoscope, User, UserCog, UserPlus, X } from "lucide-react";
 import { AuthError, registerUser } from "../lib/auth-api";
 import { resizeImageFile } from "../lib/image";
 import { toast } from "../lib/use-toast";
@@ -20,13 +20,17 @@ import { Alert } from "../components/ui/alert";
 import { cn } from "../lib/utils";
 import { t, useLanguageStore } from "../lib/language";
 import { FieldError } from "../components/ui/field";
+import { PhoneField, isValidPhone } from "../components/ui/phone-field";
+import { nameCaseOnInput } from "../lib/name-case";
+import petsCutout from "../assets/images/pets-cutout.png";
 
 // Messages are translation keys, resolved at render so validation errors
 // follow the reader's language instead of being fixed at module load.
 const registerSchema = z.object({
   displayName: z.string().min(2, "errNameMin2"),
   email: z.string().trim().email("errEmailInvalid"),
-  phoneNumber: z.string().trim().regex(/^\d{10}$/, "errPhone10"),
+  // Stored in international form (+94712345678); valid for the chosen country.
+  phoneNumber: z.string().trim().refine(isValidPhone, "errPhoneInvalid"),
   password: z.string().min(9, "errPasswordMin9"),
   confirmPassword: z.string().min(9, "errConfirmPassword"),
   // Admin accounts are created by an existing admin, not by public sign-up.
@@ -61,7 +65,7 @@ export function RegisterPage() {
 
   const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { role: defaultRole },
+    defaultValues: { role: defaultRole, phoneNumber: "" },
   });
 
   if (getAccessToken()) return <Navigate to="/pets" replace />;
@@ -69,6 +73,8 @@ export function RegisterPage() {
   const password = watch("password", "");
   const isVet = watch("role") === "veterinarian";
   register("role");
+  register("phoneNumber");
+  const phone = watch("phoneNumber", "");
   const checks = [
     { key: "pwCheckLength", ok: password.length >= 9 },
     { key: "pwCheckUpper", ok: /[A-Z]/.test(password) },
@@ -116,7 +122,7 @@ export function RegisterPage() {
     }
   });
 
-  const iconTile = "mt-6 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-primary shadow-sm ring-1 ring-border";
+  const iconTile = "mt-[26px] flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e9f5f0] text-primary max-lg:dark:bg-primary/15 [&>svg]:h-5 [&>svg]:w-5 lg:mt-6 lg:bg-surface lg:shadow-sm lg:ring-1 lg:ring-border";
   const field = (icon: React.ReactNode, children: React.ReactNode, className = "") => (
     <div className={cn("flex items-start gap-3", className)}>
       <span className={iconTile}>{icon}</span>
@@ -127,22 +133,41 @@ export function RegisterPage() {
   const req = <span className="text-accent-subtle"> *</span>;
 
   return (
-    <AuthLayout wide heroSubtitleKey="signupHeroSubtitle">
-      <div className="animate-slide-up">
-        <AuthBackLink fallback="/auth/role" labelKey="back" className="!mb-5" />
-        <SignupSteps step={2} label={tr("signupStep2")} />
-        <h1 className="text-[26px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{tr("createAccount")}</h1>
-        <p className="mt-1 text-[15px] text-accent-subtle">
-          {tr("alreadyHaveAccount")}{" "}
-          <Link to="/auth/login" className="inline-block py-2 font-semibold text-primary hover:underline">{tr("signIn")}</Link>
-        </p>
+    <AuthLayout wide heroSubtitleKey="signupHeroSubtitle" back="/auth/role">
+      <div className="relative animate-slide-up">
+        {/* Phones: the retriever and cat beside the title (design); the back
+            arrow moves into the top bar. */}
+        <AuthBackLink fallback="/auth/role" labelKey="back" className="!mb-5 max-lg:hidden" />
+        <div className="max-lg:hidden"><SignupSteps step={2} label={tr("signupStep2")} /></div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="relative text-[23px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent lg:text-[26px]/[1.2]">{tr("createAccount")}</h1>
+            <p className="relative mt-1 whitespace-nowrap text-[13.5px] text-accent-subtle sm:text-[15px]">
+              {tr("alreadyHaveAccount")}{" "}
+              <Link to="/auth/login" className="inline-block py-2 font-semibold text-primary hover:underline">{tr("signIn")}</Link>
+            </p>
+          </div>
+          <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none -mr-3 w-[36%] max-w-[180px] shrink-0 lg:hidden" />
+        </div>
+        {/* Phones: labelled steps. Step 1 (role) is done; this form is step 2. */}
+        <ol aria-label={tr("signupStep2")} className="relative mt-3 flex items-center gap-2 text-[13px] lg:hidden">
+          <li className="flex items-center gap-1.5 font-medium text-primary">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
+            {tr("mwStepRole")}
+          </li>
+          <li aria-hidden="true" className="h-0.5 w-10 rounded-full bg-primary" />
+          <li aria-current="step" className="flex items-center gap-1.5 font-semibold text-[#0e3b43] dark:text-accent">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white">2</span>
+            {tr("mwStepDetails")}
+          </li>
+        </ol>
 
-        <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        <form onSubmit={onSubmit} className="relative mt-5 space-y-4 max-lg:rounded-[22px] max-lg:border max-lg:border-[#e3efea] max-lg:bg-surface max-lg:p-4 max-sm:[&_label]:text-[13.5px] max-sm:[&_input::placeholder]:text-[14px] max-lg:shadow-[0_8px_26px_rgba(14,59,67,0.07)] sm:space-y-4 max-lg:shadow-[0_4px_18px_rgba(14,59,67,0.06)] max-lg:dark:border-border lg:mt-6">
           {/* Name + role */}
           <div className="grid gap-4 sm:grid-cols-2">
             {field(<User className="h-5 w-5" />, <>
               <Label htmlFor="displayName">{tr("fullNameLabel")}{req}</Label>
-              <Input {...register("displayName")} aria-invalid={errors.displayName ? true : undefined} id="displayName" autoComplete="name" placeholder={tr("fullNamePlaceholder")} className={inputCls} />
+              <Input {...register("displayName")} onInput={nameCaseOnInput} aria-invalid={errors.displayName ? true : undefined} id="displayName" autoComplete="name" placeholder={tr("fullNamePlaceholder")} className={inputCls} />
               <FieldError>{errors.displayName ? tr(errors.displayName.message ?? "") : null}</FieldError>
             </>)}
             {field(<UserCog className="h-5 w-5" />, <>
@@ -150,6 +175,7 @@ export function RegisterPage() {
               <SelectField
                 id="role"
                 size="lg"
+                triggerClassName="max-sm:h-11"
                 value={watch("role")}
                 onValueChange={(v) => {
                   setValue("role", v as RegisterForm["role"], { shouldValidate: true });
@@ -159,7 +185,11 @@ export function RegisterPage() {
               />
             </>)}
           </div>
-          {isVet && <p className="-mt-1 pl-14 text-xs text-accent-subtle">{tr("vetApprovalHint")}</p>}
+          {isVet && (
+            <p className="-mt-1 flex items-start gap-2.5 rounded-xl bg-[#eef6f4] px-3.5 py-3 text-[12.5px] leading-snug text-[#2a6466] dark:bg-surface-tertiary dark:text-accent-muted sm:ml-14">
+              <Info className="mt-px h-4 w-4 shrink-0 text-primary" />{tr("vetApprovalHint")}
+            </p>
+          )}
 
           {/* Veterinarian details — what the approving administrator checks */}
           {isVet && (
@@ -212,16 +242,12 @@ export function RegisterPage() {
 
           {field(<PhoneCall className="h-5 w-5" />, <>
             <Label htmlFor="phoneNumber">{tr("phoneNumberLabel")}{req}</Label>
-            <Input
-              {...register("phoneNumber")} aria-invalid={errors.phoneNumber ? true : undefined}
+            <PhoneField
               id="phoneNumber"
-              type="tel"
-              autoComplete="tel"
-              inputMode="numeric"
-              maxLength={10}
-              onInput={(e) => { e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "").slice(0, 10); }}
-              placeholder="0712345678"
-              className={inputCls}
+              className="max-sm:[&>div:first-child]:h-11"
+              value={phone}
+              onChange={(v) => setValue("phoneNumber", v, { shouldValidate: Boolean(errors.phoneNumber) })}
+              aria-invalid={errors.phoneNumber ? true : undefined}
             />
             <FieldError>{errors.phoneNumber ? tr(errors.phoneNumber.message ?? "") : null}</FieldError>
           </>)}
@@ -296,12 +322,15 @@ export function RegisterPage() {
             </Alert>
           )}
 
-          <Button type="submit" size="xl" className="h-12 w-full rounded-full text-[15px]" disabled={isSubmitting || !agreedToTerms}>
+          <Button type="submit" size="xl" className="h-12 w-full rounded-full text-[15px] max-lg:h-[46px] max-lg:rounded-xl max-lg:text-[15px] transition-transform active:scale-[0.98]" disabled={isSubmitting || !agreedToTerms}>
             {isSubmitting ? <><Loader2 className="h-4 w-4 animate-spin" /> {tr("createAccount")}...</> : <><UserPlus />{tr("createAccount")}</>}
           </Button>
+          <p className="flex items-center justify-center gap-1.5 text-[13px] text-accent-subtle lg:hidden">
+            <ShieldCheck className="h-[18px] w-[18px] text-primary" />{tr("mwInfoSafe")}
+          </p>
         </form>
 
-        <div className="relative isolate mt-6 overflow-hidden rounded-2xl bg-[#eef6f4] p-5 dark:bg-surface-tertiary">
+        <div className="relative isolate mt-6 overflow-hidden rounded-2xl bg-[#eef6f4] p-5 dark:bg-surface-tertiary max-lg:hidden">
           <PawPrint aria-hidden="true" className="absolute -bottom-2 right-4 -z-10 h-12 w-12 -rotate-12 fill-current text-primary/10" />
           <Heart aria-hidden="true" className="absolute right-4 top-4 h-5 w-5 text-primary" />
           <div className="flex gap-4 pr-8">

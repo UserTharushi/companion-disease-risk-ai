@@ -31,6 +31,28 @@ services:
       - companion-net
     env_file: .env
 
+  # ── Public build of the front end (for testers via a tunnel) ──
+  # Same image as mfe-auth, but a production build served by `vite preview`
+  # that proxies /api to the gateway, so one https address is enough.
+  # Expose it with: cloudflared tunnel --url http://localhost:3002
+  mfe-public:
+    build:
+      context: .
+      dockerfile: ./apps/mfe-auth/Dockerfile
+    ports:
+      - "3002:3002"
+    networks:
+      - companion-net
+    env_file: .env
+    environment:
+      # A real production build (smaller, faster React; keeps its service worker for push).
+      - NODE_ENV=production
+      - VITE_SAME_ORIGIN_API=true
+      - API_PROXY_TARGET=http://api-gateway:4000
+    command: ["sh", "-c", "npx vite build && npx vite preview --host 0.0.0.0 --port 3002 --strictPort"]
+    depends_on:
+      - api-gateway
+
   # ── API Gateway ────────────────────────────
   api-gateway:
     build:
@@ -158,6 +180,7 @@ services:
     environment:
       - MONGODB_URI=mongodb://root:rootpassword@mongodb:27017/companion_ai?authSource=admin
       - AUTH_SERVICE_URL=http://auth-service:4001
+      - NOTIFICATION_SERVICE_URL=http://notification-service:4004
     depends_on:
       - mongodb
 

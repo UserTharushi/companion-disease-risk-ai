@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { t, useLanguageStore } from "../../lib/language";
 
@@ -42,17 +43,27 @@ export function DateField({
   const selected = value ? fromKey(value) : null;
   const [open, setOpen] = useState(false);
   const [view, setView] = useState(() => selected ?? (min ? fromKey(min) : null) ?? new Date());
-  const [pickYear, setPickYear] = useState(false);
+  // "days" = the month grid; "month" / "year" = pick one of those directly.
+  const [pane, setPane] = useState<"days" | "month" | "year">("days");
   const rootRef = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
   const [dropUp, setDropUp] = useState(false);
+  // Outside a dialog the calendar is drawn on its own layer (portal, fixed
+  // position): cards such as Panel clip their overflow, which cut it in half.
+  // Inside a Radix dialog it stays in place, because the dialog blocks clicks
+  // on anything outside its own content.
+  const [floating, setFloating] = useState<{ top: number; left: number } | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setView(selected ?? (min ? fromKey(min) ?? new Date() : new Date()));
-    setPickYear(false);
+    setPane("days");
     const r = rootRef.current?.getBoundingClientRect();
     setDropUp(Boolean(r && window.innerHeight - r.bottom < 360 && r.top > 360));
-    const onDown = (e: MouseEvent | TouchEvent) => { if (!rootRef.current?.contains(e.target as Node)) setOpen(false); };
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
+      if (!rootRef.current?.contains(target) && !popRef.current?.contains(target)) setOpen(false);
+    };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("touchstart", onDown);
@@ -63,6 +74,33 @@ export function DateField({
       document.removeEventListener("keydown", onKey, true);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  // Place the floating calendar under the field (or above it near the bottom
+  // of the screen), kept inside the viewport, and follow scrolling/resizing.
+  useLayoutEffect(() => {
+    if (!open || rootRef.current?.closest('[role="dialog"]')) { setFloating(null); return; }
+    const place = () => {
+      const r = rootRef.current?.getBoundingClientRect();
+      if (!r) return;
+      const width = Math.min(296, window.innerWidth - 32);
+      const height = popRef.current?.offsetHeight ?? 360;
+      const up = window.innerHeight - r.bottom < height + 16 && r.top > height + 16;
+      setDropUp(up);
+      setFloating({
+        top: up ? r.top - height - 8 : r.bottom + 8,
+        left: Math.max(16, Math.min(r.left, window.innerWidth - width - 16)),
+      });
+    };
+    place();
+    const raf = requestAnimationFrame(place); // again once the card has its real height
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
   }, [open]);
 
   const weekdays = useMemo(() => Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale, { weekday: "narrow" })), [locale]);
@@ -115,18 +153,38 @@ export function DateField({
         )}
       </button>
 
-      {open && (
+      {open && (() => {
+        const card = (
         <div
+          ref={popRef}
           role="dialog"
           aria-label={ariaLabel ?? tr("pickDate")}
-          className={cn("absolute left-0 z-[100] w-[296px] max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-surface p-3 shadow-lg animate-in", dropUp ? "bottom-full mb-2" : "top-full mt-2")}
+          style={floating ? { position: "fixed", top: floating.top, left: floating.left } : undefined}
+          className={cn(
+            "z-[100] w-[296px] max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-surface p-3 shadow-lg animate-in",
+            !floating && cn("absolute left-0", dropUp ? "bottom-full mb-2" : "top-full mt-2"),
+          )}
         >
           <div className="flex items-center justify-between gap-2 px-1 pb-2">
-            <button type="button" onClick={() => setPickYear((v) => !v)} className="rounded-lg px-2 py-1.5 text-sm font-semibold text-[#0e3b43] hover:bg-surface-secondary dark:text-accent">
-              {view.toLocaleDateString(locale, { month: "long", year: "numeric" })}
-              <ChevronRight className={cn("ml-1 inline h-4 w-4 align-[-3px] text-accent-faint transition-transform", pickYear && "rotate-90")} />
-            </button>
-            {!pickYear && (
+            <span className="flex items-center gap-1">
+              {(["month", "year"] as const).map((which) => (
+                <button
+                  key={which}
+                  type="button"
+                  aria-expanded={pane === which}
+                  aria-label={tr(which === "month" ? "pickMonth" : "pickYear")}
+                  onClick={() => setPane((p) => (p === which ? "days" : which))}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-sm font-semibold transition-colors",
+                    pane === which ? "border-primary bg-primary/10 text-primary" : "border-border text-[#0e3b43] hover:bg-surface-secondary dark:text-accent",
+                  )}
+                >
+                  {which === "month" ? view.toLocaleDateString(locale, { month: "long" }) : year}
+                  <ChevronDown className={cn("h-3.5 w-3.5 text-accent-faint transition-transform", pane === which && "rotate-180")} />
+                </button>
+              ))}
+            </span>
+            {pane === "days" && (
               <span className="flex gap-1">
                 <button type="button" aria-label={tr("prevMonth")} onClick={() => setView(new Date(year, month - 1, 1))} className="flex h-8 w-8 items-center justify-center rounded-full text-accent-subtle hover:bg-surface-secondary hover:text-primary"><ChevronLeft className="h-4 w-4" /></button>
                 <button type="button" aria-label={tr("nextMonth")} onClick={() => setView(new Date(year, month + 1, 1))} className="flex h-8 w-8 items-center justify-center rounded-full text-accent-subtle hover:bg-surface-secondary hover:text-primary"><ChevronRight className="h-4 w-4" /></button>
@@ -134,13 +192,33 @@ export function DateField({
             )}
           </div>
 
-          {pickYear ? (
+          {pane === "month" ? (
+            <div className="grid grid-cols-3 gap-1.5 p-1">
+              {Array.from({ length: 12 }, (_, m) => {
+                // A month is unavailable only when it lies wholly outside min/max.
+                const lastKey = toKey(new Date(year, m + 1, 0));
+                const firstKey = toKey(new Date(year, m, 1));
+                const off = Boolean((min && lastKey < min) || (max && firstKey > max));
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    disabled={off}
+                    onClick={() => { setView(new Date(year, m, 1)); setPane("days"); }}
+                    className={cn("rounded-lg py-2.5 text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40", m === month ? "bg-primary font-semibold text-primary-fg" : "text-accent hover:bg-surface-secondary")}
+                  >
+                    {new Date(2024, m, 1).toLocaleDateString(locale, { month: "short" })}
+                  </button>
+                );
+              })}
+            </div>
+          ) : pane === "year" ? (
             <div className="grid max-h-[248px] grid-cols-4 gap-1.5 overflow-y-auto p-1">
               {Array.from({ length: maxY - minY + 1 }, (_, i) => maxY - i).map((y) => (
                 <button
                   key={y}
                   type="button"
-                  onClick={() => { setView(new Date(y, month, 1)); setPickYear(false); }}
+                  onClick={() => { setView(new Date(y, month, 1)); setPane("days"); }}
                   className={cn("rounded-lg py-2 text-[13px] tabular-nums transition-colors", y === year ? "bg-primary font-semibold text-primary-fg" : "text-accent hover:bg-surface-secondary")}
                 >
                   {y}
@@ -185,7 +263,9 @@ export function DateField({
             <button type="button" disabled={Boolean(outOfRange(todayKey))} onClick={() => pick(todayKey)} className="rounded-lg px-2 py-1.5 text-[13px] font-semibold text-primary hover:bg-primary/5 disabled:opacity-40">{tr("today")}</button>
           </div>
         </div>
-      )}
+        );
+        return floating ? createPortal(card, document.body) : card;
+      })()}
     </div>
   );
 }

@@ -9,7 +9,7 @@ import { getAccessToken } from "./session";
  */
 export type CartLine = { productId: string; qty: number };
 
-function uid(): string {
+export function uid(): string {
   try {
     const token = getAccessToken();
     if (!token) return "guest";

@@ -41,6 +41,16 @@ export type ShopSpecies = (typeof SHOP_SPECIES)[number];
 export const ORDER_STATUSES = ["awaiting_payment", "payment_submitted", "paid", "packed", "shipped", "delivered", "cancelled"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+/**
+ * Icons an admin can pick for a product highlight ("20% protein") or benefit
+ * ("Healthy skin & coat"). A fixed list, so the front end can map each to an icon.
+ */
+export const HIGHLIGHT_ICONS = ["protein", "energy", "grain", "paw", "heart", "leaf", "bone", "shield", "sparkle", "drop"] as const;
+export type HighlightIcon = (typeof HIGHLIGHT_ICONS)[number];
+
+export interface ProductHighlight { icon: HighlightIcon; title: string; detail?: string }
+export interface ProductBenefit { icon: HighlightIcon; label: string }
+
 export interface ShopProductDocument extends Document {
   name: string;
   nameSi?: string;
@@ -48,12 +58,25 @@ export interface ShopProductDocument extends Document {
   description: string;
   category: ShopCategory;
   species: ShopSpecies;
+  /** Optional details the admin fills in; each part of the product page shows only when set. */
+  brand?: string;
+  /** Pack size, e.g. "3 kg", "500 g", "Medium". */
+  size?: string;
+  highlights: ProductHighlight[];
+  benefits: ProductBenefit[];
+  feedingGuide?: string;
+  ingredients?: string;
+  /** Kept in step with ShopReview (see updateRating in shop.routes.ts). */
+  ratingAvg: number;
+  ratingCount: number;
   /** LKR, whole rupees. */
   price: number;
   stock: number;
   photos: string[];
   thumbnail?: string;
   active: boolean;
+  /** Shown under "Featured products" at the top of the shop (admin's choice). */
+  featured: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -64,6 +87,20 @@ const ProductSchema = new Schema<ShopProductDocument>(
     nameSi: { type: String, trim: true, maxlength: 120 },
     nameTa: { type: String, trim: true, maxlength: 120 },
     description: { type: String, default: "", maxlength: 1500 },
+    brand: { type: String, trim: true, maxlength: 60 },
+    size: { type: String, trim: true, maxlength: 40 },
+    highlights: {
+      type: [{ _id: false, icon: { type: String, enum: HIGHLIGHT_ICONS }, title: { type: String, maxlength: 40 }, detail: { type: String, maxlength: 60 } }],
+      default: [],
+    },
+    benefits: {
+      type: [{ _id: false, icon: { type: String, enum: HIGHLIGHT_ICONS }, label: { type: String, maxlength: 60 } }],
+      default: [],
+    },
+    feedingGuide: { type: String, maxlength: 2000 },
+    ingredients: { type: String, maxlength: 2000 },
+    ratingAvg: { type: Number, default: 0 },
+    ratingCount: { type: Number, default: 0 },
     category: { type: String, enum: SHOP_CATEGORIES, required: true },
     species: { type: String, enum: SHOP_SPECIES, default: "all" },
     price: { type: Number, required: true, min: 0 },
@@ -71,12 +108,41 @@ const ProductSchema = new Schema<ShopProductDocument>(
     photos: { type: [String], default: [] },
     thumbnail: { type: String },
     active: { type: Boolean, default: true },
+    featured: { type: Boolean, default: false },
   },
   { timestamps: true },
 );
 ProductSchema.index({ active: 1, category: 1 });
 
 export const ShopProductModel = model<ShopProductDocument>("ShopProduct", ProductSchema);
+
+/**
+ * A product review. Only an owner whose order containing the product was
+ * delivered can write one, once per order line (unique index), so every
+ * rating comes from a real purchase. No seeding: ratings are real or absent.
+ */
+export interface ShopReviewDocument extends Document {
+  productId: string;
+  orderId: string;
+  ownerId: string;
+  rating: number;
+  comment: string;
+  createdAt: Date;
+}
+
+const ReviewSchema = new Schema<ShopReviewDocument>(
+  {
+    productId: { type: String, required: true, index: true },
+    orderId: { type: String, required: true },
+    ownerId: { type: String, required: true, index: true },
+    rating: { type: Number, required: true, min: 1, max: 5 },
+    comment: { type: String, default: "", maxlength: 1000 },
+  },
+  { timestamps: true },
+);
+ReviewSchema.index({ orderId: 1, productId: 1 }, { unique: true });
+
+export const ShopReviewModel = model<ShopReviewDocument>("ShopReview", ReviewSchema);
 
 export interface OrderItem {
   productId: string;
@@ -105,6 +171,10 @@ export interface ShopOrderDocument extends Document {
   /** Card payments: brand and last four digits only — the card number is never sent here. */
   cardBrand?: string;
   cardLast4?: string;
+  /** Card orders: "test" (published test cards) or "payhere" (hosted checkout). */
+  gateway?: "test" | "payhere";
+  /** PayHere's payment id once the payment is confirmed. */
+  gatewayPaymentId?: string;
   paymentSlip?: string;
   paymentReference?: string;
   paymentSubmittedAt?: Date;
@@ -137,6 +207,8 @@ const OrderSchema = new Schema<ShopOrderDocument>(
     paymentMethod: { type: String, enum: ["bank_transfer", "card"], default: "bank_transfer" },
     cardBrand: { type: String, maxlength: 20 },
     cardLast4: { type: String, maxlength: 4 },
+    gateway: { type: String, enum: ["test", "payhere"] },
+    gatewayPaymentId: { type: String, maxlength: 64 },
     paymentSlip: { type: String },
     paymentReference: { type: String, maxlength: 80 },
     paymentSubmittedAt: { type: Date },

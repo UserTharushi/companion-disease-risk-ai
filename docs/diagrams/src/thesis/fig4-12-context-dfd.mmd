@@ -1,0 +1,10 @@
+flowchart LR
+  OWN[Pet owner] -- "pet details, health checks, bookings, messages" --> SYS((0<br/>SathSuwā<br/>system))
+  SYS -- "risk results, advice, clinic options, notifications" --> OWN
+  VET[Veterinarian] -- "booking decisions, diagnoses, replies" --> SYS
+  SYS -- "requests, granted records, messages" --> VET
+  ADM[Administrator] -- "approvals, clinic and availability rules, moderation" --> SYS
+  SYS -- "queues, metrics, reports" --> ADM
+  GEM[Google Gemini] <-- "prompts / advice text" --> SYS
+  OSM[OpenStreetMap] -- "places, coordinates" --> SYS
+  VC[VCSL register] -- "registered veterinarians" --> SYS

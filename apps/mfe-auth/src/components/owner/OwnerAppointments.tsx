@@ -1,7 +1,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useMemo, useState } from "react";
 import {
-  Building2, Calendar, CalendarDays, CheckCircle2, Clock, Eye, Info, MapPin, MessageSquare, MoreVertical, Navigation, PawPrint, Phone, Stethoscope, X, XCircle,
+  Building2, Calendar, CalendarDays, CheckCircle2, Clock, Eye, Info, MapPin, MessageSquare, MoreVertical, Navigation, PawPrint, Phone, Star, Stethoscope, X, XCircle,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { t, useLanguageStore } from "../../lib/language";
@@ -10,10 +10,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { EmptyState } from "../ui/page";
 import { PetAvatar } from "../PetAvatar";
 import { VetAvatar } from "../VetAvatar";
+import { ClinicReviewDialog } from "../ClinicReviews";
 
 export type OwnerAppt = {
   id: string; petId: string; petName: string; clinicId: string; clinicName: string; surgeonId: string; surgeonName: string;
   slot: string; datetime?: string | null; status: "pending" | "confirmed" | "completed" | "cancelled"; notes?: string; cancelReason?: string; createdAt?: string;
+  /** The visit happened and can be reviewed (from the server). */
+  canReview?: boolean;
+  reviewId?: string;
 };
 type Pet = { id: string; name: string; species: string; breed: string; photoDataUrl?: string };
 type Clinic = { id: string; name: string; address: string; phone: string; latitude?: number; longitude?: number };
@@ -27,7 +31,7 @@ const HOUR = 3_600_000;
  * and a ⋮ menu for reschedule / call / directions / cancel.
  */
 export function OwnerAppointments({
-  appointments, pets, clinics, vetPhotoFor, canReschedule, threadFor, onReschedule, onCancel, onOpenThread, onFindVet,
+  appointments, pets, clinics, vetPhotoFor, canReschedule, threadFor, onReschedule, onCancel, onOpenThread, onFindVet, onReviewed,
 }: {
   appointments: OwnerAppt[];
   pets: Pet[];
@@ -40,18 +44,23 @@ export function OwnerAppointments({
   onCancel: (a: OwnerAppt) => void;
   onOpenThread: (inquiryId: string) => void;
   onFindVet: () => void;
+  /** A visit review was posted. */
+  onReviewed: (appointmentId: string) => void;
 }) {
   const language = useLanguageStore((s) => s.language);
   const tr = (k: string) => t(language, k);
   const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
   const [filter, setFilter] = useState<Filter>("all");
   const [details, setDetails] = useState<OwnerAppt | null>(null);
+  const [rating, setRating] = useState<OwnerAppt | null>(null);
 
   const now = Date.now();
   const at = (a: OwnerAppt) => (a.datetime ? new Date(a.datetime).getTime() : NaN);
+  // Upcoming means a known time still ahead (an hour's grace while the visit
+  // is on). A visit whose slot no longer exists has no time and is not upcoming.
   const groupOf = (a: OwnerAppt): Exclude<Filter, "all"> =>
     a.status === "cancelled" ? "cancelled"
-    : a.status === "completed" || (Number.isFinite(at(a)) && at(a) < now - HOUR) ? "past"
+    : a.status === "completed" || !Number.isFinite(at(a)) || at(a) < now - HOUR ? "past"
     : "upcoming";
 
   const sorted = useMemo(() => {
@@ -130,9 +139,13 @@ export function OwnerAppointments({
                   <div className="flex items-center gap-2.5"><Calendar className="h-4 w-4 shrink-0 text-primary" /><dd className="font-semibold text-accent">{when(a)}</dd></div>
                   {a.notes ? <div className="flex items-center gap-2.5"><Stethoscope className="h-4 w-4 shrink-0 text-primary" /><dd className="truncate text-accent-subtle">{tr("reasonLabel")}: <span className="text-accent">{a.notes}</span></dd></div> : null}
                 </dl>
-                <div className="flex items-center justify-between gap-3 lg:justify-center"><StatusPill status={a.status} tr={tr} /></div>
+                <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:justify-center">
+                  <StatusPill status={a.status} tr={tr} />
+                  {a.reviewId ? <span className="inline-flex items-center gap-1 text-xs font-medium text-success-fg"><Star className="h-3.5 w-3.5 fill-star text-star" />{tr("crReviewed")}</span> : null}
+                </div>
                 {/* Actions */}
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {a.canReview && <Button className="h-10 flex-1 rounded-full px-5 lg:flex-none" onClick={() => setRating(a)}><Star />{tr("crRateVisit")}</Button>}
                   <Button variant="outline" className="h-10 flex-1 rounded-full border-border-strong px-5 lg:flex-none" onClick={() => setDetails(a)}><Eye />{tr("viewDetails")}</Button>
                   <RowMenu
                     tr={tr}
@@ -154,6 +167,14 @@ export function OwnerAppointments({
       <p className="flex items-start gap-2.5 rounded-xl bg-[#eef6f4] px-4 py-3 text-xs leading-relaxed text-[#0e4c5f] dark:bg-surface-tertiary dark:text-accent-muted">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{tr("oaHelpNote")}
       </p>
+
+      <ClinicReviewDialog
+        open={Boolean(rating)}
+        clinicName={rating?.clinicName ?? ""}
+        visit={rating ? { appointmentId: rating.id, petName: petOf(rating)?.name ?? rating.petName, visitedAt: rating.datetime ?? "" } : undefined}
+        onClose={() => setRating(null)}
+        onSaved={() => { if (rating) onReviewed(rating.id); setRating(null); }}
+      />
 
       {/* Details */}
       <Dialog open={Boolean(details)} onOpenChange={(o) => { if (!o) setDetails(null); }}>

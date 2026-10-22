@@ -8,6 +8,8 @@ const AUTH_ENFORCE = String(process.env.AUTH_ENFORCE || "false").toLowerCase() =
 const PUBLIC_PATTERNS: RegExp[] = [
   /^\/health/,
   /^\/api\/auth\/(register|login|refresh-token|forgot-password|reset-password|verify)/,
+  // PayHere's server-to-server payment confirmation; clinic-service checks its md5sig.
+  /^\/api\/shop\/payhere\/notify$/,
 ];
 
 export interface AuthenticatedRequest extends Request {

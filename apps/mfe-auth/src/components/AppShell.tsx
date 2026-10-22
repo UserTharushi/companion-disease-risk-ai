@@ -143,8 +143,8 @@ export function AppShell<T extends string>({
             <span className="flex-1 truncate text-left">{item.label}</span>
             {item.badge ? (
               <span className={cn(
-                "min-w-[20px] rounded-full px-1.5 text-center text-xs font-semibold tabular-nums",
-                active ? "bg-primary text-primary-fg" : "bg-surface-tertiary text-accent-muted",
+                "flex h-6 min-w-[24px] items-center justify-center rounded-md px-1.5 text-xs font-bold tabular-nums",
+                "bg-[#1b6f5e] text-white dark:bg-primary dark:text-primary-fg",
               )}>
                 {item.badge}
               </span>
@@ -270,7 +270,7 @@ export function AppShell<T extends string>({
                 {active && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
                 <span className="relative">
                   <item.icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
-                  {item.badge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[10px] font-bold leading-[18px] text-white">{item.badge}</span> : null}
+                  {item.badge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{item.badge}</span> : null}
                 </span>
                 <span className="max-w-full truncate">{item.shortLabel ?? item.label}</span>
               </button>
@@ -280,12 +280,12 @@ export function AppShell<T extends string>({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-[11px] font-medium", overflowActive ? "text-primary" : "text-accent-faint")}
+              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-xs font-medium", overflowActive ? "text-primary" : "text-accent-faint")}
             >
               {overflowActive && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
               <span className="relative">
                 <MoreHorizontal className="h-[22px] w-[22px]" />
-                {overflowBadge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-[10px] font-bold leading-[18px] text-white">{overflowBadge}</span> : null}
+                {overflowBadge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{overflowBadge}</span> : null}
               </span>
               <span>{tr("moreNav")}</span>
             </button>

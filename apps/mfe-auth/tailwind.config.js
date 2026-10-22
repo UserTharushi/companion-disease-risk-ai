@@ -9,6 +9,8 @@ export default {
         // Pre-sign-in screens (welcome-screen design).
         display: ["Figtree", "\"Noto Sans Sinhala\"", "\"Noto Sans Tamil\"", "ui-sans-serif", "system-ui", "sans-serif"],
         brand: ["Poppins", "Figtree", "ui-sans-serif", "system-ui", "sans-serif"],
+        // Handwritten taglines on the shop/admin banners ("Happy pets, healthy lives").
+        hand: ["Caveat", "\"Noto Sans Sinhala\"", "\"Noto Sans Tamil\"", "cursive"],
         // Figtree (the design PNGs' typeface) for Latin; Sinhala and Tamil glyphs
         // come from the matching Noto families instead of whatever the device has.
         sans: ['"Figtree"', '"Noto Sans Sinhala"', '"Noto Sans Tamil"', 'ui-sans-serif', 'system-ui', '"Segoe UI"', 'sans-serif'],
@@ -177,8 +179,14 @@ export default {
         "in-slow": "animIn 0.35s ease-out",
         "slide-up": "slideUp 0.25s ease-out",
         "slide-down": "slideDown 0.2s ease-out",
+        bump: "bump 0.45s ease-out",
       },
       keyframes: {
+        bump: {
+          "0%": { transform: "scale(1)" },
+          "35%": { transform: "scale(1.35)" },
+          "100%": { transform: "scale(1)" },
+        },
         animIn: {
           "0%": { opacity: "0" },
           "100%": { opacity: "1" },

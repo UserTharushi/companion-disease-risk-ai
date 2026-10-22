@@ -429,6 +429,8 @@ export async function login(body: LoginBody) {
   }
 
   const token = jwt.sign({ uid: user._id, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRY });
+  // Shown as "Last login" on the profile page; a failed save must not block sign-in.
+  await UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => undefined);
 
   return {
     uid: user._id,
@@ -495,6 +497,7 @@ export async function verifyToken(token: string): Promise<Partial<User>> {
     dateOfBirth: user.dateOfBirth,
     specialization: user.specialization,
     bio: user.bio,
+    lastLoginAt: user.lastLoginAt?.toISOString(),
     role: user.role as User["role"],
   };
 }
@@ -539,7 +542,9 @@ export async function updateProfile(token: string, body: UpdateProfileBody): Pro
   }
 
   if (typeof body.bio === "string") {
-    user.bio = body.bio.trim() || undefined;
+    const bio = body.bio.trim();
+    if (bio.length > 500) throw httpError("bio must be 500 characters or fewer", 400, "bio_too_long");
+    user.bio = bio || undefined;
   }
 
   if (typeof body.preferredLanguage === "string" && ["en", "si", "ta"].includes(body.preferredLanguage)) {
@@ -558,6 +563,7 @@ export async function updateProfile(token: string, body: UpdateProfileBody): Pro
     dateOfBirth: user.dateOfBirth,
     specialization: user.specialization,
     bio: user.bio,
+    lastLoginAt: user.lastLoginAt?.toISOString(),
     preferredLanguage: user.preferredLanguage,
     role: user.role as User["role"],
   } as Partial<User> & { preferredLanguage?: string };

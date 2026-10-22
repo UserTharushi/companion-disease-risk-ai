@@ -1,26 +1,63 @@
-import { useCallback, useEffect, useState } from "react";
-import { Check, Eye, ImagePlus, Loader2, MapPin, Package, Pencil, Phone, Plus, Save, ShoppingBag, Trash2, Truck, Wallet, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { nameCaseOnInput } from "../../lib/name-case";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import {
+  ArrowUpDown, Check, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, Copy, CreditCard, Eye, FileImage, Gift, Heart, ImagePlus, Info, Landmark, LayoutGrid, Loader2, MapPin, Package, Pencil, Phone, Plus, Save,
+  Search, Settings, ShoppingBag, ShoppingCart, Trash2, Truck, User, Wallet, X,
+} from "lucide-react";
 import { cn } from "../../lib/utils";
 import { toast } from "../../lib/use-toast";
 import { makeThumbnail, resizeImageFile } from "../../lib/image";
 import {
-  SHOP_CATEGORIES, cancelOrder, createProduct, deleteProduct, formatLKR, getOrderSlip, getProduct, getShopSettings, listOrders, listProducts,
+  HIGHLIGHT_ICONS, SHOP_CATEGORIES, cancelOrder, createProduct, deleteProduct, formatLKR, getOrderSlip, getProduct, getShopSettings, listOrders, listProducts,
   saveShopSettings, setOrderStatus, updateProduct,
-  type OrderStatus, type ProductInput, type ShopOrder, type ShopProduct, type ShopSettings,
+  type HighlightIcon, type OrderStatus, type ShopCategory, type ProductInput, type ShopOrder, type ShopProduct, type ShopSettings,
 } from "../../lib/shop-api";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
-import { EmptyState, FilterChips, SectionHeader, SegmentedTabs, Skeleton } from "../ui/page";
+import { EmptyState, FeatureBanner, Skeleton } from "../ui/page";
 import { SelectField } from "../ui/select-field";
+import { DateRangeFilter, FilterSelect, MoreMenu, SortHeader, inDateRange, type SortDir } from "../admin/AdminUI";
 import { textareaClass } from "../boarding/StayDialogs";
 import { confirmAction, fill } from "../ConfirmHost";
-import { ProductImage, StatusPill, useShopTr } from "./ShopUI";
+import { CATEGORY_ICONS, ProductImage, useShopTr } from "./ShopUI";
 import { CardBrandLogo } from "./CardBrandLogo";
+import { HIGHLIGHT_ICON } from "./ProductPage";
 
 type View = "orders" | "products" | "settings";
-type OrderFilter = "attention" | OrderStatus | "all";
+type OrderFilter = "all" | "attention" | OrderStatus;
+type PayFilter = "all" | "bank_transfer" | "card";
+type SortKey = "order" | "customer" | "total" | "payment" | "status" | "date";
+
+// Statuses in the order an order moves through them, for sorting.
+const STATUS_ORDER: OrderStatus[] = ["awaiting_payment", "payment_submitted", "paid", "packed", "shipped", "delivered", "cancelled"];
+
+/** Admin table pill (design): tinted, with a circle icon. */
+const ADMIN_TONE: Record<OrderStatus, string> = {
+  awaiting_payment: "bg-[#fdefdc] text-[#d97706] dark:bg-warning/15 dark:text-warning-fg",
+  payment_submitted: "bg-[#e0f2fe] text-[#0369a1] dark:bg-info/15 dark:text-info-fg",
+  paid: "bg-[#e3f5ec] text-[#1f9254] dark:bg-success/15 dark:text-success-fg",
+  packed: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary",
+  shipped: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary",
+  delivered: "bg-[#e1ecfb] text-[#2f62b8] dark:bg-info/15 dark:text-info-fg",
+  cancelled: "bg-[#fde8e8] text-[#d92d20] dark:bg-danger/15 dark:text-danger-fg",
+};
+const ADMIN_ICON: Record<OrderStatus, typeof Clock> = {
+  awaiting_payment: Clock, payment_submitted: FileImage, paid: CircleCheck, packed: Package, shipped: Truck, delivered: Truck, cancelled: CircleX,
+};
+function AdminStatus({ status }: { status: OrderStatus }) {
+  const { tr } = useShopTr();
+  const Icon = ADMIN_ICON[status];
+  return (
+    <span className={cn("inline-flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-medium", ADMIN_TONE[status])}>
+      <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />{tr(`shAdmSt_${status}`)}
+    </span>
+  );
+}
+
+const PAGE_SIZE = 5;
 
 /** Badge count for the admin nav: deposit slips waiting to be checked. */
 export async function shopAttentionCount(): Promise<number> {
@@ -44,22 +81,44 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
   const toCheck = (orders ?? []).filter((o) => o.status === "payment_submitted").length;
   useEffect(() => { if (orders) onAttentionChange?.(toCheck); }, [orders, toCheck, onAttentionChange]);
 
+  const tabs: Array<{ value: View; label: string; icon: typeof ShoppingCart; count?: number }> = [
+    { value: "orders", label: tr("shTabOrdersAdmin"), icon: ShoppingCart, count: toCheck || undefined },
+    { value: "products", label: tr("shTabProducts"), icon: Package },
+    { value: "settings", label: tr("shTabSettings"), icon: Landmark },
+  ];
+
   return (
-    <div className="animate-in">
-      <SectionHeader icon={ShoppingBag} title={tr("shTitle")} subtitle={tr("shAdminSubtitle")} />
+    <div className="animate-in space-y-5">
+      {view === "products"
+        ? <FeatureBanner icon={ShoppingBag} title={tr("shProdBannerTitle")} subtitle={tr("shProdBannerSub")} />
+        : <FeatureBanner icon={ShoppingBag} title={tr("shAdmTitle")} subtitle={tr("shAdmBannerSub")} />}
       {settings && !settings.bankReady && (
-        <p className="mb-4 rounded-xl bg-warning-light px-4 py-3 text-sm text-warning-fg">{tr("shSetupFirst")}</p>
+        <p className="rounded-xl bg-warning-light px-4 py-3 text-sm text-warning-fg">{tr("shSetupFirst")}</p>
       )}
-      <SegmentedTabs<View>
-        className="mb-5"
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "orders", label: tr("shTabOrdersAdmin"), count: toCheck || undefined },
-          { value: "products", label: tr("shTabProducts") },
-          { value: "settings", label: tr("shTabSettings") },
-        ]}
-      />
+
+      {/* Icon tabs, as in the design */}
+      <div role="tablist" aria-label={tr("shTitle")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto">
+        {tabs.map(({ value, label, icon: Icon, count }) => {
+          const active = view === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setView(value)}
+              className={cn(
+                "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold transition-colors sm:flex-none sm:gap-2 sm:px-5 sm:text-[15px]",
+                active ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent",
+              )}
+            >
+              <Icon className="h-5 w-5" strokeWidth={1.75} />{label}
+              {count ? <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", active ? "bg-white/20 text-white" : "bg-primary/10 text-primary")}>{count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+
       {view === "orders" && <AdminOrders orders={orders} onChanged={() => { loadOrders(); loadProducts(); }} />}
       {view === "products" && <AdminProducts products={products} onChanged={loadProducts} />}
       {view === "settings" && <AdminSettings settings={settings} onSaved={setSettings} />}
@@ -68,15 +127,64 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
 }
 
 // ── Orders ────────────────────────────────────────────────────────────────
+
+/** The one next step for an order, if there is one. */
+function nextStep(status: OrderStatus): { to: OrderStatus; labelKey: string; icon: typeof Check } | null {
+  if (status === "awaiting_payment") return { to: "paid", labelKey: "shMarkPaid", icon: Wallet };
+  if (status === "paid") return { to: "packed", labelKey: "shMarkPacked", icon: Package };
+  if (status === "packed") return { to: "shipped", labelKey: "shMarkShipped", icon: Truck };
+  if (status === "shipped") return { to: "delivered", labelKey: "shMarkDelivered", icon: Check };
+  return null;
+}
+const CANCELLABLE: OrderStatus[] = ["awaiting_payment", "payment_submitted", "paid", "packed"];
+
 function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChanged: () => void }) {
   const { tr, language, locale } = useShopTr();
-  const [filter, setFilter] = useState<OrderFilter>("attention");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<OrderFilter>("all");
+  const [pay, setPay] = useState<PayFilter>("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "date", dir: "desc" });
+  const [page, setPage] = useState(1);
+  const [viewing, setViewing] = useState<ShopOrder | null>(null);
   const [checking, setChecking] = useState<ShopOrder | null>(null);
   const [noteFor, setNoteFor] = useState<{ order: ShopOrder; kind: "reject" | "cancel" } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const count = (f: OrderFilter) => (orders ?? []).filter((o) => match(o, f)).length;
-  const shown = (orders ?? []).filter((o) => match(o, filter));
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const value = (o: ShopOrder): string | number => {
+      switch (sort.key) {
+        case "order": return o.orderNumber;
+        case "customer": return (o.ownerName || o.delivery.name).toLowerCase();
+        case "total": return o.total;
+        case "payment": return o.paymentMethod;
+        case "status": return STATUS_ORDER.indexOf(o.status);
+        default: return o.createdAt;
+      }
+    };
+    const dir = sort.dir === "asc" ? 1 : -1;
+    return (orders ?? [])
+      .filter((o) => match(o, filter))
+      .filter((o) => pay === "all" || o.paymentMethod === pay)
+      .filter((o) => inDateRange(o.createdAt, from, to))
+      .filter((o) => !q || [o.orderNumber, o.ownerName ?? "", o.delivery.name, o.delivery.phone, ...o.items.map((i) => i.name)].join(" ").toLowerCase().includes(q))
+      .sort((a, b) => {
+        const x = value(a), y = value(b);
+        return (x < y ? -1 : x > y ? 1 : 0) * dir || b.createdAt.localeCompare(a.createdAt);
+      });
+  }, [orders, query, filter, pay, from, to, sort]);
+  useEffect(() => { setPage(1); }, [query, filter, pay, from, to, sort]);
+  // Keep an open details dialog in step with fresh data after an action.
+  useEffect(() => { setViewing((v) => (v ? (orders ?? []).find((o) => o.id === v.id) ?? null : v)); }, [orders]);
+
+  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const rows = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const filtered = query.trim() !== "" || filter !== "all" || pay !== "all" || from !== "" || to !== "";
+  const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "date" || key === "total" ? "desc" : "asc" }));
+  const head = (key: SortKey, labelKey: string) => <SortHeader column={key} label={tr(labelKey)} sort={sort} onSort={onSort} ariaLabel={fill(tr("sortByCol"), { col: tr(labelKey) })} />;
 
   async function advance(o: ShopOrder, to: OrderStatus) {
     const confirmPay = to === "paid";
@@ -96,68 +204,164 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
     } finally { setBusy(null); }
   }
 
-  if (orders === null) return <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}</div>;
+  async function copyNumber(o: ShopOrder) {
+    try {
+      await navigator.clipboard.writeText(o.orderNumber);
+      toast({ title: tr("shCopied"), description: o.orderNumber, variant: "success" });
+    } catch {
+      toast({ title: tr("actionFailed"), variant: "error" });
+    }
+  }
+
+  const when = (iso: string) => {
+    const d = new Date(iso);
+    // Design: "12 Oct 2025" and "10:24 AM".
+    const timeLocale = language === "en" ? "en-US" : locale;
+    return { date: d.toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" }), time: d.toLocaleTimeString(timeLocale, { hour: "2-digit", minute: "2-digit", hour12: true }) };
+  };
+  const PayIcon = ({ o }: { o: ShopOrder }) => o.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} /> : <Landmark className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} />;
+  const payLabel = (o: ShopOrder) => tr(o.paymentMethod === "card" ? "shAdmPayCard" : "shAdmPayBank");
+  const grid = "lg:grid lg:grid-cols-[150px_minmax(0,1.25fr)_minmax(0,1.2fr)_110px_minmax(0,1fr)_170px_110px_120px] lg:items-center lg:gap-3";
 
   return (
-    <>
-      <div className="mb-4">
-        <FilterChips<OrderFilter>
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "attention", label: tr("shNeedsAction"), count: count("attention") },
-            { value: "payment_submitted", label: tr("shSt_payment_submitted"), count: count("payment_submitted") },
-            { value: "awaiting_payment", label: tr("shSt_awaiting_payment"), count: count("awaiting_payment") },
-            { value: "paid", label: tr("shToPack"), count: count("paid") },
-            { value: "packed", label: tr("shToShip"), count: count("packed") },
-            { value: "shipped", label: tr("shSt_shipped"), count: count("shipped") },
-            { value: "delivered", label: tr("shSt_delivered"), count: count("delivered") },
-            { value: "cancelled", label: tr("shSt_cancelled"), count: count("cancelled") },
-            { value: "all", label: tr("filterAll"), count: count("all") },
-          ]}
+    <section className="rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4">
+      {/* Filters */}
+      <div className="flex flex-wrap gap-2.5">
+        <label className="relative min-w-[240px] flex-[2]">
+          <span className="sr-only">{tr("shSearchOrdersPh")}</span>
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" aria-hidden="true" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={tr("shSearchOrdersPh")}
+            className="h-11 w-full rounded-xl border border-[#dfece7] bg-surface pl-11 pr-4 text-[14px] text-accent outline-none placeholder:text-accent-faint focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-border"
+          />
+        </label>
+        <FilterSelect<OrderFilter> label={tr("shAllStatuses")} value={filter} onChange={setFilter} className="rounded-xl" options={[
+          { value: "all", label: tr("shAllStatuses") },
+          { value: "attention", label: tr("shNeedsAction") },
+          ...STATUS_ORDER.map((st) => ({ value: st, label: tr(`shAdmSt_${st}`) })),
+        ]} />
+        <FilterSelect<PayFilter> label={tr("shAllPayments")} value={pay} onChange={setPay} className="min-w-[200px] rounded-xl" options={[
+          { value: "all", label: tr("shAllPayments") },
+          { value: "bank_transfer", label: tr("shAdmPayBank") },
+          { value: "card", label: tr("shAdmPayCard") },
+        ]} />
+        <DateRangeFilter
+          className="min-w-[220px] flex-1"
+          from={from}
+          to={to}
+          onChange={(f, t) => { setFrom(f); setTo(t); }}
+          locale={locale}
+          labels={{ placeholder: tr("selectDateRange"), from: tr("dateFrom"), to: tr("dateTo"), clear: tr("clearDates") }}
         />
       </div>
-      {shown.length === 0 ? (
-        <section className="rounded-2xl border border-border bg-surface shadow-xs">
-          <EmptyState icon={Package} title={orders.length ? tr("shNothingToDo") : tr("shNoOrdersAdmin")} description={orders.length ? tr("shNothingToDoDesc") : tr("shNoOrdersAdminDesc")} />
-        </section>
+
+      {orders === null ? (
+        <div className="mt-4 space-y-2.5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
+      ) : shown.length === 0 ? (
+        <EmptyState
+          icon={Package}
+          title={orders.length ? (filtered ? tr("shNoOrderMatch") : tr("shNothingToDo")) : tr("shNoOrdersAdmin")}
+          description={orders.length ? (filtered ? tr("shNoOrderMatchDesc") : tr("shNothingToDoDesc")) : tr("shNoOrdersAdminDesc")}
+        />
       ) : (
-        <ul className="space-y-3">
-          {shown.map((o) => (
-            <li key={o.id} className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-bold text-accent">{o.orderNumber} <span className="font-normal text-accent-subtle">· {o.ownerName || o.delivery.name}</span></p>
-                  <p className="text-xs text-accent-subtle">{new Date(o.createdAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {o.items.map((i) => `${i.qty} × ${i.name}`).join(", ")}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold tabular-nums text-accent">{formatLKR(o.total, language)}</span>
-                  <StatusPill status={o.status} />
-                </div>
-              </div>
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-accent-muted">
-                <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{o.delivery.address}, {o.delivery.city}</span>
-                <span className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" />{o.delivery.phone}</span>
-                {o.delivery.notes ? <span className="italic">“{o.delivery.notes}”</span> : null}
-                <span className="flex items-center gap-1.5 font-medium text-accent">
-                  {o.paymentMethod === "card" ? <><CardBrandLogo brand={o.cardBrand} className="h-4 w-7" /> •••• {o.cardLast4} ({tr("shTestModeShort")})</> : tr("shBankTransfer")}
-                </span>
-              </p>
-              <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-border pt-3">
-                {["awaiting_payment", "payment_submitted", "paid", "packed"].includes(o.status) && (
-                  <Button size="sm" variant="dangerOutline" disabled={busy === o.id} onClick={() => setNoteFor({ order: o, kind: "cancel" })}><X />{tr("shCancelOrder")}</Button>
-                )}
-                {o.status === "payment_submitted" && <Button size="sm" variant="success" disabled={busy === o.id} onClick={() => setChecking(o)}><Eye />{tr("shCheckPayment")}</Button>}
-                {o.status === "awaiting_payment" && <Button size="sm" variant="secondary" disabled={busy === o.id} onClick={() => void advance(o, "paid")}><Wallet />{tr("shMarkPaid")}</Button>}
-                {o.status === "paid" && <Button size="sm" disabled={busy === o.id} onClick={() => void advance(o, "packed")}><Package />{tr("shMarkPacked")}</Button>}
-                {o.status === "packed" && <Button size="sm" disabled={busy === o.id} onClick={() => void advance(o, "shipped")}><Truck />{tr("shMarkShipped")}</Button>}
-                {o.status === "shipped" && <Button size="sm" variant="success" disabled={busy === o.id} onClick={() => void advance(o, "delivered")}><Check />{tr("shMarkDelivered")}</Button>}
-              </div>
-            </li>
-          ))}
-        </ul>
+        <>
+          {/* Column headings (wide screens) */}
+          <div className={cn("mt-4 hidden rounded-xl bg-[#f3f9f7] px-4 py-2.5 text-xs font-semibold text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted", grid)}>
+            {head("order", "shColOrder")}{head("customer", "shColCustomer")}<span className="font-semibold">{tr("shColItems")}</span>{head("total", "shColTotal")}
+            {head("payment", "shColPayment")}{head("status", "shColStatus")}{head("date", "shColDate")}<span className="font-semibold">{tr("shColActions")}</span>
+          </div>
+          <ul className="mt-2.5 space-y-2.5">
+            {rows.map((o) => {
+              const placed = when(o.createdAt);
+              const name = o.ownerName || o.delivery.name;
+              const step = nextStep(o.status);
+              return (
+                <li key={o.id} className={cn("grid grid-cols-2 gap-3 rounded-xl border border-[#e3efea] bg-surface px-4 py-3.5 dark:border-border", grid)}>
+                  {/* Order */}
+                  <div className="col-span-2 min-w-0 lg:col-span-1">
+                    <p className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+                      #{o.orderNumber}
+                      <button type="button" onClick={() => void copyNumber(o)} aria-label={tr("shCopyOrder")} className="rounded p-1 text-accent-faint hover:bg-surface-secondary hover:text-accent"><Copy className="h-3.5 w-3.5" /></button>
+                    </p>
+                    <p className="text-xs text-accent-subtle">{placed.date}, {placed.time}</p>
+                  </div>
+                  {/* Customer */}
+                  <div className="col-span-2 flex min-w-0 items-center gap-2.5 lg:col-span-1">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{name.trim().charAt(0).toUpperCase() || "?"}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-[14px] font-medium text-[#0e3b43] dark:text-accent">{name}</span>
+                      <span className="flex items-center gap-1 text-xs text-accent-subtle"><Phone className="h-3 w-3 shrink-0" /><span className="truncate">{o.delivery.phone}</span></span>
+                    </span>
+                  </div>
+                  {/* Items */}
+                  <div className="col-span-2 flex items-center gap-2 lg:col-span-1">
+                    <span className="inline-flex shrink-0 gap-1 rounded-lg border border-[#e3efea] bg-surface p-1 shadow-xs dark:border-border">
+                    {o.items.slice(0, 3).map((item) => (
+                      <span key={item.productId} title={`${item.qty} × ${item.name}`} className="h-10 w-9 shrink-0 overflow-hidden rounded-md bg-surface-secondary">
+                        <ProductImage src={item.thumbnail} category="accessories" alt={item.name} className="h-full w-full" />
+                      </span>
+                    ))}
+                    </span>
+                    {o.items.length > 3 && <span className="rounded-full bg-surface-secondary px-2 py-1 text-xs text-accent-muted">{fill(tr("shMoreItems"), { n: String(o.items.length - 3) })}</span>}
+                  </div>
+                  {/* Total */}
+                  <p className="text-[14px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{formatLKR(o.total, language)}</p>
+                  {/* Payment */}
+                  <p className="flex min-w-0 items-center gap-2 text-[12px] text-[#4b6475] dark:text-accent-muted">
+                    <PayIcon o={o} />
+                    <span className="truncate">{payLabel(o)}</span>
+                  </p>
+                  {/* Status */}
+                  <div><AdminStatus status={o.status} /></div>
+                  {/* Date */}
+                  <p className="hidden text-xs text-[#4b6475] dark:text-accent-muted lg:block">{placed.date}<br />{placed.time}</p>
+                  {/* Actions */}
+                  <div className="col-span-2 flex items-center justify-end gap-1 lg:col-span-1">
+                    <Button size="sm" className="h-9 flex-1 rounded-full px-6 lg:flex-none" onClick={() => setViewing(o)}>{tr("shView")}</Button>
+                    <MoreMenu
+                      label={tr("moreActions")}
+                      actions={[
+                        { icon: Copy, label: tr("shCopyOrder"), onSelect: () => void copyNumber(o) },
+                        o.status === "payment_submitted" ? { icon: Eye, label: tr("shCheckPayment"), onSelect: () => setChecking(o) } : null,
+                        step ? { icon: step.icon, label: tr(step.labelKey), onSelect: () => void advance(o, step.to) } : null,
+                        CANCELLABLE.includes(o.status) ? { icon: X, label: tr("shCancelOrder"), onSelect: () => setNoteFor({ order: o, kind: "cancel" }), danger: true } : null,
+                      ]}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          {/* Footer: count and pages */}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-1">
+            <p className="text-[13px] text-accent-subtle">
+              {fill(tr("shShowingOrders"), { from: String((current - 1) * PAGE_SIZE + 1), to: String((current - 1) * PAGE_SIZE + rows.length), n: String(shown.length) })}
+            </p>
+            {pages > 1 && (
+              <nav className="flex items-center gap-1.5" aria-label={tr("shColOrder")}>
+                <button type="button" aria-label={tr("shPrevPage")} disabled={current === 1} onClick={() => setPage(current - 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-accent disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
+                {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+                  <button key={n} type="button" aria-label={fill(tr("shPageN"), { n: String(n) })} aria-current={n === current ? "page" : undefined} onClick={() => setPage(n)}
+                    className={cn("h-10 w-10 rounded-full text-sm font-semibold", n === current ? "bg-[#1b6f5e] text-white dark:bg-primary" : "bg-surface-secondary text-accent hover:bg-surface-tertiary")}>{n}</button>
+                ))}
+                <button type="button" aria-label={tr("shNextPage")} disabled={current === pages} onClick={() => setPage(current + 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-accent disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
+              </nav>
+            )}
+          </div>
+        </>
       )}
 
+      <OrderDetailsDialog
+        order={viewing}
+        busy={busy === viewing?.id}
+        onClose={() => setViewing(null)}
+        onCheck={() => { if (viewing) setChecking(viewing); }}
+        onAdvance={(to) => { if (viewing) void advance(viewing, to); }}
+        onCancel={() => { if (viewing) setNoteFor({ order: viewing, kind: "cancel" }); }}
+      />
       <CheckPaymentDialog
         order={checking}
         onClose={() => setChecking(null)}
@@ -176,7 +380,7 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
           onChanged();
         }}
       />
-    </>
+    </section>
   );
 }
 
@@ -184,6 +388,87 @@ function match(o: ShopOrder, f: OrderFilter) {
   if (f === "all") return true;
   if (f === "attention") return ["payment_submitted", "paid", "packed"].includes(o.status);
   return o.status === f;
+}
+
+/** Everything about one order, and its next step. */
+function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel }: {
+  order: ShopOrder | null;
+  busy: boolean;
+  onClose: () => void;
+  onCheck: () => void;
+  onAdvance: (to: OrderStatus) => void;
+  onCancel: () => void;
+}) {
+  const { tr, language, locale } = useShopTr();
+  const step = order ? nextStep(order.status) : null;
+  return (
+    <Dialog open={Boolean(order)} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-2xl">
+        {order && (
+          <>
+            <DialogHeader>
+              <DialogTitle className="flex flex-wrap items-center gap-2">#{order.orderNumber}<AdminStatus status={order.status} /></DialogTitle>
+              <DialogDescription>{tr("shOrderDetails")} · {new Date(order.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</DialogDescription>
+            </DialogHeader>
+            <div className="mt-4 max-h-[62vh] space-y-4 overflow-y-auto pr-1">
+              <ul className="divide-y divide-border rounded-xl border border-border">
+                {order.items.map((item) => (
+                  <li key={item.productId} className="flex items-center gap-3 p-3">
+                    <span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-secondary"><ProductImage src={item.thumbnail} category="accessories" alt={item.name} className="h-full w-full" /></span>
+                    <span className="min-w-0 flex-1 text-sm text-accent">{item.name}<span className="block text-xs text-accent-subtle">{item.qty} × {formatLKR(item.price, language)}</span></span>
+                    <span className="text-sm font-semibold tabular-nums text-accent">{formatLKR(item.price * item.qty, language)}</span>
+                  </li>
+                ))}
+              </ul>
+              <dl className="space-y-1 text-sm">
+                <div className="flex justify-between"><dt className="text-accent-subtle">{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
+                <div className="flex justify-between"><dt className="text-accent-subtle">{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
+                <div className="flex justify-between border-t border-border pt-1 font-bold"><dt className="text-accent">{tr("shTotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.total, language)}</dd></div>
+              </dl>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl bg-surface-secondary p-3 text-sm">
+                  <p className="mb-1 text-xs font-semibold text-accent-subtle">{tr("shDeliveryDetails")}</p>
+                  <p className="font-medium text-accent">{order.delivery.name}</p>
+                  <p className="flex items-center gap-1.5 text-accent-muted"><Phone className="h-3.5 w-3.5" />{order.delivery.phone}</p>
+                  <p className="flex items-start gap-1.5 text-accent-muted"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{order.delivery.address}, {order.delivery.city}</p>
+                  {order.delivery.notes ? <p className="mt-1 italic text-accent-subtle">“{order.delivery.notes}”</p> : null}
+                </div>
+                <div className="rounded-xl bg-surface-secondary p-3 text-sm">
+                  <p className="mb-1 text-xs font-semibold text-accent-subtle">{tr("shPayment")}</p>
+                  <p className="flex items-center gap-2 font-medium text-accent">
+                    {order.paymentMethod === "card"
+                      ? <><CardBrandLogo brand={order.cardBrand} className="h-4 w-7" /> •••• {order.cardLast4} <span className="text-xs font-normal text-accent-subtle">({tr("shTestModeShort")})</span></>
+                      : <><Landmark className="h-4 w-4" />{tr("shBankTransfer")}</>}
+                  </p>
+                  {order.paymentReference ? <p className="text-accent-muted">{tr("shPaymentRef")}: {order.paymentReference}</p> : null}
+                  {order.adminNote ? <p className="mt-1 text-warning-fg">{order.adminNote}</p> : null}
+                </div>
+              </div>
+              {order.history.length > 0 && (
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-accent-subtle">{tr("shOrderHistory")}</p>
+                  <ol className="space-y-1.5 border-l-2 border-[#dcefe7] pl-4 text-sm dark:border-border">
+                    {order.history.map((h, i) => (
+                      <li key={i}>
+                        <span className="font-medium text-accent">{tr(`shSt_${h.status}`)}</span>
+                        <span className="text-accent-subtle"> · {new Date(h.at).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {tr(h.by === "owner" ? "shByOwner" : h.by === "admin" ? "shByAdmin" : "shBySystem")}</span>
+                        {h.note ? <span className="block text-xs text-accent-muted">{h.note}</span> : null}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+            </div>
+            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              {CANCELLABLE.includes(order.status) && <Button variant="dangerOutline" disabled={busy} onClick={onCancel}><X />{tr("shCancelOrder")}</Button>}
+              {order.status === "payment_submitted" && <Button variant="success" disabled={busy} onClick={onCheck}><Eye />{tr("shCheckPayment")}</Button>}
+              {step && <Button variant={step.to === "delivered" || step.to === "paid" ? "success" : "default"} disabled={busy} onClick={() => onAdvance(step.to)}>{busy ? <Loader2 className="animate-spin" /> : <step.icon />}{tr(step.labelKey)}</Button>}
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 function CheckPaymentDialog({ order, onClose, onConfirm, onReject }: { order: ShopOrder | null; onClose: () => void; onConfirm: () => void; onReject: () => void }) {
@@ -208,8 +493,8 @@ function CheckPaymentDialog({ order, onClose, onConfirm, onReject }: { order: Sh
               </div>
               <dl className="space-y-3 text-sm">
                 <div><dt className="text-xs text-accent-subtle">{tr("shAmountDue")}</dt><dd className="text-xl font-bold text-accent">{formatLKR(order.total, language)}</dd></div>
-                <div><dt className="text-xs text-accent-subtle">{tr("shPaymentRef")}</dt><dd className="font-medium text-accent">{order.paymentReference || "—"}</dd></div>
-                <div><dt className="text-xs text-accent-subtle">{tr("shSlipSentOn")}</dt><dd className="text-accent">{order.paymentSubmittedAt ? new Date(order.paymentSubmittedAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—"}</dd></div>
+                <div><dt className="text-xs text-accent-subtle">{tr("shPaymentRef")}</dt><dd className="font-medium text-accent">{order.paymentReference || "-"}</dd></div>
+                <div><dt className="text-xs text-accent-subtle">{tr("shSlipSentOn")}</dt><dd className="text-accent">{order.paymentSubmittedAt ? new Date(order.paymentSubmittedAt).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "-"}</dd></div>
                 <div><dt className="text-xs text-accent-subtle">{tr("owner")}</dt><dd className="text-accent">{order.ownerName || order.delivery.name}</dd></div>
                 <p className="rounded-lg bg-primary/[0.07] px-3 py-2 text-xs text-[#0e4c5f] dark:text-accent">{tr("shCheckBankFirst")}</p>
               </dl>
@@ -269,9 +554,57 @@ function NoteDialog({ target, onClose, onSubmit }: { target: { order: ShopOrder;
 }
 
 // ── Products ──────────────────────────────────────────────────────────────
+type StockFilter = "all" | "active" | "hidden" | "low" | "out";
+type ProductSort = "recent" | "priceLow" | "priceHigh" | "name" | "stock";
+const PRODUCT_PAGE = 8;
+const LOW_STOCK = 5;
+
+function stockLevel(p: ShopProduct): "in" | "low" | "out" {
+  return p.stock < 1 ? "out" : p.stock <= LOW_STOCK ? "low" : "in";
+}
+const STOCK_BADGE = {
+  in: { key: "shInStock", cls: "border-[#bfe5cf] bg-[#e9f7ef] text-[#1f9254] dark:border-success/30 dark:bg-success/15 dark:text-success-fg" },
+  low: { key: "shLowStock", cls: "border-[#f6d9a8] bg-[#fdf3e2] text-[#c46f09] dark:border-warning/30 dark:bg-warning/15 dark:text-warning-fg" },
+  out: { key: "shOutStock", cls: "border-[#f5c2c0] bg-[#fdecec] text-[#d92d20] dark:border-danger/30 dark:bg-danger/15 dark:text-danger-fg" },
+} as const;
+
 function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null; onChanged: () => void }) {
   const { tr, language } = useShopTr();
   const [editing, setEditing] = useState<ShopProduct | "new" | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<"all" | ShopCategory>("all");
+  const [status, setStatus] = useState<StockFilter>("all");
+  const [sort, setSort] = useState<ProductSort>("recent");
+  const [page, setPage] = useState(1);
+  const [hearting, setHearting] = useState<string | null>(null);
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: products?.length ?? 0 };
+    for (const p of products ?? []) c[p.category] = (c[p.category] ?? 0) + 1;
+    return c;
+  }, [products]);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = (products ?? [])
+      .filter((p) => category === "all" || p.category === category)
+      .filter((p) => status === "all" || (status === "active" ? p.active : status === "hidden" ? !p.active : stockLevel(p) === status))
+      .filter((p) => !q || [p.name, p.nameSi ?? "", p.nameTa ?? "", p.brand ?? "", tr(`shCat_${p.category}`)].join(" ").toLowerCase().includes(q));
+    const by: Record<ProductSort, (a: ShopProduct, b: ShopProduct) => number> = {
+      recent: (a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
+      priceLow: (a, b) => a.price - b.price,
+      priceHigh: (a, b) => b.price - a.price,
+      name: (a, b) => a.name.localeCompare(b.name),
+      stock: (a, b) => a.stock - b.stock,
+    };
+    return list.sort(by[sort]);
+  }, [products, query, category, status, sort, tr]);
+  useEffect(() => { setPage(1); }, [query, category, status, sort]);
+
+  const pages = Math.max(1, Math.ceil(shown.length / PRODUCT_PAGE));
+  const current = Math.min(page, pages);
+  const rows = shown.slice((current - 1) * PRODUCT_PAGE, current * PRODUCT_PAGE);
+  const species = (p: ShopProduct) => tr(p.species === "dog" ? "shSpDogs" : p.species === "cat" ? "shSpCats" : "shSpBoth");
 
   async function remove(p: ShopProduct) {
     const ok = await confirmAction({ tone: "danger", title: fill(tr("cfDeleteProductTitle"), { name: p.name }), description: tr("cfDeleteProductDesc"), confirmLabel: tr("delete") });
@@ -279,41 +612,163 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
     try { await deleteProduct(p.id); toast({ title: tr("shProductDeleted"), variant: "success" }); onChanged(); } catch (err) { toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" }); }
   }
 
+  // The heart is the "Featured products" flag owners see at the top of the shop.
+  async function toggleFeatured(p: ShopProduct) {
+    setHearting(p.id);
+    try {
+      await updateProduct(p.id, { featured: !p.featured });
+      toast({ title: tr(p.featured ? "shUnfeaturedNow" : "shFeaturedNow"), description: p.name, variant: "success" });
+      onChanged();
+    } catch (err) {
+      toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" });
+    } finally { setHearting(null); }
+  }
+
+  const catItems: Array<{ value: "all" | ShopCategory; label: string; icon: typeof Package }> = [
+    { value: "all", label: tr("shAdmAllProducts"), icon: LayoutGrid },
+    ...SHOP_CATEGORIES.map((c) => ({ value: c, label: tr(`shCat_${c}`), icon: CATEGORY_ICONS[c] })),
+  ];
+  const showingText = fill(tr("shShowingProducts"), { from: String(shown.length ? (current - 1) * PRODUCT_PAGE + 1 : 0), to: String((current - 1) * PRODUCT_PAGE + rows.length), n: String(shown.length) });
+
   return (
     <>
-      <div className="mb-4 flex justify-end"><Button onClick={() => setEditing("new")}><Plus />{tr("shAddProduct")}</Button></div>
+      {/* Toolbar */}
+      <div className="flex flex-wrap gap-2.5">
+        <label className="relative min-w-[240px] flex-[2]">
+          <span className="sr-only">{tr("shProdSearchPh")}</span>
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" aria-hidden="true" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={tr("shProdSearchPh")}
+            className="h-11 w-full rounded-xl border border-[#dfece7] bg-surface pl-11 pr-4 text-[14px] text-accent outline-none placeholder:text-accent-faint focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-border"
+          />
+        </label>
+        <FilterSelect<"all" | ShopCategory> label={tr("shAdmAllCategories")} value={category} onChange={setCategory} className="rounded-xl" options={[
+          { value: "all", label: tr("shAdmAllCategories") },
+          ...SHOP_CATEGORIES.map((c) => ({ value: c, label: tr(`shCat_${c}`) })),
+        ]} />
+        <FilterSelect<StockFilter> label={tr("shAllStatuses")} value={status} onChange={setStatus} className="rounded-xl" options={[
+          { value: "all", label: tr("shAllStatuses") },
+          { value: "active", label: tr("shPStActive") },
+          { value: "hidden", label: tr("shPStHidden") },
+          { value: "low", label: tr("shLowStock") },
+          { value: "out", label: tr("shOutStock") },
+        ]} />
+        <FilterSelect<ProductSort> label={tr("shSortRecent")} icon={ArrowUpDown} value={sort} onChange={setSort} className="min-w-[210px] rounded-xl" options={[
+          { value: "recent", label: tr("shSortRecent") },
+          { value: "priceLow", label: tr("shSortPriceLow") },
+          { value: "priceHigh", label: tr("shSortPriceHigh") },
+          { value: "name", label: tr("shSortName") },
+          { value: "stock", label: tr("shSortStock") },
+        ]} />
+        <Button className="h-11 rounded-xl px-6" onClick={() => setEditing("new")}><Plus />{tr("shAddProductBtn")}</Button>
+      </div>
+
       {products === null ? (
-        <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}</div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} className="h-60 rounded-2xl" />)}</div>
       ) : products.length === 0 ? (
-        <section className="rounded-2xl border border-border bg-surface shadow-xs">
-          <EmptyState icon={ShoppingBag} title={tr("shNoProductsAdmin")} description={tr("shNoProductsAdminDesc")} action={<Button onClick={() => setEditing("new")}><Plus />{tr("shAddProduct")}</Button>} />
+        <section className="mt-5 rounded-2xl border border-border bg-surface shadow-xs">
+          <EmptyState icon={ShoppingBag} title={tr("shNoProductsAdmin")} description={tr("shNoProductsAdminDesc")} action={<Button onClick={() => setEditing("new")}><Plus />{tr("shAddProductBtn")}</Button>} />
         </section>
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
-          {products.map((p) => (
-            <li key={p.id} className={cn("flex items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-xs", !p.active && "opacity-70")}>
-              <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-surface-secondary"><ProductImage src={p.thumbnail} category={p.category} alt="" className="h-full w-full" /></span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-accent">{p.name}</p>
-                <p className="text-xs text-accent-subtle">{tr(`shCat_${p.category}`)} · {tr(p.species === "dog" ? "shDogs" : p.species === "cat" ? "shCats" : "shAllPets")}</p>
-                <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-bold text-primary">{formatLKR(p.price, language)}</span>
-                  <span className={cn("rounded-full px-2 py-0.5 font-semibold", p.stock < 1 ? "bg-danger-light text-danger-fg" : p.stock <= 5 ? "bg-[#fde9c8] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg" : "bg-surface-secondary text-accent-muted")}>{tr("shStockN").replace("{n}", String(p.stock))}</span>
-                  {!p.active && <span className="rounded-full bg-surface-secondary px-2 py-0.5 font-semibold text-accent-subtle">{tr("shHidden")}</span>}
-                </p>
-              </div>
-              <Button size="sm" variant="ghost" aria-label={tr("edit")} onClick={() => setEditing(p)}><Pencil /></Button>
-              <Button size="sm" variant="dangerGhost" aria-label={tr("delete")} onClick={() => void remove(p)}><Trash2 /></Button>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-5 grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)]">
+          {/* Category panel */}
+          <aside className="flex flex-col rounded-2xl border border-[#e3efea] bg-surface p-2.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border">
+            <nav aria-label={tr("shAdmAllCategories")} className="flex gap-1 overflow-x-auto lg:flex-col">
+              {catItems.map(({ value, label, icon: Icon }) => {
+                const active = category === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setCategory(value)}
+                    className={cn(
+                      "flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors",
+                      active ? "bg-[#e6f4ee] font-semibold text-[#0e3b43] dark:bg-primary/15 dark:text-accent" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent-muted",
+                    )}
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0 text-[#4b6475] dark:text-accent-muted" strokeWidth={1.6} />
+                    <span className="flex-1 whitespace-nowrap">{label}</span>
+                    <span className="text-xs tabular-nums text-accent-subtle">{counts[value] ?? 0}</span>
+                  </button>
+                );
+              })}
+            </nav>
+            <p className="mt-auto hidden border-t border-[#e3efea] px-3 pt-4 text-xs text-accent-subtle dark:border-border lg:block">{showingText}</p>
+          </aside>
+
+          <div className="min-w-0">
+            {shown.length === 0 ? (
+              <section className="rounded-2xl border border-border bg-surface shadow-xs">
+                <EmptyState icon={Search} title={tr("shNoProductMatch")} description={tr("shNoOrderMatchDesc")} />
+              </section>
+            ) : (
+              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                {rows.map((p) => {
+                  const level = stockLevel(p);
+                  const badge = STOCK_BADGE[level];
+                  return (
+                    <li key={p.id} className="flex flex-col rounded-2xl border border-[#e3efea] bg-surface p-3.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="flex flex-wrap gap-1">
+                          <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold", badge.cls)}>{tr(badge.key)}</span>
+                          {!p.active && <span className="rounded-full border border-border bg-surface-secondary px-2 py-0.5 text-xs font-semibold text-accent-subtle">{tr("shPStHidden")}</span>}
+                        </span>
+                        <button
+                          type="button"
+                          aria-pressed={!!p.featured}
+                          aria-label={tr(p.featured ? "shFeatureOff" : "shFeatureOn")}
+                          title={tr(p.featured ? "shFeatureOff" : "shFeatureOn")}
+                          disabled={hearting === p.id}
+                          onClick={() => void toggleFeatured(p)}
+                          className="-mr-1.5 -mt-1.5 flex h-9 w-9 items-center justify-center rounded-full text-[#4b6475] transition-colors hover:bg-surface-secondary disabled:opacity-50 dark:text-accent-muted"
+                        >
+                          <Heart className={cn("h-[18px] w-[18px]", p.featured && "fill-danger text-danger")} strokeWidth={1.8} />
+                        </button>
+                      </div>
+                      <div className="mx-auto mt-1 flex h-24 w-full items-center justify-center">
+                        <ProductImage src={p.thumbnail} category={p.category} alt="" className={cn("h-24 w-24 rounded-xl", p.thumbnail && "object-contain")} />
+                      </div>
+                      <p className="mt-3 line-clamp-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{p.name}</p>
+                      <p className="mt-0.5 text-xs text-accent-subtle">{tr(`shCat_${p.category}`)}<span className="mx-1.5" aria-hidden="true">•</span>{species(p)}</p>
+                      <p className="mt-2.5 text-[16px] font-bold text-[#1b6f5e] dark:text-primary">{formatLKR(p.price, language)}</p>
+                      <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
+                        <span className="flex items-center gap-1.5 text-xs text-[#4b6475] dark:text-accent-muted"><Package className="h-3.5 w-3.5" strokeWidth={1.6} />{fill(tr("shNInStock"), { n: String(p.stock) })}</span>
+                        <span className="flex items-center">
+                          <Button size="sm" variant="ghost" className="h-9 w-9 p-0 text-[#1b6f5e] dark:text-primary" aria-label={tr("edit")} onClick={() => setEditing(p)}><Pencil /></Button>
+                          <Button size="sm" variant="dangerGhost" className="h-9 w-9 p-0" aria-label={tr("delete")} onClick={() => void remove(p)}><Trash2 /></Button>
+                        </span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 px-1">
+              <p className="text-[13px] text-accent-subtle lg:invisible">{showingText}</p>
+              {pages > 1 && (
+                <nav className="flex items-center gap-1.5" aria-label={tr("shAdmAllProducts")}>
+                  <button type="button" aria-label={tr("shPrevPage")} disabled={current === 1} onClick={() => setPage(current - 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-accent disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
+                  {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
+                    <button key={n} type="button" aria-label={fill(tr("shPageN"), { n: String(n) })} aria-current={n === current ? "page" : undefined} onClick={() => setPage(n)}
+                      className={cn("h-10 w-10 rounded-full text-sm font-semibold", n === current ? "bg-[#1b6f5e] text-white dark:bg-primary" : "text-accent hover:bg-surface-secondary")}>{n}</button>
+                  ))}
+                  <button type="button" aria-label={tr("shNextPage")} disabled={current === pages} onClick={() => setPage(current + 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-accent disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
+                </nav>
+              )}
+            </div>
+          </div>
+        </div>
       )}
       <ProductForm target={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); onChanged(); }} />
     </>
   );
 }
 
-const EMPTY: ProductInput = { name: "", nameSi: "", nameTa: "", description: "", category: "food", species: "all", price: 0, stock: 0, active: true, photos: [] };
+const EMPTY: ProductInput = { name: "", nameSi: "", nameTa: "", description: "", category: "food", species: "all", price: 0, stock: 0, active: true, featured: false, photos: [], brand: "", size: "", highlights: [], benefits: [], feedingGuide: "", ingredients: "" };
 
 function ProductForm({ target, onClose, onSaved }: { target: ShopProduct | "new" | null; onClose: () => void; onSaved: () => void }) {
   const { tr } = useShopTr();
@@ -325,7 +780,8 @@ function ProductForm({ target, onClose, onSaved }: { target: ShopProduct | "new"
     if (target === "new") setForm(EMPTY);
     else if (target) {
       setForm({ ...EMPTY, ...target, photos: [] });
-      getProduct(target.id).then((p) => setForm((f) => ({ ...f, photos: p.photos ?? [] }))).catch(() => undefined);
+      // Lists carry no gallery or long details; the single product has them.
+      getProduct(target.id).then((p) => setForm((f) => ({ ...f, photos: p.photos ?? [], highlights: p.highlights ?? [], benefits: p.benefits ?? [], feedingGuide: p.feedingGuide ?? "", ingredients: p.ingredients ?? "" }))).catch(() => undefined);
     }
   }, [target]);
   const set = <K extends keyof ProductInput>(k: K, v: ProductInput[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -336,7 +792,13 @@ function ProductForm({ target, onClose, onSaved }: { target: ShopProduct | "new"
     setBusy(true); setError(null);
     try {
       const thumbnail = photos[0] ? await makeThumbnail(photos[0]) : undefined;
-      const body: ProductInput = { ...form, name: form.name.trim(), thumbnail };
+      const body: ProductInput = {
+        ...form,
+        name: form.name.trim(),
+        thumbnail,
+        highlights: (form.highlights ?? []).filter((h) => h.title.trim()),
+        benefits: (form.benefits ?? []).filter((b) => b.label.trim()),
+      };
       if (target === "new") await createProduct(body); else if (target) await updateProduct(target.id, body);
       toast({ title: tr("shProductSaved"), variant: "success" });
       onSaved();
@@ -377,12 +839,12 @@ function ProductForm({ target, onClose, onSaved }: { target: ShopProduct | "new"
               {photos.map((src, i) => (
                 <span key={i} className="relative h-20 w-20 overflow-hidden rounded-xl border border-border">
                   <img src={src} alt="" className="h-full w-full object-cover" />
-                  {i === 0 && <span className="absolute bottom-0 inset-x-0 bg-black/50 text-center text-[10px] font-semibold text-white">{tr("shCover")}</span>}
+                  {i === 0 && <span className="absolute bottom-0 inset-x-0 bg-black/50 text-center text-xs font-semibold text-white">{tr("shCover")}</span>}
                   <button type="button" aria-label={tr("removeImage")} onClick={() => set("photos", photos.filter((_, j) => j !== i))} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-surface/90 text-danger-fg shadow"><X className="h-3.5 w-3.5" /></button>
                 </span>
               ))}
               {photos.length < 4 && (
-                <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border-strong text-[11px] text-accent-subtle hover:border-primary hover:text-primary">
+                <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-border-strong text-xs text-accent-subtle hover:border-primary hover:text-primary">
                   <ImagePlus className="h-5 w-5" />{tr("addPhoto")}
                   <input type="file" accept="image/*" className="sr-only" onChange={async (e) => {
                     const file = e.target.files?.[0]; e.target.value = "";
@@ -397,6 +859,49 @@ function ProductForm({ target, onClose, onSaved }: { target: ShopProduct | "new"
             <input type="checkbox" checked={form.active} onChange={(e) => set("active", e.target.checked)} className="h-4 w-4 accent-[rgb(var(--color-primary))]" />
             {tr("shOnSale")}
           </label>
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm text-accent">
+            <input type="checkbox" checked={Boolean(form.featured)} onChange={(e) => set("featured", e.target.checked)} className="h-4 w-4 accent-[rgb(var(--color-primary))]" />
+            {tr("shFeaturedToggle")}
+          </label>
+
+          {/* Optional details for the product page; each part shows only when filled in. */}
+          <div className="space-y-4 rounded-xl border border-border p-4">
+            <p className="text-sm font-semibold text-accent">{tr("shMoreDetails")}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5"><Label htmlFor="pf-brand">{tr("shBrandLabel")}</Label><Input id="pf-brand" value={form.brand ?? ""} maxLength={60} onChange={(e) => set("brand", e.target.value)} /></div>
+              <div className="space-y-1.5"><Label htmlFor="pf-size">{tr("shSizeLabel")}</Label><Input id="pf-size" value={form.size ?? ""} maxLength={40} placeholder={tr("shSizePh")} onChange={(e) => set("size", e.target.value)} /></div>
+            </div>
+            <div className="space-y-2">
+              <Label>{tr("shHighlights")}</Label>
+              <p className="text-xs text-accent-subtle">{tr("shHighlightsHint")}</p>
+              {(form.highlights ?? []).map((h, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <IconPicker value={h.icon} onChange={(icon) => set("highlights", (form.highlights ?? []).map((x, j) => (j === i ? { ...x, icon } : x)))} />
+                  <Input aria-label={tr("shHighlightTitle")} placeholder={tr("shHighlightTitle")} value={h.title} maxLength={40} onChange={(e) => set("highlights", (form.highlights ?? []).map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} />
+                  <Input aria-label={tr("shHighlightDetail")} placeholder={tr("shHighlightDetail")} value={h.detail ?? ""} maxLength={60} onChange={(e) => set("highlights", (form.highlights ?? []).map((x, j) => (j === i ? { ...x, detail: e.target.value } : x)))} />
+                  <Button variant="dangerGhost" size="sm" className="shrink-0" aria-label={tr("delete")} onClick={() => set("highlights", (form.highlights ?? []).filter((_, j) => j !== i))}><Trash2 /></Button>
+                </div>
+              ))}
+              {(form.highlights ?? []).length < 4 && (
+                <Button variant="tertiary" size="sm" onClick={() => set("highlights", [...(form.highlights ?? []), { icon: "paw", title: "", detail: "" }])}><Plus />{tr("shAddRow")}</Button>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>{tr("shBenefits")}</Label>
+              {(form.benefits ?? []).map((b, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <IconPicker value={b.icon} onChange={(icon) => set("benefits", (form.benefits ?? []).map((x, j) => (j === i ? { ...x, icon } : x)))} />
+                  <Input aria-label={tr("shBenefitLabel")} placeholder={tr("shBenefitLabel")} value={b.label} maxLength={60} onChange={(e) => set("benefits", (form.benefits ?? []).map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+                  <Button variant="dangerGhost" size="sm" className="shrink-0" aria-label={tr("delete")} onClick={() => set("benefits", (form.benefits ?? []).filter((_, j) => j !== i))}><Trash2 /></Button>
+                </div>
+              ))}
+              {(form.benefits ?? []).length < 6 && (
+                <Button variant="tertiary" size="sm" onClick={() => set("benefits", [...(form.benefits ?? []), { icon: "heart", label: "" }])}><Plus />{tr("shAddRow")}</Button>
+              )}
+            </div>
+            <div className="space-y-1.5"><Label htmlFor="pf-feed">{tr("shFeedingGuideLabel")}</Label><textarea id="pf-feed" rows={3} maxLength={2000} className={textareaClass} value={form.feedingGuide ?? ""} onChange={(e) => set("feedingGuide", e.target.value)} /></div>
+            <div className="space-y-1.5"><Label htmlFor="pf-ingr">{tr("shIngredientsLabel")}</Label><textarea id="pf-ingr" rows={3} maxLength={2000} className={textareaClass} value={form.ingredients ?? ""} onChange={(e) => set("ingredients", e.target.value)} /></div>
+          </div>
           {error ? <p role="alert" className="rounded-lg bg-danger-light px-3 py-2 text-sm text-danger-fg">{error}</p> : null}
         </div>
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -409,46 +914,191 @@ function ProductForm({ target, onClose, onSaved }: { target: ShopProduct | "new"
 }
 
 // ── Settings ──────────────────────────────────────────────────────────────
+// Licensed commercial banks in Sri Lanka (names are proper nouns, not translated).
+const SL_BANKS = [
+  "Bank of Ceylon", "People's Bank", "Commercial Bank of Ceylon", "Hatton National Bank", "Sampath Bank", "Seylan Bank", "Nations Trust Bank",
+  "DFCC Bank", "National Development Bank", "Pan Asia Bank", "Union Bank of Colombo", "Amana Bank", "Cargills Bank", "National Savings Bank",
+  "HSBC", "Standard Chartered Bank",
+];
+const OTHER_BANK = "__other";
+type SettingsForm = Omit<ShopSettings, "bankReady">;
+const BLANK_SETTINGS: SettingsForm = { bankName: "", accountName: "", accountNumber: "", branch: "", deliveryFee: 350, freeDeliveryOver: 0, paymentDays: 3 };
+
+/** Labelled input with a leading icon, as in the settings design. */
+function IconField({ id, label, icon: Icon, hint, children }: { id: string; label: string; icon: typeof Landmark; hint?: string; children: React.ReactElement }) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id} className="text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{label} <span className="text-danger" aria-hidden="true">*</span></Label>
+      <div className="relative">
+        <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#4b6475] dark:text-accent-muted" strokeWidth={1.6} aria-hidden="true" />
+        {children}
+      </div>
+      {hint && <p className="text-xs text-accent-subtle">{hint}</p>}
+    </div>
+  );
+}
+const FIELD = "h-11 w-full rounded-xl border border-[#dfece7] bg-surface pl-11 pr-4 text-[14px] text-accent outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-border";
+
+function CardHead({ icon: Icon, title, desc, size = "md" }: { icon: typeof Landmark; title: string; desc: string; size?: "md" | "lg" }) {
+  return (
+    <div className="flex items-start gap-4">
+      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary", size === "lg" ? "h-14 w-14" : "h-11 w-11")}>
+        <Icon className={size === "lg" ? "h-6 w-6" : "h-5 w-5"} strokeWidth={1.7} />
+      </span>
+      <div className="min-w-0 pt-0.5">
+        <h3 className={cn("font-semibold text-[#0e3b43] dark:text-accent", size === "lg" ? "text-lg sm:text-xl" : "text-[15px]")}>{title}</h3>
+        <p className="mt-0.5 text-[13px] text-accent-subtle">{desc}</p>
+      </div>
+    </div>
+  );
+}
+
 function AdminSettings({ settings, onSaved }: { settings: ShopSettings | null; onSaved: (s: ShopSettings) => void }) {
   const { tr } = useShopTr();
-  const [form, setForm] = useState<Omit<ShopSettings, "bankReady">>({ bankName: "", accountName: "", accountNumber: "", branch: "", deliveryFee: 350, freeDeliveryOver: 0, paymentDays: 3 });
+  const [form, setForm] = useState<SettingsForm>(BLANK_SETTINGS);
+  const [otherBank, setOtherBank] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (settings) { const { bankReady: _ignored, ...rest } = settings; setForm(rest); } }, [settings]);
-  if (!settings) return <Skeleton className="h-72 rounded-2xl" />;
+  const reset = useCallback(() => {
+    if (!settings) return;
+    const { bankReady: _ignored, ...rest } = settings;
+    setForm(rest);
+    setOtherBank(!!rest.bankName && !SL_BANKS.includes(rest.bankName));
+  }, [settings]);
+  useEffect(() => { reset(); }, [reset]);
+  if (!settings) return <Skeleton className="h-96 rounded-2xl" />;
+
   const num = (k: "deliveryFee" | "freeDeliveryOver" | "paymentDays") => ({
     type: "number" as const, min: 0, inputMode: "numeric" as const, value: form[k],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: Math.max(0, Math.round(Number(e.target.value) || 0)) }),
   });
+  const bankSelect = otherBank ? OTHER_BANK : form.bankName;
+  const card = "rounded-2xl border border-[#e3efea] bg-surface p-4 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-5";
+  const preview: Array<[string, string]> = [
+    ["shPreviewBankL", form.bankName], ["shPreviewBranchL", form.branch], ["shPreviewAccNameL", form.accountName], ["shPreviewAccNoL", form.accountNumber],
+  ];
+
+  async function save() {
+    if (![form.bankName, form.branch, form.accountName, form.accountNumber].every((v) => v.trim())) {
+      toast({ title: tr("shRequiredFields"), variant: "error" });
+      return;
+    }
+    setBusy(true);
+    try { onSaved(await saveShopSettings(form)); toast({ title: tr("shSettingsSaved"), variant: "success" }); }
+    catch (err) { toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" }); }
+    finally { setBusy(false); }
+  }
+
   return (
-    <section className="max-w-2xl space-y-5 rounded-2xl border border-border bg-surface p-5 shadow-xs">
-      <div>
-        <h3 className="font-semibold text-accent">{tr("shBankDetails")}</h3>
-        <p className="text-xs text-accent-subtle">{tr("shBankDetailsDesc")}</p>
+    <section className="space-y-4 rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4">
+      <div className="px-1 pt-1"><CardHead size="lg" icon={Settings} title={tr("shSetTitle")} desc={tr("shSetDesc")} /></div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        {/* Bank account */}
+        <div className={card}>
+          <CardHead icon={Landmark} title={tr("shBankCardTitle")} desc={tr("shBankCardDesc")} />
+          <div className="mt-5 grid gap-x-7 gap-y-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="ss-bank" className="text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{tr("shSetBank")} <span className="text-danger" aria-hidden="true">*</span></Label>
+              <SelectField
+                id="ss-bank"
+                size="lg"
+                value={bankSelect}
+                placeholder={tr("shBankPh")}
+                triggerClassName="h-11 border-[#dfece7] dark:border-border"
+                options={[...SL_BANKS.map((b) => ({ value: b, label: b, icon: Landmark })), { value: OTHER_BANK, label: tr("shOtherBank"), icon: Landmark }]}
+                onValueChange={(v) => {
+                  if (v === OTHER_BANK) { setOtherBank(true); setForm({ ...form, bankName: "" }); }
+                  else { setOtherBank(false); setForm({ ...form, bankName: v }); }
+                }}
+              />
+            </div>
+            <IconField id="ss-branch" label={tr("shSetBranch")} icon={MapPin}>
+              <input id="ss-branch" className={FIELD} value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })} />
+            </IconField>
+            {otherBank && (
+              <IconField id="ss-bank-other" label={tr("shOtherBankPh")} icon={Landmark}>
+                <input id="ss-bank-other" className={FIELD} value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} />
+              </IconField>
+            )}
+            <IconField id="ss-name" label={tr("shSetAccName")} icon={User}>
+              <input id="ss-name" onInput={nameCaseOnInput} className={FIELD} value={form.accountName} onChange={(e) => setForm({ ...form, accountName: e.target.value })} />
+            </IconField>
+            <IconField id="ss-number" label={tr("shSetAccNo")} icon={CreditCard}>
+              <input id="ss-number" inputMode="numeric" className={FIELD} value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
+            </IconField>
+          </div>
+        </div>
+
+        {/* What owners will see */}
+        <aside className={cn(card, "bg-[#f6fbf9] dark:bg-surface-secondary")} aria-live="polite">
+          <p className="flex items-center gap-3 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Eye className="h-5 w-5" strokeWidth={1.7} /></span>
+            {tr("shPreviewTitle")}
+          </p>
+          <div className="mt-3 rounded-xl border border-[#e3efea] bg-surface p-4 dark:border-border">
+            <div className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Landmark className="h-4 w-4" strokeWidth={1.8} /></span>
+              <div className="min-w-0 text-[13px]">
+                <p className="font-semibold text-[#0e3b43] dark:text-accent">{tr("shPreviewBank")}</p>
+                <p className="mt-0.5 text-xs text-accent-subtle">{tr("shPreviewIntro")}</p>
+                <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1">
+                  {preview.map(([k, v]) => (
+                    <div key={k} className="contents">
+                      <dt className="font-medium text-[#1b6f5e] dark:text-primary">{tr(k)}</dt>
+                      <dd className="break-words text-[#0e3b43] dark:text-accent">{v.trim() || "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+            <p className="mt-3 flex gap-2 border-t border-[#e3efea] pt-3 text-xs text-accent-subtle dark:border-border">
+              <Info className="mt-px h-3.5 w-3.5 shrink-0" />{tr("shPreviewNote")}
+            </p>
+          </div>
+        </aside>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5"><Label htmlFor="ss-bank">{tr("shBank")}</Label><Input id="ss-bank" value={form.bankName} onChange={(e) => setForm({ ...form, bankName: e.target.value })} /></div>
-        <div className="space-y-1.5"><Label htmlFor="ss-branch">{tr("shBranch")}</Label><Input id="ss-branch" value={form.branch} onChange={(e) => setForm({ ...form, branch: e.target.value })} /></div>
-        <div className="space-y-1.5"><Label htmlFor="ss-name">{tr("shAccountName")}</Label><Input id="ss-name" value={form.accountName} onChange={(e) => setForm({ ...form, accountName: e.target.value })} /></div>
-        <div className="space-y-1.5"><Label htmlFor="ss-number">{tr("shAccountNumber")}</Label><Input id="ss-number" inputMode="numeric" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} /></div>
+
+      {/* Delivery */}
+      <div className={card}>
+        <CardHead icon={Truck} title={tr("shDelTitle")} desc={tr("shDelDesc")} />
+        <div className="mt-5 grid gap-x-7 gap-y-4 md:grid-cols-3">
+          <IconField id="ss-fee" label={tr("shDelFee")} icon={Truck}><input id="ss-fee" className={FIELD} {...num("deliveryFee")} /></IconField>
+          <IconField id="ss-free" label={tr("shFreeThreshold")} icon={Gift} hint={tr("shZeroNever")}><input id="ss-free" className={FIELD} {...num("freeDeliveryOver")} /></IconField>
+          <IconField id="ss-days" label={tr("shPayDeadline")} icon={Clock}><input id="ss-days" className={FIELD} {...num("paymentDays")} max={14} /></IconField>
+        </div>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="space-y-1.5"><Label htmlFor="ss-fee">{tr("shDeliveryFee")}</Label><Input id="ss-fee" {...num("deliveryFee")} /></div>
-        <div className="space-y-1.5"><Label htmlFor="ss-free">{tr("shFreeDeliveryOver")}</Label><Input id="ss-free" {...num("freeDeliveryOver")} /></div>
-        <div className="space-y-1.5"><Label htmlFor="ss-days">{tr("shPaymentDays")}</Label><Input id="ss-days" {...num("paymentDays")} max={14} /></div>
-      </div>
-      <div className="flex justify-end">
-        <Button
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try { onSaved(await saveShopSettings(form)); toast({ title: tr("shSettingsSaved"), variant: "success" }); }
-            catch (err) { toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" }); }
-            finally { setBusy(false); }
-          }}
-        >
-          {busy ? <Loader2 className="animate-spin" /> : <Save />}{tr("save")}
+
+      <div className="flex justify-end gap-3 px-1 pb-1">
+        <Button variant="secondary" className="h-11 rounded-full px-8" disabled={busy} onClick={reset}>{tr("cancel")}</Button>
+        <Button className="h-11 rounded-full px-6" disabled={busy} onClick={() => void save()}>
+          {busy ? <Loader2 className="animate-spin" /> : <Save />}{tr("shSaveChanges")}
         </Button>
       </div>
     </section>
+  );
+}
+
+/** Pick one of the highlight icons (shown on the product page). */
+function IconPicker({ value, onChange }: { value: HighlightIcon; onChange: (icon: HighlightIcon) => void }) {
+  const { tr } = useShopTr();
+  const Current = HIGHLIGHT_ICON[value] ?? HIGHLIGHT_ICON.paw;
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger aria-label={tr("shIconLabel")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-primary">
+        <Current className="h-5 w-5" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="start" sideOffset={6} className="z-[60] grid grid-cols-5 gap-1 rounded-xl border border-border bg-surface p-2 shadow-lg">
+          {HIGHLIGHT_ICONS.map((key) => {
+            const Icon = HIGHLIGHT_ICON[key];
+            return (
+              <DropdownMenu.Item key={key} onSelect={() => onChange(key)} className={cn("flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-primary outline-none data-[highlighted]:bg-surface-secondary", value === key && "bg-primary/10")}>
+                <Icon className="h-5 w-5" />
+              </DropdownMenu.Item>
+            );
+          })}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

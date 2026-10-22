@@ -16,15 +16,26 @@ export type ApprovalItem = {
   subjectUid?: string;
 };
 
+/** Shop help categories (what owners pick) first; the platform ones are older tickets. */
+export const SHOP_TICKET_CATEGORIES = ["order_delivery", "product", "payment", "general"] as const;
+export type TicketCategory = (typeof SHOP_TICKET_CATEGORIES)[number] | "booking" | "clinic" | "billing" | "abuse";
+
 export type Ticket = {
   id: string;
-  category: "booking" | "clinic" | "billing" | "abuse";
+  /** "ST-001" */
+  number: string;
+  category: TicketCategory;
   subject: string;
   priority: "low" | "medium" | "high";
   status: "open" | "in-progress" | "resolved";
   raisedBy: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  orderNumber?: string;
   body?: string;
   resolvedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type AuditEntry = {
@@ -85,15 +96,31 @@ export async function raiseTicket(input: {
   subject: string;
   priority?: Ticket["priority"];
   raisedBy?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  orderNumber?: string;
+  language?: string;
   body?: string;
 }): Promise<Ticket> {
   return request<Ticket>("/api/tickets", { method: "POST", body: JSON.stringify(input) });
+}
+
+/** The signed-in owner's own help requests. */
+export async function listMyTickets(): Promise<Ticket[]> {
+  return request<Ticket[]>("/api/tickets/mine");
 }
 
 export async function updateTicketStatus(id: string, status: Ticket["status"]): Promise<Ticket> {
   return request<Ticket>(`/api/tickets/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify({ status }),
+  });
+}
+
+export async function updateTicketPriority(id: string, priority: Ticket["priority"]): Promise<Ticket> {
+  return request<Ticket>(`/api/tickets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ priority }),
   });
 }
 

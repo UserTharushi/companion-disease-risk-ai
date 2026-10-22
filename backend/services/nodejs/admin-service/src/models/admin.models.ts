@@ -51,43 +51,82 @@ export function toApproval(doc: ApprovalDocument) {
   };
 }
 
+/** Platform categories (older tickets) and the shop help categories owners pick from. */
+export const TICKET_CATEGORIES = ["order_delivery", "product", "payment", "general", "booking", "clinic", "billing", "abuse"] as const;
+export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
+
 export interface TicketDocument extends Document {
-  category: "booking" | "clinic" | "billing" | "abuse";
+  /** Human number shown to admins and owners: "ST-001", "ST-002"… */
+  number?: string;
+  category: TicketCategory;
   subject: string;
   priority: "low" | "medium" | "high";
   status: "open" | "in-progress" | "resolved";
   raisedBy: string;
   raisedByUid?: string;
+  /** How to reach the customer, copied from their profile when the ticket is raised. */
+  contactPhone?: string;
+  contactEmail?: string;
+  /** The shop order the ticket is about, when there is one. */
+  orderNumber?: string;
+  /** Language for the notifications the owner receives about this ticket. */
+  language?: string;
   body?: string;
   resolvedAt?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const TicketSchema = new Schema<TicketDocument>(
   {
-    category:    { type: String, required: true, enum: ["booking", "clinic", "billing", "abuse"] },
-    subject:     { type: String, required: true },
-    priority:    { type: String, required: true, enum: ["low", "medium", "high"], default: "medium" },
-    status:      { type: String, required: true, enum: ["open", "in-progress", "resolved"], default: "open", index: true },
-    raisedBy:    { type: String, required: true },
-    raisedByUid: { type: String, index: true },
-    body:        { type: String },
-    resolvedAt:  { type: String },
+    number:       { type: String, index: true },
+    category:     { type: String, required: true, enum: TICKET_CATEGORIES },
+    subject:      { type: String, required: true },
+    priority:     { type: String, required: true, enum: ["low", "medium", "high"], default: "medium" },
+    status:       { type: String, required: true, enum: ["open", "in-progress", "resolved"], default: "open", index: true },
+    raisedBy:     { type: String, required: true },
+    raisedByUid:  { type: String, index: true },
+    contactPhone: { type: String, maxlength: 40 },
+    contactEmail: { type: String, maxlength: 120 },
+    orderNumber:  { type: String, maxlength: 20 },
+    language:     { type: String, maxlength: 4 },
+    body:         { type: String, maxlength: 1500 },
+    resolvedAt:   { type: String },
   },
   { timestamps: true }
 );
 
 export const TicketModel = model<TicketDocument>("SupportTicket", TicketSchema);
 
+/** Sequence for ticket numbers (one document per counter). */
+const CounterModel = model<{ _id: string; seq: number }>(
+  "AdminCounter",
+  new Schema<{ _id: string; seq: number }>({ _id: { type: String }, seq: { type: Number, default: 0 } }),
+  "admin_counters",
+);
+
+export async function nextTicketNumber(): Promise<string> {
+  const counter = await CounterModel.findOneAndUpdate({ _id: "ticket" }, { $inc: { seq: 1 } }, { new: true, upsert: true });
+  return `ST-${String(counter!.seq).padStart(3, "0")}`;
+}
+
 export function toTicket(doc: TicketDocument) {
   return {
     id: String(doc._id),
+    // Tickets raised before numbering existed fall back to a short id.
+    number: doc.number ?? `ST-${String(doc._id).slice(-4).toUpperCase()}`,
     category: doc.category,
     subject: doc.subject,
     priority: doc.priority,
     status: doc.status,
     raisedBy: doc.raisedBy,
+    contactPhone: doc.contactPhone,
+    contactEmail: doc.contactEmail,
+    orderNumber: doc.orderNumber,
     body: doc.body,
     resolvedAt: doc.resolvedAt,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
   };
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Bell, Check, Syringe, CalendarClock, Info, Stethoscope } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { AlertTriangle, Bell, Check, Syringe, CalendarClock, Info, Star, Stethoscope } from "lucide-react";
 import {
   listNotifications,
   markAllNotificationsRead,
@@ -11,6 +12,7 @@ import { t, useLanguageStore } from "../lib/language";
 const POLL_INTERVAL_MS = 60_000;
 
 function typeIcon(type: string) {
+  if (type === "clinic_review_prompt") return <Star className="h-4 w-4 text-[#f5a524]" fill="currentColor" strokeWidth={0} />;
   if (type.includes("risk")) return <AlertTriangle className="h-4 w-4 text-danger-fg" />;
   if (type.includes("vacc")) return <Syringe className="h-4 w-4 text-info" />;
   if (type.includes("appointment")) return <CalendarClock className="h-4 w-4 text-primary" />;
@@ -31,6 +33,7 @@ function relativeTime(iso: string): string {
 export function NotificationCenter() {
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -67,6 +70,11 @@ export function NotificationCenter() {
       setItems((prev) => prev.map((item) => (item.id === notification.id ? { ...item, read: true } : item)));
       setUnreadCount((count) => Math.max(0, count - 1));
       markNotificationRead(notification.id).catch(() => undefined);
+    }
+    // "How was the visit?" opens the clinic with the review form for that visit.
+    if (notification.type === "clinic_review_prompt" && notification.data?.clinicId) {
+      setOpen(false);
+      navigate(`/pets/clinic/${notification.data.clinicId}?review=${encodeURIComponent(notification.data.appointmentId ?? "")}`);
     }
   }
 

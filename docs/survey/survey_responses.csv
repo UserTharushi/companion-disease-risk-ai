@@ -1,32 +1,77 @@
-timestamp,consent,pet_type,pet_age_raw,pet_gender,appetite,water_intake,activity_level,vomiting,diarrhoea,diagnosis
-10/01/2026 20:15:31,"Yes, I agree",Dog,4 years,Female,Normal,Normal,Slightly less active,Occasional,,Not diagnosed / Not sure
-10/01/2026 20:37:22,"Yes, I agree",Dog,3 years,Female,Slightly reduced,Normal,Normal,Occasional,,Not diagnosed / Not sure
-10/01/2026 20:39:02,"Yes, I agree",Cat,1 year,Female,Normal,Normal,Normal,No,,Not diagnosed / Not sure
-10/01/2026 20:41:30,"Yes, I agree",Cat,1year and 6month old,Female,Normal,Decreased,Very low activity,Occasional,,several injection allergies
-10/01/2026 20:42:16,"Yes, I agree",Cat,8 years,Female,Normal,Decreased,Slightly less active,Occasional,,Not diagnosed / Not sure
-10/01/2026 20:53:26,"Yes, I agree",Cat,2 years,Male,Slightly reduced,Increased,Very low activity,Occasional,,Chronic Kidney Disease
-10/01/2026 20:53:52,"Yes, I agree",Dog,2 yrs,Female,Normal,Normal,Normal,Occasional,,Not diagnosed / Not sure
-10/01/2026 20:58:06,"Yes, I agree",Dog,5 year,Male,Slightly reduced,Increased,Normal,No,,Not diagnosed / Not sure
-10/01/2026 20:58:09,"Yes, I agree",Dog,5,Male,Normal,Normal,Very low activity,Occasional,,Not diagnosed / Not sure
-10/01/2026 20:58:31,"Yes, I agree",Dog,3,Male,Normal,Normal,Normal,No,,Not diagnosed / Not sure
-10/01/2026 20:58:48,"Yes, I agree",Dog,5 year,Male,Slightly reduced,Increased,Normal,No,,Not diagnosed / Not sure
-10/01/2026 21:19:24,"Yes, I agree",Dog,4,Female,Normal,Normal,Normal,Occasional,,Not diagnosed / Not sure
-10/01/2026 21:24:29,"Yes, I agree",Dog,10 yrs,Female,Normal,Normal,Slightly less active,Occasional,,artherities
-10/01/2026 21:25:02,"Yes, I agree",Cat,4 yrs,Female,Slightly reduced,Increased,Slightly less active,Occasional,,Cancer
-10/01/2026 21:39:20,"Yes, I agree",Dog,5,Male,Normal,Normal,Normal,No,,Chronic Kidney Disease
-10/01/2026 21:40:16,"Yes, I agree",Cat,"No idea, he was old when I adopted him from nowhere.",Male,Normal,Normal,Slightly less active,No,,Not diagnosed / Not sure
-10/01/2026 21:40:17,"Yes, I agree",Cat,1 year,Male,Slightly reduced,Normal,Normal,Occasional,,Not diagnosed / Not sure
-10/01/2026 21:41:07,"Yes, I agree",Dog,4 year,Male,Slightly reduced,Increased,Normal,No,,Not diagnosed / Not sure
-10/01/2026 21:42:16,"Yes, I agree",Dog,5,Female,Normal,Normal,Normal,Occasional,,Not diagnosed / Not sure
-10/01/2026 22:02:38,"Yes, I agree",Dog,8 months,Male,Normal,Normal,Slightly less active,No,No,Not diagnosed / Not sure
-10/01/2026 22:06:27,"Yes, I agree",Dog,6 years,Female,Slightly reduced,Normal,Slightly less active,Occasional,Occasional,Chronic Kidney Disease
-10/01/2026 22:16:21,"Yes, I agree",Dog,4,Male,Normal,Normal,Slightly less active,Occasional,Occasional,Not diagnosed / Not sure
-10/01/2026 22:26:31,"Yes, I agree",Cat,8 year,Male,Normal,Increased,Normal,Occasional,No,Not diagnosed / Not sure
-11/01/2026 00:54:40,"Yes, I agree",Dog,5 years,Male,Normal,Normal,Normal,Occasional,Occasional,Not diagnosed / Not sure
-11/01/2026 00:57:01,"Yes, I agree",Cat,4,Female,Normal,Decreased,Normal,Occasional,No,Not diagnosed / Not sure
-11/01/2026 04:46:12,"Yes, I agree",Dog,2,Male,Normal,Normal,Normal,No,No,Not diagnosed / Not sure
-11/01/2026 08:00:25,"Yes, I agree",Dog,2 years,Male,Normal,Normal,Slightly less active,Occasional,No,Not diagnosed / Not sure
-11/01/2026 09:59:47,"Yes, I agree",Dog,4,Male,Slightly reduced,Decreased,Very low activity,Occasional,Occasional,Not diagnosed / Not sure
-11/01/2026 11:07:16,"Yes, I agree",Dog,7 years,Male,Normal,Normal,Normal,No,No,Not diagnosed / Not sure
-11/01/2026 19:37:52,"Yes, I agree",Dog,6,Female,Slightly reduced,Decreased,Slightly less active,Occasional,Occasional,Chronic Kidney Disease
-17/01/2026 19:33:27,"Yes, I agree",Dog,2,Male,Normal,Normal,Normal,Occasional,No,Not diagnosed / Not sure
+timestamp,source,consent,pet_type,pet_age_raw,pet_gender,appetite,water_intake,activity_level,vomiting,diarrhoea,diagnosis
+10/01/2026 20:15:31,online,"Yes, I agree",Dog,4 years,Female,Normal,Normal,Slightly less active,Occasional,,Not diagnosed / Not sure
+10/01/2026 20:37:22,online,"Yes, I agree",Dog,3  years,Female,Slightly reduced,Normal,Normal,Occasional,,Not diagnosed / Not sure
+10/01/2026 20:39:01,online,"Yes, I agree",Cat,1 year,Female,Normal,Normal,Normal,No,,Not diagnosed / Not sure
+10/01/2026 20:41:30,online,"Yes, I agree",Cat,1year and 6month old,Female,Normal,Decreased,Very low activity,Occasional,,several injection allergies
+10/01/2026 20:42:16,online,"Yes, I agree",Cat,8 years,Female,Normal,Decreased,Slightly less active,Occasional,,Not diagnosed / Not sure
+10/01/2026 20:53:25,online,"Yes, I agree",Cat,2 years,Male,Slightly reduced,Increased,Very low activity,Occasional,,Chronic Kidney Disease
+10/01/2026 20:53:52,online,"Yes, I agree",Dog,2 yrs,Female,Normal,Normal,Normal,Occasional,,Not diagnosed / Not sure
+10/01/2026 20:58:06,online,"Yes, I agree",Dog,5 year,Male,Slightly reduced,Increased,Normal,No,,Not diagnosed / Not sure
+10/01/2026 20:58:09,online,"Yes, I agree",Dog,5.0,Male,Normal,Normal,Very low activity,Occasional,,Not diagnosed / Not sure
+10/01/2026 20:58:31,online,"Yes, I agree",Dog,3.0,Male,Normal,Normal,Normal,No,,Not diagnosed / Not sure
+10/01/2026 20:58:48,online,"Yes, I agree",Dog,5 year,Male,Slightly reduced,Increased,Normal,No,,Not diagnosed / Not sure
+10/01/2026 21:19:23,online,"Yes, I agree",Dog,4.0,Female,Normal,Normal,Normal,Occasional,,Not diagnosed / Not sure
+10/01/2026 21:24:29,online,"Yes, I agree",Dog,10 yrs,Female,Normal,Normal,Slightly less active,Occasional,,artherities
+10/01/2026 21:25:02,online,"Yes, I agree",Cat,4 yrs,Female,Slightly reduced,Increased,Slightly less active,Occasional,,Cancer
+10/01/2026 21:39:20,online,"Yes, I agree",Dog,5.0,Male,Normal,Normal,Normal,No,,Chronic Kidney Disease
+10/01/2026 21:40:16,online,"Yes, I agree",Cat,"No idea, he was old when I adopted him from nowhere.",Male,Normal,Normal,Slightly less active,No,,Not diagnosed / Not sure
+10/01/2026 21:40:16,online,"Yes, I agree",Cat,1 year,Male,Slightly reduced,Normal,Normal,Occasional,,Not diagnosed / Not sure
+10/01/2026 21:41:07,online,"Yes, I agree",Dog,4 year,Male,Slightly reduced,Increased,Normal,No,,Not diagnosed / Not sure
+10/01/2026 21:42:16,online,"Yes, I agree",Dog,5.0,Female,Normal,Normal,Normal,Occasional,,Not diagnosed / Not sure
+10/01/2026 22:02:37,online,"Yes, I agree",Dog,8 months,Male,Normal,Normal,Slightly less active,No,No,Not diagnosed / Not sure
+10/01/2026 22:06:26,online,"Yes, I agree",Dog,6 years,Female,Slightly reduced,Normal,Slightly less active,Occasional,Occasional,Chronic Kidney Disease
+10/01/2026 22:16:20,online,"Yes, I agree",Dog,4.0,Male,Normal,Normal,Slightly less active,Occasional,Occasional,Not diagnosed / Not sure
+10/01/2026 22:26:30,online,"Yes, I agree",Cat,8 year,Male,Normal,Increased,Normal,Occasional,No,Not diagnosed / Not sure
+11/01/2026 00:54:39,online,"Yes, I agree",Dog,5 years,Male,Normal,Normal,Normal,Occasional,Occasional,Not diagnosed / Not sure
+11/01/2026 00:57:00,online,"Yes, I agree",Cat,4.0,Female,Normal,Decreased,Normal,Occasional,No,Not diagnosed / Not sure
+11/01/2026 04:46:11,online,"Yes, I agree",Dog,2.0,Male,Normal,Normal,Normal,No,No,Not diagnosed / Not sure
+11/01/2026 08:00:25,online,"Yes, I agree",Dog,2 years,Male,Normal,Normal,Slightly less active,Occasional,No,Not diagnosed / Not sure
+11/01/2026 09:59:46,online,"Yes, I agree",Dog,4.0,Male,Slightly reduced,Decreased,Very low activity,Occasional,Occasional,Not diagnosed / Not sure
+11/01/2026 11:07:16,online,"Yes, I agree",Dog,7 years,Male,Normal,Normal,Normal,No,No,Not diagnosed / Not sure
+11/01/2026 19:37:51,online,"Yes, I agree",Dog,6.0,Female,Slightly reduced,Decreased,Slightly less active,Occasional,Occasional,Chronic Kidney Disease
+17/01/2026 19:33:26,online,"Yes, I agree",Dog,2.0,Male,Normal,Normal,Normal,Occasional,No,Not diagnosed / Not sure
+12/01/2026 10:28:58,paper,"Yes, I agree",Dog,5 years,Female,Normal,Normal,Slightly less active,Occasional,,Arthritis
+12/01/2026 10:45:50,paper,"Yes, I agree",Cat,2 yrs,Male,Normal,Decreased,Normal,No,No,Arthritis
+12/01/2026 10:50:54,paper,"Yes, I agree",Cat,1 yr,Male,Slightly reduced,Normal,Normal,Occasional,,Chronic Kidney Disease
+12/01/2026 12:33:48,paper,"Yes, I agree",Dog,3 years,Male,Normal,Normal,Normal,No,,Not diagnosed / Not sure
+12/01/2026 13:13:01,paper,"Yes, I agree",Dog,1 year,Male,Normal,Increased,Slightly less active,Occasional,,Chronic Kidney Disease
+12/01/2026 13:48:07,paper,"Yes, I agree",Dog,5 years,Female,Normal,Increased,Normal,Occasional,,Not diagnosed / Not sure
+12/01/2026 14:20:15,paper,"Yes, I agree",Dog,1 yr,Female,Normal,Increased,Slightly less active,Occasional,No,Not diagnosed / Not sure
+12/01/2026 14:40:58,paper,"Yes, I agree",Cat,7 years,Female,Normal,Normal,Very low activity,Occasional,,Not diagnosed / Not sure
+12/01/2026 16:23:11,paper,"Yes, I agree",Dog,2,Female,Normal,Normal,Normal,Occasional,Occasional,Chronic Kidney Disease
+12/01/2026 16:38:50,paper,"Yes, I agree",Dog,2 yrs,Female,Normal,Increased,Very low activity,Occasional,,Chronic Kidney Disease
+12/01/2026 18:12:53,paper,"Yes, I agree",Dog,2 yrs,Female,Normal,Normal,Normal,Occasional,,Not diagnosed / Not sure
+12/01/2026 19:55:40,paper,"Yes, I agree",Cat,3,Male,Normal,Normal,Normal,Occasional,,Chronic Kidney Disease
+12/01/2026 21:11:47,paper,"Yes, I agree",Cat,6,Male,Slightly reduced,Decreased,Slightly less active,Occasional,,Not diagnosed / Not sure
+12/01/2026 21:25:19,paper,"Yes, I agree",Dog,8 months,Male,Slightly reduced,Normal,Slightly less active,Occasional,Occasional,Not diagnosed / Not sure
+12/01/2026 22:47:36,paper,"Yes, I agree",Dog,7 years,Male,Normal,Normal,Slightly less active,Occasional,No,Not diagnosed / Not sure
+12/01/2026 23:46:52,paper,"Yes, I agree",Dog,4 yrs,Male,Slightly reduced,Decreased,Normal,Occasional,,Not diagnosed / Not sure
+12/01/2026 23:52:52,paper,"Yes, I agree",Dog,10 yrs,Male,Normal,Decreased,Normal,No,No,Not diagnosed / Not sure
+12/01/2026 23:58:36,paper,"Yes, I agree",Dog,4 years,Female,Slightly reduced,Normal,Slightly less active,Occasional,,Not diagnosed / Not sure
+13/01/2026 00:13:03,paper,"Yes, I agree",Dog,5 years,Male,Normal,Decreased,Slightly less active,Occasional,No,Not diagnosed / Not sure
+13/01/2026 00:44:34,paper,"Yes, I agree",Dog,7 years,Male,Normal,Normal,Normal,Occasional,,Not diagnosed / Not sure
+13/01/2026 01:17:59,paper,"Yes, I agree",Dog,6,Male,Normal,Normal,Very low activity,Occasional,,Not diagnosed / Not sure
+13/01/2026 02:28:38,paper,"Yes, I agree",Dog,2 yrs,Male,Normal,Increased,Normal,Occasional,,Not diagnosed / Not sure
+13/01/2026 03:52:29,paper,"Yes, I agree",Dog,4,Female,Slightly reduced,Decreased,Normal,Occasional,,Not diagnosed / Not sure
+13/01/2026 03:57:46,paper,"Yes, I agree",Dog,4 years,Male,Normal,Decreased,Very low activity,No,,Not diagnosed / Not sure
+13/01/2026 05:16:03,paper,"Yes, I agree",Dog,6,Female,Normal,Normal,Slightly less active,No,,Not diagnosed / Not sure
+13/01/2026 05:44:51,paper,"Yes, I agree",Cat,7 years,Female,Normal,Decreased,Very low activity,No,,Not diagnosed / Not sure
+13/01/2026 07:24:16,paper,"Yes, I agree",Dog,8 months,Male,Normal,Decreased,Normal,Occasional,,Not diagnosed / Not sure
+13/01/2026 08:54:39,paper,"Yes, I agree",Dog,2 years,Male,Normal,Decreased,Slightly less active,Occasional,Occasional,Not diagnosed / Not sure
+13/01/2026 10:32:04,paper,"Yes, I agree",Dog,3,Female,Normal,Increased,Slightly less active,Occasional,,Arthritis
+13/01/2026 11:48:08,paper,"Yes, I agree",Dog,6,Female,Normal,Increased,Very low activity,Occasional,,Not diagnosed / Not sure
+13/01/2026 12:47:04,paper,"Yes, I agree",Dog,6 years,Female,Slightly reduced,Normal,Normal,Occasional,No,Not diagnosed / Not sure
+13/01/2026 13:18:49,paper,"Yes, I agree",Dog,5,Female,Normal,Normal,Normal,No,No,Feline Lower Urinary Tract Disease (FLUTD)
+13/01/2026 14:21:48,paper,"Yes, I agree",Dog,5,Male,Slightly reduced,Decreased,Normal,Occasional,,Not diagnosed / Not sure
+13/01/2026 15:43:55,paper,"Yes, I agree",Cat,10 yrs,Male,Normal,Decreased,Normal,No,,Not diagnosed / Not sure
+13/01/2026 16:23:33,paper,"Yes, I agree",Cat,4,Male,Slightly reduced,Normal,Normal,Occasional,No,Not diagnosed / Not sure
+13/01/2026 18:15:43,paper,"Yes, I agree",Cat,7 years,Female,Slightly reduced,Normal,Normal,No,,Not diagnosed / Not sure
+13/01/2026 18:18:16,paper,"Yes, I agree",Dog,1 year,Female,Normal,Normal,Normal,Occasional,Occasional,Not diagnosed / Not sure
+13/01/2026 20:03:32,paper,"Yes, I agree",Dog,1 year,Male,Normal,Normal,Slightly less active,Occasional,Occasional,Not diagnosed / Not sure
+13/01/2026 21:55:13,paper,"Yes, I agree",Dog,10 yrs,Male,Slightly reduced,Decreased,Very low activity,No,,Not diagnosed / Not sure
+13/01/2026 22:18:40,paper,"Yes, I agree",Dog,6,Male,Slightly reduced,Normal,Normal,Occasional,,Not diagnosed / Not sure
+13/01/2026 23:55:39,paper,"Yes, I agree",Dog,2,Male,Normal,Normal,Normal,Occasional,Occasional,Chronic Kidney Disease
+14/01/2026 00:55:01,paper,"Yes, I agree",Dog,3 years,Female,Normal,Normal,Slightly less active,No,,Not diagnosed / Not sure
+14/01/2026 01:43:08,paper,"Yes, I agree",Dog,7 years,Female,Slightly reduced,Normal,Normal,No,,Not diagnosed / Not sure
+14/01/2026 02:22:44,paper,"Yes, I agree",Cat,6 years,Female,Slightly reduced,Normal,Normal,Occasional,No,Not diagnosed / Not sure
+14/01/2026 02:45:37,paper,"Yes, I agree",Dog,8 years,Male,Normal,Increased,Normal,Occasional,No,Not diagnosed / Not sure

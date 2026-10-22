@@ -333,7 +333,7 @@ export function ReportDialog({ review, onClose, onReported }: { review: Boarding
     if (!review || !reason) return;
     setSaving(true);
     try {
-      await reportReview(review.id, `${tr(reason)}${details.trim() ? ` — ${details.trim()}` : ""}`);
+      await reportReview(review.id, `${tr(reason)}${details.trim() ? `: ${details.trim()}` : ""}`);
       toast({ title: tr("bdReported"), variant: "success" });
       onReported(review.id);
       onClose();

@@ -1,0 +1,38 @@
+flowchart TB
+  PWA["<b>Client</b><br/>SathSuwā progressive web app<br/>React + TypeScript · English / Sinhala / Tamil"]
+  GW["<b>API gateway</b><br/>JWT verification · rate limiting · identity headers · routing"]
+  subgraph Node["Node.js microservices (Express + TypeScript)"]
+    direction LR
+    AUTH["auth-service<br/>accounts · roles<br/>VCSL check"]
+    PET["pet-service<br/>pet profiles"]
+    CLIN["clinic-service<br/>clinics · availability<br/>bookings · access grants<br/>boarding · shop · reviews"]
+    NOTI["notification-service<br/>in-app notifications"]
+    VAC["vaccination-service<br/>vaccination records"]
+    ADM["admin-service<br/>approvals · tickets<br/>audit trail"]
+  end
+  subgraph Py["Python microservices (FastAPI)"]
+    direction LR
+    AG["agent-service<br/>LangGraph agents<br/>monitoring agent · chat"]
+    AI["ai-service<br/>ML models · predictions<br/>ontology"]
+  end
+  subgraph Data["Data layer"]
+    direction LR
+    MDB[("MongoDB<br/>application data")]
+    NEO[("Neo4j<br/>knowledge ontology")]
+  end
+  subgraph Ext["External services"]
+    direction LR
+    GEM["Google Gemini"]
+    OSM["OpenStreetMap / Nominatim"]
+    VCSL["VCSL public register"]
+  end
+  PWA --> GW
+  GW --> Node
+  GW --> Py
+  AG -- "tool call /predict" --> AI
+  Node --> MDB
+  Py --> MDB
+  AI --> NEO
+  AG -.-> GEM
+  CLIN -.-> OSM
+  AUTH -.-> VCSL

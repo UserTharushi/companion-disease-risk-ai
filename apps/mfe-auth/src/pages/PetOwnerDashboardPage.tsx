@@ -4,14 +4,13 @@ import { getAccessToken, getProfileNameForRole, logout, saveProfileName } from "
 import { t, useLanguageStore } from "../lib/language";
 import { toast } from "../lib/use-toast";
 import { useTabRoute } from "../lib/use-tab-route";
-import { ClinicDetailsPage, PetProfilePage } from "./PetOwnerFlowPages";
+import { ClinicDetailsPage, PetProfilePage, PredictionResultPage, SymptomReportPage } from "./PetOwnerFlowPages";
 import {
   AlertTriangle,
   ArrowDownAZ,
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
-  Cake,
   Cat,
   Check,
   ChevronDown,
@@ -30,7 +29,6 @@ import {
   MessageCircleMore,
   Navigation,
   PawPrint,
-  Pencil,
   Phone,
   PhoneCall,
   Plus,
@@ -43,10 +41,13 @@ import {
   Syringe,
   Trash2,
   User,
+  Mars,
+  Venus,
 } from "lucide-react";
 import { ShoppingBag } from "lucide-react";
 import { ShopSection } from "../components/shop/ShopSection";
 import { OwnerAppointments } from "../components/owner/OwnerAppointments";
+import { ClinicRatingLine } from "../components/ClinicReviews";
 import { OwnerMessages } from "../components/owner/OwnerMessages";
 import { ProductPage } from "../components/shop/ProductPage";
 import { CheckoutPage } from "../components/shop/CheckoutPage";
@@ -58,7 +59,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Dropzone } from "../components/ui/dropzone";
 import { NotificationCenter } from "../components/NotificationCenter";
 import { AppShell } from "../components/AppShell";
-import { PhotoPicker } from "../components/PhotoPicker";
+import { BioField, PROFILE_FIELD, ProfileDetailsCard, ProfileField, ProfileSummaryCard } from "../components/profile/ProfileLayout";
+import { PhoneField, isValidPhone, normalizePhone } from "../components/ui/phone-field";
+import { nameCaseOnInput } from "../lib/name-case";
 import { AnnouncementBanners } from "../components/AnnouncementBanners";
 import { PetStaysSection } from "../components/boarding/PetStaysSection";
 import { PlaceCover } from "../components/boarding/BoardingUI";
@@ -69,7 +72,7 @@ import { BrandMark } from "../components/AppShell";
 import { BoardingPlacePage } from "../components/boarding/BoardingPlacePage";
 import type { PetOption } from "../components/boarding/StayDialogs";
 import { daysUntil, geocodeTown, listMyStays, type PetStay } from "../lib/boarding-api";
-import { EmptyState, Panel, SectionHeader, SegmentedTabs } from "../components/ui/page";
+import { EmptyState, FeatureBanner, Panel, SectionHeader, SegmentedTabs } from "../components/ui/page";
 import { Alert } from "../components/ui/alert";
 import { ClinicMap, type MapClinic } from "../components/ClinicMap";
 import { cn } from "../lib/utils";
@@ -118,10 +121,12 @@ interface ClinicDirectoryRecord {
   id: string; name: string; address: string; phone: string; specialization: string;
   status: "active" | "inactive"; latitude?: number; longitude?: number; thumbnail?: string;
   openingHours?: VetClinic["openingHours"];
+  ratingAvg?: number;
+  ratingCount?: number;
   surgeons: Array<{ id: string; userId?: string; name: string; specialization: string; availableSlots: string[]; slotTimes?: Record<string, string> }>;
 }
 interface PetRecord { id: string; name: string; species: string; breed: string; age: string; sex?: string; weightKg: string; emoji: string; photoDataUrl?: string; vaccinationName?: string; vaccinationDate?: string; vaccinationFrequency?: string; nextVaccinationDate?: string; }
-interface OwnerProfile { displayName: string; email: string; phone: string; address: string; dateOfBirth: string; photoDataUrl?: string; }
+interface OwnerProfile { displayName: string; email: string; phone: string; address: string; dateOfBirth: string; bio?: string; photoDataUrl?: string; }
 interface AppointmentRecord extends BackendAppointment { slot: string; bookedAt: string; clinicName: string; surgeonName: string; petName: string; ownerName: string; ownerPhone?: string; }
 interface InquiryThreadMessageRecord { senderRole: "owner" | "vet"; body: string; createdAt: string; }
 interface SurgeonInquiryRecord { id: string; clinicId: string; clinicName: string; surgeonId: string; surgeonName: string; petId: string; petName: string; message: string; messages: InquiryThreadMessageRecord[]; status: "awaiting_vet" | "answered" | "closed"; remainingMessages: number; maxMessages: number; createdAt: string; }
@@ -208,6 +213,8 @@ function mapClinicFromBackend(clinic: VetClinic): ClinicDirectoryRecord {
     longitude: clinic.longitude,
     thumbnail: clinic.thumbnail,
     openingHours: clinic.openingHours ?? null,
+    ratingAvg: clinic.ratingAvg,
+    ratingCount: clinic.ratingCount,
     surgeons: clinic.surgeons.map((surgeon) => ({
       id: surgeon.id,
       userId: surgeon.userId,
@@ -273,6 +280,8 @@ function mapAppointmentFromBackend(
 const EMPTY_PET_FORM = {
   name: "",
   species: "Dog",
+  // Chosen by the owner (required); every pet used to be saved as male.
+  sex: "" as "" | "male" | "female",
   breed: "",
   age: "",
   weightKg: "",
@@ -438,8 +447,10 @@ export function PetOwnerDashboardPage() {
   const [profile, setProfile] = useState<OwnerProfile>(() => loadJson(profileStorageKey, { displayName: fallbackName, email: "", phone: "", address: "", dateOfBirth: "" }));
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
-  const [isProfileEditing, setIsProfileEditing] = useState(false);
-  const [profileBeforeEdit, setProfileBeforeEdit] = useState<OwnerProfile | null>(null);
+  // What the server last returned, so Cancel can put the form back.
+  const [savedProfile, setSavedProfile] = useState<OwnerProfile | null>(null);
+  const [lastLoginAt, setLastLoginAt] = useState<string | undefined>(undefined);
+  const [profileErrors, setProfileErrors] = useState<{ name?: string; phone?: string }>({});
   const [appointments, setAppointments] = useState<AppointmentRecord[]>(() => loadJson(appointmentsStorageKey, []));
   const [bookingPetByClinic, setBookingPetByClinic] = useState<Record<string, string>>({});
   const [pendingBooking, setPendingBooking] = useState<{
@@ -608,9 +619,12 @@ export function PetOwnerDashboardPage() {
           phone: remoteProfile.phoneNumber || "",
           address: remoteProfile.address || "",
           dateOfBirth: remoteProfile.dateOfBirth || "",
+          bio: remoteProfile.bio || "",
           photoDataUrl: remoteProfile.photoURL,
         };
         setProfile(normalized);
+        setSavedProfile(normalized);
+        setLastLoginAt(remoteProfile.lastLoginAt);
         localStorage.setItem(profileStorageKey, JSON.stringify(normalized));
         saveProfileName(normalized.displayName, "pet-owner");
       })
@@ -724,7 +738,7 @@ export function PetOwnerDashboardPage() {
 
   function persistPets(next: PetRecord[]) { setPets(next); localStorage.setItem(petsStorageKey, JSON.stringify(next)); }
   async function handleAddPet(): Promise<boolean> {
-    if (!newPet.name.trim() || !newPet.breed.trim() || !newPet.age.trim() || !newPet.weightKg.trim()) {
+    if (!newPet.name.trim() || !newPet.sex || !newPet.breed.trim() || !newPet.age.trim() || !newPet.weightKg.trim()) {
       toast({ title: tr("missingFields"), description: tr("fillPetInfoCreate"), variant: "error" });
       return false;
     }
@@ -745,7 +759,7 @@ export function PetOwnerDashboardPage() {
         breed: newPet.breed.trim(),
         ageYears,
         weightKg,
-        sex: "male",
+        sex: newPet.sex || "male",
         neutered: false,
         photoURL: newPet.photoDataUrl || undefined,
           vaccinationName: newPet.vaccinationName.trim() || undefined,
@@ -767,7 +781,7 @@ export function PetOwnerDashboardPage() {
   }
 
   async function handleUpdatePet(id: string): Promise<boolean> {
-    if (!newPet.name.trim() || !newPet.breed.trim() || !newPet.age.trim() || !newPet.weightKg.trim()) {
+    if (!newPet.name.trim() || !newPet.sex || !newPet.breed.trim() || !newPet.age.trim() || !newPet.weightKg.trim()) {
       toast({ title: tr("missingFields"), description: tr("fillPetInfoUpdate"), variant: "error" });
       return false;
     }
@@ -784,6 +798,7 @@ export function PetOwnerDashboardPage() {
       const updated = await updateOwnerPet(id, {
         name: newPet.name.trim(),
         species: newPet.species === "Cat" ? "cat" : "dog",
+        ...(newPet.sex ? { sex: newPet.sex } : {}),
         breed: newPet.breed.trim(),
         ageYears,
         weightKg,
@@ -821,15 +836,21 @@ export function PetOwnerDashboardPage() {
     }
   }
   async function handleSaveProfile() {
-    if (!profile.displayName.trim()) { toast({ title: tr("nameRequired"), variant: "error" }); return; }
+    const errors = {
+      name: profile.displayName.trim() ? undefined : tr("pfErrName"),
+      phone: !profile.phone.trim() ? tr("pfErrPhone") : isValidPhone(normalizePhone(profile.phone)) ? undefined : tr("errPhoneInvalid"),
+    };
+    setProfileErrors(errors);
+    if (errors.name || errors.phone) return;
 
     const normalizedLocal: OwnerProfile = {
       ...profile,
       displayName: profile.displayName.trim(),
       email: profile.email.trim(),
-      phone: profile.phone.trim(),
+      phone: normalizePhone(profile.phone),
       address: profile.address.trim(),
       dateOfBirth: profile.dateOfBirth,
+      bio: (profile.bio ?? "").trim(),
       photoDataUrl: profile.photoDataUrl,
     };
 
@@ -846,10 +867,12 @@ export function PetOwnerDashboardPage() {
       setProfileSaving(true);
       const updated = await updateMyProfile(token, {
         displayName: normalizedLocal.displayName,
-        phoneNumber: normalizedLocal.phone || undefined,
-        address: normalizedLocal.address || undefined,
-        dateOfBirth: normalizedLocal.dateOfBirth || undefined,
-        photoURL: normalizedLocal.photoDataUrl || undefined,
+        // Empty strings, not undefined, so clearing a field clears it on the server.
+        phoneNumber: normalizedLocal.phone,
+        address: normalizedLocal.address,
+        dateOfBirth: normalizedLocal.dateOfBirth || "",
+        bio: normalizedLocal.bio ?? "",
+        photoURL: normalizedLocal.photoDataUrl || "",
       });
 
       const normalizedRemote: OwnerProfile = {
@@ -858,15 +881,15 @@ export function PetOwnerDashboardPage() {
         phone: updated.phoneNumber || "",
         address: updated.address || "",
         dateOfBirth: updated.dateOfBirth || "",
+        bio: updated.bio || "",
         photoDataUrl: updated.photoURL,
       };
 
       setProfile(normalizedRemote);
+      setSavedProfile(normalizedRemote);
       saveProfileName(normalizedRemote.displayName, "pet-owner");
       localStorage.setItem(profileStorageKey, JSON.stringify(normalizedRemote));
-      setIsProfileEditing(false);
-      setProfileBeforeEdit(null);
-      toast({ title: tr("profileSaved"), variant: "success" });
+      toast({ title: tr("pfSaved"), variant: "success" });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to save profile";
       toast({ title: tr("failedSaveProfile"), description: message, variant: "error" });
@@ -1042,14 +1065,20 @@ export function PetOwnerDashboardPage() {
   const highRisk = latestPerPet.find((p) => p.risk === "high");
   const editingPetId = new URLSearchParams(location.search).get("edit");
   const petProfileRoutePetId = location.pathname.match(/^\/pets\/profile\/([^/]+)$/)?.[1];
+  const symptomsRoutePetId = location.pathname.match(/^\/pets\/symptoms\/([^/]+)$/)?.[1];
+  const predictionRoutePetId = location.pathname.match(/^\/pets\/prediction\/([^/]+)$/)?.[1];
   const clinicRouteClinicId = location.pathname.match(/^\/pets\/clinic\/([^/]+)$/)?.[1];
   const stayPlaceRouteId = location.pathname.match(/^\/pets\/stays\/place\/([^/]+)$/)?.[1];
   const shopProductRouteId = location.pathname.match(/^\/pets\/shop\/product\/([^/]+)$/)?.[1];
   const isCheckoutRoute = location.pathname === "/pets/shop/checkout";
   const isCreatePetRoute = location.pathname === "/pets/create";
-  const isFlowRoute = Boolean(petProfileRoutePetId || clinicRouteClinicId || stayPlaceRouteId || shopProductRouteId || isCheckoutRoute || isCreatePetRoute);
+  const isFlowRoute = Boolean(petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || clinicRouteClinicId || stayPlaceRouteId || shopProductRouteId || isCheckoutRoute || isCreatePetRoute);
   const headerTitle = petProfileRoutePetId
     ? tr("petDetailsTitle")
+    : symptomsRoutePetId
+      ? tr("psHealthCheck")
+    : predictionRoutePetId
+      ? tr("psHealthCheckResult")
     : clinicRouteClinicId
       ? tr("clinicDetailsTitle")
     : stayPlaceRouteId
@@ -1076,6 +1105,7 @@ export function PetOwnerDashboardPage() {
       ...prev,
       name: editTarget.name,
       species: editTarget.species,
+      sex: editTarget.sex === "female" ? "female" : editTarget.sex === "male" ? "male" : "",
       breed: editTarget.breed,
       age: editTarget.age,
       weightKg: editTarget.weightKg,
@@ -1122,7 +1152,7 @@ export function PetOwnerDashboardPage() {
         navItems={navItems.map((item) => ({ id: item.id, label: tr(item.labelKey), icon: item.icon }))}
         // Sub-pages (pet profile, add/edit pet, clinic details) belong to a
         // section even though they are not tabs; highlight that section.
-        activeId={petProfileRoutePetId || isCreatePetRoute ? "pets" : clinicRouteClinicId ? "clinics" : stayPlaceRouteId ? "stays" : shopProductRouteId || isCheckoutRoute ? "shop" : activeTab}
+        activeId={petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute ? "pets" : clinicRouteClinicId ? "clinics" : stayPlaceRouteId ? "stays" : shopProductRouteId || isCheckoutRoute ? "shop" : activeTab}
         onNavigate={handleSelectTab}
         title={headerTitle}
         user={{ name: resolvedDisplayName, roleLabel: tr("petOwner"), photoUrl: profile.photoDataUrl || undefined }}
@@ -1132,6 +1162,14 @@ export function PetOwnerDashboardPage() {
       >
             {petProfileRoutePetId && (
               <PetProfilePage embedded petIdOverride={petProfileRoutePetId} onBack={goBack} />
+            )}
+
+            {symptomsRoutePetId && (
+              <SymptomReportPage key={symptomsRoutePetId} embedded petIdOverride={symptomsRoutePetId} onBack={goBack} />
+            )}
+
+            {predictionRoutePetId && (
+              <PredictionResultPage key={location.search} embedded petIdOverride={predictionRoutePetId} onBack={goBack} />
             )}
 
             {clinicRouteClinicId && (
@@ -1160,7 +1198,7 @@ export function PetOwnerDashboardPage() {
                 <div className="space-y-6">
                   <Panel title={tr("basicDetails")}>
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5 sm:col-span-2"><Label>{tr("name")}</Label><Input value={newPet.name} onChange={(e) => setNewPet((p) => ({ ...p, name: e.target.value }))} placeholder={tr("petName")} /></div>
+                      <div className="space-y-1.5 sm:col-span-2"><Label>{tr("name")}</Label><Input value={newPet.name} onInput={nameCaseOnInput} onChange={(e) => setNewPet((p) => ({ ...p, name: e.target.value }))} placeholder={tr("petName")} /></div>
                       <div className="space-y-1.5">
                         <Label>{tr("species")}</Label>
                         {/* Values stay the canonical "Dog"/"Cat": the save code and
@@ -1180,6 +1218,27 @@ export function PetOwnerDashboardPage() {
                             >
                               {species === "Dog" ? <Dog className="h-4 w-4" /> : <Cat className="h-4 w-4" />}
                               {tr(species === "Dog" ? "dog" : "cat")}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>{tr("petSex")}</Label>
+                        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={tr("petSex")}>
+                          {(["male", "female"] as const).map((sex) => (
+                            <button
+                              key={sex}
+                              type="button"
+                              role="radio"
+                              aria-checked={newPet.sex === sex}
+                              onClick={() => setNewPet((p) => ({ ...p, sex }))}
+                              className={cn(
+                                "flex h-10 items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors",
+                                newPet.sex === sex ? "border-primary bg-primary/10 text-primary" : "border-border-strong text-accent-subtle hover:bg-surface-tertiary",
+                              )}
+                            >
+                              {sex === "male" ? <Mars className="h-4 w-4" /> : <Venus className="h-4 w-4" />}
+                              {tr(sex)}
                             </button>
                           ))}
                         </div>
@@ -1264,7 +1323,12 @@ export function PetOwnerDashboardPage() {
                 up. Stat tiles and a month calendar repeated those and are gone. */}
             {activeTab === "home" && !isFlowRoute && (() => {
               // What's next, soonest first: appointments, a due vaccine, boarding.
-              const activeAppts = appointments.filter((a) => a.status !== "cancelled" && a.status !== "completed");
+              // Only visits still ahead (an hour's grace while one is on), soonest
+              // first. Old bookings that were never completed used to show here.
+              const visitAt = (a: AppointmentRecord) => (a.datetime ? new Date(a.datetime).getTime() : NaN);
+              const activeAppts = appointments
+                .filter((a) => (a.status === "pending" || a.status === "confirmed") && visitAt(a) >= Date.now() - 3_600_000)
+                .sort((a, b) => visitAt(a) - visitAt(b));
               const nextStay = stays.filter((st) => st.phase !== "completed").sort((a, b) => a.checkIn.localeCompare(b.checkIn))[0];
               const stayToReview = stays.find((st) => st.canReview);
               const stayDays = nextStay ? daysUntil(nextStay.checkIn) : 0;
@@ -1308,6 +1372,7 @@ export function PetOwnerDashboardPage() {
                   onOpenPet={(petId) => navigate(`/pets/profile/${petId}`)}
                   onAddPet={() => navigate("/pets/create")}
                   onOpenAiChat={() => handleSelectTab("ai")}
+                  onManagePets={() => handleSelectTab("pets")}
                   onOpenReport={(check) => navigate(`/pets/prediction/${check.petId || pets[0]?.id}?prediction=${encodeURIComponent(check.id)}`)}
                   onDeleteCheck={(check) => { const full = predictions.find((p) => p.id === check.id); if (full) setDeletingAssessment(full); }}
                   deletingId={deletingId}
@@ -1444,7 +1509,7 @@ export function PetOwnerDashboardPage() {
                           {userLocation && (
                             <p className="flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-2.5 text-xs text-accent-subtle">
                               <MapPin className="h-3.5 w-3.5 text-primary" />{tr("yourLocation")}: {locationLabel ?? `${userLocation.latitude.toFixed(4)}, ${userLocation.longitude.toFixed(4)}`}
-                              {userLocation.accuracyKm != null && userLocation.accuracyKm > 2 ? <span className="text-warning-fg">±{userLocation.accuracyKm} km — {tr("locationApprox")}</span> : null}
+                              {userLocation.accuracyKm != null && userLocation.accuracyKm > 2 ? <span className="text-warning-fg">±{userLocation.accuracyKm} km, {tr("locationApprox")}</span> : null}
                             </p>
                           )}
                         </div>
@@ -1481,7 +1546,7 @@ export function PetOwnerDashboardPage() {
                               const dist = distOf(clinic);
                               const services = servicesOf(clinic);
                               const status = openStatus(clinic.openingHours);
-                              const today = todayHours(clinic.openingHours, locale);
+                              const today = todayHours(clinic.openingHours, locale, tr("closedNow"));
                               const expanded = expandedClinic === clinic.id;
                               const slotCount = clinic.surgeons.reduce((n, sg) => n + sg.availableSlots.length, 0);
                               return (
@@ -1500,6 +1565,7 @@ export function PetOwnerDashboardPage() {
                                     </button>
                                     <div className="min-w-0 flex-1">
                                       <button type="button" onClick={() => navigate(`/pets/clinic/${clinic.id}`)} className="text-left text-[16px] font-bold text-[#0e3b43] hover:text-primary dark:text-accent">{clinic.name}</button>
+                                      <ClinicRatingLine avg={clinic.ratingAvg} count={clinic.ratingCount} className="ml-2 align-middle" />
                                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                                         {services.slice(0, 3).map((s) => (
                                           <span key={s} className="inline-flex items-center gap-1 rounded-full bg-[#dff4ec] px-2.5 py-0.5 text-xs font-medium text-[#17734f] dark:bg-success/15 dark:text-success-fg"><ShieldCheck className="h-3 w-3" />{s}</span>
@@ -1534,7 +1600,7 @@ export function PetOwnerDashboardPage() {
                                   >
                                     <span className="flex -space-x-2">
                                       {clinic.surgeons.slice(0, 3).map((sg) => (
-                                        <VetAvatar key={sg.id} name={sg.name} photoUrl={sg.userId ? vetPhotos.get(sg.userId) || undefined : undefined} className="h-7 w-7 text-[10px] ring-2 ring-surface" />
+                                        <VetAvatar key={sg.id} name={sg.name} photoUrl={sg.userId ? vetPhotos.get(sg.userId) || undefined : undefined} className="h-7 w-7 text-xs ring-2 ring-surface" />
                                       ))}
                                     </span>
                                     <span className="min-w-0 flex-1 font-medium text-[#0e4c5f] dark:text-accent">
@@ -1577,6 +1643,7 @@ export function PetOwnerDashboardPage() {
                                             <div className="flex flex-wrap gap-2">
                                               <SlotPicker
                                                 className="w-full"
+                                                doctorName={surgeon.name}
                                                 slots={surgeon.availableSlots.map((slot) => ({ key: slot, datetime: surgeon.slotTimes?.[slot] ?? "", disabled: isSlotBooked(clinic.id, surgeon.id, slot) }))}
                                                 onPick={(slot) => requestBooking(clinic, surgeon, slot)}
                                               />
@@ -1609,7 +1676,7 @@ export function PetOwnerDashboardPage() {
                                       <p className="truncate font-medium text-accent">{clinic.name}</p>
                                       <Badge variant="outline">{tr("notOnPlatform")}</Badge>
                                     </div>
-                                    <p className="truncate text-sm text-accent-subtle">{clinic.address || "—"}{clinic.distanceKm != null ? ` · ${clinic.distanceKm.toFixed(1)} km` : ""}</p>
+                                    <p className="truncate text-sm text-accent-subtle">{clinic.address || "-"}{clinic.distanceKm != null ? ` · ${clinic.distanceKm.toFixed(1)} km` : ""}</p>
                                   </div>
                                   <Button asChild size="sm" variant="secondary">
                                     <a href={`https://www.google.com/maps/dir/?api=1&destination=${clinic.latitude},${clinic.longitude}`} target="_blank" rel="noreferrer">
@@ -1702,6 +1769,7 @@ export function PetOwnerDashboardPage() {
                     onCancel={(a) => { const appt = appointments.find((x) => x.id === a.id); if (appt) setCancellingOwnAppt(appt); }}
                     onOpenThread={(id) => { setOpenInquiryId(id); setClinicsView("messages"); window.scrollTo({ top: 0 }); }}
                     onFindVet={() => setClinicsView("find")}
+                    onReviewed={(id) => setAppointments((prev) => prev.map((x) => (x.id === id ? { ...x, canReview: false, reviewId: "posted" } : x)))}
                   />
                 )}
 
@@ -1742,80 +1810,49 @@ export function PetOwnerDashboardPage() {
             )}
 
             {activeTab === "profile" && !isFlowRoute && (
-              <div className="animate-in">
-                <SectionHeader icon={User} title={tr("navAccount")} subtitle={tr("accountSubtitle")} />
-                <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-                  <section className="h-fit overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
-                    <div className="relative h-24 bg-gradient-to-br from-[#3aa892] via-[#1d8a76] to-[#0d454b]">
-                      <PawPrint aria-hidden="true" className="absolute right-6 top-4 h-8 w-8 rotate-12 fill-current text-white/15" />
-                      <PawPrint aria-hidden="true" className="absolute left-8 top-8 h-6 w-6 -rotate-12 fill-current text-white/15" />
-                      <Heart aria-hidden="true" className="absolute right-20 top-10 h-5 w-5 text-white/25" />
-                    </div>
-                    <div className="relative -mt-12 px-5 pb-5">
-                      <PhotoPicker
-                        name={resolvedDisplayName}
-                        value={profile.photoDataUrl}
-                        disabled={!isProfileEditing}
-                        onChange={(url) => setProfile((p) => ({ ...p, photoDataUrl: url }))}
-                        onClear={() => setProfile((p) => ({ ...p, photoDataUrl: undefined }))}
-                      />
-                      <div className="mt-3 text-center">
-                        <p className="text-lg font-bold text-accent">{resolvedDisplayName}</p>
-                        <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"><PawPrint className="h-3.5 w-3.5" />{tr("petOwner")}</span>
-                      </div>
-                      <div className="mt-5 grid grid-cols-3 divide-x divide-border rounded-xl border border-border bg-surface-secondary/60 py-3 text-center">
-                        {[[pets.length, tr("navPets")], [predictions.length, tr("checksShort")], [appointments.filter((ap) => ap.status !== "cancelled").length, tr("appointments")]].map(([value, label]) => (
-                          <div key={String(label)} className="px-1">
-                            <p className="text-lg font-bold text-accent tabular-nums">{value}</p>
-                            <p className="truncate text-[11px] text-accent-faint">{label}</p>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </section>
-                  <Panel
-                    title={tr("manageProfileInfo")}
-                    action={!isProfileEditing ? (
-                      <Button size="sm" variant="secondary" onClick={() => { setProfileBeforeEdit(profile); setIsProfileEditing(true); }}><Pencil />{tr("editProfile")}</Button>
-                    ) : undefined}
+              <div className="animate-in space-y-5">
+                <FeatureBanner icon={User} title={tr("pfOwnerTitle")} subtitle={tr("pfOwnerSub")} />
+                <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
+                  <ProfileSummaryCard
+                    name={resolvedDisplayName}
+                    photoUrl={profile.photoDataUrl}
+                    roleLabel={tr("petOwner")}
+                    roleIcon={PawPrint}
+                    stats={[[pets.length, tr("navPets")], [predictions.length, tr("checksShort")], [appointments.filter((ap) => ap.status !== "cancelled").length, tr("appointments")]]}
+                    email={profile.email}
+                    phone={(savedProfile ?? profile).phone}
+                    lastLoginAt={lastLoginAt}
+                  />
+                  <ProfileDetailsCard
+                    loading={profileLoading}
+                    saving={profileSaving}
+                    onSave={() => void handleSaveProfile()}
+                    onCancel={() => { if (savedProfile) setProfile(savedProfile); setProfileErrors({}); }}
+                    photo={{
+                      name: resolvedDisplayName,
+                      value: profile.photoDataUrl,
+                      onChange: (url) => setProfile((p) => ({ ...p, photoDataUrl: url })),
+                      onClear: () => setProfile((p) => ({ ...p, photoDataUrl: undefined })),
+                    }}
                   >
-                    {profileLoading ? <p className="mb-4 text-sm text-accent-subtle">{tr("loadingProfile")}</p> : null}
-                    {isProfileEditing ? (
-                      <>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <div className="space-y-1.5"><Label htmlFor="acc-name">{tr("fullName")}</Label><Input id="acc-name" value={profile.displayName} onChange={(e) => setProfile((p) => ({ ...p, displayName: e.target.value }))} /></div>
-                          <div className="space-y-1.5"><Label htmlFor="acc-email">{tr("email")}</Label><Input id="acc-email" disabled value={profile.email} /></div>
-                          <div className="space-y-1.5"><Label htmlFor="acc-phone">{tr("phone")}</Label><Input id="acc-phone" inputMode="tel" value={profile.phone} onChange={(e) => setProfile((p) => ({ ...p, phone: e.target.value }))} placeholder="0712345678" /></div>
-                          <div className="space-y-1.5"><Label htmlFor="acc-dob">{tr("dateOfBirth")}</Label><DateField id="acc-dob" aria-label={tr("dateOfBirth")} value={profile.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setProfile((p) => ({ ...p, dateOfBirth: v }))} /></div>
-                          <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="acc-address">{tr("address")}</Label><Input id="acc-address" value={profile.address} onChange={(e) => setProfile((p) => ({ ...p, address: e.target.value }))} /></div>
-                        </div>
-                        <div className="mt-6 flex justify-end gap-2 border-t border-border pt-5">
-                          <Button variant="secondary" onClick={() => { if (profileBeforeEdit) setProfile(profileBeforeEdit); setIsProfileEditing(false); setProfileBeforeEdit(null); }}>{tr("cancel")}</Button>
-                          <Button onClick={handleSaveProfile} disabled={profileSaving}><Save />{profileSaving ? tr("savingEllipsis") : tr("saveChanges")}</Button>
-                        </div>
-                      </>
-                    ) : (
-                      /* Read-only values as text: greyed-out disabled inputs made
-                         real details look like placeholder hints. */
-                      <dl className="divide-y divide-border">
-                        {([
-                          [User, tr("fullName"), profile.displayName],
-                          [Mail, tr("email"), profile.email],
-                          [Phone, tr("phone"), profile.phone],
-                          [Cake, tr("dateOfBirth"), profile.dateOfBirth ? new Date(profile.dateOfBirth).toLocaleDateString(locale, { day: "numeric", month: "long", year: "numeric" }) : ""],
-                          [MapPin, tr("address"), profile.address],
-                        ] as const).map(([Icon, label, value]) => (
-                          <div key={label} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
-                            <div className="min-w-0">
-                              <dt className="text-xs text-accent-faint">{label}</dt>
-                              <dd className={value ? "break-words font-semibold text-accent" : "italic text-accent-faint"}>{value || tr("notProvided")}</dd>
-                            </div>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-                  </Panel>
+                    <ProfileField id="pf-name" label={tr("pfFullName")} required error={profileErrors.name}>
+                      <input id="pf-name" className={PROFILE_FIELD} onInput={nameCaseOnInput} value={profile.displayName} aria-invalid={profileErrors.name ? true : undefined} onChange={(e) => setProfile((p) => ({ ...p, displayName: e.target.value }))} />
+                    </ProfileField>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="pf-dob" className="text-[14px] font-medium text-[#0e3b43] dark:text-accent">{tr("pfDob")}</Label>
+                      <DateField id="pf-dob" aria-label={tr("pfDob")} value={profile.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setProfile((p) => ({ ...p, dateOfBirth: v }))} />
+                    </div>
+                    <ProfileField id="pf-email" label={tr("pfEmail")} required icon={Mail}>
+                      <input id="pf-email" className={PROFILE_FIELD} value={profile.email} disabled readOnly />
+                    </ProfileField>
+                    <ProfileField id="pf-phone" label={tr("pfPhone")} required error={profileErrors.phone}>
+                      <PhoneField id="pf-phone" value={profile.phone} aria-invalid={profileErrors.phone ? true : undefined} onChange={(v) => setProfile((p) => ({ ...p, phone: v }))} />
+                    </ProfileField>
+                    <ProfileField id="pf-address" label={tr("pfAddress")} icon={MapPin} className="sm:col-span-2">
+                      <input id="pf-address" className={PROFILE_FIELD} value={profile.address} onChange={(e) => setProfile((p) => ({ ...p, address: e.target.value }))} />
+                    </ProfileField>
+                    <BioField value={profile.bio ?? ""} onChange={(v) => setProfile((p) => ({ ...p, bio: v }))} />
+                  </ProfileDetailsCard>
                 </div>
               </div>
             )}
@@ -1860,6 +1897,7 @@ export function PetOwnerDashboardPage() {
               <>
                 <SlotPicker
                   className="mt-4"
+                  doctorName={surgeon?.name}
                   slots={(surgeon?.availableSlots ?? []).filter((sl) => sl !== reschedulingAppt.slot).map((sl) => ({ key: sl, datetime: surgeon?.slotTimes?.[sl] ?? "", disabled: isSlotBooked(reschedulingAppt.clinicId, reschedulingAppt.surgeonId, sl) }))}
                   selected={picked}
                   onPick={(sl) => setRescheduleSlotByAppointment((p) => ({ ...p, [reschedulingAppt.id]: sl }))}

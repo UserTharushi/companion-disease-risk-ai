@@ -1,0 +1,21 @@
+sequenceDiagram
+  autonumber
+  actor Owner
+  participant PWA as Web app
+  participant GW as API gateway
+  participant CS as clinic-service
+  participant NS as notification-service
+  actor Vet as Veterinarian
+  Owner->>PWA: Choose time and confirm
+  PWA->>GW: POST /api/appointments
+  GW->>CS: Forward with verified identity
+  CS->>CS: bookSlot (isBooked false → true, atomic)
+  CS->>CS: Create appointment (pending)
+  CS->>CS: grantAccessForAppointment
+  CS->>NS: Notify veterinarian
+  CS-->>PWA: Appointment created
+  Vet->>GW: PATCH /api/appointments/:id (confirmed)
+  GW->>CS: Forward
+  CS->>CS: Reject if time already passed
+  CS->>NS: Notify owner
+  Note over CS,NS: Hourly job sends the reminder 24 h before,<br/>and the review prompt 3–48 h after the visit

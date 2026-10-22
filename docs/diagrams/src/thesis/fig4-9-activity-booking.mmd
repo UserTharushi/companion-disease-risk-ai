@@ -1,0 +1,18 @@
+flowchart TD
+  S((Start)) --> A[Owner opens a clinic and chooses a veterinarian]
+  A --> B[Pick a day, then a free time]
+  B --> C[Confirm booking in dialog]
+  C --> D{Time still free?<br/>atomic check}
+  D -- No --> E[Show 'just taken', refresh times] --> B
+  D -- Yes --> F[Mark slot booked, create appointment as pending]
+  F --> G{Veterinarian linked to an account?}
+  G -- Yes --> H[Create care-relationship access grant]
+  G -- No --> I[No grant needed]
+  H --> J[Notify veterinarian]
+  I --> J
+  J --> K{Veterinarian decision}
+  K -- Confirm --> L[Status confirmed, owner notified, reminder 24 h before]
+  K -- Decline --> M[Status cancelled with message, slot released]
+  L --> N[After the visit: owner can review the clinic]
+  M --> O((End))
+  N --> O

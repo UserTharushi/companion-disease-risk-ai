@@ -40,6 +40,10 @@ export type BoardingPlace = {
   species: Array<"dog" | "cat">;
   priceMin?: number;
   priceMax?: number;
+  /** How many pets it takes at once, when given. */
+  capacity?: number;
+  /** The person who runs the place, when given. */
+  ownerName?: string;
   features: BoardingFeature[];
   vaccinesRequired: BoardingVaccine[];
   /** Small cover image for lists; `photos` (the gallery) comes only with getPlace. */
@@ -54,6 +58,8 @@ export type BoardingPlace = {
   status: "pending" | "approved" | "rejected";
   reviewNote?: string;
   createdByRole?: string;
+  /** Admin/vet listing only: pets an owner has logged as staying there today. */
+  stayingNow?: number;
   rating: RatingSummary;
   distanceKm?: number;
   external: false;
@@ -138,6 +144,9 @@ export type PlaceWritePayload = {
   species: Array<"dog" | "cat">;
   priceMin?: number | "";
   priceMax?: number | "";
+  /** "" or null clears it. */
+  capacity?: number | "" | null;
+  ownerName?: string;
   features: BoardingFeature[];
   vaccinesRequired: BoardingVaccine[];
   photos: string[];

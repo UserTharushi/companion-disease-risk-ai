@@ -80,6 +80,8 @@ export type AuthProfile = {
   dateOfBirth?: string;
   specialization?: string;
   bio?: string;
+  /** ISO time of the latest sign-in (profile "Last login"). */
+  lastLoginAt?: string;
 };
 
 export type UpdateAuthProfilePayload = {

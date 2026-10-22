@@ -1,0 +1,16 @@
+flowchart TD
+  A([Owner notices a change in the pet]) --> B[Open SathSuwā and choose the pet]
+  B --> C[Complete the structured health check<br/>vital signs · symptoms · duration · notes · optional photo]
+  C --> D[Disease Risk Prediction Agent<br/>conditions + risk level + confidence]
+  D --> E[Context: pet profile, vaccinations, ontology links]
+  E --> F[Explainable Care Recommendation Agent<br/>urgency · explanation · care advice · vaccine check]
+  F --> G{Risk medium or high,<br/>or visit needed within 48 h?}
+  G -- Yes --> H[Veterinary Discovery and Booking Agent<br/>rank clinics · recommend one with next free time]
+  G -- No --> I[Compose response]
+  H --> I
+  I --> J[Show result with explanation and disclaimer]
+  J --> K{Owner books a visit?}
+  K -- Yes --> L[Booking creates appointment<br/>and care-relationship grant]
+  L --> M[Veterinarian confirms, sees the record<br/>and records the diagnosis]
+  M --> N[(Prediction vs diagnosis<br/>agreement metric)]
+  K -- No --> O([Monitoring agent follows up<br/>on risk and vaccinations])

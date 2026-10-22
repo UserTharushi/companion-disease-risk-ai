@@ -3,12 +3,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { AppShell } from "../components/AppShell";
 import { factorLabel, symptomLabel, vitalValueLabel } from "../lib/clinical-labels";
-import { PhotoPicker } from "../components/PhotoPicker";
+import { BioField, PROFILE_FIELD, ProfileDetailsCard, ProfileField, ProfileSummaryCard } from "../components/profile/ProfileLayout";
+import { PhoneField, isValidPhone, normalizePhone } from "../components/ui/phone-field";
+import { nameCaseOnInput } from "../lib/name-case";
 import { AnnouncementBanners } from "../components/AnnouncementBanners";
 import { NotificationCenter } from "../components/NotificationCenter";
 import { PetAvatar } from "../components/PetAvatar";
 import {
-  EmptyState, HeroBanner, Panel, ProfileCover, SectionHeader, timeOfDayIcon,
+  EmptyState, FeatureBanner, HeroBanner, Panel, timeOfDayIcon,
 } from "../components/ui/page";
 import { SortMenu } from "../components/ui/sort-menu";
 import { CancelAppointmentDialog } from "../components/CancelAppointmentDialog";
@@ -32,6 +34,7 @@ import { VetRecommendations } from "../components/shop/Recommendations";
 import type { Appointment as BackendAppointment, SurgeonInquiry, VetClinic } from "@companion-ai/shared-types";
 import {
   Activity, AlertTriangle, ArrowLeft, Bell, Calendar, CalendarCheck, Check, ChevronRight, CircleCheck, ClipboardCheck, Clock, FileText, Funnel, HeartHandshake, Inbox, Info, LayoutDashboard, Mars, MessageSquare, MoreVertical, PawPrint, Phone, Search, Send, Stethoscope, Syringe, Trash2, User, Venus, X, type LucideIcon,
+  Mail,
 } from "lucide-react";
 import { confirmAction, fill } from "../components/ConfirmHost";
 
@@ -214,6 +217,10 @@ export function VeterinarianDashboardPage() {
   });
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
+  // What the server last returned, so Cancel can put the form back.
+  const [savedVetProfile, setSavedVetProfile] = useState<VetProfile | null>(null);
+  const [lastLoginAt, setLastLoginAt] = useState<string | undefined>(undefined);
+  const [profileErrors, setProfileErrors] = useState<{ name?: string; phone?: string; specialization?: string }>({});
 
   // Section lives in the URL so the PWA's back gesture walks sections rather
   // than dropping the vet out of the dashboard entirely.
@@ -246,6 +253,8 @@ export function VeterinarianDashboardPage() {
           photoDataUrl: remote.photoURL || "",
         };
         setVetProfile(normalized);
+        setSavedVetProfile(normalized);
+        setLastLoginAt(remote.lastLoginAt);
         localStorage.setItem(VET_PROFILE_KEY, JSON.stringify(normalized));
         saveProfileName(normalized.name, "veterinarian");
       })
@@ -292,8 +301,8 @@ export function VeterinarianDashboardPage() {
           species: petById.get(appt.petId)?.species ?? "",
           breed: petById.get(appt.petId)?.breed,
           photoUrl: petPhoto(petById.get(appt.petId)),
-          clinicName: clinicById.get(appt.clinicId)?.name ?? "—",
-          surgeonName: surgeonById.get(appt.surgeonId)?.name ?? "—",
+          clinicName: clinicById.get(appt.clinicId)?.name ?? "-",
+          surgeonName: surgeonById.get(appt.surgeonId)?.name ?? "-",
           datetime: slotById.get(appt.slotId)?.datetime ?? appt.datetime ?? null,
           status: appt.status,
           notes: appt.notes,
@@ -326,7 +335,7 @@ export function VeterinarianDashboardPage() {
           const lastRisk = latest
             ? {
                 level: latest.risk_level,
-                disease: latest.predicted_diseases?.[0]?.disease_localized || latest.predicted_diseases?.[0]?.disease || "—",
+                disease: latest.predicted_diseases?.[0]?.disease_localized || latest.predicted_diseases?.[0]?.disease || "-",
                 at: latest.created_at,
                 predictionId: latest.id,
                 predictedDisease: latest.predicted_diseases?.[0]?.disease || "",
@@ -456,13 +465,15 @@ export function VeterinarianDashboardPage() {
   const todaysAppointments = appointments
     .filter((appt) => appt.datetime && new Date(appt.datetime).toDateString() === todayKey && appt.status !== "cancelled")
     .sort(byTime);
-  const pendingAppointments = appointments.filter((appt) => appt.status === "pending").sort(byTime);
-  const upcomingAppointments = appointments
-    .filter((appt) => appt.status === "confirmed" && (!appt.datetime || new Date(appt.datetime).getTime() >= now - 60 * 60 * 1000))
-    .sort(byTime);
+  // "Still ahead": a known time no more than an hour gone. A request or visit
+  // whose time has passed (or whose slot is gone) belongs under Past, not in
+  // Requests or Upcoming.
+  const isAhead = (appt: AppointmentRow) => Boolean(appt.datetime) && new Date(appt.datetime!).getTime() >= now - 60 * 60 * 1000;
+  const pendingAppointments = appointments.filter((appt) => appt.status === "pending" && isAhead(appt)).sort(byTime);
+  const upcomingAppointments = appointments.filter((appt) => appt.status === "confirmed" && isAhead(appt)).sort(byTime);
   const pastAppointments = appointments
     .filter((appt) => appt.status === "completed" || appt.status === "cancelled"
-      || (appt.status === "confirmed" && appt.datetime && new Date(appt.datetime).getTime() < now - 60 * 60 * 1000))
+      || ((appt.status === "confirmed" || appt.status === "pending") && !isAhead(appt)))
     .sort((a, b) => byTime(b, a));
   const highRiskPatients = patients.filter((patient) => patient.lastRisk?.level === "high" && isRecent(patient.lastRisk.at));
   const patientsToReview = patients.filter(
@@ -547,7 +558,7 @@ export function VeterinarianDashboardPage() {
    */
   /** Confirm and Complete ask first too; Undo in the toast stays for a slip after that. */
   async function askThenSetStatus(appt: AppointmentRow, status: "confirmed" | "completed") {
-    const when = appt.datetime ? new Date(appt.datetime).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—";
+    const when = appt.datetime ? new Date(appt.datetime).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "-";
     const vars = { name: appt.petName, when };
     const ok = await confirmAction(status === "confirmed"
       ? { tone: "success", title: tr("cfConfirmApptTitle"), description: fill(tr("cfConfirmApptDesc"), vars), confirmLabel: tr("confirmAction") }
@@ -618,6 +629,13 @@ export function VeterinarianDashboardPage() {
   }
 
   async function handleSaveProfile() {
+    const errors = {
+      name: vetProfile.name.trim() ? undefined : tr("pfErrName"),
+      phone: !vetProfile.phone.trim() ? tr("pfErrPhone") : isValidPhone(normalizePhone(vetProfile.phone)) ? undefined : tr("errPhoneInvalid"),
+      specialization: vetProfile.specialization.trim() ? undefined : tr("pfErrSpec"),
+    };
+    setProfileErrors(errors);
+    if (errors.name || errors.phone || errors.specialization) return;
     const normalizedName = vetProfile.name.trim() || defaultVetName;
     const nextProfile: VetProfile = { ...vetProfile, name: normalizedName };
 
@@ -634,10 +652,10 @@ export function VeterinarianDashboardPage() {
       setProfileSaving(true);
       const updated = await updateMyProfile(token, {
         displayName: normalizedName,
-        phoneNumber: nextProfile.phone.trim() || undefined,
-        specialization: nextProfile.specialization.trim() || undefined,
-        bio: nextProfile.bio.trim() || undefined,
-        photoURL: nextProfile.photoDataUrl || undefined,
+        phoneNumber: normalizePhone(nextProfile.phone),
+        specialization: nextProfile.specialization.trim(),
+        bio: nextProfile.bio.trim(),
+        photoURL: nextProfile.photoDataUrl || "",
       });
       const normalizedRemote: VetProfile = {
         name: updated.displayName || normalizedName,
@@ -648,9 +666,10 @@ export function VeterinarianDashboardPage() {
         photoDataUrl: updated.photoURL || "",
       };
       setVetProfile(normalizedRemote);
+      setSavedVetProfile(normalizedRemote);
       localStorage.setItem(VET_PROFILE_KEY, JSON.stringify(normalizedRemote));
       saveProfileName(normalizedRemote.name, "veterinarian");
-      toast({ title: tr("profileSaved"), variant: "success" });
+      toast({ title: tr("pfSaved"), variant: "success" });
     } catch (err) {
       toast({ title: tr("actionFailed"), description: (err as Error).message, variant: "error" });
     } finally {
@@ -755,9 +774,9 @@ export function VeterinarianDashboardPage() {
   const levelLabel = (level: string) =>
     level === "high" ? tr("levelHigh") : level === "medium" ? tr("levelMedium") : tr("levelLow");
   const formatTime = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }) : "—";
+    iso ? new Date(iso).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" }) : "-";
   const formatDateTime = (iso: string | null) =>
-    iso ? new Date(iso).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—";
+    iso ? new Date(iso).toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "-";
   const formatDate = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
 
   // One queue of things that need the vet, most urgent first.
@@ -793,7 +812,7 @@ export function VeterinarianDashboardPage() {
       key: `inq-${inq.id}`,
       icon: MessageSquare,
       tone: "info" as const,
-      title: `${tr("attnNewMessage")} – ${inq.petName || "—"}`,
+      title: `${tr("attnNewMessage")} – ${inq.petName || "-"}`,
       detail: (inq.messages?.[inq.messages.length - 1]?.body ?? inq.message ?? "").slice(0, 80),
       pill: tr("replyAction2"),
       onClick: () => openConversation(inq.id),
@@ -1020,11 +1039,12 @@ export function VeterinarianDashboardPage() {
                             <p className="flex items-center gap-2"><Calendar className="h-4 w-4 shrink-0 text-accent-faint" />{appt.datetime ? `${formatDate(appt.datetime)} • ${formatTime(appt.datetime)}` : tr("timeNotSet")}</p>
                             <p className="flex items-start gap-2"><Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-accent-faint" /><span className="line-clamp-2">{tr("reasonLabel")}: {appt.notes || tr("noReasonGiven")}</span></p>
                           </div>
-                          <span className={cn("w-fit rounded-full px-3 py-1 text-xs font-semibold", APPT_PILL[appt.status])}>{appt.status === "pending" ? tr("pendingConfirmation") : statusLabel(appt.status)}</span>
+                          <span className={cn("w-fit rounded-full px-3 py-1 text-xs font-semibold", APPT_PILL[appt.status])}>{appt.status === "pending" ? (isAhead(appt) ? tr("pendingConfirmation") : tr("requestExpired")) : statusLabel(appt.status)}</span>
                           <div className="flex items-center gap-2 lg:justify-end">
                             {appt.status === "pending" && (
                               <>
-                                <Button onClick={() => void askThenSetStatus(appt, "confirmed")} className="h-9 flex-1 rounded-full px-5 lg:flex-none"><Check />{tr("confirmAction")}</Button>
+                                {/* A time that has passed can't be confirmed; declining still tells the owner. */}
+                                {isAhead(appt) && <Button onClick={() => void askThenSetStatus(appt, "confirmed")} className="h-9 flex-1 rounded-full px-5 lg:flex-none"><Check />{tr("confirmAction")}</Button>}
                                 <Button variant="outline" onClick={() => setCancellingAppt({ appt, mode: "decline" })} className="h-9 flex-1 rounded-full border-danger/40 px-4 text-danger-fg hover:bg-danger-light lg:flex-none"><X />{tr("declineAction")}</Button>
                               </>
                             )}
@@ -1114,7 +1134,7 @@ export function VeterinarianDashboardPage() {
                           <dl className="mt-3 grid gap-2 min-[460px]:grid-cols-2 min-[460px]:gap-3">
                             <div className="flex min-w-0 items-center gap-2.5">
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-secondary text-accent-muted"><User className="h-4 w-4" /></span>
-                              <div className="min-w-0"><dt className="text-xs text-accent-subtle">{tr("owner")}</dt><dd className="truncate text-[13px] text-accent">{owner ?? "—"}</dd></div>
+                              <div className="min-w-0"><dt className="text-xs text-accent-subtle">{tr("owner")}</dt><dd className="truncate text-[13px] text-accent">{owner ?? "-"}</dd></div>
                             </div>
                             <div className="flex min-w-0 items-center gap-2.5">
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-secondary text-accent-muted"><Calendar className="h-4 w-4" /></span>
@@ -1132,8 +1152,8 @@ export function VeterinarianDashboardPage() {
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-2">
                             <span className="text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{tr("recentHealthNotes")}</span>
-                            {needsDiagnosis ? <span className="rounded-full bg-[#fde9c8] px-2 py-0.5 text-[11px] font-semibold text-[#b45309] dark:bg-warning/15 dark:text-warning-fg">{tr("filterNeedsDiagnosis")}</span> : null}
-                            {diagnosed ? <span className="rounded-full bg-[#dff4ec] px-2 py-0.5 text-[11px] font-semibold text-[#17734f] dark:bg-success/15 dark:text-success-fg">{tr("diagnosisRecorded")}</span> : null}
+                            {needsDiagnosis ? <span className="rounded-full bg-[#fde9c8] px-2 py-0.5 text-xs font-semibold text-[#b45309] dark:bg-warning/15 dark:text-warning-fg">{tr("filterNeedsDiagnosis")}</span> : null}
+                            {diagnosed ? <span className="rounded-full bg-[#dff4ec] px-2 py-0.5 text-xs font-semibold text-[#17734f] dark:bg-success/15 dark:text-success-fg">{tr("diagnosisRecorded")}</span> : null}
                           </span>
                           <span className="block truncate text-[13px] text-accent-subtle">
                             {patient.lastRisk ? (patient.lastRisk.vetDiagnosis || patient.lastRisk.disease) : tr("noAssessmentYet")}
@@ -1227,7 +1247,7 @@ export function VeterinarianDashboardPage() {
                           <div className="min-w-0">
                             <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <span className="truncate text-[15px] font-bold text-[#0e3b43] dark:text-accent">{row.petName}</span>
-                              <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", kind.tone)}><kind.icon className="h-3 w-3" />{tr(kind.label)}</span>
+                              <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold", kind.tone)}><kind.icon className="h-3 w-3" />{tr(kind.label)}</span>
                             </p>
                             <p className="truncate text-[13px] text-accent-muted">{row.detail}</p>
                             {owner ? <p className="truncate text-xs text-accent-faint">{tr("owner")}: {owner}</p> : null}
@@ -1301,13 +1321,13 @@ export function VeterinarianDashboardPage() {
                                 <PetAvatar name={inq.petName || "?"} species={pet?.species} photoUrl={pet?.photoUrl} size="lg" className="h-12 w-12 rounded-full" />
                                 <span className="min-w-0 flex-1">
                                   <span className="flex items-baseline justify-between gap-2">
-                                    <span className="truncate text-sm font-semibold text-[#0e3b43] dark:text-accent">{inq.ownerName || inq.petName || "—"}</span>
+                                    <span className="truncate text-sm font-semibold text-[#0e3b43] dark:text-accent">{inq.ownerName || inq.petName || "-"}</span>
                                     <span className="shrink-0 text-xs text-accent-faint">{messageTime(last?.createdAt ?? inq.createdAt)}</span>
                                   </span>
                                   <span className="block truncate text-xs text-accent-subtle">{petLine(inq.petId, inq.petName)}</span>
                                   <span className="mt-0.5 flex items-center gap-2">
                                     <span className={cn("min-w-0 flex-1 truncate text-[13px]", unread ? "font-medium text-accent" : "text-accent-subtle")}>{last?.body ?? inq.message}</span>
-                                    {unread > 0 && <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-fg">{unread}</span>}
+                                    {unread > 0 && <span className="flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-fg">{unread}</span>}
                                   </span>
                                 </span>
                                 <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint group-hover:text-primary" />
@@ -1331,7 +1351,7 @@ export function VeterinarianDashboardPage() {
                           </button>
                           <PetAvatar name={selectedInquiry.petName || "?"} species={selectedPatient?.species} photoUrl={selectedPatient?.photoUrl} size="lg" className="h-11 w-11 rounded-full" />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate font-semibold text-[#0e3b43] dark:text-accent">{selectedInquiry.ownerName || selectedInquiry.petName || "—"}</p>
+                            <p className="truncate font-semibold text-[#0e3b43] dark:text-accent">{selectedInquiry.ownerName || selectedInquiry.petName || "-"}</p>
                             <p className="truncate text-xs text-accent-subtle">{petLine(selectedInquiry.petId, selectedInquiry.petName)}</p>
                             <p className={cn("flex items-center gap-1.5 text-xs font-medium", statusTone(selectedInquiry.status))}>
                               <span className="h-1.5 w-1.5 rounded-full bg-current" />{inquiryStatusLabel(selectedInquiry.status)}
@@ -1358,7 +1378,7 @@ export function VeterinarianDashboardPage() {
                                   mine ? "rounded-br-md bg-[#e3f3ee] text-[#0e3b43] dark:bg-primary/20 dark:text-accent" : "rounded-bl-md border border-border bg-surface-secondary/60 text-accent",
                                 )}>
                                   <p className="whitespace-pre-wrap">{msg.body}</p>
-                                  <p className={cn("mt-1 text-[11px] text-accent-faint", mine && "text-right")}>
+                                  <p className={cn("mt-1 text-xs text-accent-faint", mine && "text-right")}>
                                     <span className="sr-only">{mine ? tr("threadYouLabel") : tr("threadOwnerLabel")} · </span>{bubbleTime(msg.createdAt)}
                                   </p>
                                 </div>
@@ -1405,48 +1425,45 @@ export function VeterinarianDashboardPage() {
 
         {/* ─── Profile ─── */}
         {activeSection === "profile" && (
-          <div className="animate-in">
-            <SectionHeader icon={Stethoscope} title={tr("doctorDetails")} subtitle={tr("profileSubtitle")} />
-            <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-              <ProfileCover
-                avatar={
-                  <PhotoPicker
-                    name={displayName}
-                    value={vetProfile.photoDataUrl}
-                    onChange={(dataUrl) => setVetProfile((p) => ({ ...p, photoDataUrl: dataUrl }))}
-                    onClear={() => setVetProfile((p) => ({ ...p, photoDataUrl: "" }))}
-                  />
-                }
+          <div className="animate-in space-y-5">
+            <FeatureBanner icon={Stethoscope} title={tr("pfVetTitle")} subtitle={tr("pfVetSub")} />
+            <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
+              <ProfileSummaryCard
                 name={welcomeName}
-                role={vetProfile.specialization || tr("veterinarian")}
+                photoUrl={vetProfile.photoDataUrl || undefined}
+                roleLabel={(savedVetProfile ?? vetProfile).specialization || tr("veterinarian")}
                 roleIcon={Stethoscope}
                 stats={[[patients.length, tr("patients")], [appointments.length, tr("appointments")], [inquiries.length, tr("navMessages")]]}
+                email={vetProfile.email}
+                phone={(savedVetProfile ?? vetProfile).phone}
+                lastLoginAt={lastLoginAt}
+              />
+              <ProfileDetailsCard
+                loading={profileLoading}
+                saving={profileSaving}
+                onSave={() => void handleSaveProfile()}
+                onCancel={() => { if (savedVetProfile) setVetProfile(savedVetProfile); setProfileErrors({}); }}
+                photo={{
+                  name: displayName,
+                  value: vetProfile.photoDataUrl || undefined,
+                  onChange: (dataUrl) => setVetProfile((p) => ({ ...p, photoDataUrl: dataUrl })),
+                  onClear: () => setVetProfile((p) => ({ ...p, photoDataUrl: "" })),
+                }}
               >
-                {vetProfile.bio ? <p className="mt-4 text-center text-sm text-accent-muted">{vetProfile.bio}</p> : null}
-              </ProfileCover>
-
-              <Panel title={tr("updateProfessionalDetails")}>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5"><Label>{tr("fullName")}</Label><Input value={vetProfile.name} onChange={(e) => setVetProfile((p) => ({ ...p, name: e.target.value }))} /></div>
-                  <div className="space-y-1.5"><Label>{tr("specialization")}</Label><Input value={vetProfile.specialization} onChange={(e) => setVetProfile((p) => ({ ...p, specialization: e.target.value }))} /></div>
-                  <div className="space-y-1.5"><Label>{tr("email")}</Label><Input type="email" value={vetProfile.email} readOnly disabled /></div>
-                  <div className="space-y-1.5"><Label>{tr("phone")}</Label><Input value={vetProfile.phone} onChange={(e) => setVetProfile((p) => ({ ...p, phone: e.target.value }))} /></div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label>{tr("bio")}</Label>
-                    <textarea
-                      value={vetProfile.bio}
-                      onChange={(e) => setVetProfile((p) => ({ ...p, bio: e.target.value }))}
-                      placeholder={tr("briefSummaryPlaceholder")}
-                      className="h-24 w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-                    />
-                  </div>
-                </div>
-                <div className="mt-6 flex justify-end border-t border-border pt-5">
-                  <Button onClick={handleSaveProfile} disabled={profileSaving || profileLoading}>
-                    <Check />{profileSaving ? tr("loadingData") : tr("saveProfile")}
-                  </Button>
-                </div>
-              </Panel>
+                <ProfileField id="pf-name" label={tr("pfFullName")} required error={profileErrors.name}>
+                  <input id="pf-name" className={PROFILE_FIELD} onInput={nameCaseOnInput} value={vetProfile.name} aria-invalid={profileErrors.name ? true : undefined} onChange={(e) => setVetProfile((p) => ({ ...p, name: e.target.value }))} />
+                </ProfileField>
+                <ProfileField id="pf-spec" label={tr("pfSpecialization")} required icon={Stethoscope} error={profileErrors.specialization}>
+                  <input id="pf-spec" className={PROFILE_FIELD} value={vetProfile.specialization} aria-invalid={profileErrors.specialization ? true : undefined} onChange={(e) => setVetProfile((p) => ({ ...p, specialization: e.target.value }))} />
+                </ProfileField>
+                <ProfileField id="pf-email" label={tr("pfEmail")} required icon={Mail}>
+                  <input id="pf-email" className={PROFILE_FIELD} value={vetProfile.email} disabled readOnly />
+                </ProfileField>
+                <ProfileField id="pf-phone" label={tr("pfPhone")} required error={profileErrors.phone}>
+                  <PhoneField id="pf-phone" value={vetProfile.phone} aria-invalid={profileErrors.phone ? true : undefined} onChange={(v) => setVetProfile((p) => ({ ...p, phone: v }))} />
+                </ProfileField>
+                <BioField value={vetProfile.bio} onChange={(v) => setVetProfile((p) => ({ ...p, bio: v }))} />
+              </ProfileDetailsCard>
             </div>
             <div className="mt-6"><VetBoardingPanel /></div>
           </div>
@@ -1490,7 +1507,7 @@ export function VeterinarianDashboardPage() {
                       {visitsFor(recordsPatient.id).map((visit) => (
                         <li key={visit.id} className="flex items-start justify-between gap-3 px-4 py-3">
                           <div className="min-w-0">
-                            <p className="font-medium text-accent">{visit.datetime ? formatDate(visit.datetime) : "—"}</p>
+                            <p className="font-medium text-accent">{visit.datetime ? formatDate(visit.datetime) : "-"}</p>
                             <p className="truncate text-xs text-accent-subtle">{visit.clinicName}</p>
                             {visit.notes ? <p className="mt-1 text-xs italic text-accent-muted">“{visit.notes}”</p> : null}
                           </div>
@@ -1510,9 +1527,9 @@ export function VeterinarianDashboardPage() {
                         <li key={`${v.name}-${index}`} className="flex items-center justify-between gap-3 px-4 py-3">
                           <div className="min-w-0">
                             <p className="truncate font-medium text-accent">{v.name}</p>
-                            <p className="text-xs text-accent-subtle">{tr("givenOn").replace("{date}", v.givenAt ? formatDate(v.givenAt) : "—")}</p>
+                            <p className="text-xs text-accent-subtle">{tr("givenOn").replace("{date}", v.givenAt ? formatDate(v.givenAt) : "-")}</p>
                           </div>
-                          <p className="shrink-0 text-right text-xs text-accent-subtle">{tr("nextDue")}<br /><span className="font-medium text-accent">{v.dueAt ? formatDate(v.dueAt) : "—"}</span></p>
+                          <p className="shrink-0 text-right text-xs text-accent-subtle">{tr("nextDue")}<br /><span className="font-medium text-accent">{v.dueAt ? formatDate(v.dueAt) : "-"}</span></p>
                         </li>
                       ))}
                     </ul>
@@ -1690,7 +1707,7 @@ export function VeterinarianDashboardPage() {
           </DialogHeader>
           {clearingInquiry ? (
             <p className="mt-2 text-sm text-accent-subtle">
-              {clearingInquiry.petName || "—"}
+              {clearingInquiry.petName || "-"}
               {clearingInquiry.clinicName ? ` · ${clearingInquiry.clinicName}` : ""}
             </p>
           ) : null}

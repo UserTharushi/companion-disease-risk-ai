@@ -243,7 +243,7 @@ export function PlaceRow({ place, onOpen }: { place: BoardingPlace; onOpen: () =
   const { tr, language } = useTr();
   const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
   const price = formatPrice(place, tr("bdPerNight"));
-  const today = todayHours(place.openingHours, locale);
+  const today = todayHours(place.openingHours, locale, tr("closedNow"));
   const status = openStatus(place.openingHours);
   const both = place.species.includes("dog") && place.species.includes("cat");
   const SpeciesIcon = both ? PawPrint : place.species.includes("cat") ? Cat : Dog;
@@ -276,7 +276,7 @@ export function PlaceRow({ place, onOpen }: { place: BoardingPlace; onOpen: () =
           </span>
         )}
         {place.photoCount > 1 && (
-          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-slate-900/60 px-2 py-0.5 text-[11px] font-medium text-white"><Camera className="h-3 w-3" />{place.photoCount}</span>
+          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-slate-900/60 px-2 py-0.5 text-xs font-medium text-white"><Camera className="h-3 w-3" />{place.photoCount}</span>
         )}
       </button>
 
@@ -297,12 +297,12 @@ export function PlaceRow({ place, onOpen }: { place: BoardingPlace; onOpen: () =
           </p>
         )}
         {place.features.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1.5">
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
             {place.features.slice(0, 4).map((f) => {
               const Icon = FEATURE_ICONS[f];
-              return <span key={f} className="inline-flex items-center gap-1 text-xs text-accent-muted"><Icon className="h-3.5 w-3.5 text-primary" />{tr(`bf_${f}`)}</span>;
+              return <span key={f} className="inline-flex items-center gap-1 rounded-md bg-[#f1f7f5] px-2 py-1 text-xs text-[#0e4c5f] dark:bg-surface-tertiary dark:text-accent-muted"><Icon className="h-3.5 w-3.5 text-primary" />{tr(`bf_${f}`)}</span>;
             })}
-            {place.features.length > 4 && <span className="text-xs text-accent-faint">+{place.features.length - 4}</span>}
+            {place.features.length > 4 && <span className="self-center px-1 text-xs text-accent-faint">+{place.features.length - 4}</span>}
           </div>
         )}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 2xl:hidden">
@@ -351,7 +351,7 @@ export function PhotoListInput({ value, onChange, max, cover = false }: { value:
         {value.map((photo, index) => (
           <div key={index} className="group relative aspect-square overflow-hidden rounded-xl border border-border">
             <img src={photo} alt="" className="h-full w-full object-cover" />
-            {cover && index === 0 && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/65 px-1.5 py-0.5 text-[11px] font-medium text-white">{tr("bdCover")}</span>}
+            {cover && index === 0 && <span className="absolute bottom-1.5 left-1.5 rounded-md bg-slate-900/65 px-1.5 py-0.5 text-xs font-medium text-white">{tr("bdCover")}</span>}
             <button
               type="button"
               onClick={() => onChange(value.filter((_, i) => i !== index))}

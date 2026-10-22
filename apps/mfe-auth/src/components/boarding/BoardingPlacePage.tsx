@@ -96,7 +96,7 @@ export function BoardingPlacePage({
   const reviewable = stays.find((s) => s.canReview);
   const myReview = place.reviews.find((r) => r.mine);
   const myReviewStay = myReview ? stays.find((s) => s.id === myReview.stayId) : undefined;
-  const today = todayHours(place.openingHours, locale);
+  const today = todayHours(place.openingHours, locale, tr("closedNow"));
   const both = place.species.includes("dog") && place.species.includes("cat");
   const SpeciesIcon = both ? PawPrint : place.species.includes("cat") ? Cat : Dog;
   const speciesLabel = both ? tr("bdDogCatFriendly") : place.species.includes("cat") ? tr("bdCatFriendly") : tr("bdDogFriendly");
@@ -358,7 +358,7 @@ function VaccineCheckPanel({ place, pets, onUpdate }: { place: BoardingPlaceDeta
                 <span>
                   <span className="font-medium text-accent">{tr(`bv_${c.vaccine}`)}</span>
                   <span className="block text-xs text-accent-subtle">
-                    {c.status === "ok" ? tr("bdVaxOk").replace("{date}", c.dueDate ?? "—") : c.status === "due" ? tr("bdVaxExpired").replace("{date}", c.dueDate ?? "") : tr("bdVaxMissing")}
+                    {c.status === "ok" ? tr("bdVaxOk").replace("{date}", c.dueDate ?? "-") : c.status === "due" ? tr("bdVaxExpired").replace("{date}", c.dueDate ?? "") : tr("bdVaxMissing")}
                   </span>
                 </span>
               </li>

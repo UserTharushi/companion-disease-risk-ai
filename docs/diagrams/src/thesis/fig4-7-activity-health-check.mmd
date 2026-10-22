@@ -1,0 +1,26 @@
+flowchart TD
+  S((Start)) --> A[Owner selects a pet and starts a health check]
+  A --> B[Enter vital signs, tick symptoms, set duration]
+  B --> C{Inputs valid?}
+  C -- No --> B
+  C -- Yes --> D[Optionally add notes and a photo]
+  D --> E[Submit]
+  E --> F{AI service reachable?}
+  F -- Yes --> G[Models predict conditions and danger probability<br/>severity index blended into a risk level]
+  F -- No --> H[Clearly labelled offline estimate]
+  G --> I[Save prediction]
+  I --> J[Explain: influential answers + ontology links]
+  J --> K{Language model available?}
+  K -- Yes --> L[Advice written by Gemini in owner's language]
+  K -- No --> M[Rule-based advice, marked rule-based mode]
+  L --> N{Visit needed?}
+  M --> N
+  N -- Yes --> O[Recommend clinic and next free time]
+  N -- No --> P[Home monitoring advice]
+  O --> Q[Show result with disclaimer]
+  P --> Q
+  H --> Q
+  Q --> R{Owner rates the result?}
+  R -- Yes --> T[Store feedback]
+  R -- No --> U((End))
+  T --> U

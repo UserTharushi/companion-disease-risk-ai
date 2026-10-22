@@ -11,6 +11,8 @@ export interface UserDocument extends Document {
   dateOfBirth?: string;
   specialization?: string;
   bio?: string;
+  /** Set on each successful sign-in (profile "Last login"). */
+  lastLoginAt?: Date;
   preferredLanguage: "en" | "si" | "ta";
   mustChangePassword: boolean;
   role: "owner" | "vet" | "admin";
@@ -46,6 +48,7 @@ const userSchema = new Schema<UserDocument>(
     dateOfBirth:  { type: String, trim: true },
     specialization: { type: String, trim: true },
     bio:          { type: String, trim: true },
+    lastLoginAt:  { type: Date },
     preferredLanguage: { type: String, enum: ["en", "si", "ta"], default: "en" },
     mustChangePassword: { type: Boolean, default: false },
     role:         { type: String, enum: ["owner", "vet", "admin"], default: "owner", index: true },

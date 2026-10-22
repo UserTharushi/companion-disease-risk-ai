@@ -1,0 +1,98 @@
+erDiagram
+  USER ||--o{ PET : owns
+  USER ||--o{ APPOINTMENT : books
+  PET ||--o{ PREDICTION : "has assessments"
+  PET ||--o{ VACCINATION : "has records"
+  PET ||--o{ PET_ACCESS_GRANT : "subject of"
+  USER ||--o{ PET_ACCESS_GRANT : "vet holds"
+  CLINIC ||--o{ SURGEON : lists
+  SURGEON |o--o| USER : "linked vet account"
+  SURGEON ||--o{ TIME_SLOT : "generated for"
+  TIME_SLOT ||--o| APPOINTMENT : "booked as"
+  APPOINTMENT ||--o| PET_ACCESS_GRANT : establishes
+  APPOINTMENT ||--o| CLINIC_REVIEW : "reviewed in"
+  USER ||--o{ INQUIRY : "starts thread"
+  SURGEON ||--o{ INQUIRY : receives
+  USER ||--o{ NOTIFICATION : receives
+  BOARDING_PLACE ||--o{ PET_STAY : "hosts"
+  PET_STAY ||--o| BOARDING_REVIEW : "reviewed in"
+  USER ||--o{ SHOP_ORDER : places
+  SHOP_PRODUCT ||--o{ SHOP_REVIEW : "reviewed in"
+
+  USER { string id PK
+    string email UK
+    string passwordHash
+    string role "owner|vet|admin"
+    string status
+    string doctorRegistrationNumber
+    bool vcslVerified }
+  PET { string id PK
+    string ownerId FK
+    string species "dog|cat"
+    string breed
+    number age
+    number weightKg }
+  PREDICTION { string id PK
+    string petId FK
+    object payload
+    string riskLevel
+    number confidence
+    array predictedDiseases
+    array topFeatures
+    string vetDiagnosis }
+  VACCINATION { string id PK
+    string petId FK
+    string vaccine
+    date givenAt
+    date dueAt }
+  PET_ACCESS_GRANT { string id PK
+    string petId FK
+    string vetUserId FK
+    string source "appointment|owner_consent"
+    date revokedAt }
+  CLINIC { string id PK
+    string name
+    number latitude
+    number longitude
+    object openingHours
+    number ratingAvg }
+  SURGEON { string id PK
+    string clinicId FK
+    string userId FK
+    object schedule "hours, length, breaks, exceptions" }
+  TIME_SLOT { string id PK
+    string surgeonId FK
+    string datetime
+    bool isBooked }
+  APPOINTMENT { string id PK
+    string petId FK
+    string slotId FK
+    string status }
+  CLINIC_REVIEW { string id PK
+    string appointmentId UK
+    number overall }
+  INQUIRY { string id PK
+    array messages
+    string status }
+  NOTIFICATION { string id PK
+    string type
+    string dedupeKey }
+  BOARDING_PLACE { string id PK
+    string status
+    number capacity
+    string ownerName }
+  PET_STAY { string id PK
+    date checkIn
+    date checkOut }
+  BOARDING_REVIEW { string id PK
+    string stayId UK }
+  SHOP_PRODUCT { string id PK
+    string category
+    number price
+    number stock }
+  SHOP_ORDER { string id PK
+    string orderNumber
+    string status }
+  SHOP_REVIEW { string id PK
+    string orderId
+    number rating }

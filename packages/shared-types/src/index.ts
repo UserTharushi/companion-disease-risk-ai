@@ -14,6 +14,8 @@ export interface User {
   preferredLanguage?: "en" | "si" | "ta";
   specialization?: string;
   bio?: string;
+  /** When the user last signed in. */
+  lastLoginAt?: string;
   createdAt: string;
   role: "owner" | "admin" | "vet";
 }
@@ -145,6 +147,9 @@ export interface VetClinic {
   photos?: string[];
   /** Weekly opening hours; absent when the clinic hasn't given them. */
   openingHours?: OpeningHours | null;
+  /** Average of published visit reviews; absent until the first review. */
+  ratingAvg?: number;
+  ratingCount?: number;
   surgeons: Surgeon[];
 }
 
@@ -162,7 +167,21 @@ export interface Surgeon {
    * instead of two unrelated records that happen to share a name.
    */
   userId?: string;
+  /** Availability rules the slots are generated from; null = clinic hours, 30-minute appointments. */
+  schedule?: DoctorSchedule | null;
   availableSlots: TimeSlot[];
+}
+
+/** A doctor's availability rules (clinic-service services/schedule.ts). */
+export interface DoctorSchedule {
+  /** Own weekly hours; absent or null = the clinic's opening hours. */
+  hours?: OpeningHours | null;
+  /** Appointment length in minutes: 15, 20, 30, 45 or 60. */
+  slotMinutes: number;
+  /** Daily breaks, "HH:MM". */
+  breaks: Array<{ start: string; end: string }>;
+  /** A date with no appointments, or different hours that day. */
+  exceptions: Array<{ date: string; kind: "off" | "hours"; open?: string; close?: string; note?: string }>;
 }
 
 export interface TimeSlot {
@@ -186,6 +205,10 @@ export interface Appointment {
   cancelReason?: string;
   /** The booked slot's date and time (ISO), when known. */
   datetime?: string | null;
+  /** Owners only: the visit happened and has no review yet. */
+  canReview?: boolean;
+  /** Owners only: the review written for this visit. */
+  reviewId?: string;
   createdAt: string;
 }
 

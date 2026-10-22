@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
-  ArrowRight, BadgeCheck, CalendarDays, Cat, CheckCircle2, ChevronRight, ClipboardCheck, Dog, FileText, Heart, HeartPulse, HouseHeart, Loader2, LocateFixed, Luggage, MapPin, Navigation, PawPrint, Pencil, Phone, Plus, Search, ShieldCheck, Sparkles, Star, Trash2, TriangleAlert, Wallet,
+  ArrowRight, BadgeCheck, CalendarDays, Cat, CheckCircle2, ChevronRight, ClipboardCheck, Dog, FileText, HeartPulse, HouseHeart, Loader2, LocateFixed, Luggage, MapPin, Navigation, PawPrint, Pencil, Phone, Plus, Search, ShieldCheck, Sparkles, Star, Trash2, TriangleAlert, Wallet,
 } from "lucide-react";
 import { ShoppingBag } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -9,14 +9,13 @@ import { toast } from "../../lib/use-toast";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
-import { EmptyState, Panel, SegmentedTabs, Skeleton } from "../ui/page";
+import { EmptyState, FeatureBanner, Panel, SegmentedTabs, Skeleton } from "../ui/page";
 import { PetAvatar } from "../PetAvatar";
 import { ClinicMap } from "../ClinicMap";
 import { PlaceRow, useTr } from "./BoardingUI";
 import { SortMenu } from "../ui/sort-menu";
 import { SelectField } from "../ui/select-field";
 import { DateField } from "../ui/date-field";
-import greetingPets from "../../assets/images/greeting-pets.png";
 import { ReviewDialog, StayDialog, loadTripDates, saveTripDates, type PetOption } from "./StayDialogs";
 import {
   daysUntil, deleteStay, directionsLink, geocodeTown, getPlace, listMyStays, searchExternal, searchPlaces, updateStay,
@@ -82,39 +81,26 @@ export function PetStaysSection({
 
   return (
     <div className="animate-in">
-      {/* Banner, as in the Pet Boarding design */}
-      <section className="relative isolate mb-5 overflow-hidden rounded-2xl border border-border bg-gradient-to-r from-[#f2faf7] via-[#e9f6f1] to-[#dcefe7] px-5 py-6 shadow-xs lg:min-h-[176px] dark:from-surface dark:via-surface dark:to-surface-secondary sm:px-7">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[52%] lg:block">
-          <span className="absolute bottom-0 right-[-6%] h-[160%] w-[70%] rounded-full bg-[#cfe8dd]/70 dark:bg-primary/10" />
-          <Heart className="absolute left-[18%] top-[42%] h-8 w-8 text-primary/30" strokeWidth={1.5} />
-          <PawPrint className="absolute right-6 top-5 h-7 w-7 rotate-12 fill-current text-primary/15" />
-          <PawPrint className="absolute bottom-5 right-10 h-6 w-6 -rotate-12 fill-current text-primary/15" />
-        </div>
-        <div className="flex items-center gap-5">
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3aa892] to-[#117365] text-white shadow-md sm:h-20 sm:w-20">
-            <HouseHeart className="h-9 w-9 sm:h-10 sm:w-10" />
-          </span>
-          <div className="min-w-0 lg:max-w-[46%]">
-            <h2 className="text-[22px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[22px]/[1.2]">{tr("navStays")}</h2>
-            <p className="mt-1 max-w-sm text-[14px] text-accent-subtle">{tr("bdSubtitle")}</p>
-            <SegmentedTabs<View>
-              value={view}
-              onChange={setView}
-              className="mt-3"
-              options={[
-                { value: "find", label: tr("bdFind") },
-                { value: "mine", label: tr("bdMyStays"), count: upcoming.length + toReview || undefined },
-              ]}
-            />
-          </div>
-          <div aria-hidden="true" className="pointer-events-none absolute bottom-0 right-4 -z-10 hidden items-end gap-2 xl:flex">
-            <img src={greetingPets} alt="" className="h-32 w-auto object-contain [mask-image:linear-gradient(to_right,transparent,#000_14%,#000_86%,transparent)] dark:opacity-80 2xl:h-40" />
-            <p className="mb-10 hidden w-48 shrink-0 whitespace-pre-line font-brand text-xl font-medium italic leading-snug text-[#0e4c5f] -rotate-6 dark:text-accent 2xl:block">
-              {tr("bdHeroNote")} <Heart className="inline h-5 w-5 align-[-2px] text-primary" />
-            </p>
-          </div>
-        </div>
-      </section>
+      {/* Banner, as in the Pet Boarding design. The shared FeatureBanner keeps
+          the text and the photo in separate columns, so the pets can't cover
+          the subtitle at any width. */}
+      <FeatureBanner
+        icon={HouseHeart}
+        title={tr("navStays")}
+        subtitle={tr("bdSubtitle")}
+        tagline={tr("bdHeroNote").split("\n").slice(0, 2) as [string, string]}
+      >
+        <SegmentedTabs<View>
+          value={view}
+          onChange={setView}
+          className="mt-4"
+          options={[
+            { value: "find", label: tr("bdFind") },
+            { value: "mine", label: tr("bdMyStays"), count: upcoming.length + toReview || undefined },
+          ]}
+        />
+      </FeatureBanner>
+      <div className="mb-5" />
       {view === "find" ? (
         <FindBoarding onOpenPlace={onOpenPlace} onPlanTrip={() => setView("mine")} />
       ) : (
@@ -148,6 +134,7 @@ function FindBoarding({ onOpenPlace, onPlanTrip }: { onOpenPlace: (id: string) =
   const [places, setPlaces] = useState<BoardingPlace[] | null>(null);
   const [external, setExternal] = useState<ExternalBoardingPlace[]>([]);
   const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // Search bar: where, when, which pet.
   const savedDates = loadTripDates();
@@ -174,7 +161,7 @@ function FindBoarding({ onOpenPlace, onPlanTrip }: { onOpenPlace: (id: string) =
       .then((data) => { if (active) setPlaces(data.places); })
       .catch(() => { if (active) { setPlaces([]); setFailed(true); } });
     return () => { active = false; };
-  }, [position?.latitude, position?.longitude, radius, species]);
+  }, [position?.latitude, position?.longitude, radius, species, reloadKey]);
 
   // Map listings come from a slow public service: load them on their own so
   // they never hold up the platform's places.
@@ -374,10 +361,12 @@ function FindBoarding({ onOpenPlace, onPlanTrip }: { onOpenPlace: (id: string) =
             <Panel>
               <EmptyState
                 icon={failed ? TriangleAlert : Luggage}
+                tone={failed ? "error" : "default"}
                 title={failed ? tr("bdLoadFailed") : features.length ? tr("bdNoMatchFilters") : tr("bdNoPlacesHere")}
                 description={failed ? tr("bdLoadFailedDesc") : features.length ? tr("bdNoMatchFiltersDesc") : tr("bdNoPlacesHereDesc")}
                 action={
-                  features.length ? <Button variant="secondary" onClick={() => setFeatures([])}>{tr("bdClearFilters")}</Button>
+                  failed ? <Button variant="secondary" onClick={() => setReloadKey((k) => k + 1)}>{tr("tryAgain")}</Button>
+                  : features.length ? <Button variant="secondary" onClick={() => setFeatures([])}>{tr("bdClearFilters")}</Button>
                   : position && radius < 100 ? <Button variant="secondary" onClick={() => setRadius(100)}>{tr("bdWiderArea")}</Button>
                   : undefined
                 }
@@ -702,8 +691,8 @@ function UpcomingStayCard({
               <ul className="mt-2 space-y-1 pl-6 text-sm">
                 {readiness.checks.map((c) => (
                   <li key={c.vaccine} className="text-accent-muted">
-                    <span className="font-medium text-accent">{tr(`bv_${c.vaccine}`)}</span>{" — "}
-                    {c.status === "ok" ? tr("bdVaxOk").replace("{date}", c.dueDate ?? "—")
+                    <span className="font-medium text-accent">{tr(`bv_${c.vaccine}`)}</span>{": "}
+                    {c.status === "ok" ? tr("bdVaxOk").replace("{date}", c.dueDate ?? "-")
                       : c.status === "due" ? tr("bdVaxDue").replace("{date}", c.dueDate ?? "")
                       : tr("bdVaxMissing")}
                   </li>

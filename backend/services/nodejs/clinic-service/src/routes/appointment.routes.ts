@@ -1,5 +1,9 @@
 import { Router, type Request } from "express";
-import { AppointmentModel, PetAccessGrantModel, SurgeonModel, TimeSlotModel, grantAccessForAppointment } from "../models/clinic.models";
+import { ClinicReviewModel } from "../models/clinic-review.models";
+import { visitHappened } from "./clinic-review.routes";
+import { AppointmentModel, ClinicModel, PetAccessGrantModel, SurgeonModel, TimeSlotModel, grantAccessForAppointment } from "../models/clinic.models";
+import { sendSms } from "../services/sms";
+import { petName } from "../services/reminders";
 import { notifyCopy, reasonLine, recipientLanguage } from "../services/notify-i18n";
 
 const SERVICE_KEY = process.env.SERVICE_KEY || "internal-dev-key";
@@ -122,6 +126,123 @@ ${reasonLine(language, params.reason)}` : copy.body;
   }
 }
 
+/**
+ * Text the owner about their booking (Notify.lk; log-only until configured):
+ * pet, doctor, clinic, date and time, in the owner's language. Fire-and-forget.
+ */
+type SmsKind = "booked" | "confirmed" | "cancelled" | "rescheduled";
+const SMS_COPY: Record<"en" | "si" | "ta", Record<SmsKind, string>> = {
+  en: {
+    booked: "SathSuwa: Booking request received for {pet} with {vet} at {clinic} on {when}. We'll text you when the clinic confirms.",
+    confirmed: "SathSuwa: Appointment CONFIRMED for {pet} with {vet} at {clinic} on {when}. Please arrive 10 minutes early.",
+    cancelled: "SathSuwa: {pet}'s appointment with {vet} at {clinic} on {when} was cancelled by the clinic.{reason} You can book another time in the app.",
+    rescheduled: "SathSuwa: {pet}'s appointment with {vet} at {clinic} is now on {when}.",
+  },
+  si: {
+    booked: "SathSuwa: {clinic} හි {vet} සමඟ {when} ට {pet} සඳහා වෙන්කිරීමේ ඉල්ලීම ලැබුණි. ක්ලිනිකය තහවුරු කළ විට අපි දන්වන්නෙමු.",
+    confirmed: "SathSuwa: {clinic} හි {vet} සමඟ {when} ට {pet} ගේ හමුව තහවුරුයි. කරුණාකර විනාඩි 10කට පෙර පැමිණෙන්න.",
+    cancelled: "SathSuwa: {clinic} හි {vet} සමඟ {when} ට තිබූ {pet} ගේ හමුව ක්ලිනිකය අවලංගු කළා.{reason} යෙදුමෙන් වෙනත් වේලාවක් වෙන් කරන්න.",
+    rescheduled: "SathSuwa: {clinic} හි {vet} සමඟ {pet} ගේ හමුව දැන් {when} ට ය.",
+  },
+  ta: {
+    booked: "SathSuwa: {clinic} இல் {vet} உடன் {when} அன்று {pet}-க்கான முன்பதிவு கோரிக்கை பெறப்பட்டது. கிளினிக் உறுதிப்படுத்தியதும் தெரிவிப்போம்.",
+    confirmed: "SathSuwa: {clinic} இல் {vet} உடன் {when} அன்று {pet}-இன் சந்திப்பு உறுதிசெய்யப்பட்டது. 10 நிமிடங்களுக்கு முன் வரவும்.",
+    cancelled: "SathSuwa: {clinic} இல் {vet} உடன் {when} அன்று இருந்த {pet}-இன் சந்திப்பை கிளினிக் ரத்து செய்தது.{reason} செயலியில் வேறு நேரத்தைப் பதிவு செய்யலாம்.",
+    rescheduled: "SathSuwa: {clinic} இல் {vet} உடன் {pet}-இன் சந்திப்பு இப்போது {when} அன்று.",
+  },
+};
+const SMS_LOCALE = { en: "en-GB", si: "si-LK", ta: "ta-LK" } as const;
+const SMS_TIME_ZONE = process.env.CLINIC_TIME_ZONE || "Asia/Colombo";
+
+async function appointmentSms(appointment: { ownerId: string; petId: string; clinicId: string; surgeonId: string; slotId: string; cancelReason?: string }, kind: SmsKind) {
+  try {
+    const [owners, lang, pet, clinic, surgeon, slot] = await Promise.all([
+      resolveOwners([appointment.ownerId]),
+      recipientLanguage(appointment.ownerId),
+      petName(appointment.petId),
+      ClinicModel.findById(appointment.clinicId).select("name").lean().catch(() => null),
+      SurgeonModel.findById(appointment.surgeonId).select("name").lean().catch(() => null),
+      TimeSlotModel.findById(appointment.slotId).select("datetime").lean().catch(() => null),
+    ]);
+    const phone = owners.get(appointment.ownerId)?.phone;
+    if (!phone || !slot) return;
+    const language = lang === "si" || lang === "ta" ? lang : "en";
+    const when = new Date(slot.datetime).toLocaleString(SMS_LOCALE[language], {
+      timeZone: SMS_TIME_ZONE, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true,
+    }).replace(/\s/g, " ");
+    const reason = kind === "cancelled" && appointment.cancelReason ? ` (${appointment.cancelReason.slice(0, 80)})` : "";
+    const message = SMS_COPY[language][kind]
+      .replace("{pet}", pet || (language === "en" ? "your pet" : language === "si" ? "ඔබේ සුරතලා" : "உங்கள் செல்லப்பிராணி"))
+      .replace("{vet}", surgeon?.name || "the vet")
+      .replace("{clinic}", clinic?.name || "the clinic")
+      .replace("{when}", when)
+      .replace("{reason}", reason);
+    await sendSms(phone, message);
+  } catch (err) {
+    console.warn("[clinic-service] booking SMS failed", err);
+  }
+}
+
+/**
+ * In-app (and, when switched on, push) notices for two moments that had none:
+ * the owner's visit was confirmed, and a vet got a new booking request. Each
+ * names the pet, vet, clinic and time in the recipient's language.
+ */
+const BOOKING_NOTICE: Record<"en" | "si" | "ta", Record<"confirmed" | "requested", { title: string; body: string }>> = {
+  en: {
+    confirmed: { title: "Appointment confirmed", body: "{pet}'s visit with {vet} at {clinic} is confirmed for {when}." },
+    requested: { title: "New booking request", body: "{pet} was booked with you at {clinic} for {when}. Please confirm or decline it." },
+  },
+  si: {
+    confirmed: { title: "හමුව තහවුරුයි", body: "{clinic} හි {vet} සමඟ {pet} ගේ හමුව {when} ට තහවුරුයි." },
+    requested: { title: "නව වෙන්කිරීමේ ඉල්ලීමක්", body: "{clinic} හි {when} ට {pet} ඔබ සමඟ වෙන් කර ඇත. කරුණාකර එය තහවුරු කරන්න හෝ ප්‍රතික්ෂේප කරන්න." },
+  },
+  ta: {
+    confirmed: { title: "சந்திப்பு உறுதிசெய்யப்பட்டது", body: "{clinic} இல் {vet} உடன் {pet}-இன் வருகை {when} அன்று உறுதிசெய்யப்பட்டது." },
+    requested: { title: "புதிய முன்பதிவு கோரிக்கை", body: "{clinic} இல் {when} அன்று {pet} உங்களிடம் பதிவு செய்யப்பட்டது. உறுதிப்படுத்தவும் அல்லது நிராகரிக்கவும்." },
+  },
+};
+
+async function notifyBooking(appointment: { _id: unknown; ownerId: string; petId: string; clinicId: string; surgeonId: string; slotId: string }, kind: "confirmed" | "requested") {
+  try {
+    const [pet, clinic, surgeon, slot] = await Promise.all([
+      petName(appointment.petId),
+      ClinicModel.findById(appointment.clinicId).select("name").lean().catch(() => null),
+      SurgeonModel.findById(appointment.surgeonId).select("name userId").lean().catch(() => null),
+      TimeSlotModel.findById(appointment.slotId).select("datetime").lean().catch(() => null),
+    ]);
+    // The vet only hears about requests when the clinic listing is linked to their account.
+    const recipient = kind === "confirmed" ? appointment.ownerId : (surgeon as { userId?: string } | null)?.userId;
+    if (!recipient || !slot) return;
+    const lang = await recipientLanguage(recipient);
+    const language = lang === "si" || lang === "ta" ? lang : "en";
+    const when = new Date(slot.datetime).toLocaleString(SMS_LOCALE[language], {
+      timeZone: SMS_TIME_ZONE, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true,
+    }).replace(/\s/g, " ");
+    const copy = BOOKING_NOTICE[language][kind];
+    const fill = (text: string) => text
+      .replace("{pet}", pet || (language === "en" ? "Your pet" : language === "si" ? "ඔබේ සුරතලා" : "உங்கள் செல்லப்பிராணி"))
+      .replace("{vet}", surgeon?.name || "the vet")
+      .replace("{clinic}", clinic?.name || "the clinic")
+      .replace("{when}", when);
+    await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: recipient,
+        type: kind === "confirmed" ? "appointment_confirmed" : "appointment_requested",
+        title: copy.title,
+        body: fill(copy.body),
+        petId: appointment.petId,
+        urgency: "normal",
+        dedupeKey: `appointment_${kind}:${String(appointment._id)}:${appointment.slotId}`,
+      }),
+    });
+  } catch (err) {
+    console.warn("[clinic-service] booking notice failed", err);
+  }
+}
+
 async function bookSlot(slotId: string) {
   const slot = await TimeSlotModel.findById(slotId);
   if (!slot) {
@@ -137,8 +258,13 @@ async function bookSlot(slotId: string) {
   if (!Number.isNaN(slotAt) && slotAt <= Date.now()) {
     throw new Error("Time slot is in the past");
   }
-  slot.isBooked = true;
-  await slot.save();
+  // Claim the slot in one conditional update. Checking `isBooked` and then
+  // saving was two steps, so two owners booking the same time at the same
+  // instant could both pass the check; now only one update can match.
+  const claimed = await TimeSlotModel.updateOne({ _id: slot._id, isBooked: { $ne: true } }, { $set: { isBooked: true } });
+  if (claimed.modifiedCount !== 1) {
+    throw new Error("Time slot already booked");
+  }
 }
 
 appointmentRouter.get("/", async (req, res, next) => {
@@ -168,6 +294,17 @@ appointmentRouter.get("/", async (req, res, next) => {
     const slots = await TimeSlotModel.find({ _id: { $in: rows.map((r) => r.slotId).filter(Boolean) } }).select("datetime").lean().catch(() => []);
     const when = new Map(slots.map((s) => [String(s._id), s.datetime]));
     for (const row of rows) (row as Record<string, unknown>).datetime = when.get(row.slotId) ?? null;
+
+    // Owners: whether each past visit can be reviewed, or already was.
+    if (user?.role === "owner") {
+      const reviews = await ClinicReviewModel.find({ appointmentId: { $in: rows.map((r) => r.id) } }).select("appointmentId").lean().catch(() => []);
+      const reviewed = new Map(reviews.map((r) => [r.appointmentId, String(r._id)]));
+      for (const row of rows) {
+        const reviewId = reviewed.get(row.id);
+        (row as Record<string, unknown>).reviewId = reviewId;
+        (row as Record<string, unknown>).canReview = !reviewId && visitHappened(row.status, (row as { datetime?: string | null }).datetime ?? null);
+      }
+    }
 
     // Staff need to know who is bringing the animal. Resolved here rather than
     // by the client so a vet only ever sees owners attached to appointments -
@@ -218,6 +355,9 @@ appointmentRouter.post("/", async (req, res, next) => {
       surgeonId: appointment.surgeonId,
       appointmentId: String(appointment._id),
     }).catch((err) => console.warn("[clinic-service] access grant failed", err));
+
+    void appointmentSms(appointment, appointment.status === "confirmed" ? "confirmed" : "booked");
+    void notifyBooking(appointment, appointment.status === "confirmed" ? "confirmed" : "requested");
 
     res.status(201).json({ success: true, data: mapAppointment(appointment) });
   } catch (err) {
@@ -339,22 +479,37 @@ appointmentRouter.patch("/:appointmentId", async (req, res, next) => {
     const nextStatus = req.body.status || appointment.status;
     const slotChanged = nextSlotId !== appointment.slotId;
 
+    // A request whose time has already passed can only be declined, not
+    // confirmed: confirming it would promise a visit that can't happen.
+    if (previousStatus === "pending" && nextStatus === "confirmed" && !slotChanged) {
+      const slot = await TimeSlotModel.findById(appointment.slotId).select("datetime").lean().catch(() => null);
+      const at = slot ? Date.parse(slot.datetime) : NaN;
+      if (!Number.isNaN(at) && at < Date.now() - 60 * 60 * 1000) {
+        return res.status(400).json({ success: false, message: "This request's time has passed. Decline it instead.", code: "request_expired" });
+      }
+    }
+
     if (slotChanged) {
-      await releaseSlot(appointment.slotId);
+      // Take the new time before letting go of the old one. Releasing first
+      // left a moment in which someone else could book the old time, and the
+      // rollback then failed silently.
       try {
         await bookSlot(nextSlotId);
       } catch (error) {
-        await bookSlot(appointment.slotId).catch(() => undefined);
         const message = error instanceof Error ? error.message : "Unable to update slot";
         return res.status(message === "Time slot not found" ? 404 : 400).json({ success: false, message });
       }
+      if (previousStatus !== "cancelled") await releaseSlot(appointment.slotId);
     } else if (nextStatus === "cancelled") {
       await releaseSlot(appointment.slotId);
-    } else {
-      const currentSlot = await TimeSlotModel.findById(appointment.slotId);
-      if (currentSlot && !currentSlot.isBooked) {
-        currentSlot.isBooked = true;
-        await currentSlot.save();
+    } else if (previousStatus === "cancelled") {
+      // Reopening a cancelled visit must win its slot back the same way: the
+      // time may have been booked by someone else since it was released.
+      try {
+        await bookSlot(appointment.slotId);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unable to update slot";
+        return res.status(message === "Time slot not found" ? 404 : 400).json({ success: false, message });
       }
     }
 
@@ -388,6 +543,15 @@ appointmentRouter.patch("/:appointmentId", async (req, res, next) => {
         type: "appointment_rescheduled",
       });
     }
+
+    // Texts: the clinic confirmed, the clinic cancelled, or the time moved
+    // (by either side - a moved visit is worth a written record).
+    if (nextStatus === "confirmed" && previousStatus !== "confirmed" && !slotChanged) {
+      void appointmentSms(appointment, "confirmed");
+      void notifyBooking(appointment, "confirmed");
+    }
+    else if (changedByStaff && nextStatus === "cancelled" && previousStatus !== "cancelled") void appointmentSms(appointment, "cancelled");
+    else if (slotChanged && nextStatus !== "cancelled") void appointmentSms(appointment, "rescheduled");
 
     res.json({ success: true, data: mapAppointment(appointment.toObject()) });
   } catch (err) {

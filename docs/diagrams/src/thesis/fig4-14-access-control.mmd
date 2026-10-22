@@ -1,0 +1,10 @@
+flowchart LR
+  OWN[Owner] -- books visit with vet --> APPT[Appointment]
+  APPT -- creates --> G["PetAccessGrant<br/>source: appointment"]
+  OWN -- shares records --> G2["PetAccessGrant<br/>source: owner_consent"]
+  OWN -- revokes --> R["revokedAt set<br/>(history kept)"]
+  G & G2 --> CHK{"Active grant for<br/>this vet and pet?"}
+  VET[Veterinarian request<br/>pet record or assessment] --> CHK
+  CHK -- yes --> OK[Release data]
+  CHK -- no --> NO[Deny]
+  CHK -- registry unreachable --> NO

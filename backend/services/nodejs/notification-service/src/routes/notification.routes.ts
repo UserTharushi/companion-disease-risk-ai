@@ -1,6 +1,8 @@
 import { Router, type Request } from "express";
 import { isValidObjectId } from "mongoose";
 import { NotificationModel, toNotification } from "../models/notification.model";
+import { PushSubscriptionModel } from "../models/push.model";
+import { pushEnabled, pushNotification, vapidPublicKey } from "../services/push";
 
 export const notificationRouter = Router();
 
@@ -44,12 +46,63 @@ notificationRouter.post("/", async (req, res, next) => {
       urgency: req.body.urgency ? String(req.body.urgency) : undefined,
       dedupeKey,
     });
-    res.status(201).json({ success: true, data: toNotification(doc) });
+    const created = toNotification(doc);
+    // Also to the user's phone/computer when they turned push on (new notices only, never dedupe hits).
+    void pushNotification({ ...created, data: created.data }).catch(() => 0);
+    res.status(201).json({ success: true, data: created });
   } catch (err: unknown) {
     // Duplicate dedupeKey race — treat as deduplicated
     if (typeof err === "object" && err !== null && (err as { code?: number }).code === 11000) {
       return res.json({ success: true, deduplicated: true });
     }
+    next(err);
+  }
+});
+
+// ── Web Push (free browser push) ───────────────────────────────────────────
+function signedInUser(req: Request): string | null {
+  const uid = req.headers["x-user-id"];
+  return typeof uid === "string" && uid ? uid : null;
+}
+
+// GET /api/notifications/push/key — the VAPID public key browsers subscribe with.
+notificationRouter.get("/push/key", (_req, res) => {
+  res.json({ success: true, data: { enabled: pushEnabled, publicKey: vapidPublicKey } });
+});
+
+// POST /api/notifications/push/subscriptions — this device wants push for the signed-in user.
+notificationRouter.post("/push/subscriptions", async (req, res, next) => {
+  try {
+    const userId = signedInUser(req);
+    if (!userId) return res.status(401).json({ success: false, message: "Sign in required" });
+    const sub = req.body?.subscription ?? {};
+    const endpoint = typeof sub.endpoint === "string" ? sub.endpoint : "";
+    const p256dh = typeof sub.keys?.p256dh === "string" ? sub.keys.p256dh : "";
+    const auth = typeof sub.keys?.auth === "string" ? sub.keys.auth : "";
+    if (!/^https:\/\//.test(endpoint) || !p256dh || !auth) {
+      return res.status(400).json({ success: false, message: "Invalid push subscription" });
+    }
+    // One row per device; signing in as someone else on it moves the device to them.
+    await PushSubscriptionModel.findOneAndUpdate(
+      { endpoint },
+      { userId, endpoint, p256dh, auth, userAgent: String(req.headers["user-agent"] ?? "").slice(0, 300) },
+      { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+    res.status(201).json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/notifications/push/subscriptions — turn push off on this device.
+notificationRouter.delete("/push/subscriptions", async (req, res, next) => {
+  try {
+    const userId = signedInUser(req);
+    if (!userId) return res.status(401).json({ success: false, message: "Sign in required" });
+    const endpoint = typeof req.body?.endpoint === "string" ? req.body.endpoint : "";
+    await PushSubscriptionModel.deleteOne({ endpoint, userId });
+    res.json({ success: true });
+  } catch (err) {
     next(err);
   }
 });

@@ -7,6 +7,8 @@ import {
   ShopProductModel,
   ShopSettingsModel,
   ShopRecommendationModel,
+  ShopReviewModel,
+  HIGHLIGHT_ICONS,
   nextOrderNumber,
   type OrderStatus,
   type ShopOrderDocument,
@@ -16,6 +18,8 @@ import { notifyCopy, recipientLanguage } from "../services/notify-i18n";
 import { resolveOwners } from "./appointment.routes";
 import { PetAccessGrantModel } from "../models/clinic.models";
 import { petName } from "../services/reminders";
+import express from "express";
+import { PAYHERE_SANDBOX, checkoutFor, payhereConfigured, safeBase, verifyNotify } from "../services/payhere";
 
 /**
  * /api/shop — products, orders and bank-transfer payment.
@@ -103,6 +107,26 @@ function productFields(body: any, partial: boolean): { fields: Record<string, un
     f.thumbnail = body.thumbnail || undefined;
   }
   if (has("active")) f.active = Boolean(body.active);
+  if (has("featured")) f.featured = Boolean(body.featured);
+  if (has("brand")) f.brand = text(body.brand, 60) || undefined;
+  if (has("size")) f.size = text(body.size, 40) || undefined;
+  if (has("feedingGuide")) f.feedingGuide = text(body.feedingGuide, 2000) || undefined;
+  if (has("ingredients")) f.ingredients = text(body.ingredients, 2000) || undefined;
+  const icon = (v: unknown) => (HIGHLIGHT_ICONS as readonly string[]).includes(v as string) ? v : "paw";
+  if (has("highlights")) {
+    if (!Array.isArray(body.highlights)) return { error: "Invalid highlights" };
+    f.highlights = body.highlights
+      .map((h: any) => ({ icon: icon(h?.icon), title: text(h?.title, 40), detail: text(h?.detail, 60) || undefined }))
+      .filter((h: { title: string }) => h.title)
+      .slice(0, 4);
+  }
+  if (has("benefits")) {
+    if (!Array.isArray(body.benefits)) return { error: "Invalid benefits" };
+    f.benefits = body.benefits
+      .map((b: any) => ({ icon: icon(b?.icon), label: text(b?.label, 60) }))
+      .filter((b: { label: string }) => b.label)
+      .slice(0, 6);
+  }
   return { fields: f };
 }
 
@@ -116,9 +140,22 @@ function mapProduct(p: any, withPhotos = false) {
     description: p.description || "",
     category: p.category,
     species: p.species,
+    brand: p.brand || undefined,
+    size: p.size || undefined,
+    ratingAvg: p.ratingCount ? Math.round(p.ratingAvg * 10) / 10 : undefined,
+    ratingCount: p.ratingCount ?? 0,
+    // The longer details only travel with a single product, not with lists.
+    ...(withPhotos ? {
+      highlights: p.highlights ?? [],
+      benefits: p.benefits ?? [],
+      feedingGuide: p.feedingGuide || undefined,
+      ingredients: p.ingredients || undefined,
+    } : {}),
     price: p.price,
     stock: p.stock,
     active: p.active,
+    featured: Boolean(p.featured),
+    createdAt: p.createdAt,
     thumbnail: p.thumbnail || p.photos?.[0] || undefined,
     photoCount: p.photos?.length ?? 0,
     ...(withPhotos ? { photos: p.photos ?? [] } : {}),
@@ -139,6 +176,7 @@ function mapOrder(o: any, extra: Record<string, unknown> = {}) {
     paymentMethod: o.paymentMethod,
     cardBrand: o.cardBrand || undefined,
     cardLast4: o.cardLast4 || undefined,
+    gateway: o.gateway || undefined,
     paymentReference: o.paymentReference || undefined,
     paymentSubmittedAt: o.paymentSubmittedAt || undefined,
     hasPaymentSlip: Boolean(o.paymentSlip) || Boolean(o.hasSlip),
@@ -191,7 +229,7 @@ async function restock(order: { items: Array<{ productId: string; qty: number }>
 shopRouter.get("/settings", requireRole(), async (_req, res, next) => {
   try {
     const s = await settings();
-    res.json({ success: true, data: { ...s, _id: undefined, bankReady: bankReady(s), cardTestMode: CARD_TEST_MODE } });
+    res.json({ success: true, data: { ...s, _id: undefined, bankReady: bankReady(s), cardTestMode: CARD_TEST_MODE, payhereEnabled: payhereConfigured, payhereSandbox: PAYHERE_SANDBOX } });
   } catch (err) { next(err); }
 });
 
@@ -261,6 +299,78 @@ shopRouter.patch("/products/:id", requireRole("admin"), async (req, res, next) =
   } catch (err) { next(err); }
 });
 
+// ── Reviews ────────────────────────────────────────────────────────────────
+// Only an owner whose order with this product was delivered may review it,
+// once per order. That is what makes every rating a real purchase.
+
+/** "Tharushi Ranasinghe" → "Tharushi R." — enough to feel real, not a full name on show. */
+function shortName(name: string | undefined) {
+  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "";
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
+}
+
+async function updateRating(productId: string) {
+  const [agg] = await ShopReviewModel.aggregate([
+    { $match: { productId } },
+    { $group: { _id: null, avg: { $avg: "$rating" }, n: { $sum: 1 } } },
+  ]);
+  await ShopProductModel.updateOne({ _id: productId }, { $set: { ratingAvg: agg?.avg ?? 0, ratingCount: agg?.n ?? 0 } }).catch(() => undefined);
+}
+
+/** The caller's delivered order with this product that has no review yet, if any. */
+async function reviewableOrder(ownerId: string, productId: string) {
+  const orders = await ShopOrderModel.find({ ownerId, status: "delivered", "items.productId": productId }).select("_id").sort({ createdAt: -1 }).lean();
+  if (!orders.length) return null;
+  const done = new Set((await ShopReviewModel.find({ ownerId, productId }).select("orderId").lean()).map((r) => r.orderId));
+  return orders.find((o) => !done.has(String(o._id))) ?? null;
+}
+
+shopRouter.get("/products/:id/reviews", requireRole(), async (req, res, next) => {
+  try {
+    const user = userOf(req);
+    const rows = await ShopReviewModel.find({ productId: req.params.id }).sort({ createdAt: -1 }).limit(50).lean();
+    const names = await resolveOwners([...new Set(rows.map((r) => r.ownerId))]);
+    const breakdown = [5, 4, 3, 2, 1].map((stars) => ({ stars, count: 0 }));
+    const all = await ShopReviewModel.aggregate([{ $match: { productId: req.params.id } }, { $group: { _id: "$rating", n: { $sum: 1 } } }]);
+    for (const g of all) { const b = breakdown.find((x) => x.stars === g._id); if (b) b.count = g.n; }
+    const canReview = user.role === "owner" ? Boolean(await reviewableOrder(user.uid, req.params.id)) : false;
+    res.json({
+      success: true,
+      data: {
+        reviews: rows.map((r) => ({
+          id: String(r._id),
+          rating: r.rating,
+          comment: r.comment,
+          author: shortName(names.get(r.ownerId)?.name),
+          mine: r.ownerId === user.uid,
+          createdAt: r.createdAt,
+        })),
+        breakdown,
+        canReview,
+      },
+    });
+  } catch (err) { next(err); }
+});
+
+shopRouter.post("/products/:id/reviews", requireRole("owner"), async (req, res, next) => {
+  try {
+    const user = userOf(req);
+    const rating = Math.round(Number(req.body?.rating));
+    if (!(rating >= 1 && rating <= 5)) return fail(res, 400, "Choose 1 to 5 stars", "review_rating");
+    const order = await reviewableOrder(user.uid, req.params.id);
+    if (!order) return fail(res, 403, "You can review a product once it has been delivered to you", "review_not_allowed");
+    try {
+      await ShopReviewModel.create({ productId: req.params.id, orderId: String(order._id), ownerId: user.uid, rating, comment: text(req.body?.comment, 1000) });
+    } catch (err: any) {
+      if (err?.code === 11000) return fail(res, 409, "You have already reviewed this order", "review_exists");
+      throw err;
+    }
+    await updateRating(req.params.id);
+    res.status(201).json({ success: true });
+  } catch (err) { next(err); }
+});
+
 // Orders keep their own copy of name and price, so deleting a product never
 // changes an order that was already placed.
 shopRouter.delete("/products/:id", requireRole("admin"), async (req, res, next) => {
@@ -278,10 +388,21 @@ shopRouter.post("/orders", requireRole("owner"), async (req, res, next) => {
 
     // Payment: bank transfer (receipt now or later) or a test-mode card.
     const pay = req.body?.payment ?? { method: "bank_transfer" };
-    const method: "bank_transfer" | "card" = pay?.method === "card" ? "card" : "bank_transfer";
+    const viaPayhere = pay?.method === "payhere";
+    const method: "bank_transfer" | "card" = pay?.method === "card" || viaPayhere ? "card" : "bank_transfer";
     let slip: string | undefined;
     let card: { brand: string; last4: string } | undefined;
-    if (method === "bank_transfer") {
+    // PayHere: the order waits for PayHere's signed notify call to be paid.
+    let payhere: { email: string; appBase: string; apiBase: string } | undefined;
+    if (viaPayhere) {
+      if (!payhereConfigured) return fail(res, 409, "Card payments are not available yet", "card_unavailable");
+      const appBase = safeBase(pay?.returnBase);
+      const apiBase = safeBase(pay?.notifyBase) ?? appBase;
+      const email = text(pay?.email, 120);
+      if (!appBase || !apiBase) return fail(res, 400, "Payment return address is not valid", "payhere_base");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(res, 400, "A valid email is needed for card payment", "payhere_email");
+      payhere = { email, appBase, apiBase };
+    } else if (method === "bank_transfer") {
       if (!bankReady(s)) return fail(res, 409, "The shop is not taking orders yet", "shop_not_ready");
       if (pay?.slip !== undefined && pay.slip !== null && pay.slip !== "") {
         if (!isPhoto(pay.slip)) return fail(res, 400, "The receipt must be a JPEG, PNG or WebP photo", "slip_invalid");
@@ -346,7 +467,8 @@ shopRouter.post("/orders", requireRole("owner"), async (req, res, next) => {
         total: subtotal + deliveryFee,
         delivery,
         paymentMethod: method,
-        ...(card ? { cardBrand: card.brand, cardLast4: card.last4 } : {}),
+        ...(card ? { cardBrand: card.brand, cardLast4: card.last4, gateway: "test" } : {}),
+        ...(payhere ? { gateway: "payhere" } : {}),
         ...(slip ? { paymentSlip: slip, paymentReference: text(pay?.reference, 80) || undefined, paymentSubmittedAt: new Date() } : {}),
         status: card ? "paid" : slip ? "payment_submitted" : "awaiting_payment",
         history: [
@@ -355,6 +477,11 @@ shopRouter.post("/orders", requireRole("owner"), async (req, res, next) => {
           ...(slip ? [{ status: "payment_submitted" as const, at: new Date(), by: "owner" as const }] : []),
         ],
       });
+      if (payhere) {
+        // Nothing to tell the owner yet: the order is confirmed by PayHere's notify call.
+        const checkout = checkoutFor({ ...order.toObject(), id: String(order._id) }, payhere);
+        return res.status(201).json({ success: true, data: { ...mapOrder(order.toObject()), payhere: checkout } });
+      }
       // Tell the owner straight away — confirmed (card) or received (bank).
       await notifyOwner(order, card ? "shop_order_confirmed" : slip ? "shop_order_received_slip" : "shop_order_received_pay");
       res.status(201).json({ success: true, data: mapOrder(order.toObject()) });
@@ -363,6 +490,57 @@ shopRouter.post("/orders", requireRole("owner"), async (req, res, next) => {
       throw err;
     }
   } catch (err) { next(err); }
+});
+
+// Pay again for a PayHere order that is still waiting (closed tab, cancelled, declined).
+shopRouter.post("/orders/:id/payhere", requireRole("owner"), async (req, res, next) => {
+  try {
+    if (!payhereConfigured) return fail(res, 409, "Card payments are not available yet", "card_unavailable");
+    const order = await loadOrder(req, res);
+    if (!order) return;
+    if (order.gateway !== "payhere" || order.status !== "awaiting_payment") return fail(res, 409, "This order is not waiting for a card payment", "payhere_not_pending");
+    const appBase = safeBase(req.body?.returnBase);
+    const apiBase = safeBase(req.body?.notifyBase) ?? appBase;
+    const email = text(req.body?.email, 120);
+    if (!appBase || !apiBase || !email) return fail(res, 400, "Payment details are incomplete", "payhere_base");
+    res.json({ success: true, data: checkoutFor({ ...order.toObject(), id: String(order._id) }, { email, appBase, apiBase }) });
+  } catch (err) { next(err); }
+});
+
+/**
+ * PayHere's server-to-server confirmation (public: the gateway lets it through
+ * without a login). Trusted only when md5sig matches our merchant secret; it
+ * always answers 200 so PayHere does not retry forever on a rejected call.
+ */
+shopRouter.post("/payhere/notify", express.urlencoded({ extended: false }), async (req, res) => {
+  try {
+    const body = req.body as Record<string, string | undefined>;
+    if (!verifyNotify(body)) {
+      console.warn("[clinic-service] PayHere notify rejected: bad signature for", body?.order_id);
+      return res.status(200).send("ignored");
+    }
+    const order = await ShopOrderModel.findOne({ orderNumber: String(body.order_id) });
+    if (!order || order.gateway !== "payhere") return res.status(200).send("unknown order");
+    const status = String(body.status_code);
+    if (status === "2" && order.status === "awaiting_payment") {
+      if (Math.abs(Number(body.payhere_amount) - order.total) > 0.01) {
+        console.warn("[clinic-service] PayHere amount mismatch for", order.orderNumber);
+        return res.status(200).send("amount mismatch");
+      }
+      const last4 = String(body.card_no ?? "").replace(/[^\d]/g, "").slice(-4);
+      order.status = "paid";
+      order.gatewayPaymentId = String(body.payment_id ?? "").slice(0, 64) || undefined;
+      order.cardBrand = String(body.method ?? "").toLowerCase().slice(0, 20) || undefined;
+      order.cardLast4 = /^\d{4}$/.test(last4) ? last4 : undefined;
+      order.history.push({ status: "paid", at: new Date(), by: "system", note: `PayHere ${order.gatewayPaymentId ?? ""} ${body.method ?? ""}`.trim() });
+      await order.save();
+      await notifyOwner(order, "shop_order_confirmed");
+    }
+    res.status(200).send("ok");
+  } catch (err) {
+    console.warn("[clinic-service] PayHere notify failed", err);
+    res.status(200).send("error");
+  }
 });
 
 shopRouter.get("/orders", requireRole("owner", "admin"), async (req, res, next) => {

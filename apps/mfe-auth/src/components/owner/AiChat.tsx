@@ -119,22 +119,20 @@ export function AiChat({ tr, locale, ownerId, onFindClinic }: { tr: (k: string) 
       <div className="min-w-0 space-y-5">
         {/* Banner */}
         <section className="relative isolate overflow-hidden rounded-2xl border border-border bg-gradient-to-r from-[#f2faf7] via-[#e9f6f1] to-[#dcefe7] p-5 shadow-xs dark:from-surface dark:via-surface dark:to-surface-secondary sm:p-6 lg:min-h-[150px]">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[40%] lg:block">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[40%] min-[1440px]:block">
             <span className="absolute -bottom-10 right-[-8%] h-[150%] w-[80%] rounded-full bg-[#cfe8dd]/70 dark:bg-primary/10" />
-            <Heart className="absolute left-[8%] top-[45%] h-7 w-7 text-primary/30" strokeWidth={1.5} />
-            <PawPrint className="absolute bottom-6 left-[20%] h-6 w-6 -rotate-12 fill-current text-primary/15" />
           </div>
           <div className="flex items-start gap-4">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3aa892] to-[#117365] text-white shadow-md sm:h-16 sm:w-16">
               <MessageCircleMore className="h-8 w-8" />
             </span>
-            <div className="min-w-0 xl:max-w-[50%]">
+            <div className="min-w-0 min-[1440px]:max-w-[calc(100%-400px)]">
               <h2 className="text-[22px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[26px]/[1.2]">{tr("navAiChat")}</h2>
               <p className="mt-1 text-[15px] text-[#0e4c5f] dark:text-accent-muted">{tr("aiChatTagline")}</p>
               <p className="mt-2 text-[13px] leading-relaxed text-accent-subtle">{tr("aiChatBannerBody")}</p>
             </div>
           </div>
-          <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-28 -z-10 hidden h-[136px] w-[230px] overflow-hidden xl:block">
+          <span aria-hidden="true" className="pointer-events-none absolute bottom-0 right-28 -z-10 hidden h-[136px] w-[230px] overflow-hidden min-[1440px]:block">
             <img src={greetingPets} alt="" className="h-full w-full object-cover object-[52%_100%] [mask-image:linear-gradient(to_right,transparent,#000_14%,#000_86%,transparent)] dark:opacity-80" />
           </span>
           <p aria-hidden="true" className="pointer-events-none absolute right-5 top-5 -z-10 hidden w-40 whitespace-pre-line text-right font-brand text-lg font-medium italic leading-snug text-[#0e4c5f] -rotate-6 dark:text-accent 2xl:block">{tr("healthyPetsHappier")}</p>

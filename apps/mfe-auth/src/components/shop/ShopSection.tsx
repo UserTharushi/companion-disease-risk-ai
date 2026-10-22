@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Cat, CreditCard, Dog, Landmark, PackageCheck, PawPrint, Search, ShoppingBag, Stethoscope, Wallet } from "lucide-react";
+import { goToPayhere, payhereBases, payhereEmail } from "../../lib/payhere";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { ArrowLeft, ArrowRight, Cat, Check, ChevronDown, CreditCard, Dog, Heart, Landmark, LayoutGrid, LifeBuoy, Package, PackageCheck, Search, ShieldCheck, ShoppingBag, ShoppingCart, Star, Stethoscope, Truck, TriangleAlert, Wallet, X } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { toast } from "../../lib/use-toast";
 import { useCart } from "../../lib/cart";
+import { useWishlist } from "../../lib/wishlist";
 import {
-  SHOP_CATEGORIES, cancelOrder, confirmReceived, formatLKR, getShopSettings, listOrders, listProducts, sendPaymentSlip,
-  type ShopCategory, type ShopOrder, type ShopProduct, type ShopSettings,
+  SHOP_CATEGORIES, cancelOrder, confirmReceived, formatLKR, getShopSettings, listOrders, listProducts, retryPayhere, sendPaymentSlip,
+  type ShopOrder, type ShopProduct, type ShopSettings,
 } from "../../lib/shop-api";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
-import { EmptyState, HeroBanner, SegmentedTabs, Skeleton } from "../ui/page";
-import { SortMenu } from "../ui/sort-menu";
+import { EmptyState, FeatureBanner, Skeleton } from "../ui/page";
 import { confirmAction, fill } from "../ConfirmHost";
 import { CardBrandLogo } from "./CardBrandLogo";
 import { ShopRecommendedStrip } from "./Recommendations";
-import { BankDetails, CATEGORY_ICONS, FloatingCartButton, OrderProgress, ProductCard, SlipDialog, StatusPill, useShopTr } from "./ShopUI";
+import { GetHelpDialog, HelpRequests, useMyTickets } from "./ShopHelp";
+import { BankDetails, CartAddedPanel, FloatingCartButton, OrderProgress, ProductCard, SHOP_TILES, SlipDialog, StatusPill, tileLabelKey, tileMatches, useQuickAdd, useShopTr, type ShopTile } from "./ShopUI";
 
 type View = "shop" | "orders";
 type Species = "all" | "dog" | "cat";
@@ -29,14 +32,21 @@ export function ShopSection() {
   const { tr, locale } = useShopTr();
   const [view, setView] = useState<View>("shop");
   const [products, setProducts] = useState<ShopProduct[] | null>(null);
+  // A failed load must not read as "the shop has no products".
+  const [productsFailed, setProductsFailed] = useState(false);
   const [settings, setSettings] = useState<ShopSettings | null>(null);
   const [orders, setOrders] = useState<ShopOrder[] | null>(null);
-  const [category, setCategory] = useState<ShopCategory | "all">("all");
+  const [tile, setTile] = useState<ShopTile>("all");
   const [species, setSpecies] = useState<Species>("all");
   const [query, setQuery] = useState("");
   const [paying, setPaying] = useState<ShopOrder | null>(null);
+  const [helpFor, setHelpFor] = useState<{ order: ShopOrder | null } | null>(null);
+  const { tickets, reload: reloadTickets } = useMyTickets();
   const [payInfo, setPayInfo] = useState<ShopOrder | null>(null);
   const { lines, reload: reloadCart } = useCart();
+  const quickAdd = useQuickAdd();
+  const savedIds = useWishlist((s) => s.ids);
+  const [savedOnly, setSavedOnly] = useState(false);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
@@ -48,7 +58,11 @@ export function ShopSection() {
     const sp = params.get("species");
     if (!v && !c && !sp) return;
     if (v === "orders") setView("orders");
-    if (c && (SHOP_CATEGORIES as readonly string[]).includes(c)) { setView("shop"); setCategory(c as ShopCategory); }
+    if (c && (SHOP_CATEGORIES as readonly string[]).includes(c)) {
+      setView("shop");
+      // Food has a tile per pet; everything else is its own tile.
+      setTile(c === "food" ? (sp === "cat" ? "catFood" : "dogFood") : (c as ShopTile));
+    }
     if (sp === "dog" || sp === "cat") setSpecies(sp);
     const next = new URLSearchParams(params);
     ["view", "category", "species"].forEach((k) => next.delete(k));
@@ -56,7 +70,8 @@ export function ShopSection() {
   }, [params, setParams]);
 
   const loadProducts = useCallback(() => {
-    listProducts().then(setProducts).catch(() => setProducts([]));
+    setProductsFailed(false);
+    listProducts().then(setProducts).catch(() => { setProducts([]); setProductsFailed(true); });
   }, []);
   const loadOrders = useCallback(() => {
     listOrders().then(setOrders).catch(() => setOrders([]));
@@ -71,109 +86,184 @@ export function ShopSection() {
   const byId = useMemo(() => new Map((products ?? []).map((p) => [p.id, p])), [products]);
   const cartCount = lines.reduce((n, l) => n + (byId.has(l.productId) ? l.qty : 0), 0);
   const openOrders = (orders ?? []).filter((o) => o.status === "awaiting_payment").length;
+  const savedCount = savedIds.filter((id) => byId.has(id)).length;
 
   const shown = (products ?? []).filter((p) => {
-    if (category !== "all" && p.category !== category) return false;
+    if (savedOnly && !savedIds.includes(p.id)) return false;
+    if (!tileMatches(tile, p)) return false;
     if (species !== "all" && p.species !== "all" && p.species !== species) return false;
     const q = query.trim().toLowerCase();
     return !q || `${p.name} ${p.nameSi ?? ""} ${p.nameTa ?? ""} ${p.description}`.toLowerCase().includes(q);
   });
 
+  const featured = (products ?? []).filter((p) => p.featured);
+  const showFeatured = tile === "all" && !query.trim() && !savedOnly && species === "all" && featured.length > 0;
+  const grid = (list: ShopProduct[]) => (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+      {list.map((p) => (
+        <ProductCard key={p.id} product={p} onOpen={() => navigate(`/pets/shop/product/${p.id}`)} onAdd={quickAdd(p)} />
+      ))}
+    </ul>
+  );
+  const pill = "inline-flex h-12 items-center gap-2.5 rounded-full border border-[#dfece7] bg-surface px-4 text-[14px] font-semibold text-[#0e3b43] shadow-xs transition-colors hover:border-primary/40 dark:border-border dark:text-accent";
+
   return (
-    <div className="space-y-5 animate-in">
-      <HeroBanner icon={ShoppingBag} title={tr("shTitle")} subtitle={tr("shSubtitle")}>
-        <SegmentedTabs<View>
-          className="mt-3"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "shop", label: tr("shTabShop") },
-            { value: "orders", label: tr("shTabOrders"), count: openOrders || undefined },
-          ]}
-        />
-      </HeroBanner>
+    <div className="space-y-4 animate-in">
+      <FeatureBanner icon={ShoppingBag} title={tr("shTitle")} subtitle={tr("shSubtitle")} tagline={[tr("shTagline1"), tr("shTagline2")]}>
+        <ul className="mt-5 hidden flex-wrap gap-3 sm:flex">
+          {([
+            [Truck, "shFeatDelivery", "shFeatDeliveryDesc"],
+            [ShieldCheck, "shFeatPay", "shFeatPayDesc"],
+            [Heart, "shFeatEssentials", "shFeatEssentialsDesc"],
+          ] as const).map(([Icon, title, desc]) => (
+            <li key={title} className="flex items-center gap-3 rounded-2xl border border-white bg-white/75 py-2.5 pl-3 pr-5 shadow-[0_1px_6px_rgba(14,59,67,0.05)] dark:border-border dark:bg-surface-secondary">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e2f3ec] text-[#1d8a76] dark:bg-primary/15 dark:text-primary"><Icon className="h-5 w-5" strokeWidth={1.8} /></span>
+              <span className="leading-tight">
+                <span className="block whitespace-nowrap text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tr(title)}</span>
+                <span className="mt-0.5 block whitespace-nowrap text-xs text-accent-subtle">{tr(desc)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </FeatureBanner>
 
       {view === "shop" ? (
         <>
-          <div className="flex flex-col-reverse gap-3">
-            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:flex-wrap md:overflow-visible md:pb-0">
-              {(["all", ...SHOP_CATEGORIES] as const).map((c) => {
-                const active = category === c;
-                const Icon = c === "all" ? ShoppingBag : CATEGORY_ICONS[c];
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setCategory(c)}
-                    className={cn("inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[13px] font-semibold transition-colors", active ? "border-primary bg-primary text-primary-fg shadow-sm" : "border-border bg-surface text-[#0e3b43] hover:border-primary/40 dark:text-accent")}
-                  >
-                    <Icon className="h-4 w-4" />{tr(c === "all" ? "shCatAll" : `shCat_${c}`)}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="flex gap-2">
-              <div className="relative min-w-0 flex-1 md:max-w-md">
-                <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" />
-                <input
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={tr("shSearchPh")}
-                  aria-label={tr("shSearchPh")}
-                  className="h-10 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-[13px] text-accent shadow-xs placeholder:text-accent-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
-                />
-              </div>
-              <SortMenu<Species>
-                label={tr("shFor")}
-                value={species}
-                onChange={setSpecies}
-                className="[&>span]:sr-only"
-                options={[
-                  { key: "all", icon: PawPrint, label: tr("shAllPets") },
-                  { key: "dog", icon: Dog, label: tr("shDogs") },
-                  { key: "cat", icon: Cat, label: tr("shCats") },
-                ]}
+          {/* Search, category, saved items, orders and cart */}
+          <div className="flex flex-wrap items-center gap-2.5 rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:gap-3">
+            <div className="relative min-w-0 flex-1 basis-60 lg:max-w-[600px]">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#5a7389]" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={tr("shSearchPh")}
+                aria-label={tr("shSearchPh")}
+                className="h-12 w-full rounded-full border border-[#dfece7] bg-surface pl-11 pr-4 text-[14px] text-accent shadow-xs placeholder:text-[#7a8f9c] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-border"
               />
+            </div>
+            <CategoryMenu value={tile} onChange={setTile} />
+            <div className="ml-auto flex items-center gap-2">
+              <button type="button" onClick={() => setSavedOnly((v) => !v)} aria-pressed={savedOnly} aria-label={tr("shWishlist")} className={cn(pill, "px-3.5", savedOnly && "border-primary bg-primary/[0.07]")}>
+                <Heart className={cn("h-5 w-5 text-[#1d8a76] dark:text-primary", savedOnly && "fill-current")} />
+                {savedCount ? <span className="tabular-nums">{savedCount}</span> : null}
+              </button>
+              <button type="button" onClick={() => setView("orders")} className={pill} aria-label={tr("shTabOrders")}>
+                <Package className="h-5 w-5 text-[#1d8a76] dark:text-primary" /><span className="hidden md:inline">{tr("shTabOrders")}</span>
+                {openOrders ? <span className="flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-warning-light px-1.5 text-xs font-bold tabular-nums text-warning-fg">{openOrders}</span> : null}
+              </button>
+              <button type="button" onClick={() => navigate("/pets/shop/checkout")} className={pill} aria-label={tr("shMyCart")}>
+                <ShoppingCart className="h-5 w-5 text-[#0e3b43] dark:text-accent" /><span className="hidden sm:inline">{tr("shMyCart")}</span>
+                <span key={cartCount} className="flex h-7 min-w-[1.75rem] animate-bump items-center justify-center rounded-full bg-[#1b6f5e] px-1.5 text-[13px] font-bold tabular-nums text-white dark:bg-primary">{cartCount}</span>
+              </button>
             </div>
           </div>
 
+          {/* Category tiles */}
+          <div className="-mx-1 flex gap-3 overflow-x-auto px-1 py-1 [scrollbar-width:none] xl:grid xl:grid-cols-9 xl:overflow-visible">
+            {SHOP_TILES.map(({ key, icon: Icon, circle, ink }) => {
+              const active = tile === key && !savedOnly;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => { setTile(key); setSavedOnly(false); }}
+                  className={cn(
+                    "flex h-[100px] w-[104px] shrink-0 flex-col items-center justify-center gap-2 rounded-[18px] border px-1.5 text-center text-[14px] font-medium transition-all xl:w-auto",
+                    active
+                      ? "border-transparent bg-gradient-to-br from-[#2f957f] to-[#1b6f5e] text-white shadow-md shadow-primary/20"
+                      : "border-[#e3efea] bg-surface text-[#0e3b43] shadow-[0_2px_8px_rgba(14,59,67,0.04)] hover:-translate-y-0.5 hover:border-primary/30 dark:border-border dark:text-accent",
+                  )}
+                >
+                  {key === "all"
+                    ? <Icon className="h-8 w-8" strokeWidth={1.8} />
+                    : <span className={cn("flex h-12 w-12 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", circle, ink)}><Icon className="h-6 w-6" strokeWidth={2} /></span>}
+                  <span className="w-full truncate leading-tight">{tr(tileLabelKey(key))}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <ShopRecommendedStrip />
+
+          {products === null ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-[330px] rounded-[18px]" />)}</div>
+          ) : (
+            <>
+              {showFeatured && (
+                <section>
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h2 className="flex items-center gap-2.5 text-[18px] font-bold text-[#0e3b43] dark:text-accent"><Star className="h-6 w-6 text-[#1d8a76] dark:text-primary" strokeWidth={1.8} />{tr("shFeatured")}</h2>
+                    <button type="button" onClick={() => document.getElementById("all-products")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-1 py-2 text-sm font-semibold text-[#1d8a76] hover:underline dark:text-primary">{tr("viewAll")}<ArrowRight className="h-4 w-4" /></button>
+                  </div>
+                  {grid(featured.slice(0, 6))}
+                </section>
+              )}
+
+              <section id="all-products" className="scroll-mt-4">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h2 className="flex flex-wrap items-center gap-x-2.5 text-[18px] font-bold text-[#0e3b43] dark:text-accent">
+                    {savedOnly ? <Heart className="h-6 w-6 text-[#1d8a76] dark:text-primary" strokeWidth={1.8} /> : <LayoutGrid className="h-6 w-6 text-[#1d8a76] dark:text-primary" strokeWidth={1.8} />}
+                    {savedOnly ? tr("shWishlist") : tile === "all" ? tr("shAllProducts") : tr(tileLabelKey(tile))}
+                    <span className="text-sm font-medium text-accent-faint">{tr("shProductCount").replace("{n}", String(shown.length))}</span>
+                  </h2>
+                  {species !== "all" && (
+                    <button type="button" onClick={() => setSpecies("all")} className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-[13px] font-semibold text-primary">
+                      {species === "dog" ? <Dog className="h-4 w-4" /> : <Cat className="h-4 w-4" />}{tr(species === "dog" ? "shDogs" : "shCats")}<X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                {shown.length === 0 ? (
+                  <section className="rounded-2xl border border-border bg-surface shadow-xs">
+                    {savedOnly
+                      ? <EmptyState icon={Heart} title={tr("shWishlistEmpty")} description={tr("shWishlistEmptyDesc")} />
+                      : productsFailed
+                        ? <EmptyState tone="error" icon={TriangleAlert} title={tr("shLoadFailed")} description={tr("shLoadFailedDesc")} action={<Button variant="secondary" onClick={() => { setProducts(null); loadProducts(); }}>{tr("tryAgain")}</Button>} />
+                      : products.length === 0
+                        ? <EmptyState icon={ShoppingBag} title={tr("shNoProducts")} description={tr("shNoProductsDesc")} />
+                        : <EmptyState icon={Search} title={tr("noMatches")} description={tr("noMatchesDesc")} />}
+                  </section>
+                ) : grid(shown)}
+              </section>
+            </>
+          )}
 
           <p className="flex items-start gap-2.5 rounded-xl bg-[#eef6f4] px-4 py-3 text-xs leading-relaxed text-[#0e4c5f] dark:bg-surface-tertiary dark:text-accent-muted">
             <Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{tr("shNoMedicines")}
           </p>
 
-          {products === null ? (
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-64 rounded-2xl" />)}</div>
-          ) : shown.length === 0 ? (
-            <section className="rounded-2xl border border-border bg-surface shadow-xs">
-              {products.length === 0
-                ? <EmptyState icon={ShoppingBag} title={tr("shNoProducts")} description={tr("shNoProductsDesc")} />
-                : <EmptyState icon={Search} title={tr("noMatches")} description={tr("noMatchesDesc")} />}
-            </section>
-          ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-              {shown.map((p) => (
-                <ProductCard key={p.id} product={p} inCart={lines.find((l) => l.productId === p.id)?.qty ?? 0} onOpen={() => navigate(`/pets/shop/product/${p.id}`)} />
-              ))}
-            </ul>
-          )}
-
           <FloatingCartButton count={cartCount} onClick={() => navigate("/pets/shop/checkout")} />
+          <CartAddedPanel cartCount={cartCount} />
         </>
       ) : (
-        <MyOrders
-          orders={orders}
-          locale={locale}
-          onPay={setPaying}
-          onShowPayInfo={setPayInfo}
-          onChanged={loadOrders}
-          onShop={() => setView("shop")}
-        />
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={() => setView("shop")} className="inline-flex min-h-[40px] items-center gap-1.5 py-2 pr-3 text-sm font-medium text-accent-subtle hover:text-accent">
+              <ArrowLeft className="h-4 w-4" />{tr("shBackToShop")}
+            </button>
+            <Button size="sm" variant="secondary" onClick={() => setHelpFor({ order: null })}><LifeBuoy />{tr("helpGetHelp")}</Button>
+          </div>
+          <HelpRequests tickets={tickets} />
+          <MyOrders
+            onHelp={(o) => setHelpFor({ order: o })}
+            orders={orders}
+            locale={locale}
+            onPay={setPaying}
+            onShowPayInfo={setPayInfo}
+            onChanged={loadOrders}
+            onShop={() => setView("shop")}
+          />
+        </>
       )}
 
+      <GetHelpDialog
+        open={Boolean(helpFor)}
+        order={helpFor?.order}
+        orders={orders ?? []}
+        onClose={() => setHelpFor(null)}
+        onSent={() => { setHelpFor(null); reloadTickets(); }}
+      />
       <SlipDialog
         open={Boolean(paying)}
         order={paying}
@@ -207,8 +297,9 @@ export function ShopSection() {
   );
 }
 
-function MyOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onShop }: {
+function MyOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onShop, onHelp }: {
   orders: ShopOrder[] | null;
+  onHelp: (o: ShopOrder) => void;
   locale: string;
   onPay: (o: ShopOrder) => void;
   onShowPayInfo: (o: ShopOrder) => void;
@@ -216,6 +307,7 @@ function MyOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onShop }: {
   onShop: () => void;
 }) {
   const { tr, language } = useShopTr();
+  const navigate = useNavigate();
   if (orders === null) return <div className="space-y-3">{[0, 1].map((i) => <Skeleton key={i} className="h-40 rounded-2xl" />)}</div>;
   if (!orders.length) {
     return (
@@ -254,6 +346,12 @@ function MyOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onShop }: {
               <li key={item.productId} className="flex items-center gap-2 rounded-xl bg-surface-secondary px-2 py-1.5 pr-3">
                 <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-surface">{item.thumbnail ? <img src={item.thumbnail} alt="" className="h-full w-full object-cover" /> : null}</span>
                 <span className="text-xs text-accent"><span className="font-semibold">{item.qty} ×</span> {item.name}</span>
+                {/* Delivered: the owner can now review it (verified purchase). */}
+                {o.status === "delivered" && (
+                  <button type="button" onClick={() => navigate(`/pets/shop/product/${item.productId}#reviews`)} className="ml-1 inline-flex items-center gap-1 rounded-full bg-[#fff4dc] px-2 py-1 text-xs font-semibold text-[#9a6206] hover:bg-[#ffeac0] dark:bg-warning/15 dark:text-warning-fg">
+                    <Star className="h-3 w-3" fill="currentColor" strokeWidth={0} />{tr("shRateItem")}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -274,13 +372,20 @@ function MyOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onShop }: {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="tertiary" onClick={() => onHelp(o)}><LifeBuoy />{tr("helpGetHelp")}</Button>
               {(o.status === "awaiting_payment" || o.status === "payment_submitted") && (
                 <Button size="sm" variant="dangerOutline" onClick={() => void cancel(o)}>{tr("shCancelOrder")}</Button>
               )}
               {o.status === "shipped" && (
                 <Button size="sm" variant="success" onClick={() => void received(o)}><PackageCheck />{tr("shConfirmReceived")}</Button>
               )}
-              {o.status === "awaiting_payment" && (
+              {o.status === "awaiting_payment" && o.gateway === "payhere" && (
+                <Button size="sm" onClick={async () => {
+                  try { goToPayhere(await retryPayhere(o.id, { email: await payhereEmail(), ...payhereBases() })); }
+                  catch (err) { toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" }); }
+                }}><CreditCard />{tr("shPayNow")}</Button>
+              )}
+              {o.status === "awaiting_payment" && o.gateway !== "payhere" && (
                 <>
                   <Button size="sm" variant="secondary" onClick={() => onShowPayInfo(o)}><Wallet />{tr("shPaymentDetails")}</Button>
                   <Button size="sm" onClick={() => onPay(o)}>{o.hasPaymentSlip ? tr("shSendAgain") : tr("shUploadSlip")}</Button>
@@ -291,5 +396,33 @@ function MyOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onShop }: {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** "All categories" pill from the shop design; kept in step with the tiles. */
+function CategoryMenu({ value, onChange }: { value: ShopTile; onChange: (tile: ShopTile) => void }) {
+  const { tr } = useShopTr();
+  return (
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger className="group inline-flex h-12 min-w-[168px] items-center justify-between gap-3 rounded-full border border-[#dfece7] bg-surface pl-5 pr-4 text-[14px] font-medium text-[#0e3b43] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent">
+        {value === "all" ? tr("shAllCategories") : tr(tileLabelKey(value))}
+        <ChevronDown className="h-4 w-4 text-accent-faint transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="start" sideOffset={6} className="z-50 w-56 rounded-xl border border-border bg-surface p-1.5 shadow-lg">
+          {SHOP_TILES.map(({ key, icon: Icon, ink }) => (
+            <DropdownMenu.Item
+              key={key}
+              onSelect={() => onChange(key)}
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] text-accent outline-none data-[highlighted]:bg-surface-secondary"
+            >
+              <Icon className={cn("h-4 w-4", key === "all" ? "text-primary" : ink)} />
+              <span className="flex-1">{key === "all" ? tr("shAllCategories") : tr(tileLabelKey(key))}</span>
+              {value === key ? <Check className="h-4 w-4 text-primary" /> : null}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

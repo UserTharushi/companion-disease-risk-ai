@@ -53,6 +53,17 @@ export type PredictionHistoryItem = {
   predicted_diseases: DiseaseRisk[];
   model_version: string;
   created_at: string;
+  /** The owner's answers for that check (the history endpoint returns the stored document). */
+  payload?: {
+    symptoms?: string[];
+    activity_level?: string;
+    appetite_level?: string;
+    water_intake?: string;
+    urine_frequency?: string;
+    vomiting_frequency?: string;
+    diarrhea_level?: string;
+    symptom_duration_days?: number;
+  };
 };
 
 function authHeaders(): Record<string, string> {

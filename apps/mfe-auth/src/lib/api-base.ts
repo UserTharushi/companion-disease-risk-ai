@@ -47,6 +47,11 @@ export async function fetchWithTimeout(
 }
 
 export const API_BASE_URL: string = (() => {
+  // The public build (docker-compose "mfe-public", reached through a tunnel)
+  // serves /api from its own origin and proxies it to the gateway, so testers
+  // need one https address instead of two ports.
+  if (import.meta.env.VITE_SAME_ORIGIN_API === "true") return "";
+
   const configured = (import.meta.env.VITE_API_GATEWAY_URL as string | undefined)?.trim();
 
   // A real deployment address wins.

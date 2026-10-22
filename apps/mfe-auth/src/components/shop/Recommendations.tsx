@@ -175,7 +175,7 @@ function OwnerRecRow({ rec, onRemove, showPet }: { rec: ShopRecommendation; onRe
         <p className="text-xs font-medium text-primary">{formatLKR(p.price, language)}</p>
         <p className="mt-1 flex items-start gap-1.5 text-xs text-accent-subtle">
           <Stethoscope className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-          <span>{fill(tr("shRecBy"), { vet: vetLabel(rec.vetName, language) || tr("shYourVet") })}{showPet ? ` · ${showPet}` : ""}{rec.note ? ` — “${rec.note}”` : ""}</span>
+          <span>{fill(tr("shRecBy"), { vet: vetLabel(rec.vetName, language) || tr("shYourVet") })}{showPet ? ` · ${showPet}` : ""}{rec.note ? ` · “${rec.note}”` : ""}</span>
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button

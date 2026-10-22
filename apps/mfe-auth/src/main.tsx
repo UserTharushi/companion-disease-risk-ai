@@ -13,7 +13,9 @@ installSessionGuard();
 
 const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 
-if ("serviceWorker" in navigator && isLocalHost) {
+// Only the dev server (vite dev, port 3001): a cached worker there serves stale
+// code while editing. Production builds keep theirs — push needs it.
+if ("serviceWorker" in navigator && isLocalHost && import.meta.env.DEV) {
   navigator.serviceWorker.getRegistrations().then((registrations) => {
     registrations.forEach((registration) => {
       registration.unregister();

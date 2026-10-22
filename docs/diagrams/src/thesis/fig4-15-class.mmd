@@ -1,0 +1,24 @@
+classDiagram
+  class User { +id +email +role +status +login() +changePassword() }
+  class Pet { +id +ownerId +species +breed +age +weightKg +currentAge() }
+  class Prediction { +id +petId +riskLevel +confidence +predictedDiseases +topFeatures +recordDiagnosis() }
+  class Clinic { +id +name +location +openingHours +ratingAvg }
+  class Surgeon { +id +clinicId +userId +schedule }
+  class DoctorSchedule { +hours +slotMinutes +breaks +exceptions }
+  class TimeSlot { +id +datetime +isBooked }
+  class Appointment { +id +status +confirm() +cancel() }
+  class PetAccessGrant { +petId +vetUserId +source +revoke() }
+  class Vaccination { +vaccine +givenAt +dueAt }
+  class Notification { +type +dedupeKey +read }
+  class AgentPipeline { +analyze(payload) }
+  class MonitoringAgent { +run() }
+  User "1" --> "*" Pet : owns
+  Pet "1" --> "*" Prediction
+  Pet "1" --> "*" Vaccination
+  Clinic "1" --> "*" Surgeon
+  Surgeon "1" --> "1" DoctorSchedule
+  Surgeon "1" --> "*" TimeSlot
+  TimeSlot "1" --> "0..1" Appointment
+  Appointment "1" --> "0..1" PetAccessGrant
+  AgentPipeline ..> Prediction : creates
+  MonitoringAgent ..> Notification : creates

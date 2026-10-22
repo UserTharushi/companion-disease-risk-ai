@@ -177,6 +177,8 @@ function mapPlace(
     species: p.species,
     priceMin: p.priceMin,
     priceMax: p.priceMax,
+    capacity: p.capacity ?? undefined,
+    ownerName: p.ownerName || undefined,
     features: p.features,
     vaccinesRequired: p.vaccinesRequired,
     openingHours: p.openingHours ?? undefined,
@@ -334,6 +336,15 @@ async function placeFields(body: any, partial: boolean): Promise<{ fields: Recor
     fields.priceMin = priceMin;
     fields.priceMax = priceMax;
   }
+  if (has("capacity")) {
+    if (body.capacity === null || body.capacity === "") fields.capacity = undefined;
+    else {
+      const capacity = Number(body.capacity);
+      if (!Number.isInteger(capacity) || capacity < 1 || capacity > 500) return { error: "Capacity must be a whole number from 1 to 500" };
+      fields.capacity = capacity;
+    }
+  }
+  if (has("ownerName")) fields.ownerName = cleanText(body.ownerName, 80) || undefined;
   if (has("openingHours")) {
     const parsed = cleanOpeningHours(body.openingHours);
     if ("error" in parsed) return { error: parsed.error };
@@ -531,16 +542,27 @@ boardingRouter.get("/manage/places", requireRole("admin", "vet"), async (req, re
     }
     const places = await listPlaces(filter);
     const ids = places.map((p) => String(p._id));
-    const [ratings, names] = await Promise.all([
+    const today = todayLocal();
+    const [ratings, names, staying] = await Promise.all([
       summariesFor(ids),
       clinicNames(places.map((p) => p.clinicId ?? "").filter(Boolean)),
+      // Pets an owner has logged as being there today. There is no booking
+      // system, so this is the only honest "currently staying" figure.
+      PetStayModel.aggregate<{ _id: string; n: number }>([
+        { $match: { placeId: { $in: ids }, checkIn: { $lte: today }, checkOut: { $gte: today } } },
+        { $group: { _id: "$placeId", n: { $sum: 1 } } },
+      ]),
     ]);
+    const stayingNow = new Map(staying.map((s) => [s._id, s.n]));
     res.json({
       success: true,
-      data: places.map((p) => mapPlace(p, {
-        rating: ratings.get(String(p._id))!,
-        clinicName: p.clinicId ? names.get(p.clinicId) : undefined,
-        manage: true,
+      data: places.map((p) => ({
+        ...mapPlace(p, {
+          rating: ratings.get(String(p._id))!,
+          clinicName: p.clinicId ? names.get(p.clinicId) : undefined,
+          manage: true,
+        }),
+        stayingNow: stayingNow.get(String(p._id)) ?? 0,
       })),
     });
   } catch (err) {

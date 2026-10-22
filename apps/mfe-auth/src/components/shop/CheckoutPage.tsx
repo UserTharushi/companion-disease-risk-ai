@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import { nameCaseOnInput } from "../../lib/name-case";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { goToPayhere, payhereBases, payhereEmail } from "../../lib/payhere";
+import { toast } from "../../lib/use-toast";
+import { PushPrompt } from "../PushControls";
 import {
   ArrowLeft, ArrowRight, Check, CheckCircle2, Clock, CreditCard, FileImage, Landmark, Loader2, Lock, MapPin, Pencil, ShoppingBag, ShoppingCart, Trash2, Truck, X,
 } from "lucide-react";
@@ -7,7 +11,7 @@ import { cn } from "../../lib/utils";
 import { MAX_PER_ITEM, useCart } from "../../lib/cart";
 import { resizeImageFile } from "../../lib/image";
 import {
-  ShopError, formatLKR, getShopSettings, listOrders, listProducts, placeOrder, productName,
+  ShopError, formatLKR, getShopSettings, listOrders, listProducts, placeOrder, productName, retryPayhere,
   type Delivery, type ShopOrder, type ShopProduct, type ShopSettings,
 } from "../../lib/shop-api";
 import { TEST_CARDS, cardBrand, type CardBrand, chargeTestCard, cvcValid, digitsOnly, expiryValid, formatCardNumber, formatExpiry, luhnValid } from "../../lib/test-card";
@@ -61,6 +65,22 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
     if (!placedId) { setPlaced(null); return; }
     listOrders().then((orders) => setPlaced(orders.find((o) => o.id === placedId) ?? null)).catch(() => setPlaced(null));
   }, [placedId]);
+  // Back from PayHere: its notify call usually lands within seconds, so check
+  // a few times before showing "not completed".
+  const waitingForPayhere = Boolean(placed && placed.gateway === "payhere" && placed.status === "awaiting_payment" && params.get("cancelled") !== "1");
+  useEffect(() => {
+    if (!waitingForPayhere || !placedId) return;
+    let tries = 0;
+    const id = window.setInterval(() => {
+      tries += 1;
+      listOrders().then((orders) => {
+        const fresh = orders.find((o) => o.id === placedId);
+        if (fresh && fresh.status !== "awaiting_payment") setPlaced(fresh);
+      }).catch(() => undefined);
+      if (tries >= 10) window.clearInterval(id);
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [waitingForPayhere, placedId]);
   // Moving between steps scrolls up; a message shown by a failed payment stays
   // (it explains why the owner was sent back), others are cleared by goStep.
   useEffect(() => { window.scrollTo({ top: 0, behavior: "smooth" }); }, [step]);
@@ -88,12 +108,26 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
     : numberDigits >= (brand === "amex" ? 15 : 16) && !luhnValid(card.number) ? tr("shCardErr_invalid")
     : null;
   const cardOk = Boolean(cardType) && brand === cardType && luhnValid(card.number) && card.name.trim().length >= 2 && expiryValid(card.expiry) && cvcValid(card.cvc, brand);
-  const paymentOk = method === "card" ? Boolean(settings?.cardTestMode) && cardOk : Boolean(settings?.bankReady) && (payLater || Boolean(slip));
+  const viaPayhere = method === "card" && Boolean(settings?.payhereEnabled);
+  const paymentOk = method === "card" ? viaPayhere || (Boolean(settings?.cardTestMode) && cardOk) : Boolean(settings?.bankReady) && (payLater || Boolean(slip));
 
   async function submit() {
     setBusy(true); setError(null);
     try {
       let payment: Parameters<typeof placeOrder>[2];
+      if (viaPayhere) {
+        // Card or wallet on PayHere's own page; the order is held until PayHere confirms.
+        const order = await placeOrder(
+          available.map((r) => ({ productId: r.line.productId, qty: qtyOf(r) })),
+          { ...delivery, phone: delivery.phone.replace(/[\s-]/g, "") },
+          { method: "payhere", email: await payhereEmail(), ...payhereBases() },
+        );
+        clear();
+        if (order.payhere) { goToPayhere(order.payhere); return; }
+        setPlaced(order);
+        setParams({ placed: order.id }, { replace: true });
+        return;
+      }
       if (method === "card") {
         const result = await chargeTestCard(card.number);
         if (!result.ok) {
@@ -130,7 +164,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
   // ── Confirmation ──
   if (placedId) {
     if (!placed) return <div className="mx-auto max-w-2xl space-y-4"><Skeleton className="h-64 rounded-2xl" /></div>;
-    return <OrderPlaced order={placed} settings={settings} />;
+    return <OrderPlaced order={placed} settings={settings} cancelled={params.get("cancelled") === "1"} />;
   }
 
   if (products === null) return <div className="space-y-4"><Skeleton className="h-12 rounded-2xl" /><Skeleton className="h-72 rounded-2xl" /></div>;
@@ -195,7 +229,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
           {step === 2 && (
             <div className="space-y-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5"><Label htmlFor="co-name">{tr("shName")} *</Label><Input id="co-name" className={field} value={delivery.name} onChange={(e) => setDelivery({ ...delivery, name: e.target.value })} autoComplete="name" aria-invalid={touched && delivery.name.trim().length < 2 ? true : undefined} /></div>
+                <div className="space-y-1.5"><Label htmlFor="co-name">{tr("shName")} *</Label><Input id="co-name" onInput={nameCaseOnInput} className={field} value={delivery.name} onChange={(e) => setDelivery({ ...delivery, name: e.target.value })} autoComplete="name" aria-invalid={touched && delivery.name.trim().length < 2 ? true : undefined} /></div>
                 <div className="space-y-1.5">
                   <Label htmlFor="co-phone">{tr("shPhone")} *</Label>
                   <Input id="co-phone" className={field} type="tel" inputMode="tel" value={delivery.phone} onChange={(e) => setDelivery({ ...delivery, phone: e.target.value })} autoComplete="tel" placeholder="0712345678" aria-invalid={touched && !phoneOk ? true : undefined} />
@@ -212,7 +246,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
             <div className="space-y-4">
               <div role="radiogroup" aria-label={tr("shPayment")} className="grid gap-3 sm:grid-cols-2">
                 <MethodCard active={method === "bank_transfer"} disabled={!settings.bankReady} icon={Landmark} title={tr("shBankTransfer")} body={settings.bankReady ? tr("shBankShort") : tr("shShopNotReady")} onClick={() => setMethod("bank_transfer")} />
-                <MethodCard active={method === "card"} disabled={!settings.cardTestMode} icon={CreditCard} title={tr("shCardPayment")} body={tr("shCardShort")} onClick={() => setMethod("card")} extra={<span className="mt-2 flex gap-1.5">{ACCEPTED_BRANDS.map((b) => <CardBrandLogo key={b} brand={b} className="h-5 w-8" />)}</span>} />
+                <MethodCard active={method === "card"} disabled={!settings.cardTestMode && !settings.payhereEnabled} icon={CreditCard} title={tr("shCardPayment")} body={settings.payhereEnabled ? tr("shPayhereShort") : tr("shCardShort")} onClick={() => setMethod("card")} extra={<span className="mt-2 flex gap-1.5">{ACCEPTED_BRANDS.map((b) => <CardBrandLogo key={b} brand={b} className="h-5 w-8" />)}</span>} />
               </div>
 
               {method === "bank_transfer" && settings.bankReady && (
@@ -247,7 +281,18 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
                 </div>
               )}
 
-              {method === "card" && settings.cardTestMode && (
+              {method === "card" && settings.payhereEnabled && (
+                <div className="flex items-start gap-3 rounded-2xl border border-border p-4">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Lock className="h-5 w-5" /></span>
+                  <div className="text-sm">
+                    <p className="font-semibold text-accent">{tr("shPayhereTitle")}</p>
+                    <p className="mt-0.5 text-accent-muted">{tr("shPayhereInfo")}</p>
+                    {settings.payhereSandbox ? <p className="mt-2 text-xs text-warning-fg">{tr("shPayhereSandbox")}</p> : null}
+                  </div>
+                </div>
+              )}
+
+              {method === "card" && !settings.payhereEnabled && settings.cardTestMode && (
                 <div className="space-y-4 rounded-2xl border border-border p-4">
                   <div className="rounded-xl border border-warning-fg/30 bg-warning-light px-4 py-3 text-[13px] text-warning-fg">
                     <p className="font-semibold">{tr("shTestModeTitle")}</p>
@@ -257,7 +302,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
                         <li key={c.number} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                           <CardBrandLogo brand={c.brand} className="h-5 w-8" decorative />
                           <button type="button" className="whitespace-nowrap underline-offset-2 hover:underline" onClick={() => { setCard({ ...card, number: formatCardNumber(c.number) }); setCardType(c.brand); }}>{formatCardNumber(c.number)}</button>
-                          <span className="whitespace-nowrap">— {tr(`shTestOutcome_${c.outcome}`)}</span>
+                          <span className="whitespace-nowrap">· {tr(`shTestOutcome_${c.outcome}`)}</span>
                         </li>
                       ))}
                     </ul>
@@ -279,7 +324,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
                             className={cn("relative flex flex-col items-center gap-1.5 rounded-xl border px-2 py-3 transition-colors", on ? "border-primary bg-primary/[0.06] ring-2 ring-primary/25" : "border-border hover:border-primary/40")}
                           >
                             <CardBrandLogo brand={b} className="h-7 w-12" decorative />
-                            <span className="text-center text-[11px] font-medium leading-tight text-accent-muted">{BRAND_NAMES[b]}</span>
+                            <span className="text-center text-xs font-medium leading-tight text-accent-muted">{BRAND_NAMES[b]}</span>
                             {on && <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-fg"><Check className="h-3 w-3" /></span>}
                           </button>
                         );
@@ -315,7 +360,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
                       {numberProblem ?? tr("shWeAccept")}
                     </p>
                   </div>
-                  <div className="space-y-1.5"><Label htmlFor="co-cname">{tr("shNameOnCard")}</Label><Input id="co-cname" className={field} autoComplete="off" value={card.name} onChange={(e) => setCard({ ...card, name: e.target.value })} placeholder={tr("shNameOnCardPh")} /></div>
+                  <div className="space-y-1.5"><Label htmlFor="co-cname">{tr("shNameOnCard")}</Label><Input id="co-cname" onInput={nameCaseOnInput} className={field} autoComplete="off" value={card.name} onChange={(e) => setCard({ ...card, name: e.target.value })} placeholder={tr("shNameOnCardPh")} /></div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5"><Label htmlFor="co-exp">{tr("shExpiry")}</Label><Input id="co-exp" className={cn(field, "font-mono")} inputMode="numeric" autoComplete="off" placeholder="MM/YY" value={card.expiry} onChange={(e) => setCard({ ...card, expiry: formatExpiry(e.target.value) })} aria-invalid={card.expiry.length === 5 && !expiryValid(card.expiry) ? true : undefined} /></div>
                     <div className="space-y-1.5">
@@ -338,7 +383,9 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
                 {delivery.notes ? <p className="italic">“{delivery.notes}”</p> : null}
               </ReviewBlock>
               <ReviewBlock icon={method === "card" ? CreditCard : Landmark} title={tr("shPayment")} onEdit={() => goStep(3)}>
-                {method === "card"
+                {viaPayhere
+                  ? <p className="font-medium text-accent">{tr("shPayhereTitle")}</p>
+                  : method === "card"
                   ? <p className="flex flex-wrap items-center gap-2 font-medium text-accent"><CardBrandLogo brand={brand} /> {brand ? BRAND_NAMES[brand] : ""} •••• {digitsOnly(card.number).slice(-4)} · {card.name.trim()} <span className="text-xs font-normal text-warning-fg">({tr("shTestModeShort")})</span></p>
                   : <p className="font-medium text-accent">{tr("shBankTransfer")} · {payLater ? tr("shReceiptLater") : tr("shReceiptAttached")}</p>}
               </ReviewBlock>
@@ -378,7 +425,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
               <li key={r.line.productId} className="flex items-center gap-2.5">
                 <span className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-surface-secondary">
                   <ProductImage src={r.product!.thumbnail} category={r.product!.category} alt="" className="h-full w-full" />
-                  <span className="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-fg">{qtyOf(r)}</span>
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-primary px-1 text-xs font-bold text-primary-fg">{qtyOf(r)}</span>
                 </span>
                 <span className="min-w-0 flex-1 truncate text-[13px] text-accent">{productName(r.product!, language)}</span>
                 <span className="shrink-0 text-[13px] tabular-nums text-accent-muted">{formatLKR(r.product!.price * qtyOf(r), language)}</span>
@@ -407,23 +454,33 @@ function BackLink({ onClick, label }: { onClick: () => void; label: string }) {
   );
 }
 
+/** Cart → Delivery → Payment → Confirm, as icons joined by a line that fills as steps are done. */
 function Stepper({ step, onGo }: { step: Step; onGo: (s: Step) => void }) {
   const { tr } = useShopTr();
-  const steps: Array<[Step, string]> = [[1, "shStepCart"], [2, "shStepDelivery"], [3, "shStepPayment"], [4, "shStepReview"]];
+  const steps: Array<[Step, string, typeof ShoppingCart]> = [[1, "shStepCart", ShoppingCart], [2, "shStepDelivery", Truck], [3, "shStepPayment", CreditCard], [4, "shStepReview", CheckCircle2]];
   return (
-    <ol className="flex items-center rounded-2xl border border-border bg-surface px-3 py-3 shadow-xs sm:px-5">
-      {steps.map(([n, key], i) => {
+    <ol className="flex items-start rounded-2xl border border-border bg-surface px-3 pb-3 pt-4 shadow-xs sm:px-6">
+      {steps.map(([n, key, Icon], i) => {
         const done = n < step;
         const current = n === step;
         return (
-          <li key={n} className="flex flex-1 items-center last:flex-none">
-            <button type="button" disabled={!done} onClick={() => onGo(n)} aria-current={current ? "step" : undefined} className="flex items-center gap-2 disabled:cursor-default">
-              <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold", done ? "bg-primary text-primary-fg" : current ? "bg-primary/15 text-primary ring-2 ring-primary" : "bg-surface-secondary text-accent-faint")}>
-                {done ? <Check className="h-4 w-4" /> : n}
+          <li key={n} className="relative flex flex-1 flex-col items-center">
+            {/* Line to the next step, behind the circles */}
+            {i < steps.length - 1 && (
+              <span aria-hidden="true" className={cn("absolute left-1/2 top-5 h-0.5 w-full", n < step ? "bg-primary" : "bg-border")} />
+            )}
+            <button type="button" disabled={!done} onClick={() => onGo(n)} aria-current={current ? "step" : undefined} aria-label={tr(key)} className="relative flex flex-col items-center gap-1.5 disabled:cursor-default">
+              <span className={cn(
+                "relative flex h-10 w-10 items-center justify-center rounded-full border-2 transition-colors",
+                done ? "border-primary bg-primary text-primary-fg" : current ? "border-primary bg-surface text-primary shadow-[0_0_0_4px_rgb(var(--color-primary)/0.12)]" : "border-border bg-surface text-accent-faint",
+              )}>
+                <Icon className="h-[18px] w-[18px]" strokeWidth={2} />
+                {done && (
+                  <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-success text-white ring-2 ring-surface"><Check className="h-2.5 w-2.5" strokeWidth={3} /></span>
+                )}
               </span>
-              <span className={cn("hidden text-sm sm:inline", current ? "font-semibold text-accent" : done ? "text-accent-muted" : "text-accent-faint")}>{tr(key)}</span>
+              <span className={cn("text-xs sm:text-sm", current ? "font-semibold text-accent" : done ? "text-accent-muted" : "text-accent-faint")}>{tr(key)}</span>
             </button>
-            {i < steps.length - 1 && <span className={cn("mx-2 h-0.5 flex-1 rounded-full sm:mx-3", done ? "bg-primary" : "bg-border")} />}
           </li>
         );
       })}
@@ -483,10 +540,39 @@ function ReviewBlock({ icon: Icon, title, onEdit, children }: { icon: typeof Map
   );
 }
 
-function OrderPlaced({ order, settings }: { order: ShopOrder; settings: ShopSettings | null }) {
+function OrderPlaced({ order, settings, cancelled }: { order: ShopOrder; settings: ShopSettings | null; cancelled?: boolean }) {
   const { tr, language } = useShopTr();
   const navigate = useNavigate();
+  const [paying, setPaying] = useState(false);
+  const payhere = order.gateway === "payhere";
   const kind = order.status === "paid" ? "confirmed" : order.status === "payment_submitted" ? "receipt" : order.status === "awaiting_payment" ? "pay" : "other";
+  async function payNow() {
+    setPaying(true);
+    try {
+      goToPayhere(await retryPayhere(order.id, { email: await payhereEmail(), ...payhereBases() }));
+    } catch (err) {
+      toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" });
+      setPaying(false);
+    }
+  }
+  if (payhere && kind === "pay") {
+    return (
+      <div className="mx-auto max-w-2xl animate-in">
+        <section className="rounded-2xl border border-border bg-surface p-6 text-center shadow-xs sm:p-8">
+          <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#fde9c8] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg">
+            {cancelled ? <CreditCard className="h-8 w-8" /> : <Loader2 className="h-8 w-8 animate-spin" />}
+          </span>
+          <h2 className="mt-4 text-2xl font-bold text-[#0e3b43] dark:text-accent">{tr(cancelled ? "shPayhereNotPaid" : "shPayhereWaiting")}</h2>
+          <p className="mt-1 text-sm text-accent-subtle">{tr("shOrderNo").replace("{order}", order.orderNumber)} · {formatLKR(order.total, language)}</p>
+          <p className="mx-auto mt-3 max-w-md text-sm text-accent-muted">{tr(cancelled ? "shPayhereNotPaidDesc" : "shPayhereWaitingDesc")}</p>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">
+            <Button variant="secondary" className="h-11 rounded-full" onClick={() => navigate("/pets?tab=shop&view=orders")}>{tr("shViewOrders")}</Button>
+            <Button className="h-11 rounded-full" disabled={paying} onClick={() => void payNow()}>{paying ? <Loader2 className="animate-spin" /> : <CreditCard />}{tr("shPayNow")}</Button>
+          </div>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="mx-auto max-w-2xl animate-in">
       <section className="rounded-2xl border border-border bg-surface p-6 text-center shadow-xs sm:p-8">
@@ -497,7 +583,7 @@ function OrderPlaced({ order, settings }: { order: ShopOrder; settings: ShopSett
         <p className="mt-1 text-sm text-accent-subtle">{tr("shOrderNo").replace("{order}", order.orderNumber)} · {formatLKR(order.total, language)}</p>
         <p className="mx-auto mt-3 max-w-md text-sm text-accent-muted">{tr(kind === "confirmed" ? "shPlacedConfirmedDesc" : kind === "receipt" ? "shPlacedReceiptDesc" : "shPlacedPayDesc")}</p>
         {order.paymentMethod === "card" && order.cardLast4 ? (
-          <p className="mt-2 flex items-center justify-center gap-2 text-xs text-accent-subtle"><CardBrandLogo brand={order.cardBrand} /> {BRAND_NAMES[order.cardBrand as CardBrand] ?? ""} •••• {order.cardLast4} · {tr("shTestModeShort")}</p>
+          <p className="mt-2 flex items-center justify-center gap-2 text-xs text-accent-subtle"><CardBrandLogo brand={order.cardBrand} /> {BRAND_NAMES[order.cardBrand as CardBrand] ?? order.cardBrand?.toUpperCase() ?? ""} •••• {order.cardLast4}{order.gateway === "payhere" ? " · PayHere" : ` · ${tr("shTestModeShort")}`}</p>
         ) : null}
         <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-primary/[0.07] px-3 py-1.5 text-xs text-[#0e4c5f] dark:text-accent"><Check className="h-3.5 w-3.5" />{tr("shNotified")}</p>
       </section>
@@ -507,6 +593,8 @@ function OrderPlaced({ order, settings }: { order: ShopOrder; settings: ShopSett
           <BankDetails settings={settings} order={order} />
         </section>
       )}
+
+      <PushPrompt kind="order" className="mt-4" />
 
       <section className="mt-4 rounded-2xl border border-border bg-surface p-5 shadow-xs">
         <p className="mb-2 text-sm font-semibold text-accent">{tr("shDeliverTo")}</p>
@@ -550,7 +638,7 @@ function CardPreview({ brand, number, name, expiry, cvc, back }: { brand: CardBr
             <div className="h-9 flex-1 rounded bg-white/85" />
             <div className="flex h-9 w-14 items-center justify-center rounded bg-white font-mono text-sm italic text-slate-800">{cvc || "•••"}</div>
           </div>
-          <p className="absolute bottom-4 left-5 text-[10px] uppercase tracking-widest text-white/70">{tr("shCvc")}</p>
+          <p className="absolute bottom-4 left-5 text-xs uppercase tracking-widest text-white/70">{tr("shCvc")}</p>
           <span className="absolute bottom-3 right-4"><CardBrandLogo brand={brand} className="h-7 w-11" /></span>
         </>
       ) : (
@@ -562,11 +650,11 @@ function CardPreview({ brand, number, name, expiry, cvc, back }: { brand: CardBr
           <p className="mt-5 font-mono text-[clamp(15px,4.6vw,20px)] tracking-[0.12em] [text-shadow:0_1px_2px_rgba(0,0,0,0.4)]">{shown}</p>
           <div className="mt-4 flex items-end justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[9px] uppercase tracking-widest text-white/70">{tr("shCardholder")}</p>
+              <p className="text-xs uppercase tracking-widest text-white/70">{tr("shCardholder")}</p>
               <p className="truncate text-sm font-semibold uppercase tracking-wide">{name.trim() || tr("shNameOnCardPh")}</p>
             </div>
             <div className="shrink-0 text-right">
-              <p className="text-[9px] uppercase tracking-widest text-white/70">{tr("shValidThru")}</p>
+              <p className="text-xs uppercase tracking-widest text-white/70">{tr("shValidThru")}</p>
               <p className="font-mono text-sm font-semibold">{expiry || "MM/YY"}</p>
             </div>
           </div>

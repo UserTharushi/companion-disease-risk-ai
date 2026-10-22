@@ -1,0 +1,15 @@
+flowchart TD
+  S((Start)) --> A[Veterinarian signs up with registration number]
+  A --> B{Number already used?}
+  B -- Yes --> X[Refuse: one account per number] --> Z((End))
+  B -- No --> C{On VCSL register and name matches?}
+  C -- Yes --> D[Create active, VCSL-verified account]
+  D --> E[Sign in at once; admins get an FYI notice]
+  C -- No --> F[Create pending account, queue approval]
+  F --> G[Notify all administrators]
+  G --> H{Administrator decision}
+  H -- Approve --> I[Account active, vet can sign in]
+  H -- Reject --> J[Account rejected, login refused]
+  E --> Z
+  I --> Z
+  J --> Z

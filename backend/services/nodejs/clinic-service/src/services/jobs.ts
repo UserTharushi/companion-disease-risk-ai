@@ -1,5 +1,5 @@
 import { generateAllSlots } from "./slots";
-import { sendAppointmentReminders } from "./reminders";
+import { sendAppointmentReminders, sendVisitReviewPrompts } from "./reminders";
 import { expireUnpaidOrders } from "../routes/shop.routes";
 
 /**
@@ -23,6 +23,8 @@ async function runReminders() {
   try {
     const sent = await sendAppointmentReminders();
     if (sent) console.log(`[clinic-service] appointment reminders sent: ${sent}`);
+    const prompts = await sendVisitReviewPrompts();
+    if (prompts) console.log(`[clinic-service] visit review prompts sent: ${prompts}`);
   } catch (err) {
     console.warn("[clinic-service] reminder job failed", err);
   }

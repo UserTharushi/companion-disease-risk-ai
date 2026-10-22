@@ -1,0 +1,41 @@
+/*
+ * Push handling for SathSuwā's service worker (pulled in by the generated
+ * Workbox worker through `importScripts`, see vite.config.ts).
+ *
+ * The server sends { title, body, url, tag }; this shows it as a system
+ * notification and, on tap, focuses an open SathSuwā tab (or opens one) at url.
+ */
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: "SathSuwā", body: event.data ? event.data.text() : "" };
+  }
+  const title = data.title || "SathSuwā";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: data.body || "",
+      icon: "/pwa-192.png",
+      badge: "/pwa-192.png",
+      tag: data.tag || undefined,
+      data: { url: data.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      for (const win of windows) {
+        if (new URL(win.url).origin === self.location.origin && "focus" in win) {
+          win.navigate(target);
+          return win.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    }),
+  );
+});

@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { ChevronRight, Heart, Moon, PawPrint, Search, Sun, Sunset, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronRight, Heart, Moon, PawPrint, Search, Sun, Sunset, X, type LucideIcon } from "lucide-react";
 import greetingPets from "../../assets/images/greeting-pets.png";
+import heroPets from "../../assets/images/hero-pets.png";
 import { cn } from "../../lib/utils";
+import { t, useLanguageStore } from "../../lib/language";
 
 /** Segmented tabs for switching views within a page (e.g. Requests / Upcoming / Past). */
 export function SegmentedTabs<T extends string>({
@@ -87,6 +89,7 @@ export function SearchInput({
   placeholder: string;
   className?: string;
 }) {
+  const language = useLanguageStore((s) => s.language);
   return (
     <div className={cn("relative", className)}>
       <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" />
@@ -102,7 +105,7 @@ export function SearchInput({
         <button
           type="button"
           onClick={() => onChange("")}
-          aria-label="Clear"
+          aria-label={t(language, "clearSearch")}
           className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-accent-faint hover:bg-surface-tertiary hover:text-accent"
         >
           <X className="h-3.5 w-3.5" />
@@ -123,13 +126,13 @@ export function DateBadge({ iso, locale, tone = "default" }: { iso: string | nul
     )}>
       {valid ? (
         <>
-          <span className="text-[11px] font-semibold uppercase leading-none tracking-wide opacity-80">
+          <span className="text-xs font-semibold uppercase leading-none tracking-wide opacity-80">
             {date!.toLocaleDateString(locale, { month: "short" })}
           </span>
           <span className="mt-1 text-lg font-bold leading-none tabular-nums">{date!.getDate()}</span>
         </>
       ) : (
-        <span className="text-lg text-accent-faint">—</span>
+        <span className="text-lg text-accent-faint">-</span>
       )}
     </div>
   );
@@ -242,29 +245,37 @@ export function StatTile({
 
 /** Friendly "nothing here yet" with an optional next step. */
 export function EmptyState({
-  icon: Icon, title, description, action, className,
+  icon: Icon, title, description, action, className, tone = "default",
 }: {
   icon: LucideIcon;
   title: string;
   description?: ReactNode;
   action?: ReactNode;
   className?: string;
+  /** "error": something failed to load — red, so it never reads as "all fine, nothing here". */
+  tone?: "default" | "error";
 }) {
+  const error = tone === "error";
   return (
-    <div className={cn("flex flex-col items-center justify-center px-6 py-10 text-center", className)}>
+    <div role={error ? "alert" : undefined} className={cn("flex flex-col items-center justify-center px-6 py-10 text-center", className)}>
       {/* A small illustration: soft rings, the section's icon on a teal tile, paws and hearts around it. */}
       <span aria-hidden="true" className="relative mb-4 flex h-28 w-28 items-center justify-center">
-        <span className="absolute inset-0 rounded-full bg-primary/[0.06]" />
-        <span className="absolute inset-3 rounded-full bg-primary/[0.08]" />
-        <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3aa892] to-[#117365] text-white shadow-md shadow-primary/20">
+        <span className={cn("absolute inset-0 rounded-full", error ? "bg-danger/[0.06]" : "bg-primary/[0.06]")} />
+        <span className={cn("absolute inset-3 rounded-full", error ? "bg-danger/[0.08]" : "bg-primary/[0.08]")} />
+        <span className={cn("relative flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-md",
+          error ? "bg-danger shadow-danger/20" : "bg-gradient-to-br from-[#3aa892] to-[#117365] shadow-primary/20")}>
           <Icon className="h-7 w-7" strokeWidth={1.9} />
         </span>
-        <PawPrint className="absolute -left-3 top-3 h-5 w-5 -rotate-12 fill-current text-primary/20" />
-        <PawPrint className="absolute -right-2 bottom-2 h-4 w-4 rotate-12 fill-current text-primary/20" />
-        <Heart className="absolute -right-1 top-1 h-4 w-4 fill-current text-peach/60" />
-        <span className="absolute bottom-4 left-0 h-2 w-2 rounded-full bg-info/30" />
+        {!error && (
+          <>
+            <PawPrint className="absolute -left-3 top-3 h-5 w-5 -rotate-12 fill-current text-primary/20" />
+            <PawPrint className="absolute -right-2 bottom-2 h-4 w-4 rotate-12 fill-current text-primary/20" />
+            <Heart className="absolute -right-1 top-1 h-4 w-4 fill-current text-peach/60" />
+            <span className="absolute bottom-4 left-0 h-2 w-2 rounded-full bg-info/30" />
+          </>
+        )}
       </span>
-      <p className="text-base font-bold text-accent">{title}</p>
+      <p className={cn("text-base font-bold", error ? "text-danger-fg" : "text-accent")}>{title}</p>
       {description ? <p className="mt-1 max-w-sm text-sm text-accent-subtle">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
@@ -303,7 +314,7 @@ export function ProfileCover({
             {stats.map(([value, label]) => (
               <div key={label} className="px-1">
                 <p className="text-lg font-bold text-accent tabular-nums">{value}</p>
-                <p className="truncate text-[11px] text-accent-faint">{label}</p>
+                <p className="truncate text-xs text-accent-faint">{label}</p>
               </div>
             ))}
           </div>
@@ -408,6 +419,72 @@ export function HeroBanner({ icon: Icon, iconClassName, eyebrow, title, subtitle
   );
 }
 
+/**
+ * The large banner from the shop and admin designs: icon tile, title and
+ * subtitle (plus optional content such as feature pills), the dog-and-cat
+ * photo on a mint hill, scattered paws, and a handwritten tagline.
+ */
+export function FeatureBanner({ icon: Icon, iconShape = "tile", iconClassName, eyebrow, title, subtitle, tagline, children, onBack, backLabel }: {
+  icon: LucideIcon;
+  /** Flow pages (health check): a round back button takes the icon's place. */
+  onBack?: () => void;
+  backLabel?: string;
+  /** Circle only: colours for a plain tinted circle (e.g. the time-of-day sun), instead of the teal one. */
+  iconClassName?: string;
+  /** "tile": white icon on a teal rounded square (shop). "circle": teal icon on a mint circle (admin). */
+  iconShape?: "tile" | "circle";
+  eyebrow?: ReactNode;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  tagline?: [string, string];
+  children?: ReactNode;
+}) {
+  return (
+    <section className={cn("relative isolate flex flex-col justify-center overflow-hidden rounded-[20px] border border-[#d9eee6] bg-gradient-to-r from-[#f4fbf8] via-[#eef8f4] to-[#e1f2ea] px-5 py-5 shadow-xs dark:border-border dark:from-surface dark:via-surface dark:to-surface-secondary sm:px-6", children ? "xl:min-h-[184px]" : "xl:min-h-[140px] xl:py-6")}>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[620px] xl:block [&>img]:max-h-[184px]">
+        <img src={heroPets} alt="" className="absolute bottom-0 right-0 h-full w-auto max-w-none [mask-image:linear-gradient(to_right,transparent,#000_16%,#000_84%,transparent)] dark:hidden min-[1680px]:right-[180px]" />
+        {/* The photo has a mint backdrop; on dark surfaces use the cut-out pets instead. */}
+        <span className="absolute bottom-0 right-0 hidden h-[150px] w-[300px] overflow-hidden dark:block min-[1680px]:right-[200px]">
+          <img src={greetingPets} alt="" className="h-full w-full object-cover object-[50%_100%] opacity-90 [mask-image:linear-gradient(to_right,transparent,#000_14%,#000_86%,transparent)]" />
+        </span>
+      </div>
+      {tagline ? (
+        <p aria-hidden="true" className="pointer-events-none absolute right-10 top-1/2 -z-10 hidden -translate-y-1/2 -rotate-[8deg] text-center font-hand text-[28px] leading-[1.15] text-[#1d8a76] dark:text-primary min-[1680px]:block">
+          {tagline[0]}<br />{tagline[1]}
+          <Heart className="ml-auto mr-2 mt-1 h-7 w-7 rotate-[8deg]" strokeWidth={1.5} />
+        </p>
+      ) : null}
+      <div className="flex items-center gap-4 sm:gap-5 xl:max-w-[calc(100%-480px)] min-[1680px]:max-w-[calc(100%-640px)]">
+        {onBack ? (
+          <button type="button" onClick={onBack} aria-label={backLabel} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/80 text-[#0e3b43] shadow-xs transition-colors hover:bg-white sm:h-16 sm:w-16 dark:bg-primary/15 dark:text-accent">
+            <ArrowLeft className="h-6 w-6" />
+          </button>
+        ) : iconShape === "tile" ? (
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4aa891] to-[#2a8c77] text-white shadow-sm sm:h-[72px] sm:w-[72px] dark:from-primary/30 dark:to-primary/20 dark:text-primary">
+            <Icon className="h-7 w-7 sm:h-9 sm:w-9" strokeWidth={1.75} />
+          </span>
+        ) : iconClassName ? (
+          <span className={cn("flex h-16 w-16 shrink-0 items-center justify-center rounded-full shadow-xs sm:h-[88px] sm:w-[88px]", iconClassName)}>
+            <Icon className="h-8 w-8 sm:h-11 sm:w-11" strokeWidth={1.75} />
+          </span>
+        ) : (
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/80 shadow-xs sm:h-[88px] sm:w-[88px] dark:bg-primary/15">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#4aa891] to-[#2a8c77] text-white sm:h-16 sm:w-16">
+              <Icon className="h-6 w-6 sm:h-8 sm:w-8" strokeWidth={1.75} />
+            </span>
+          </span>
+        )}
+        <div className="min-w-0">
+          {eyebrow ? <p className="text-[13px] font-semibold text-primary">{eyebrow}</p> : null}
+          <h2 className="text-[24px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[30px]/[1.2]">{title}</h2>
+          {subtitle ? <p className="mt-1.5 text-[14px] text-[#4b6475] dark:text-accent-subtle sm:text-[15px]">{subtitle}</p> : null}
+        </div>
+      </div>
+      {children ? <div className="xl:max-w-[calc(100%-430px)] min-[1680px]:max-w-[calc(100%-600px)]">{children}</div> : null}
+    </section>
+  );
+}
+
 /** Moon before 5 am, sun until 5 pm, sunset after. */
 export function timeOfDayIcon(hour = new Date().getHours()): { icon: LucideIcon; className: string } {
   // Same thresholds as the owner's GreetingHeader.
@@ -426,12 +503,12 @@ export function GreetingHeader({ greeting, name, subtitle, eyebrow }: {
   const hour = new Date().getHours();
   const Icon = hour < 5 ? Moon : hour < 17 ? Sun : Sunset;
   return (
-    <div className="relative flex min-h-[92px] items-center gap-4 overflow-hidden">
+    <div className="relative flex min-h-[72px] items-center gap-4 overflow-hidden sm:min-h-[92px]">
       <Icon className="hidden h-11 w-11 shrink-0 text-[#f2b134] sm:block" strokeWidth={1.75} />
       <div className="relative z-10 min-w-0">
         {eyebrow ? <p className="text-sm font-semibold text-primary">{eyebrow}</p> : null}
         <h2 className="text-xl font-bold tracking-tight text-accent sm:text-[24px]">{greeting}, {name}</h2>
-        <p className="mt-1 text-base text-[#5a7389] dark:text-accent-subtle">{subtitle}</p>
+        <p className="mt-1 text-[13px] text-[#5a7389] dark:text-accent-subtle sm:text-base">{subtitle}</p>
       </div>
       <img src={greetingPets} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 hidden h-[104px] w-auto select-none [mask-image:linear-gradient(to_right,transparent,#000_14%,#000_86%,transparent)] dark:opacity-80 lg:block" />
     </div>
