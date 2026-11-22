@@ -148,6 +148,8 @@ export interface AnnouncementDocument extends Document {
   createdBy?: string;
   publishedAt: string;
   expiresAt?: string;
+  /** Optional picture: a browser-resized JPEG data URL (see ANNOUNCEMENT_PHOTO_MAX). */
+  photo?: string;
 }
 
 const AnnouncementSchema = new Schema<AnnouncementDocument>(
@@ -160,9 +162,13 @@ const AnnouncementSchema = new Schema<AnnouncementDocument>(
     createdBy:   { type: String },
     publishedAt: { type: String, required: true },
     expiresAt:   { type: String },
+    photo:       { type: String },
   },
   { timestamps: true }
 );
+
+/** Longest accepted photo data URL (~300 KB of JPEG; the admin form sends ~800 px). */
+export const ANNOUNCEMENT_PHOTO_MAX = 400_000;
 
 export const AnnouncementModel = model<AnnouncementDocument>("Announcement", AnnouncementSchema);
 
@@ -191,6 +197,7 @@ export function toAnnouncement(doc: AnnouncementDocument) {
     createdBy: doc.createdBy,
     publishedAt: doc.publishedAt,
     expiresAt: effectiveExpiry(doc),
+    photo: doc.photo || undefined,
   };
 }
 

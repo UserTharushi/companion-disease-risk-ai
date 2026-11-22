@@ -5,7 +5,7 @@ import { goToPayhere, payhereBases, payhereEmail } from "../../lib/payhere";
 import { toast } from "../../lib/use-toast";
 import { PushPrompt } from "../PushControls";
 import {
-  ArrowLeft, ArrowRight, Check, CheckCircle2, Clock, CreditCard, FileImage, Landmark, Loader2, Lock, MapPin, Pencil, ShoppingBag, ShoppingCart, Trash2, Truck, X,
+  ArrowLeft, ArrowRight, Check, CheckCircle2, CircleCheck, Clock, CreditCard, FileImage, Landmark, Loader2, Lock, MapPin, Minus, Pencil, Plus, ShoppingBag, ShoppingCart, Tag, Trash2, Truck, X,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { MAX_PER_ITEM, useCart } from "../../lib/cart";
@@ -22,6 +22,10 @@ import { EmptyState, Skeleton } from "../ui/page";
 import { textareaClass } from "../boarding/StayDialogs";
 import { BankDetails, ProductImage, QtyStepper, useShopTr } from "./ShopUI";
 import { ACCEPTED_BRANDS, BRAND_NAMES, CardBrandLogo } from "./CardBrandLogo";
+import { useIsPhone } from "../../lib/use-phone";
+import { confirmAction } from "../ConfirmHost";
+import checkoutHeroArt from "../../assets/images/checkout-hero-design.webp";
+import shopBagIcon from "../../assets/images/shop-bag-icon.webp";
 
 type Step = 1 | 2 | 3 | 4;
 type Method = "bank_transfer" | "card";
@@ -53,6 +57,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [placed, setPlaced] = useState<ShopOrder | null>(null);
+  const isPhone = useIsPhone();
 
   useEffect(() => {
     reload();
@@ -183,10 +188,93 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
   const field = "h-11 rounded-xl";
   const stepTitle = { 1: "shStepCart", 2: "shDeliveryDetails", 3: "shPayment", 4: "shReviewOrder" }[step];
 
+  if (isPhone && step === 1) {
+    return (
+      <div className="animate-in space-y-3">
+        <CheckoutHead />
+        <PhoneStepper step={step} onGo={(s) => s < step && goStep(s)} />
+        {error ? <p role="alert" className="rounded-xl bg-danger-light px-3 py-2.5 text-sm text-danger-fg">{error}</p> : null}
+        {/* "Pet Health Checkout Screen.png": Your Cart (n items) / Clear All, item rows, the total, then the two buttons. */}
+        <section className="rounded-[22px] border border-[#e8f0ed] bg-surface p-3.5 shadow-[0_4px_18px_rgba(14,59,67,0.06)] dark:border-border">
+          <div className="flex items-center gap-2.5">
+            <img src={shopBagIcon} alt="" aria-hidden="true" className="h-8 w-8 shrink-0 select-none object-contain" />
+            <h2 className="min-w-0 flex-1 text-[15.5px] font-semibold text-[#0d2a4a] dark:text-accent">
+              {tr("coYourCart")} <span className="font-normal text-[#5a6678] dark:text-accent-subtle">{itemCount === 1 ? tr("coItem1") : tr("coItems").replace("{n}", String(itemCount))}</span>
+            </h2>
+            <button
+              type="button"
+              onClick={async () => { if (await confirmAction({ title: tr("coClearQ"), confirmLabel: tr("coClearAll"), tone: "danger" })) clear(); }}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 text-[13.5px] font-medium text-[#1b6f5e] dark:text-primary"
+            >
+              <Trash2 className="h-[18px] w-[18px]" /><span className={cn(language !== "en" && "sr-only")}>{tr("coClearAll")}</span>
+            </button>
+          </div>
+          <ul className="mt-1 divide-y divide-[#e6ecea] dark:divide-border">
+            {rows.map(({ line, product }) => {
+              const ok = product && product.stock > 0;
+              const q = product ? Math.min(line.qty, product.stock) : line.qty;
+              const max = product ? Math.min(MAX_PER_ITEM, product.stock) : 1;
+              return (
+                <li key={line.productId} className="flex gap-3 py-3">
+                  <button type="button" disabled={!product} onClick={() => product && navigate(`/pets/shop/product/${product.id}`)} className="h-[78px] w-[82px] shrink-0 overflow-hidden rounded-[16px] bg-[#e6f5ee] p-1.5 dark:bg-surface-secondary">
+                    {product ? <ProductImage src={product.thumbnail} category={product.category} alt="" className="h-full w-full object-contain" /> : null}
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <button type="button" disabled={!product} onClick={() => product && navigate(`/pets/shop/product/${product.id}`)} className="line-clamp-2 text-left text-[13.5px] leading-snug text-[#1f2f45] dark:text-accent">
+                      {product ? productName(product, language) : tr("shUnavailable")}
+                    </button>
+                    {ok ? (
+                      <>
+                        <p className="mt-0.5 text-[14px] font-semibold text-[#17806a] dark:text-primary">{formatLKR(product!.price, language)}{line.qty > product!.stock ? <span className="ml-1 text-xs font-normal text-warning-fg">· {tr("shOnlyLeft").replace("{n}", String(product!.stock))}</span> : null}</p>
+                        <span className="mt-1.5 inline-flex h-9 items-center rounded-full border border-[#dbe5e1] bg-surface dark:border-border">
+                          <button type="button" aria-label={tr("shLess")} disabled={q <= 1} onClick={() => setQty(line.productId, q - 1)} className="flex h-9 w-9 items-center justify-center text-[#1f2f45] disabled:opacity-40 dark:text-accent"><Minus className="h-4 w-4" /></button>
+                          <span className="min-w-[2.5ch] text-center text-[14px] font-medium tabular-nums text-[#1f2f45] dark:text-accent" aria-live="polite">{q}</span>
+                          <button type="button" aria-label={tr("shMore")} disabled={q >= max} onClick={() => setQty(line.productId, q + 1)} className="flex h-9 w-9 items-center justify-center text-[#1f2f45] disabled:opacity-40 dark:text-accent"><Plus className="h-4 w-4" /></button>
+                        </span>
+                      </>
+                    ) : (
+                      <p className="mt-0.5 text-xs font-medium text-danger-fg">{product ? tr("shOutOfStock") : tr("shUnavailable")}</p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end justify-between">
+                    <button type="button" aria-label={tr("shRemove")} onClick={() => remove(line.productId)} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#fde8e8] text-[#dc2626] dark:bg-danger/15 dark:text-danger-fg"><Trash2 className="h-[18px] w-[18px]" /></button>
+                    {ok ? <span className="text-[14.5px] font-bold tabular-nums text-[#0d2a4a] dark:text-accent">{formatLKR(product!.price * q, language)}</span> : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-1 rounded-[18px] bg-[#e6f5ee] px-3.5 py-3 dark:bg-surface-secondary">
+            <div className="flex items-center gap-2.5">
+              <Tag className="h-6 w-6 shrink-0 text-[#1b7a5c] dark:text-primary" strokeWidth={2.2} />
+              <span className="min-w-0 flex-1 text-[15px] text-[#0d2a4a] dark:text-accent">{tr("coTotal")} <span className="text-[#5a6678] dark:text-accent-subtle">{itemCount === 1 ? tr("coItem1") : tr("coItems").replace("{n}", String(itemCount))}</span></span>
+              <span className="shrink-0 text-[18px] font-bold tabular-nums text-[#0d2a4a] dark:text-accent">{formatLKR(subtotal, language)}</span>
+            </div>
+            {deliveryFee > 0 && <p className="mt-1 pl-[34px] text-xs text-[#4a5568] dark:text-accent-subtle">{tr("coPlusDelivery").replace("{fee}", formatLKR(deliveryFee, language))}</p>}
+          </div>
+        </section>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => navigate("/pets?tab=shop")} className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#1b6f5e] bg-surface px-2 text-center text-[13px] font-semibold leading-tight text-[#1b6f5e] dark:border-primary dark:text-primary">
+            <ArrowLeft className="h-4 w-4 shrink-0 max-[379px]:hidden" />{tr("shContinueShopping")}
+          </button>
+          <button type="button" disabled={!available.length} onClick={() => goStep(2)} className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border-[1.5px] border-[#1b6f5e] bg-[#1b6f5e] px-2 text-center text-[13px] font-semibold leading-tight text-white disabled:border-transparent disabled:bg-surface-tertiary disabled:text-accent-faint dark:border-primary dark:bg-primary">
+            {tr("shToDelivery")}<ArrowRight className="h-4 w-4 shrink-0 max-[379px]:hidden" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="animate-in">
-      <BackLink onClick={() => (step === 1 ? navigate("/pets?tab=shop") : goStep((step - 1) as Step))} label={step === 1 ? tr("shContinueShopping") : tr("goBack")} />
-      <Stepper step={step} onGo={(s) => s < step && goStep(s)} />
+      {isPhone ? (
+        <div className="mb-3 space-y-3"><CheckoutHead /><PhoneStepper step={step} onGo={(s) => s < step && goStep(s)} /></div>
+      ) : (
+        <>
+          <BackLink onClick={() => (step === 1 ? navigate("/pets?tab=shop") : goStep((step - 1) as Step))} label={step === 1 ? tr("shContinueShopping") : tr("goBack")} />
+          <Stepper step={step} onGo={(s) => s < step && goStep(s)} />
+        </>
+      )}
 
       <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start">
         <section className="rounded-2xl border border-border bg-surface p-4 shadow-xs sm:p-6">
@@ -443,6 +531,52 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Phones: the design's top band — "Checkout" and its subtitle beside the dog and cat, under the floating header. */
+function CheckoutHead() {
+  const { tr, language } = useShopTr();
+  return (
+    <section className="relative -mx-4 -mt-20">
+      <img src={checkoutHeroArt} alt="" aria-hidden="true" className="w-full select-none dark:hidden" />
+      <div className="absolute bottom-[5%] left-4 max-w-[58%] dark:static dark:max-w-none dark:px-4 dark:pt-20">
+        <h1 className={cn("font-bold tracking-tight text-[#0d2a4a] dark:text-accent", language === "en" ? "text-[28px]/[1.1] max-[359px]:text-[24px]" : "text-[22px]/[1.2]")} >{tr("coTitle")}</h1>
+        <p className="mt-1 text-[13.5px] text-[#3a4a63] max-[359px]:whitespace-nowrap max-[359px]:text-xs dark:text-accent-muted">{tr("coSub")}</p>
+      </div>
+    </section>
+  );
+}
+
+/** Phones: Cart / Delivery / Payment / Confirm as icon circles joined by a line, the current one solid with an underline. */
+function PhoneStepper({ step, onGo }: { step: Step; onGo: (s: Step) => void }) {
+  const { tr, language } = useShopTr();
+  const steps: Array<[Step, string, typeof ShoppingCart]> = [[1, "shStepCart", ShoppingCart], [2, "shStepDelivery", Truck], [3, "shStepPayment", CreditCard], [4, "coStepConfirm", CircleCheck]];
+  return (
+    <ol className="flex items-start rounded-[22px] bg-surface px-1.5 pb-2 pt-3 shadow-[0_4px_18px_rgba(14,59,67,0.07)]">
+      {steps.map(([n, key, Icon], i) => {
+        const done = n < step;
+        const current = n === step;
+        return (
+          <li key={n} className="relative flex min-w-0 flex-1 flex-col items-center">
+            {i < steps.length - 1 && <span aria-hidden="true" className={cn("absolute left-1/2 top-[20px] h-[2px] w-full", done ? "bg-[#1b8a6b]" : "bg-[#d6ece2] dark:bg-border")} />}
+            <button type="button" disabled={!done} onClick={() => onGo(n)} aria-current={current ? "step" : undefined} aria-label={tr(key)} className="relative flex w-full min-w-0 flex-col items-center gap-1 disabled:cursor-default">
+              <span className={cn(
+                "relative flex h-10 w-10 items-center justify-center rounded-full",
+                current ? "bg-[#1b8a6b] text-white shadow-[0_4px_10px_rgba(27,138,107,0.3)] dark:bg-primary"
+                  : done ? "bg-[#1b8a6b] text-white dark:bg-primary"
+                  : "border border-[#d6ece2] bg-[#f0f9f4] text-[#1b6f5e] dark:border-border dark:bg-surface-secondary dark:text-primary",
+              )}>
+                <Icon className="h-5 w-5" strokeWidth={1.9} />
+                {done && <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[#1b8a6b] ring-1 ring-[#1b8a6b]"><Check className="h-2.5 w-2.5" strokeWidth={3} /></span>}
+              </span>
+              <span className={cn("max-w-full truncate px-0.5", language === "en" ? "text-[12.5px]" : "text-xs", current ? "font-semibold text-[#0d3b2e] dark:text-accent" : "text-[#5a6678] dark:text-accent-subtle")}>{tr(key)}</span>
+              <span aria-hidden="true" className={cn("h-[3px] w-10 rounded-full", current ? "bg-[#1b6f5e] dark:bg-primary" : "bg-transparent")} />
+            </button>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

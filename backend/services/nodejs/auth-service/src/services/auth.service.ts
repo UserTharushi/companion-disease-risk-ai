@@ -3,6 +3,8 @@ import bcrypt from "bcryptjs";
 import type { User } from "@companion-ai/shared-types";
 import { UserModel } from "../models/user.model";
 import { verifyAgainstRegister } from "./vcsl";
+import { randomBytes } from "node:crypto";
+import { verifyGoogleIdToken } from "./google";
 
 type UiRole = "pet-owner" | "veterinarian" | "admin";
 type SystemRole = "owner" | "vet" | "admin";
@@ -438,6 +440,57 @@ export async function login(body: LoginBody) {
     displayName: user.displayName,
     role: user.role,
     mustChangePassword: Boolean(user.mustChangePassword),
+    token,
+  };
+}
+
+/**
+ * "Continue with Google": sign in the account with that verified email, or create
+ * a pet-owner account for a new email. Veterinarian and admin accounts are never
+ * created this way (vets need the VCSL / approval sign-up; admins are provisioned),
+ * but an existing one may use Google to sign in, with the same status checks as
+ * the password login.
+ */
+export async function googleSignIn(body: { idToken?: unknown; role?: string; preferredLanguage?: string }) {
+  const google = await verifyGoogleIdToken(body.idToken);
+  let user = await UserModel.findOne({ email: google.email });
+  let created = false;
+
+  if (user) {
+    if (user.googleSub && user.googleSub !== google.sub) {
+      throw httpError("This email is linked to a different Google account.", 401, "google_account_mismatch");
+    }
+    if (user.status === "inactive") throw httpError("This account has been deactivated. Please contact an administrator.", 403, "account_inactive");
+    if (user.status === "pending") throw httpError("Your veterinarian registration is awaiting administrator approval.", 403, "account_pending");
+    if (user.status === "rejected") throw httpError("Your veterinarian registration was not approved. Please contact an administrator.", 403, "account_rejected");
+    if (!user.googleSub) await UserModel.updateOne({ _id: user._id }, { $set: { googleSub: google.sub } });
+  } else {
+    if (normalizeRole(body.role) !== "owner") {
+      throw httpError("Veterinarians sign up with the registration form first; then Google sign-in works.", 403, "google_vet_signup");
+    }
+    // No password was chosen: store a random one nobody knows ("Forgot password" sets a real one).
+    user = await UserModel.create({
+      email: google.email,
+      passwordHash: await bcrypt.hash(randomBytes(32).toString("hex"), SALT_ROUNDS),
+      displayName: google.name,
+      role: "owner",
+      status: "active",
+      googleSub: google.sub,
+      authProvider: "google",
+      preferredLanguage: langOf(body.preferredLanguage),
+    });
+    created = true;
+  }
+
+  const token = jwt.sign({ uid: user._id, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRY });
+  await UserModel.updateOne({ _id: user._id }, { $set: { lastLoginAt: new Date() } }).catch(() => undefined);
+  return {
+    uid: user._id,
+    email: user.email,
+    displayName: user.displayName,
+    role: user.role,
+    mustChangePassword: Boolean(user.mustChangePassword),
+    created,
     token,
   };
 }

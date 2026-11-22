@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Asterisk, BellRing, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, Copy, CreditCard, Eye, LifeBuoy, Loader2, Mail, MessageCircle,
+import { ShoppingBag,
+  Asterisk, BellRing, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, Copy, CreditCard, Eye, Flag, Headphones, LayoutGrid, LifeBuoy, Loader2, Mail, MessageCircle,
   Package, Phone, RotateCcw, Search, ShoppingCart, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -10,6 +10,10 @@ import { updateTicketPriority, updateTicketStatus, type Ticket, type TicketCateg
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { EmptyState, FeatureBanner, Skeleton } from "../ui/page";
+import { PhonePillTabs, PhoneSearch, VetPageCard } from "../ui/role-phone";
+import supportCardArt from "../../assets/images/support-card-art.webp";
+import supportEmpty from "../../assets/images/support-empty.webp";
+import { useIsPhone } from "../../lib/use-phone";
 import { confirmAction, fill } from "../ConfirmHost";
 import { DateRangeFilter, FilterSelect, MoreMenu, SortHeader, inDateRange, type SortDir } from "./AdminUI";
 
@@ -73,7 +77,7 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
   onUpdated: (t: Ticket) => void;
   onAudit?: (action: string, target: string) => void;
 }) {
-  const { tr, locale } = useTr();
+  const { tr, locale, language } = useTr();
   const [tab, setTab] = useState<Status>("open");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | TicketCategory>("all");
@@ -168,13 +172,39 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
   ];
 
   const grid = "lg:grid lg:grid-cols-[90px_minmax(0,1.3fr)_minmax(0,1.5fr)_150px_110px_110px_110px_130px] lg:items-center lg:gap-3";
+  const isPhone = useIsPhone();
 
   return (
-    <div className="animate-in space-y-5">
+    <div className="animate-in space-y-5 max-sm:space-y-3">
+      {isPhone ? (
+        <>
+          {/* Phone (Modern Pet Support Tickets design): banner, pill tabs, search, two filters */}
+          {/* "Mint Pet Support Tickets Interface.png" */}
+          <VetPageCard art={supportCardArt} clear={0.556} overflow={0.0676} ratio={0.1623} from="#eaf8f1" to="#dff6ed" icon={Headphones} title={tr("supTitleShort")} subtitle={tr("phSupportSub")} />
+          <PhonePillTabs<Status>
+            wideIcons
+            value={tab}
+            onChange={setTab}
+            label={tr("supColStatus")}
+            tabs={STATUSES.map((st) => ({ key: st, label: tr(TAB_KEY[st]), icon: st === "open" ? ShoppingBag : TAB_ICON[st], count: (tickets ?? []).filter((tk) => tk.status === st).length }))}
+          />
+          <PhoneSearch value={query} onChange={setQuery} placeholder={tr("supSearchPh")} />
+          {/* side by side as in the design; long Sinhala/Tamil labels get a row each */}
+          <div className={cn("grid gap-2 [&>*]:min-w-0", language === "en" ? "grid-cols-2" : "grid-cols-1 min-[420px]:grid-cols-2")}>
+            <FilterSelect<"all" | TicketCategory> label={tr("supAllCategories")} icon={LayoutGrid} value={category} onChange={setCategory} className="basis-auto" options={[
+              { value: "all", label: tr("supAllCategories") }, ...categories.map((c) => ({ value: c, label: tr(`supCat_${c}`) })),
+            ]} />
+            <FilterSelect<"all" | Priority> label={tr("supAllPriority")} icon={Flag} value={priority} onChange={setPriority} className="basis-auto" options={[
+              { value: "all", label: tr("supAllPriority") }, ...PRIORITIES.map((pr) => ({ value: pr, label: tr(`supPri_${pr}`) })),
+            ]} />
+          </div>
+        </>
+      ) : (
+      <>
       <FeatureBanner icon={LifeBuoy} title={tr("supTitle")} subtitle={tr("supSubtitle")} />
 
       {/* Status tabs with counts */}
-      <div role="tablist" aria-label={tr("supColStatus")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto">
+      <div role="tablist" aria-label={tr("supColStatus")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto max-sm:gap-5 max-sm:rounded-none max-sm:border-0 max-sm:border-b max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none [scrollbar-width:none]">
         {STATUSES.map((st) => {
           const Icon = TAB_ICON[st];
           const active = tab === st;
@@ -182,8 +212,8 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
           return (
             <button key={st} type="button" role="tab" aria-selected={active} onClick={() => setTab(st)}
               className={cn(
-                "flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-[14px] font-medium transition-colors sm:flex-none sm:px-6",
-                active ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent",
+                "flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-[14px] font-medium transition-colors sm:flex-none sm:px-6 max-sm:min-h-10 max-sm:flex-none max-sm:rounded-none max-sm:border-b-2 max-sm:border-transparent max-sm:px-0.5 max-sm:text-[14px] max-sm:[&>svg]:hidden",
+                active ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary max-sm:border-[#1b6f5e] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#1b6f5e] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle",
               )}>
               <Icon className="h-5 w-5" strokeWidth={1.75} />{tr(TAB_KEY[st])}<span className="ml-1 tabular-nums">({n})</span>
             </button>
@@ -192,37 +222,67 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
       </div>
 
       {/* Filters */}
-      <div className="flex flex-wrap gap-2.5">
-        <label className="relative min-w-[240px] flex-[2]">
+      <div className="flex flex-wrap gap-2.5 max-sm:gap-2">
+        <label className="relative min-w-[240px] flex-[2] max-sm:basis-full">
           <span className="sr-only">{tr("supSearchPh")}</span>
           <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" aria-hidden="true" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("supSearchPh")}
             className="h-11 w-full rounded-xl border border-[#dfece7] bg-surface pl-11 pr-4 text-[14px] text-accent outline-none placeholder:text-accent-faint focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-border" />
         </label>
-        <FilterSelect<"all" | TicketCategory> label={tr("supAllCategories")} value={category} onChange={setCategory} className="min-w-[180px] rounded-xl" options={[
+        <FilterSelect<"all" | TicketCategory> label={tr("supAllCategories")} value={category} onChange={setCategory} className="min-w-[180px] rounded-xl max-sm:min-w-0" options={[
           { value: "all", label: tr("supAllCategories") }, ...categories.map((c) => ({ value: c, label: tr(`supCat_${c}`) })),
         ]} />
-        <FilterSelect<"all" | Priority> label={tr("supAllPriority")} value={priority} onChange={setPriority} className="min-w-[180px] rounded-xl" options={[
+        <FilterSelect<"all" | Priority> label={tr("supAllPriority")} value={priority} onChange={setPriority} className="min-w-[180px] rounded-xl max-sm:min-w-0" options={[
           { value: "all", label: tr("supAllPriority") }, ...PRIORITIES.map((p) => ({ value: p, label: tr(`supPri_${p}`) })),
         ]} />
-        <DateRangeFilter className="min-w-[220px] flex-1" from={from} to={to} onChange={(f, tt) => { setFrom(f); setTo(tt); }} locale={locale}
+        <DateRangeFilter className="min-w-[220px] flex-1 max-sm:hidden" from={from} to={to} onChange={(f, tt) => { setFrom(f); setTo(tt); }} locale={locale}
           labels={{ placeholder: tr("selectDateRange"), from: tr("dateFrom"), to: tr("dateTo"), clear: tr("clearDates") }} />
       </div>
+      </>
+      )}
 
-      <section className="rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4">
+      <section className={cn("rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4", isPhone && shown.length > 0 && "border-0 bg-transparent p-0 shadow-none")}>
         {tickets === null ? (
           <div className="space-y-2.5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
         ) : shown.length === 0 ? (
-          <EmptyState icon={LifeBuoy} title={filtered ? tr("supNoMatch") : tr("supEmpty")} description={filtered ? undefined : tr("supEmptyDesc")} />
+          isPhone ? (
+            <div className="px-2 py-4 text-center">
+              <img src={supportEmpty} alt="" aria-hidden="true" className="mx-auto w-[72%] max-w-[260px] select-none mix-blend-multiply dark:opacity-80 dark:mix-blend-normal" />
+              <p className="mt-2 text-[16px] font-bold text-[#0d2a4a] dark:text-accent">{filtered ? tr("supNoMatch") : tr("supEmpty")}</p>
+              {filtered ? null : <p className="mx-auto mt-1 max-w-[280px] text-[13px] text-[#2d3b55] dark:text-accent-muted">{tr("supEmptyDesc")}</p>}
+            </div>
+          ) : (
+            <EmptyState icon={LifeBuoy} title={filtered ? tr("supNoMatch") : tr("supEmpty")} description={filtered ? undefined : tr("supEmptyDesc")} />
+          )
         ) : (
           <>
             <div className={cn("hidden rounded-xl bg-[#f3f9f7] px-4 py-2.5 text-[13px] font-semibold text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted", grid)}>
               {head("id", "supColId")}{head("customer", "supColCustomer")}{head("subject", "supColSubject")}{head("category", "supColCategory")}
               {head("priority", "supColPriority")}{head("created", "supColCreated")}{head("status", "supColStatus")}<span className="font-semibold">{tr("supColActions")}</span>
             </div>
-            <ul className="mt-2.5 space-y-2.5">
+            <ul className="mt-2.5 space-y-2.5 max-sm:mt-0 max-sm:space-y-2">
               {rows.map((tk) => {
                 const created = when(tk.createdAt);
+                if (isPhone) {
+                  // Compact card: number · date and priority; subject; customer and category; tap opens it.
+                  return (
+                    <li key={tk.id} className="flex items-start gap-1 rounded-2xl border border-[#e3efea] bg-surface p-3 pr-1 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border">
+                      <button type="button" onClick={() => setViewing(tk)} className="min-w-0 flex-1 text-left">
+                        <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                          <span className="text-[14px] font-bold text-[#1b6f5e] dark:text-primary">#{tk.number}<span className="ml-1.5 text-xs font-normal text-accent-subtle">{created.date}</span></span>
+                          <PriorityChip priority={tk.priority} />
+                        </span>
+                        <span className="mt-1 block truncate text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{tk.subject}</span>
+                        {tk.body ? <span className="block truncate text-[13px] text-accent-subtle">{tk.body}</span> : null}
+                        <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-accent-subtle">
+                          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-xs font-bold text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{tk.raisedBy.trim().charAt(0).toUpperCase() || "?"}</span><span className="truncate font-medium text-accent">{tk.raisedBy}</span></span>
+                          <CategoryChip category={tk.category} />
+                        </span>
+                      </button>
+                      <MoreMenu label={tr("moreActions")} actions={[{ icon: Copy, label: tr("supCopyId"), onSelect: () => void copyId(tk) }, ...moves(tk)]} />
+                    </li>
+                  );
+                }
                 return (
                   <li key={tk.id} className={cn("grid grid-cols-2 gap-3 rounded-xl border border-[#e3efea] bg-surface px-4 py-3.5 dark:border-border", grid)}>
                     <p className="col-span-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent lg:col-span-1">#{tk.number}</p>

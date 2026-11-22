@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type React from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Eye, EyeOff, Loader2, Check, AlertTriangle, ShieldCheck, Info, BadgeCheck, FileImage, Heart, Lock, Mail, PawPrint, PhoneCall, Stethoscope, User, UserCog, UserPlus, X } from "lucide-react";
-import { AuthError, registerUser } from "../lib/auth-api";
+import { ArrowRight, ChevronRight, Eye, EyeOff, Loader2, Check, AlertTriangle, Info, BadgeCheck, FileImage, Lock, Mail, PawPrint, PhoneCall, Stethoscope, User, UserCog, UserPlus, X } from "lucide-react";
+import { AuthError, checkVcsl, registerUser, type VcslCheck } from "../lib/auth-api";
 import { resizeImageFile } from "../lib/image";
 import { toast } from "../lib/use-toast";
 import { getAccessToken, getSelectedRole, saveUserCredentials, saveProfileName } from "../lib/session";
@@ -22,7 +22,10 @@ import { t, useLanguageStore } from "../lib/language";
 import { FieldError } from "../components/ui/field";
 import { PhoneField, isValidPhone } from "../components/ui/phone-field";
 import { nameCaseOnInput } from "../lib/name-case";
-import petsCutout from "../assets/images/pets-cutout.png";
+import signupHeroArt from "../assets/images/signup-hero-design.webp";
+import { HeadingStroke } from "./RoleSelectionPage";
+import { useIsPhone } from "../lib/use-phone";
+import { SolidPaw } from "../components/ui/solid-paw";
 
 // Messages are translation keys, resolved at render so validation errors
 // follow the reader's language instead of being fixed at module load.
@@ -51,6 +54,9 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
+  const isPhone = useIsPhone();
+  // Phones use the design's Title Case labels ("SathSuwā Pet Care Account Setup.png").
+  const lbl = (phoneKey: string, key: string) => tr(isPhone ? phoneKey : key);
 
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -63,7 +69,7 @@ export function RegisterPage() {
   const defaultRole: RegisterForm["role"] =
     savedRole === "pet-owner" || savedRole === "veterinarian" ? savedRole : "pet-owner";
 
-  const { register, handleSubmit, watch, setValue, formState: { errors } } = useForm<RegisterForm>({
+  const { register, handleSubmit, watch, setValue, getValues, formState: { errors } } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
     defaultValues: { role: defaultRole, phoneNumber: "" },
   });
@@ -75,6 +81,33 @@ export function RegisterPage() {
   register("role");
   register("phoneNumber");
   const phone = watch("phoneNumber", "");
+
+  // Live VCSL check: once a number and a name are typed, ask the server (after a
+  // short pause) whether they match the register, so the vet knows before
+  // sending whether the account opens at once or waits for an administrator.
+  const regNoValue = watch("doctorRegistrationNumber", "") ?? "";
+  const nameValue = watch("displayName", "") ?? "";
+  const [autoSpec, setAutoSpec] = useState("");
+  const [vcsl, setVcsl] = useState<{ state: "idle" | "checking" | "done" | "error"; result?: VcslCheck }>({ state: "idle" });
+  useEffect(() => {
+    const regNo = regNoValue.replace(/\D/g, "");
+    if (!isVet || regNo.length < 2 || nameValue.trim().length < 2) { setVcsl({ state: "idle" }); return; }
+    const ctrl = new AbortController();
+    setVcsl({ state: "checking" });
+    const timer = window.setTimeout(() => {
+      checkVcsl(regNo, nameValue.trim(), ctrl.signal)
+        .then((result) => {
+          setVcsl({ state: "done", result });
+          // A match fills an empty specialization with the registered qualification.
+          if (result.status === "match" && result.qualification && !getValues("specialization")) { setValue("specialization", result.qualification); setAutoSpec(result.qualification); }
+          // A later non-match takes back only what the check filled in, never the vet's own text.
+          else if (result.status !== "match" && autoSpec && getValues("specialization") === autoSpec) { setValue("specialization", ""); setAutoSpec(""); }
+        })
+        .catch((err) => { if ((err as Error).name !== "AbortError") setVcsl({ state: "error" }); });
+    }, 600);
+    return () => { window.clearTimeout(timer); ctrl.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isVet, regNoValue, nameValue]);
   const checks = [
     { key: "pwCheckLength", ok: password.length >= 9 },
     { key: "pwCheckUpper", ok: /[A-Z]/.test(password) },
@@ -122,66 +155,72 @@ export function RegisterPage() {
     }
   });
 
-  const iconTile = "mt-[26px] flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e9f5f0] text-primary max-lg:dark:bg-primary/15 [&>svg]:h-5 [&>svg]:w-5 lg:mt-6 lg:bg-surface lg:shadow-sm lg:ring-1 lg:ring-border";
+  const iconTile = "mt-[26px] flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e9f5f0] text-primary max-lg:mt-[19px] max-lg:bg-[#dbf8e8] max-lg:text-[#054b31] max-lg:dark:bg-primary/15 max-lg:dark:text-primary [&>svg]:h-5 [&>svg]:w-5 lg:mt-6 lg:bg-surface lg:shadow-sm lg:ring-1 lg:ring-border";
   const field = (icon: React.ReactNode, children: React.ReactNode, className = "") => (
     <div className={cn("flex items-start gap-3", className)}>
       <span className={iconTile}>{icon}</span>
-      <div className="min-w-0 flex-1 space-y-1.5">{children}</div>
+      <div className="min-w-0 flex-1 space-y-1.5 max-lg:space-y-1">{children}</div>
     </div>
   );
-  const inputCls = "h-11 rounded-xl bg-surface";
-  const req = <span className="text-accent-subtle"> *</span>;
+  const inputCls = "h-11 rounded-xl bg-surface max-lg:h-10 max-lg:rounded-full max-lg:!border-[#d9e2e8] max-lg:px-4 max-lg:dark:!border-border";
+  const req = <span className="text-accent-subtle max-lg:text-current"> *</span>;
 
   return (
-    <AuthLayout wide heroSubtitleKey="signupHeroSubtitle" back="/auth/role">
-      <div className="relative animate-slide-up">
+    <AuthLayout wide heroSubtitleKey="signupHeroSubtitle" back="/auth/role" phoneArt={signupHeroArt} roundBack phoneLanguageOnly snugPhone>
+      <div className="animate-slide-up max-lg:relative">
         {/* Phones: the retriever and cat beside the title (design); the back
             arrow moves into the top bar. */}
-        <AuthBackLink fallback="/auth/role" labelKey="back" className="!mb-5 max-lg:hidden" />
+        <AuthBackLink fallback="/auth/role" labelKey="back" className="!absolute left-[5vw] top-[clamp(20px,1.9vw,34px)] !my-0 !min-h-10 rounded-full border border-[#e3ece9] bg-white !px-4 font-medium text-[#0e3b43] shadow-[0_2px_10px_rgba(14,59,67,0.06)] hover:bg-[#f2faf7] dark:border-border dark:bg-surface dark:text-accent max-lg:hidden" />
         <div className="max-lg:hidden"><SignupSteps step={2} label={tr("signupStep2")} /></div>
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h1 className="relative text-[23px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent lg:text-[26px]/[1.2]">{tr("createAccount")}</h1>
-            <p className="relative mt-1 whitespace-nowrap text-[13.5px] text-accent-subtle sm:text-[15px]">
-              {tr("alreadyHaveAccount")}{" "}
-              <Link to="/auth/login" className="inline-block py-2 font-semibold text-primary hover:underline">{tr("signIn")}</Link>
-            </p>
-          </div>
-          <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none -mr-3 w-[36%] max-w-[180px] shrink-0 lg:hidden" />
+        {/* Phones: lined up with the artwork — heading left of the dog and cat, steps on the wave. */}
+        <div className="min-h-[calc(51.2vw-112px)] pr-[44%] pt-2 lg:hidden">
+          <h1 className={cn("font-bold tracking-tight text-[#0d2747] [text-wrap:balance] dark:text-accent", language === "en" ? "text-[19px]/[1.2] max-[359px]:text-[18px]" : "text-[16px]/[1.3]")}>{tr("rgCreateTitle")}</h1>
+          <p className="mt-1 text-[12.5px]/[1.4] text-[#14244a] dark:text-accent-muted">{tr("rgJoin")}</p>
+          <HeadingStroke className="mt-1.5 w-[70px]" />
+        </div>
+        <div className="text-center max-lg:hidden">
+          <h1 className="text-[clamp(28px,2.2vw,36px)]/[1.15] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{tr("createAccount")}</h1>
+          <p className="mt-1 text-[clamp(14px,1.05vw,17px)] text-[#3a5466] dark:text-accent-muted">
+            {tr("alreadyHaveAccount")}{" "}
+            <Link to="/auth/login" className="inline-block py-1 font-semibold text-[#0b653c] hover:underline dark:text-primary">{tr("signIn")}</Link>
+          </p>
+          <HeadingStroke className="mx-auto mt-1.5 w-16" />
         </div>
         {/* Phones: labelled steps. Step 1 (role) is done; this form is step 2. */}
-        <ol aria-label={tr("signupStep2")} className="relative mt-3 flex items-center gap-2 text-[13px] lg:hidden">
-          <li className="flex items-center gap-1.5 font-medium text-primary">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
-            {tr("mwStepRole")}
+        <ol aria-label={tr("signupStep2")} className={cn("relative mx-auto mt-2 flex w-fit max-w-full flex-wrap", language === "en" ? "text-[13.5px] max-[359px]:text-[12.5px]" : "text-xs", "items-center justify-center gap-x-2 gap-y-1 rounded-full bg-[#e3f8ee]/90 px-2 py-1.5 font-medium text-[#093e26] dark:bg-primary/10 dark:text-accent lg:hidden")}>
+          <li className="flex items-center gap-2">
+            <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#048f66] text-white dark:bg-primary"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
+            {tr("rgChooseRole")}
           </li>
-          <li aria-hidden="true" className="h-0.5 w-10 rounded-full bg-primary" />
-          <li aria-current="step" className="flex items-center gap-1.5 font-semibold text-[#0e3b43] dark:text-accent">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white">2</span>
-            {tr("mwStepDetails")}
+          <li aria-hidden="true" className="h-px w-6 bg-[#086539] max-[359px]:w-3 dark:bg-primary" />
+          <li aria-current="step" className="flex items-center gap-2 pr-2">
+            <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#048f66] text-[13px] font-semibold text-white dark:bg-primary">2</span>
+            {tr("rgYourDetails")}
           </li>
         </ol>
 
-        <form onSubmit={onSubmit} className="relative mt-5 space-y-4 max-lg:rounded-[22px] max-lg:border max-lg:border-[#e3efea] max-lg:bg-surface max-lg:p-4 max-sm:[&_label]:text-[13.5px] max-sm:[&_input::placeholder]:text-[14px] max-lg:shadow-[0_8px_26px_rgba(14,59,67,0.07)] sm:space-y-4 max-lg:shadow-[0_4px_18px_rgba(14,59,67,0.06)] max-lg:dark:border-border lg:mt-6">
-          {/* Name + role */}
-          <div className="grid gap-4 sm:grid-cols-2">
+        <form onSubmit={onSubmit} className="relative mt-2.5 space-y-4 max-lg:space-y-3 lg:mt-5">
+          {/* Phones: the fields sit in one white card; the button and sign-in line follow it (design). */}
+          <div className="space-y-4 max-lg:space-y-3.5 max-lg:rounded-[22px] max-lg:bg-surface max-lg:px-3.5 max-lg:py-3 max-lg:shadow-[0_8px_28px_rgba(14,59,67,0.08)] max-lg:[&_label[for]]:text-[13px] max-lg:[&_label[for]]:font-semibold max-lg:[&_label[for]]:!text-[#0d1f3c] max-lg:dark:[&_label[for]]:!text-accent max-lg:[&_input::placeholder]:text-[14px]">
+          {/* Name + role (Sinhala/Tamil labels and choices need the full row on the narrower desktop panel) */}
+          <div className={cn("grid gap-4 sm:grid-cols-2", language !== "en" && "lg:grid-cols-1")}>
             {field(<User className="h-5 w-5" />, <>
-              <Label htmlFor="displayName">{tr("fullNameLabel")}{req}</Label>
-              <Input {...register("displayName")} onInput={nameCaseOnInput} aria-invalid={errors.displayName ? true : undefined} id="displayName" autoComplete="name" placeholder={tr("fullNamePlaceholder")} className={inputCls} />
+              <Label htmlFor="displayName">{lbl("rgFullName", "fullNameLabel")}{req}</Label>
+              <Input {...register("displayName")} onInput={nameCaseOnInput} aria-invalid={errors.displayName ? true : undefined} id="displayName" autoComplete="name" placeholder={lbl("rgNamePh", "fullNamePlaceholder")} className={inputCls} />
               <FieldError>{errors.displayName ? tr(errors.displayName.message ?? "") : null}</FieldError>
             </>)}
-            {field(<UserCog className="h-5 w-5" />, <>
+            {field(isPhone ? <SolidPaw className="h-5 w-5" /> : <UserCog className="h-5 w-5" />, <>
               <Label htmlFor="role">{tr("role")}{req}</Label>
               <SelectField
                 id="role"
                 size="lg"
-                triggerClassName="max-sm:h-11"
+                triggerClassName="max-sm:h-11 max-lg:!h-10 max-lg:rounded-full max-lg:!border-[#d9e2e8] max-lg:px-4 max-lg:dark:!border-border"
                 value={watch("role")}
                 onValueChange={(v) => {
                   setValue("role", v as RegisterForm["role"], { shouldValidate: true });
                   localStorage.setItem("companion_ai_selected_role", v);
                 }}
-                options={[{ value: "pet-owner", label: tr("petOwnerOption"), icon: PawPrint }, { value: "veterinarian", label: tr("vetOption"), icon: Stethoscope }]}
+                options={[{ value: "pet-owner", label: lbl("rgPetOwner", "petOwnerOption"), icon: PawPrint }, { value: "veterinarian", label: lbl("rgVet", "vetOption"), icon: Stethoscope }]}
               />
             </>)}
           </div>
@@ -198,7 +237,15 @@ export function RegisterPage() {
                 <Label htmlFor="doctorRegistrationNumber">{tr("vetRegNoLabel")}{req}</Label>
                 <Input {...register("doctorRegistrationNumber")} aria-invalid={errors.doctorRegistrationNumber ? true : undefined} id="doctorRegistrationNumber" placeholder={tr("vetRegNoPlaceholder")} className={inputCls} />
                 <FieldError>{errors.doctorRegistrationNumber ? tr(errors.doctorRegistrationNumber.message ?? "") : null}</FieldError>
-                {!errors.doctorRegistrationNumber && <p className="text-xs text-accent-subtle">{tr("vcslRegNoHint")}</p>}
+                {!errors.doctorRegistrationNumber && vcsl.state === "idle" && <p className="text-xs text-accent-subtle">{tr("vcslRegNoHint")}</p>}
+                {!errors.doctorRegistrationNumber && vcsl.state === "checking" && <p className="flex items-center gap-1.5 text-xs text-accent-subtle"><Loader2 className="h-3.5 w-3.5 animate-spin" />{tr("vcslChecking")}</p>}
+                {!errors.doctorRegistrationNumber && vcsl.state === "done" && vcsl.result && (
+                  <p role="status" className={cn("flex items-start gap-1.5 rounded-lg px-2.5 py-2 text-xs leading-snug",
+                    vcsl.result.status === "match" ? "bg-success-light text-success-fg" : vcsl.result.status === "in_use" ? "bg-danger-light text-danger-fg" : "bg-warning-light text-warning-fg")}>
+                    {vcsl.result.status === "match" ? <BadgeCheck className="mt-px h-4 w-4 shrink-0" /> : <Info className="mt-px h-4 w-4 shrink-0" />}
+                    {tr({ match: "vcslMatch", name_mismatch: "vcslNameMismatch", not_found: "vcslNotFound", in_use: "errVcslNumberInUse" }[vcsl.result.status])}
+                  </p>
+                )}
               </>)}
               {field(<Stethoscope className="h-5 w-5" />, <>
                 <Label htmlFor="specialization">{tr("specializationOptionalLabel")}</Label>
@@ -235,16 +282,16 @@ export function RegisterPage() {
           )}
 
           {field(<Mail className="h-5 w-5" />, <>
-            <Label htmlFor="email">{tr("emailAddressLabel")}{req}</Label>
+            <Label htmlFor="email">{lbl("rgEmail", "emailAddressLabel")}{req}</Label>
             <Input {...register("email")} aria-invalid={errors.email ? true : undefined} id="email" type="email" autoComplete="email" placeholder={tr("emailPlaceholder")} className={inputCls} />
             <FieldError>{errors.email ? tr(errors.email.message ?? "") : null}</FieldError>
           </>)}
 
           {field(<PhoneCall className="h-5 w-5" />, <>
-            <Label htmlFor="phoneNumber">{tr("phoneNumberLabel")}{req}</Label>
+            <Label htmlFor="phoneNumber">{lbl("rgPhone", "phoneNumberLabel")}{req}</Label>
             <PhoneField
               id="phoneNumber"
-              className="max-sm:[&>div:first-child]:h-11"
+              className="max-sm:[&>div:first-child]:h-11 max-lg:[&>div:first-child]:!h-10 max-lg:[&>div:first-child]:rounded-full max-lg:[&>div:first-child]:!border-[#d9e2e8] max-lg:[&>div:first-child>button]:pl-4 max-lg:dark:[&>div:first-child]:!border-border"
               value={phone}
               onChange={(v) => setValue("phoneNumber", v, { shouldValidate: Boolean(errors.phoneNumber) })}
               aria-invalid={errors.phoneNumber ? true : undefined}
@@ -253,7 +300,7 @@ export function RegisterPage() {
           </>)}
 
           {/* Passwords */}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className={cn("grid gap-4 sm:grid-cols-2", language !== "en" && "lg:grid-cols-1")}>
             {field(<Lock className="h-5 w-5" />, <>
               <Label htmlFor="password">{tr("password")}{req}</Label>
               <div className="relative">
@@ -272,7 +319,7 @@ export function RegisterPage() {
               <FieldError>{errors.password ? tr(errors.password.message ?? "") : null}</FieldError>
             </>)}
             {field(<Lock className="h-5 w-5" />, <>
-              <Label htmlFor="confirmPassword">{tr("confirmPasswordLabel")}{req}</Label>
+              <Label htmlFor="confirmPassword">{lbl("rgConfirm", "confirmPasswordLabel")}{req}</Label>
               <div className="relative">
                 <Input {...register("confirmPassword")} aria-invalid={errors.confirmPassword ? true : undefined} id="confirmPassword" type={showConfirm ? "text" : "password"} autoComplete="new-password" placeholder={tr("reenterPasswordPlaceholder")} className={cn(inputCls, "pr-10")} />
                 <button type="button" onClick={() => setShowConfirm(!showConfirm)} aria-label={tr(showConfirm ? "hidePassword" : "showPassword")} className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full text-accent-subtle hover:text-accent" tabIndex={-1}>
@@ -302,7 +349,7 @@ export function RegisterPage() {
           )}
 
           {/* Terms */}
-          <label className="flex cursor-pointer items-center gap-2.5 pt-1">
+          <label className="flex cursor-pointer items-center gap-2.5 pt-1 max-lg:pt-0.5">
             <input
               type="checkbox"
               checked={agreedToTerms}
@@ -314,6 +361,7 @@ export function RegisterPage() {
               {tr("termsAnd")} <span className="font-medium text-primary">{tr("privacyPolicy")}</span>
             </span>
           </label>
+          </div>
 
           {errorMessage && (
             <Alert variant="danger" className="animate-slide-up">
@@ -322,25 +370,26 @@ export function RegisterPage() {
             </Alert>
           )}
 
-          <Button type="submit" size="xl" className="h-12 w-full rounded-full text-[15px] max-lg:h-[46px] max-lg:rounded-xl max-lg:text-[15px] transition-transform active:scale-[0.98]" disabled={isSubmitting || !agreedToTerms}>
-            {isSubmitting ? <><Loader2 className="h-4 w-4 animate-spin" /> {tr("createAccount")}...</> : <><UserPlus />{tr("createAccount")}</>}
+          {/* Phones keep the button active and say "agree to the terms first" on tap (design shows it enabled). */}
+          <Button type="submit" size="xl" className="h-12 w-full rounded-full text-[15px] transition-transform active:scale-[0.98] lg:!mt-6 lg:h-14 lg:text-[16px] lg:font-semibold lg:enabled:bg-[#1b6f5e] lg:enabled:shadow-[0_8px_20px_rgba(27,111,94,0.25)] lg:enabled:hover:bg-[#155a4c] lg:dark:enabled:bg-primary max-lg:h-[48px] max-lg:bg-[#1b6f5e] max-lg:text-[15px] max-lg:shadow-[0_6px_14px_rgba(27,111,94,0.25)]" disabled={isSubmitting || (!isPhone && !agreedToTerms)}>
+            {isSubmitting ? <><Loader2 className="h-4 w-4 animate-spin" /> {tr("createAccount")}...</> : isPhone ? <>{tr("rgCreateTitle")}<ArrowRight className="h-5 w-5" /></> : <><UserPlus />{tr("createAccount")}</>}
           </Button>
-          <p className="flex items-center justify-center gap-1.5 text-[13px] text-accent-subtle lg:hidden">
-            <ShieldCheck className="h-[18px] w-[18px] text-primary" />{tr("mwInfoSafe")}
+          <p className="!mt-0.5 flex items-center justify-center gap-3 text-[13.5px] text-[#283469] dark:text-accent-subtle lg:hidden">
+            <span aria-hidden="true" className="h-px min-w-0 flex-1 bg-[#c7d0da] dark:bg-border" />
+            <span className="shrink-0">{tr("alreadyHaveAccount")}{" "}<Link to="/auth/login" className="inline-block py-2 pl-1 font-semibold text-[#0b653c] dark:text-primary">{tr("signIn")}</Link></span>
+            <span aria-hidden="true" className="h-px min-w-0 flex-1 bg-[#c7d0da] dark:bg-border" />
           </p>
         </form>
 
-        <div className="relative isolate mt-6 overflow-hidden rounded-2xl bg-[#eef6f4] p-5 dark:bg-surface-tertiary max-lg:hidden">
-          <PawPrint aria-hidden="true" className="absolute -bottom-2 right-4 -z-10 h-12 w-12 -rotate-12 fill-current text-primary/10" />
-          <Heart aria-hidden="true" className="absolute right-4 top-4 h-5 w-5 text-primary" />
-          <div className="flex gap-4 pr-8">
-            <PawPrint className="mt-0.5 h-8 w-8 shrink-0 fill-current text-primary" />
-            <div>
-              <p className="text-[15px] font-semibold text-primary">{tr("petHealthMatters")}</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-accent-subtle">{tr("petHealthMattersDesc")}</p>
-            </div>
-          </div>
-        </div>
+        <Link to="/auth/info" className="group relative mt-6 flex items-center gap-4 overflow-hidden rounded-[20px] bg-[#eaf5f1] p-4 transition-colors hover:bg-[#e1f1eb] dark:bg-surface-tertiary max-lg:hidden">
+          <SolidPaw className="pointer-events-none absolute -bottom-3 right-2 h-12 w-12 -rotate-12 text-[#1b6f5e]/10" />
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#d2efe1] dark:bg-primary/15"><SolidPaw className="h-6 w-6 text-[#14614f] dark:text-primary" /></span>
+          <span className="relative min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-[#14614f] dark:text-primary">{tr("petHealthMatters")}</span>
+            <span className="mt-0.5 block text-[13.5px] leading-snug text-[#2a5a5c] dark:text-accent-muted">{tr("petHealthMattersDesc")}</span>
+          </span>
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#14614f] shadow-sm transition-transform group-hover:translate-x-0.5 dark:bg-surface dark:text-primary"><ChevronRight className="h-5 w-5" /></span>
+        </Link>
       </div>
     </AuthLayout>
   );

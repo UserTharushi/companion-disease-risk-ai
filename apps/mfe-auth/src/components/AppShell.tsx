@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { Check, ChevronDown, ChevronRight, Globe, LogOut, Monitor, Moon, MoreHorizontal, Sun, User, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, LogOut, Monitor, Moon, MoreHorizontal, Sun, User, X, type LucideIcon } from "lucide-react";
 import { ErrorBoundary } from "./ErrorBoundary";
 import brandMark from "../assets/brand/sathsuwa-mark.png";
 import { OfflineBanner, SkipLink, useDocumentTitle } from "./AppStatus";
@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { cn } from "../lib/utils";
 import { t, useLanguageStore, type AppLanguage } from "../lib/language";
 import { useThemeStore, type Theme } from "../lib/theme";
+import { useIsPhone } from "../lib/use-phone";
 
 /**
  * The signed-in application frame shared by the owner, vet and admin
@@ -47,6 +48,24 @@ type AppShellProps<T extends string> = {
   onSignOut: () => void;
   /** Extra controls placed before the account menu, e.g. the notification bell. */
   headerActions?: ReactNode;
+  /** Phones: a back arrow before the logo (sections and pages without their own back button). */
+  onBack?: () => void;
+  /** Phones: this tab is drawn as the raised round button in the middle of the bar (owner AI Chat). */
+  featuredId?: T;
+  /** Phones: the owner app's floating rounded tab bar (mint pill on the active tab) without a raised tab. */
+  floatingTabs?: boolean;
+  /** Phones: the header floats, transparent, over the top of the page so the page's hero runs up behind the logo
+   *  (design PNGs where header and hero are one panel); it turns solid once the page scrolls. The page's first
+   *  block starts under the header (content gets 80px top padding; a hero pulls itself up with -mt-20). */
+  tintHeader?: boolean;
+  /** Phones: the back arrow as a chevron in a white circle (Pet Boarding designs). */
+  roundBack?: boolean;
+  /** Desktop: a block at the foot of the sidebar, above the account row (owner "Healthy pets" card). */
+  sidebarExtra?: ReactNode;
+  /** Desktop owner look from the Nov 20 PNGs: mint page, green-gradient active nav pill, the logo at the top of
+   *  the sidebar and no top bar — language / theme / bell / account float at the top right of the page and scroll
+   *  with it, so a page's first banner can run up beside them (pull it up with lg:-mt-[60px]). */
+  deskTheme?: boolean;
   children: ReactNode;
 };
 
@@ -91,16 +110,32 @@ function initialOf(name: string) {
 }
 
 export function AppShell<T extends string>({
-  navItems, activeId, onNavigate, title, user, onOpenProfile, onSignOut, headerActions, children,
+  navItems, activeId, onNavigate, title, user, onOpenProfile, onSignOut, headerActions, onBack, featuredId, floatingTabs, tintHeader, roundBack, sidebarExtra, deskTheme, children,
 }: AppShellProps<T>) {
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
+  const floating = !!featuredId || !!floatingTabs;
+  // Sinhala / Tamil: tabs share the bar by their label's width (a long label borrows room from a short one) so
+  // no label is cut off. English, and a bar with a raised featured tab, keep equal tabs.
+  const growTab = featuredId || language === "en" ? "flex-1" : "flex-[1_1_auto]";
+  const isPhone = useIsPhone();
+  // Only one copy of the controls is mounted (the bell polls), so this is a JS switch, not a CSS one.
+  const deskTop = !!deskTheme && !isPhone;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const tabItems = navItems.length <= MAX_TABS ? navItems : navItems.slice(0, MAX_TABS - 1);
   const overflowItems = navItems.length <= MAX_TABS ? [] : navItems.slice(MAX_TABS - 1);
   const overflowActive = overflowItems.some((item) => item.id === activeId);
   const overflowBadge = overflowItems.reduce((sum, item) => sum + (item.badge ?? 0), 0);
   const mainRef = useRef<HTMLElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!tintHeader || !el) { setScrolled(false); return; }
+    const onScroll = () => setScrolled(el.scrollTop > 8);
+    onScroll();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, [tintHeader]);
   useDocumentTitle(title);
 
   // Desktop type scale for signed-in pages (see html.app-shell in index.css).
@@ -122,9 +157,22 @@ export function AppShell<T extends string>({
     return () => window.removeEventListener("keydown", onKey);
   }, [drawerOpen]);
 
+  const controls = (
+    <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+      <span className="hidden md:inline-flex"><LanguageMenu /></span>
+      <span className="hidden md:inline-flex"><ThemeToggle /></span>
+      {headerActions}
+      <AccountMenu
+        user={user}
+        onOpenProfile={onOpenProfile}
+        onSignOut={onSignOut}
+      />
+    </div>
+  );
+
   const nav = (onPick?: () => void) => (
     <nav aria-label={tr("menu")} className="flex-1 space-y-1.5 overflow-y-auto px-4 py-5">
-      {navItems.map((item) => {
+      {navItems.map((item, index) => {
         const active = item.id === activeId;
         return (
           <button
@@ -134,12 +182,19 @@ export function AppShell<T extends string>({
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex w-full items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] font-medium transition-colors",
+              deskTheme && "lg:rounded-2xl lg:py-3.5 lg:text-[17px]",
               active
-                ? "bg-primary/10 font-semibold text-primary"
-                : "text-accent hover:bg-surface-tertiary",
+                ? deskTheme && index > 0
+                  // The My Pets / profile PNGs draw the other sections' active item as a light mint pill with a
+                  // green bar on the sidebar's edge; only Overview (the first item) is the solid green pill.
+                  ? "bg-primary/10 font-semibold text-primary lg:relative lg:bg-[#d9f2e6] lg:!text-[#0e3b43] lg:before:absolute lg:before:-left-4 lg:before:inset-y-1.5 lg:before:w-1.5 lg:before:rounded-r-full lg:before:bg-[#1b8f6c] lg:dark:bg-primary/15 lg:dark:!text-primary"
+                  : deskTheme
+                  ? "bg-primary/10 font-semibold text-primary lg:bg-gradient-to-r lg:from-[#1f8f73] lg:to-[#13705d] lg:!text-white lg:shadow-[0_8px_18px_rgba(19,112,93,0.28)] lg:dark:from-primary lg:dark:to-primary lg:dark:text-primary-fg"
+                  : "bg-primary/10 font-semibold text-primary"
+                : deskTheme ? "text-accent hover:bg-surface-tertiary lg:text-[#0e3b43] lg:hover:bg-[#eef8f3] lg:dark:text-accent lg:dark:hover:bg-surface-tertiary" : "text-accent hover:bg-surface-tertiary",
             )}
           >
-            <item.icon className="h-5 w-5 shrink-0" strokeWidth={2} />
+            <item.icon className={cn("h-5 w-5 shrink-0", deskTheme && "lg:h-6 lg:w-6")} strokeWidth={2} />
             <span className="flex-1 truncate text-left">{item.label}</span>
             {item.badge ? (
               <span className={cn(
@@ -156,35 +211,43 @@ export function AppShell<T extends string>({
   );
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-surface-secondary font-display">
+    <div className={cn("relative flex h-screen w-full flex-col overflow-hidden bg-surface-secondary font-display", deskTheme && "lg:!bg-[#f2f9f7] lg:dark:!bg-surface-secondary")}>
       <SkipLink />
       {/* ─── Top bar, full width ─── */}
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface pr-4 lg:h-[72px] lg:pr-8">
-        <div className="flex h-full shrink-0 items-center gap-2.5 pl-4 lg:w-[17rem] lg:pl-6">
+      {!deskTop && <header className={cn("flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface pr-4 lg:h-[72px] lg:pr-8", deskTheme && "lg:!border-[#e6f1ed] lg:dark:!border-border", tintHeader && "max-lg:absolute max-lg:inset-x-0 max-lg:top-0 max-lg:z-20 max-lg:!border-transparent max-lg:transition-[background-color,box-shadow]",
+        tintHeader && (scrolled ? "max-lg:!bg-[#f3fcf8]/95 max-lg:shadow-[0_2px_12px_rgba(14,59,67,0.08)] max-lg:backdrop-blur max-lg:dark:!bg-surface/95" : "max-lg:!bg-transparent"))}>
+        <div className={cn("flex h-full min-w-0 items-center gap-2.5 lg:w-[17rem] lg:shrink-0 lg:pl-6", onBack ? "pl-1.5" : "pl-4")}>
+          {onBack && (
+            <button type="button" onClick={onBack} aria-label={tr("back")} className={cn("-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-accent hover:bg-surface-tertiary lg:hidden", roundBack && "mr-0.5 !bg-white text-[#163a6b] shadow-[0_3px_12px_rgba(14,59,67,0.10)] dark:!bg-surface dark:text-accent")}>
+              {roundBack ? <ChevronLeft className="h-[22px] w-[22px]" /> : <ArrowLeft className="h-5 w-5" />}
+            </button>
+          )}
           <BrandMark className="h-10 w-10 lg:h-[52px] lg:w-[52px]" />
           <span className="min-w-0">
             <BrandName className="block text-[20px] leading-none lg:text-[25px]" />
             <span className="mt-1 hidden whitespace-nowrap text-[9.5px] font-medium text-[#1f5675] dark:text-accent-faint lg:block">{tr("brandTagline")}</span>
+            <span className={cn("mt-1 block truncate text-xs font-medium leading-none text-[#1f5675] dark:text-accent-faint lg:hidden", onBack ? "max-[379px]:hidden" : "max-[359px]:hidden")}>{tr("brandTaglineShort")}</span>
           </span>
         </div>
         <div className="flex-1" />
-        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <span className="hidden md:inline-flex"><LanguageMenu /></span>
-          <span className="hidden md:inline-flex"><ThemeToggle /></span>
-          {headerActions}
-          <AccountMenu
-            user={user}
-            onOpenProfile={onOpenProfile}
-            onSignOut={onSignOut}
-          />
-        </div>
-      </header>
+        {controls}
+      </header>}
       <OfflineBanner />
 
       <div className="flex min-h-0 flex-1">
       {/* ─── Sidebar (desktop) ─── */}
-      <aside className="hidden w-[17rem] shrink-0 flex-col border-r border-border bg-surface lg:flex">
+      <aside className={cn("hidden w-[17rem] shrink-0 flex-col border-r border-border bg-surface lg:flex", deskTheme && "lg:!border-transparent lg:shadow-[4px_0_24px_rgba(14,59,67,0.05)]")}>
+        {deskTop && (
+          <div className="flex items-center gap-3 px-6 pb-1 pt-6">
+            <BrandMark className="h-16 w-16" />
+            <span className="min-w-0">
+              <BrandName className="block text-[27px] leading-none" />
+              <span className="mt-1.5 block text-[10px] font-medium leading-tight text-[#1f5675] dark:text-accent-faint">{tr("brandTagline")}</span>
+            </span>
+          </div>
+        )}
         {nav()}
+        {sidebarExtra ? <div className="px-4 pb-4 [@media(max-height:780px)]:hidden">{sidebarExtra}</div> : null}
         <div className="border-t border-border p-4">
           <button
             type="button"
@@ -244,7 +307,9 @@ export function AppShell<T extends string>({
         <h1 className="sr-only">{title}</h1>
         <main ref={mainRef} id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto focus:outline-none">
           {/* Bottom padding clears the phone tab bar. */}
-          <div className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-4 sm:px-6 lg:px-8 lg:pb-8 lg:pt-2">
+          <div className={cn("relative mx-auto w-full max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8 lg:pb-8", deskTop ? "lg:pt-[76px]" : "lg:pt-2", floating ? "pb-32" : "pb-28", tintHeader && "max-lg:pt-20")}>
+            {/* The PNGs draw these ~15% larger than the shared header controls. */}
+            {deskTop && <div className="absolute right-8 top-4 z-20 origin-top-right scale-[1.15]">{controls}</div>}
             <ErrorBoundary resetKey={String(activeId)}>{children}</ErrorBoundary>
           </div>
         </main>
@@ -254,25 +319,47 @@ export function AppShell<T extends string>({
       {/* ─── Bottom tab bar (phones and tablets) ─── */}
       <nav
         aria-label={tr("menu")}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className={cn("fixed inset-x-0 bottom-0 z-30 lg:hidden", floating
+          // Owner design: a floating rounded bar, the featured tab raised in the middle.
+          ? "px-2.5 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]"
+          : "border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur")}
       >
-        <div className="mx-auto flex max-w-lg">
+        <div className={cn("mx-auto flex max-w-lg", floating && "rounded-[26px] border border-[#e3efea] bg-surface/95 px-1 shadow-[0_8px_24px_rgba(14,59,67,0.12)] backdrop-blur dark:border-border")}>
           {tabItems.map((item) => {
             const active = item.id === activeId;
+            if (item.id === featuredId) {
+              // Raised round button (design: AI Chat in the middle of the bar).
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNavigate(item.id)}
+                  aria-current={active ? "page" : undefined}
+                  className="relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center"
+                >
+                  <span key={active ? "on" : "off"} className={cn(active && "anim-tab-fab", "absolute -top-6 left-1/2 flex h-[64px] w-[64px] -translate-x-1/2 flex-col items-center justify-center gap-0.5 rounded-full bg-gradient-to-br from-[#2f957f] to-[#14614f] text-white shadow-[0_8px_18px_rgba(17,115,101,0.38)] ring-4 ring-[#eef7f3] transition-transform active:scale-95 dark:from-primary dark:to-primary dark:ring-background", active && "from-[#1b7a66] to-[#0e4f41]")}>
+                    <item.icon className="h-[22px] w-[22px]" strokeWidth={2} />
+                    <span className="max-w-[56px] truncate text-xs font-semibold leading-none">{item.shortLabel ?? item.label}</span>
+                    {item.badge ? <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{item.badge}</span> : null}
+                  </span>
+                </button>
+              );
+            }
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onNavigate(item.id)}
                 aria-current={active ? "page" : undefined}
-                className={cn("relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center gap-1 px-0.5 pb-2 pt-2.5 text-xs font-medium leading-tight transition-colors", active ? "text-primary" : "text-accent-subtle")}
+                className={cn("relative flex min-h-[56px] min-w-0 flex-col items-center gap-1 px-0.5 pb-2 pt-2.5 text-xs font-medium leading-tight transition-colors", growTab, active ? "text-primary" : "text-accent-subtle", floating && active && "font-semibold")}
               >
-                {active && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
-                <span className="relative">
+                {active && !floating && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
+                {active && floating && <span aria-hidden="true" className="anim-tab-pill absolute inset-x-1 inset-y-1.5 -z-10 rounded-[20px] bg-[#e6f4ee] dark:bg-primary/15" />}
+                <span key={active ? "on" : "off"} className={cn("relative", active && "anim-tab-pop")}>
                   <item.icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
                   {item.badge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{item.badge}</span> : null}
                 </span>
-                <span className="max-w-full truncate">{item.shortLabel ?? item.label}</span>
+                <span key={active ? "l-on" : "l-off"} className={cn("max-w-full truncate", active && "anim-tab-label")}>{item.shortLabel ?? item.label}</span>
               </button>
             );
           })}
@@ -280,9 +367,10 @@ export function AppShell<T extends string>({
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className={cn("relative flex min-w-0 flex-1 flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-xs font-medium", overflowActive ? "text-primary" : "text-accent-faint")}
+              className={cn("relative flex min-w-0 flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-xs font-medium", growTab, overflowActive ? "text-primary" : floating ? "text-accent-subtle" : "text-accent-faint")}
             >
-              {overflowActive && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
+              {overflowActive && !floating && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
+              {overflowActive && floating && <span aria-hidden="true" className="anim-tab-pill absolute inset-x-1 inset-y-1.5 -z-10 rounded-[20px] bg-[#e6f4ee] dark:bg-primary/15" />}
               <span className="relative">
                 <MoreHorizontal className="h-[22px] w-[22px]" />
                 {overflowBadge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{overflowBadge}</span> : null}

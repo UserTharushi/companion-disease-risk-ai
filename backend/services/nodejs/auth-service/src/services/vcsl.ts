@@ -162,6 +162,22 @@ export async function verifyAgainstRegister(regNo: string, name: string): Promis
   return entry && namesMatch(name, entry.name) ? entry : null;
 }
 
+/**
+ * Live check for the sign-up form. Returns only a status, never the registered
+ * name: the name typed by the person is the identity check, so the register's
+ * name must not be handed out for a number. The qualification is returned only
+ * on a full match, to prefill "Specialization".
+ */
+export async function checkRegistration(regNo: string, name: string, taken: boolean): Promise<{ status: "match" | "name_mismatch" | "not_found" | "in_use"; qualification?: string }> {
+  const clean = String(regNo).replace(/\D/g, "");
+  if (!clean) return { status: "not_found" };
+  if (taken) return { status: "in_use" };
+  const entry = await VcslRegistrantModel.findOne({ regNo: clean }).lean();
+  if (!entry) return { status: "not_found" };
+  if (!namesMatch(name, entry.name)) return { status: "name_mismatch" };
+  return { status: "match", qualification: entry.qualification || undefined };
+}
+
 /** Weekly sync; also on start-up when the copy is missing or stale. VCSL_SYNC=false disables. */
 export function startVcslSync() {
   if (process.env.VCSL_SYNC === "false") return;

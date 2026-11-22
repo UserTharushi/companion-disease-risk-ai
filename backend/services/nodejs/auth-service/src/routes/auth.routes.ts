@@ -1,6 +1,7 @@
 import { Router } from "express";
-import { syncVcslRegister, vcslStatus } from "../services/vcsl";
-import { register, login, logout, refreshToken, verifyToken, forgotPassword, getProfile, updateProfile, resetPassword, changePassword } from "../controllers/auth.controller";
+import { checkRegistration, syncVcslRegister, vcslStatus } from "../services/vcsl";
+import { googleClientId } from "../services/google";
+import { register, login, googleLogin, logout, refreshToken, verifyToken, forgotPassword, getProfile, updateProfile, resetPassword, changePassword } from "../controllers/auth.controller";
 import { decideVetRegistration, getUserLanguage } from "../services/auth.service";
 import { UserModel } from "../models/user.model";
 
@@ -62,6 +63,9 @@ function toManagedUser(user: Record<string, any>) {
 
 authRouter.post("/register",        register);
 authRouter.post("/login",           login);
+// "Continue with Google": the client ID the sign-in page needs (public), then the sign-in itself.
+authRouter.get("/google/config",    (_req, res) => res.json({ success: true, data: { clientId: googleClientId() } }));
+authRouter.post("/google",          googleLogin);
 authRouter.post("/logout",          logout);
 authRouter.post("/refresh-token",   refreshToken);
 authRouter.get("/verify",           verifyToken);
@@ -163,6 +167,15 @@ function adminOnly(req: import("express").Request, res: import("express").Respon
   }
   return true;
 }
+// Public, rate-limited at the gateway: sign-up feedback before the form is sent.
+authRouter.post("/vcsl/check", async (req, res) => {
+  const regNo = String(req.body?.regNo ?? "").slice(0, 20);
+  const name = String(req.body?.name ?? "").slice(0, 120);
+  const clean = regNo.replace(/\D/g, "");
+  const taken = clean ? Boolean(await UserModel.exists({ role: "vet", doctorRegistrationNumber: { $in: [clean, regNo.trim()] }, status: { $ne: "rejected" } })) : false;
+  res.json({ success: true, data: await checkRegistration(regNo, name, taken) });
+});
+
 authRouter.get("/vcsl/status", async (req, res) => {
   if (!adminOnly(req, res)) return;
   res.json({ success: true, data: await vcslStatus() });

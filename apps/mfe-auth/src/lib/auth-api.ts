@@ -118,6 +118,20 @@ async function authFetch<T>(endpoint: string, body: unknown): Promise<T> {
   return data.data as T;
 }
 
+export type VcslCheck = { status: "match" | "name_mismatch" | "not_found" | "in_use"; qualification?: string };
+
+/** Live sign-up check against the VCSL register (status only, never the registered name). */
+export async function checkVcsl(regNo: string, name: string, signal?: AbortSignal): Promise<VcslCheck> {
+  const response = await fetch(`${API_BASE_URL}/api/auth/vcsl/check`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ regNo, name }),
+    signal,
+  });
+  if (!response.ok) throw new Error(`VCSL check failed (${response.status})`);
+  return ((await response.json()) as { data: VcslCheck }).data;
+}
+
 export async function registerUser(payload: RegisterPayload): Promise<RegisterResponse> {
   // Admin-provisioned accounts (veterinarians) require the admin's token
   const { getAccessToken } = await import("./session");
@@ -171,6 +185,11 @@ export async function changePassword(token: string, currentPassword: string, new
 
 export async function loginUser(payload: LoginPayload): Promise<AuthResponse> {
   return authFetch<AuthResponse>("/login", payload);
+}
+
+/** "Continue with Google": auth-service verifies Google's ID token and signs in (or creates a pet-owner account). */
+export async function googleLogin(idToken: string, role?: string, preferredLanguage?: string): Promise<AuthResponse & { created?: boolean }> {
+  return authFetch<AuthResponse & { created?: boolean }>("/google", { idToken, role, preferredLanguage });
 }
 
 export async function verifyToken(token: string) {

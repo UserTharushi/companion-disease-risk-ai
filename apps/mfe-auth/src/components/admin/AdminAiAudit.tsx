@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight, Bone, Brain, Bug, Check, ChevronLeft, ChevronRight, ChevronRight as Chevron, ClipboardCheck, Ear, FileText, Footprints, HeartPulse, History,
-  Pencil, Plus, Search, ShieldCheck, Sparkles, Stethoscope, Target, ThumbsUp, Trash2, type LucideIcon,
+  ArrowRight, ArrowUpRight, Bone, Brain, Bug, Check, ChevronLeft, ChevronRight, ChevronRight as Chevron, ClipboardCheck, Ear, FileText, Footprints, HeartPulse, History,
+  BarChart3, Info, Pencil, Plus, Search, ShieldCheck, Sparkles, Stethoscope, Target, ThumbsUp, Trash2, Trophy, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { useIsPhone } from "../../lib/use-phone";
 import { t, useLanguageStore } from "../../lib/language";
 import type { AuditEntry } from "../../lib/admin-api";
 import type { FeedbackSummary } from "../../lib/prediction-api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { EmptyState, FeatureBanner, Skeleton } from "../ui/page";
+import { PhonePillTabs, VetPageCard } from "../ui/role-phone";
+import aiCardArt from "../../assets/images/ai-card-art.webp";
 import { fill } from "../ConfirmHost";
 import { DateRangeFilter, FilterSelect, InfoBar, SortHeader, inDateRange, type SortDir } from "./AdminUI";
 
@@ -110,18 +113,29 @@ export function AdminAiAudit({ modelInfo, feedback, audit }: { modelInfo: ModelI
     { value: "actions", label: tr("aiTabActions"), icon: History },
     { value: "log", label: tr("aiTabLog"), icon: FileText },
   ];
+  const isPhone = useIsPhone();
   return (
-    <div className="animate-in space-y-5">
+    <div className="animate-in space-y-5 max-sm:space-y-3">
+      {isPhone ? (
+        <>
+          {/* Phone: "SathSuwā AI Pet Health Dashboard.png" (Nov 19) — the design's card art, as on the other admin pages */}
+          <VetPageCard art={aiCardArt} clear={0.585} overflow={0.0561} ratio={0.1663} from="#e0f6ee" to="#e1f6ee" icon={Brain} title={tr("aiTitle")} subtitle={tr("phAiSub")} />
+          <PhonePillTabs<Tab> value={tab} onChange={setTab} label={tr("aiTitle")} tabs={tabs.map((t) => ({ key: t.value, label: t.label, icon: t.icon }))} />
+        </>
+      ) : (
+      <>
       <FeatureBanner icon={Brain} title={tr("aiTitle")} subtitle={tr("aiSubtitle")} />
-      <div role="tablist" aria-label={tr("aiTitle")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto">
+      <div role="tablist" aria-label={tr("aiTitle")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto max-sm:gap-5 max-sm:rounded-none max-sm:border-0 max-sm:border-b max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none [scrollbar-width:none]">
         {tabs.map(({ value, label, icon: Icon }) => (
           <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-            className={cn("flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-[14px] font-medium transition-colors sm:flex-none sm:px-5",
-              tab === value ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent")}>
+            className={cn("flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-[14px] font-medium transition-colors sm:flex-none sm:px-5 max-sm:min-h-10 max-sm:flex-none max-sm:rounded-none max-sm:border-b-2 max-sm:border-transparent max-sm:px-0.5 max-sm:text-[14px] max-sm:[&>svg]:hidden",
+              tab === value ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary max-sm:border-[#1b6f5e] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#1b6f5e] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle")}>
             <Icon className="h-5 w-5" strokeWidth={1.75} />{label}
           </button>
         ))}
       </div>
+      </>
+      )}
       {tab === "perf" && <Performance modelInfo={modelInfo} feedback={feedback} audit={audit} onOpenLog={() => setTab("log")} />}
       {tab === "actions" && <ActionsList audit={audit} />}
       {tab === "log" && <AuditLogTable audit={audit} />}
@@ -144,17 +158,62 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
   const macroF1 = (cm?.classification_report?.["macro avg"] as ClassReport | undefined)?.["f1-score"] ?? cm?.macro_f1;
 
   const cards = [
-    { key: "cond" as const, title: tr("aiCondTitle"), metric: tr("aiAccuracy"), value: cm?.accuracy, icon: Target, tile: "bg-[#e3f5ec] text-[#1b6f5e]", ring: "#1b6f5e", bar: "from-[#1b6f5e] to-[#7fd1b0]", wrap: "" },
-    { key: "risk" as const, title: tr("aiRiskTitle"), metric: tr("aiRocAuc"), value: rm?.roc_auc, icon: ShieldCheck, tile: "bg-[#e3eefc] text-[#2f62b8]", ring: "#2f73c9", bar: "from-[#2f73c9] to-[#9cc4f0]", wrap: "" },
-    { key: "overall" as const, title: tr("aiOverallTitle"), metric: tr("aiAvgF1"), value: macroF1, icon: Brain, tile: "bg-[#eeeafd] text-[#6c4fd6]", ring: "#7c5ce0", bar: "from-[#7c5ce0] to-[#c9b8f5]", wrap: "bg-gradient-to-br from-surface to-[#f6f2ff] dark:to-surface-secondary" },
+    { key: "cond" as const, title: tr("aiCondTitle"), metric: tr("aiAccuracy"), value: cm?.accuracy, icon: Target, tile: "bg-[#e3f5ec] text-[#1b6f5e]", ring: "#1b6f5e", bar: "from-[#1b6f5e] to-[#7fd1b0]", wrap: "", wave: "text-[#e9f7f0] dark:text-primary/5" },
+    { key: "risk" as const, title: tr("aiRiskTitle"), metric: tr("aiRocAuc"), value: rm?.roc_auc, icon: ShieldCheck, tile: "bg-[#e3eefc] text-[#2f62b8]", ring: "#2f73c9", bar: "from-[#2f73c9] to-[#9cc4f0]", wrap: "", wave: "text-[#ebf2fc] dark:text-info/5" },
+    { key: "overall" as const, title: tr("aiOverallTitle"), metric: tr("aiAvgF1"), value: macroF1, icon: Brain, tile: "bg-[#eeeafd] text-[#6c4fd6]", ring: "#7c5ce0", bar: "from-[#7c5ce0] to-[#c9b8f5]", wrap: "bg-gradient-to-br from-surface to-[#f6f2ff] dark:to-surface-secondary", wave: "text-[#f3effd] dark:text-primary/5" },
   ];
   const rows = (set === "real" ? REAL_CLASSES : SYNTH_CLASSES).filter((c) => report[c]);
   const name = (c: string) => { const n = CONDITION_NAMES[c]; return n ? n[language as "en" | "si" | "ta"] ?? n.en : c; };
   const recent = (audit ?? []).slice(0, 4);
+  const isPhone = useIsPhone();
+  const [allRows, setAllRows] = useState(false);
+  // The design gives the name about half the row (names on one line); SI/TA names are long single words.
+  const phoneCols = language === "en" ? "grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]";
+  useEffect(() => { setAllRows(false); }, [set]);
 
   return (
     <>
-      {modelInfo === null ? (
+      {isPhone && modelInfo !== null ? (
+        // Phones: the three model numbers as three small cards (nothing when the metrics are missing).
+        cm || rm ? (
+          // Design: icon disc, title, a large number, the metric's name, and a round arrow bottom right (opens the
+          // details, where the risk model's caveat lives) over a faint wave in the card's own tint.
+          // Sinhala / Tamil titles are long single words that can't fit a third of the screen: there the same
+          // cards stack as full-width rows (icon, title + metric, number, arrow), so nothing is cut or broken.
+          <div className={cn("grid gap-2", language === "en" ? "grid-cols-3" : "grid-cols-1")}>
+            {cards.map((c) => {
+              const Icon = c.key === "overall" ? Trophy : c.icon;
+              const wave = (
+                <svg aria-hidden="true" viewBox="0 0 120 60" preserveAspectRatio="none" className={cn("pointer-events-none absolute inset-x-0 top-0 -z-10 h-16 w-full", c.wave)}>
+                  <path d="M0 38 C 30 10, 60 54, 120 18 L120 0 L0 0 Z" fill="currentColor" />
+                </svg>
+              );
+              const arrow = <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><ArrowUpRight className="h-4 w-4" /></span>;
+              return language === "en" ? (
+                <button key={c.key} type="button" onClick={() => setDetails(c.key)} aria-label={`${c.title} · ${tr("aiViewDetails")}`} className={cn(card, "relative isolate flex min-w-0 flex-col items-start overflow-hidden rounded-[18px] px-2.5 pb-2.5 pt-3 text-left")}>
+                  {wave}
+                  <span className={cn("flex h-10 w-10 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", c.tile)}><Icon className="h-5 w-5" strokeWidth={1.8} /></span>
+                  <span className="mt-2 line-clamp-2 min-h-[2.5em] w-full text-xs font-semibold leading-tight text-[#0e3b43] dark:text-accent">{c.title}</span>
+                  <span className="mt-0.5 text-[22px] font-bold leading-tight tabular-nums text-[#0e3b43] dark:text-accent">{c.value != null ? c.value.toFixed(3) : "—"}</span>
+                  <span className="w-full truncate pr-7 text-xs text-accent-subtle">{c.metric}</span>
+                  <span className="absolute bottom-2 right-2">{arrow}</span>
+                </button>
+              ) : (
+                <button key={c.key} type="button" onClick={() => setDetails(c.key)} aria-label={`${c.title} · ${tr("aiViewDetails")}`} className={cn(card, "relative isolate flex min-w-0 items-center gap-3 overflow-hidden rounded-[18px] px-3 py-2.5 text-left")}>
+                  {wave}
+                  <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", c.tile)}><Icon className="h-5 w-5" strokeWidth={1.8} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-semibold leading-snug text-[#0e3b43] dark:text-accent">{c.title}</span>
+                    <span className="block text-xs leading-snug text-accent-subtle">{c.metric}</span>
+                  </span>
+                  <span className="shrink-0 text-[20px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{c.value != null ? c.value.toFixed(3) : "—"}</span>
+                  {arrow}
+                </button>
+              );
+            })}
+          </div>
+        ) : null
+      ) : modelInfo === null ? (
         <div className="grid gap-4 md:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 rounded-[20px]" />)}</div>
       ) : (
         <div className="grid gap-4 md:grid-cols-3">
@@ -184,14 +243,16 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
       {modelInfo && !cm && !rm ? <InfoBar>{tr("aiNoModel")}</InfoBar> : null}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        {/* Per-class table */}
-        <section className={cn(card, "p-4 sm:p-5")}>
+        {/* Per-class table (phones: hidden while there are no metrics — the note above says why) */}
+        <section className={cn(card, "p-4 sm:p-5", modelInfo && !cm && "max-sm:hidden")}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent">{tr("aiByClass")}</h3>
-            <div className="inline-flex rounded-full border border-[#e3efea] p-1 dark:border-border" role="tablist">
+            <h3 className="flex items-center gap-2 text-[17px] font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] max-sm:font-bold">
+              {isPhone ? <BarChart3 aria-hidden="true" className="h-5 w-5 shrink-0 text-[#1f9254] dark:text-primary" strokeWidth={2.4} /> : null}{tr("aiByClass")}
+            </h3>
+            <div className={cn("inline-flex rounded-full border border-[#e3efea] p-1 dark:border-border", isPhone && "w-full")} role="tablist">
               {(["real", "synthetic"] as const).map((k) => (
                 <button key={k} type="button" role="tab" aria-selected={set === k} onClick={() => setSet(k)}
-                  className={cn("rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors", set === k ? "bg-[#1b6f5e] text-white dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent")}>
+                  className={cn("rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors", isPhone && "min-h-9 flex-1 px-2", set === k ? "bg-[#1b6f5e] text-white dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent")}>
                   {fill(tr(k === "real" ? "aiReal" : "aiSynthetic"), { n: String(k === "real" ? REAL_CLASSES.length : SYNTH_CLASSES.length) })}
                 </button>
               ))}
@@ -201,6 +262,45 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
             <div className="mt-4 space-y-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10 rounded-lg" />)}</div>
           ) : rows.length === 0 ? (
             <EmptyState icon={Brain} title={tr("aiNoModel")} />
+          ) : isPhone ? (
+            <div className="mt-3">
+              <div className={cn("grid gap-2 rounded-lg", phoneCols, "bg-[#f3f9f7] px-2.5 py-2 text-xs font-medium text-[#4b6475] dark:bg-surface-secondary dark:text-accent-muted")}>
+                <span className="break-normal">{tr("aiColCondition")}</span><span className="break-normal">{tr("aiColF1")}</span><span className="break-normal">{tr("aiColPrecision")}</span>
+              </div>
+              <ul className="divide-y divide-[#eef4f1] dark:divide-border">
+                {(allRows ? rows : rows.slice(0, 3)).map((c, i) => {
+                  const r = report[c];
+                  const tone = ROW_TONES[i % ROW_TONES.length];
+                  const Icon = CONDITION_NAMES[c]?.icon ?? Stethoscope;
+                  const bar = (v: number) => (
+                    <span className="min-w-0">
+                      <span className="block text-[14px] font-semibold tabular-nums text-[#0e3b43] dark:text-accent">{v.toFixed(2)}</span>
+                      <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-tertiary"><span className={cn("block h-full rounded-full", tone.bar)} style={{ width: `${Math.round(v * 100)}%` }} /></span>
+                    </span>
+                  );
+                  return (
+                    <li key={c} className={cn("grid items-center gap-2 px-2 py-3", phoneCols)}>
+                      <span className="flex min-w-0 items-center gap-2 text-[14px] text-[#0e3b43] dark:text-accent">
+                        {/* SI/TA names are long: below 400px the disc gives way so words don't break mid-letter */}
+                        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", tone.icon, language !== "en" && "max-[399px]:hidden")}><Icon className="h-[18px] w-[18px]" /></span>
+                        <span className={cn("min-w-0 leading-tight [overflow-wrap:break-word]", language === "ta" && "text-[13px]")}>{name(c)}</span>
+                      </span>
+                      {bar(r["f1-score"])}{bar(r.precision)}
+                    </li>
+                  );
+                })}
+              </ul>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef4f1] pt-2.5 dark:border-border">
+                <p className="flex items-center gap-1.5 text-xs text-accent-subtle"><Info className="h-3.5 w-3.5 shrink-0" />{fill(tr("aiShowingClasses"), { from: "1", to: String(allRows ? rows.length : Math.min(3, rows.length)), n: String(rows.length) })}</p>
+                {rows.length > 3 && (
+                  <button type="button" onClick={() => setAllRows((v) => !v)} className="inline-flex h-9 items-center gap-1 rounded-full border border-[#1b6f5e] px-3 text-[13px] font-semibold text-[#1b6f5e] dark:border-primary dark:text-primary">
+                    {tr(allRows ? "aiShowFewer" : "aiViewAllResults")}<ArrowRight className={cn("h-3.5 w-3.5", allRows && "-rotate-90")} />
+                  </button>
+                )}
+              </div>
+              {/* the synthetic classes score ~1.0 only because their rows are synthetic — say so on phones too */}
+              {set === "synthetic" ? <p className="mt-2.5 rounded-xl bg-warning-light px-3 py-2 text-xs text-warning-fg">{tr("aiSynthNote")}</p> : null}
+            </div>
           ) : (
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[560px] text-[13px]">
@@ -246,7 +346,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
 
         {/* Recent admin actions */}
         <section className={cn(card, "p-4 sm:p-5")}>
-          <h3 className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent">{tr("aiRecentActions")}</h3>
+          <h3 className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] max-sm:font-bold">{tr("aiRecentActions")}</h3>
           {audit === null ? (
             <div className="mt-4 space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 rounded-xl" />)}</div>
           ) : recent.length === 0 ? (
@@ -277,7 +377,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
       {/* Owners' "helpful?" answers and vet-confirmed diagnoses (the learning loop). */}
       {feedback && feedback.feedback_count + feedback.diagnosed_count > 0 ? (
         <section className={cn(card, "p-4 sm:p-5")}>
-          <h3 className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent">{tr("aiFeedbackTitle")}</h3>
+          <h3 className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] max-sm:font-bold">{tr("aiFeedbackTitle")}</h3>
           <p className="text-[13px] text-accent-subtle">{tr("feedbackAnalyticsDetail")}</p>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {[
@@ -361,18 +461,18 @@ function useAuditFilters(audit: AuditEntry[] | null) {
 function Filters({ f }: { f: ReturnType<typeof useAuditFilters> }) {
   const { tr, locale } = useTr();
   return (
-    <div className="flex flex-wrap gap-2.5">
-      <label className="relative min-w-[240px] flex-[2]">
+    <div className="flex flex-wrap gap-2.5 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2 max-sm:[&>*]:min-w-0">
+      <label className="relative min-w-[240px] flex-[2] max-sm:col-span-2">
         <span className="sr-only">{tr("aiSearchActions")}</span>
         <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" aria-hidden="true" />
         <input value={f.query} onChange={(e) => f.setQuery(e.target.value)} placeholder={tr("aiSearchActions")}
-          className="h-11 w-full rounded-xl border border-[#dfece7] bg-surface pl-11 pr-4 text-[14px] text-accent outline-none placeholder:text-accent-faint focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-border" />
+          className="h-11 w-full rounded-xl border border-[#dfece7] bg-surface pl-11 pr-4 text-[14px] text-accent outline-none placeholder:text-accent-faint focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-border max-sm:h-10 max-sm:rounded-full max-sm:pl-10" />
       </label>
-      <FilterSelect<"all" | ActionType> label={tr("aiAllTypes")} value={f.type} onChange={f.setType} className="min-w-[170px] rounded-xl" options={[
+      <FilterSelect<"all" | ActionType> label={tr("aiAllTypes")} value={f.type} onChange={f.setType} className="min-w-[170px] rounded-xl max-sm:min-w-0 max-sm:basis-auto" options={[
         { value: "all", label: tr("aiAllTypes") },
         ...(["create", "update", "remove", "approve", "other"] as const).map((k) => ({ value: k, label: tr(`aiType_${k}`) })),
       ]} />
-      <DateRangeFilter className="min-w-[220px] flex-1" from={f.from} to={f.to} onChange={f.setRange} locale={locale}
+      <DateRangeFilter className="min-w-[220px] flex-1 max-sm:min-w-0 max-sm:[&>button]:h-9 max-sm:[&>button]:w-full max-sm:[&>button]:rounded-full max-sm:[&>button]:px-3 max-sm:[&>button]:text-[13px]" from={f.from} to={f.to} onChange={f.setRange} locale={locale}
         labels={{ placeholder: tr("selectDateRange"), from: tr("dateFrom"), to: tr("dateTo"), clear: tr("clearDates") }} />
     </div>
   );
@@ -454,6 +554,7 @@ function AuditLogTable({ audit }: { audit: AuditEntry[] | null }) {
   const rows = sorted.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const onSort = (key: "when" | "action") => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "when" ? "desc" : "asc" }));
   const role = (r?: string) => (r === "admin" ? tr("pfDes_administrator") : r ? r : "—");
+  const isPhone = useIsPhone();
   return (
     <section className={cn(card, "p-3 sm:p-4")}>
       <Filters f={f} />
@@ -463,6 +564,23 @@ function AuditLogTable({ audit }: { audit: AuditEntry[] | null }) {
         <EmptyState icon={FileText} title={f.active ? tr("aiNoMatch") : tr("aiNoActions")} />
       ) : (
         <>
+          {isPhone ? (
+            <ul className="mt-3 divide-y divide-[#eef4f1] dark:divide-border">
+              {rows.map((e) => {
+                const kind = actionType(e.action);
+                return (
+                  <li key={e.id} className="py-2.5">
+                    <p className="flex items-center justify-between gap-2">
+                      <span className="min-w-0 truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{e.action}</span>
+                      <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", TYPE_LOOK[kind].cls)}>{tr(`aiType_${kind}`)}</span>
+                    </p>
+                    {e.target ? <p className="truncate text-[13px] text-accent-muted">{e.target}</p> : null}
+                    <p className="text-xs text-accent-subtle">{when(e.at)} · {role(e.actorRole)}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[640px] text-[13px]">
               <thead>
@@ -490,6 +608,7 @@ function AuditLogTable({ audit }: { audit: AuditEntry[] | null }) {
               </tbody>
             </table>
           </div>
+          )}
           <Pager page={current} pages={pages} total={sorted.length} shown={rows.length} onPage={setPage} />
         </>
       )}

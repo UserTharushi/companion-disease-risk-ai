@@ -251,7 +251,7 @@ export function Dropzone({
             ? "h-36 w-36 gap-2 rounded-full"
             : compact
               ? "h-16 w-16 gap-1 rounded-lg"
-              : "min-h-[200px] w-full gap-3 rounded-xl px-6 py-10 sm:min-h-[220px]",
+              : "min-h-[200px] w-full gap-3 rounded-xl px-6 py-10 max-sm:min-h-0 max-sm:gap-2 max-sm:py-5 sm:min-h-[220px]",
         )}
       >
         {isDragging ? (
@@ -263,8 +263,8 @@ export function Dropzone({
           <ImageIcon className="h-5 w-5 text-accent-faint" />
         ) : (
           <>
-            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-surface-tertiary ring-1 ring-neutral-200/80 sm:h-16 sm:w-16">
-              <Upload className="h-7 w-7 text-accent-subtle sm:h-8 sm:w-8" />
+            <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-surface-tertiary ring-1 ring-neutral-200/80 max-sm:h-10 max-sm:w-10 sm:h-16 sm:w-16">
+              <Upload className="h-7 w-7 text-accent-subtle max-sm:h-5 max-sm:w-5 sm:h-8 sm:w-8" />
             </div>
             <p className="max-w-md text-center text-sm font-medium text-neutral-800">{resolvedLabel}</p>
             <p className="text-center text-xs text-accent-subtle">{resolvedHint}</p>
@@ -274,7 +274,7 @@ export function Dropzone({
       {compact || avatar ? (
         <p className="text-center text-xs text-accent-faint max-w-[80px]">{tr("dragDropOrClick")}</p>
       ) : (
-        <p className="mt-2 text-center text-xs text-accent-faint">{tr("dzClickBrowse")}</p>
+        <p className="mt-2 text-center text-xs text-accent-faint max-sm:hidden">{tr("dzClickBrowse")}</p>
       )}
       <input
         ref={inputRef}

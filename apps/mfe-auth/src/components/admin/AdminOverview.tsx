@@ -1,5 +1,7 @@
+import { useIsPhone } from "../../lib/use-phone";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { CalendarDays, ChartLine, ChevronRight, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartLine, ChevronRight, type LucideIcon, ChartColumnIncreasing } from "lucide-react";
+import chartEmpty from "../../assets/images/chart-empty.webp";
 import type { Appointment } from "@companion-ai/shared-types";
 import { listInquiries } from "../../lib/clinic-api";
 import { listOrders } from "../../lib/shop-api";
@@ -40,19 +42,19 @@ export function AdminStatCard({ tint, icon: Icon, value, label, hint, onClick, l
 }) {
   const body = (
     <>
-      <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:h-14 sm:w-14", TINT[tint].icon, DARK_ICON)}>
-        <Icon className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={1.75} />
+      <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl max-sm:h-9 max-sm:w-9 max-sm:rounded-xl sm:h-14 sm:w-14", TINT[tint].icon, DARK_ICON)}>
+        <Icon className="h-6 w-6 max-sm:h-[18px] max-sm:w-[18px] sm:h-7 sm:w-7" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
-        {labelFirst ? <span className="block text-[13px] font-semibold leading-snug text-[#0e3b43] dark:text-accent-muted">{label}</span> : null}
-        <span className="block text-2xl font-bold leading-tight tabular-nums text-[#0e3b43] dark:text-accent">{value}</span>
-        {labelFirst ? null : <span className="block text-[13px] font-medium leading-snug text-[#0e3b43] dark:text-accent-muted">{label}</span>}
-        {hint ? <span className="mt-0.5 block text-xs text-accent-subtle">{hint}</span> : null}
+        {labelFirst ? <span className="block text-[13px] font-semibold leading-snug text-[#0e3b43] dark:text-accent-muted max-sm:hidden">{label}</span> : null}
+        <span className="block text-2xl font-bold leading-tight tabular-nums text-[#0e3b43] dark:text-accent max-sm:text-[18px]">{value}</span>
+        <span className={cn("block text-[13px] font-medium leading-snug text-[#0e3b43] dark:text-accent-muted max-sm:text-xs max-sm:leading-tight max-sm:text-accent-subtle", labelFirst && "sm:hidden")}>{label}</span>
+        {hint ? <span className="mt-0.5 block text-xs text-accent-subtle max-sm:hidden">{hint}</span> : null}
       </span>
-      {onClick ? <ChevronRight className="h-5 w-5 shrink-0 self-start text-accent-faint transition-transform group-hover:translate-x-0.5" /> : null}
+      {onClick ? <ChevronRight className="h-5 w-5 shrink-0 self-start text-accent-faint transition-transform group-hover:translate-x-0.5 max-sm:hidden" /> : null}
     </>
   );
-  const base = cn("flex h-full w-full items-center gap-3.5 rounded-2xl border p-4 text-left shadow-xs sm:p-5", TINT[tint].card, DARK_CARD);
+  const base = cn("flex h-full w-full items-center gap-3.5 rounded-2xl border p-4 text-left shadow-xs max-sm:gap-2.5 max-sm:p-2.5 sm:p-5", TINT[tint].card, DARK_CARD);
   return onClick
     ? <button type="button" onClick={onClick} className={cn(base, "group transition-shadow hover:shadow-md")}>{body}</button>
     : <div className={base}>{body}</div>;
@@ -132,6 +134,7 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
   const [messageTimes, setMessageTimes] = useState<string[] | null>(null);
   const [orderTimes, setOrderTimes] = useState<string[] | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  const isPhone = useIsPhone();
 
   useEffect(() => {
     listInquiries()
@@ -173,18 +176,23 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
   const step = Math.max(1, Math.ceil(Math.max(max, 4) / 4 / (max > 20 ? 5 : 1)) * (max > 20 ? 5 : 1));
   const top = step * 4;
 
-  // Plot geometry (viewBox units; the SVG scales to the panel width).
-  const W = 640, H = 196, L = 34, R = 12, T = 10, B = 26;
+  // Plot geometry (viewBox units; the SVG scales to the panel width). Phones
+  // draw at about their real width so the 12px axis text stays readable.
+  const W = isPhone ? 330 : 640, H = isPhone ? 190 : 196, L = isPhone ? 26 : 34, R = isPhone ? 14 : 12, T = 10, B = 26;
   const x = (i: number) => L + (days.length === 1 ? 0 : (i / (days.length - 1)) * (W - L - R));
   const y = (v: number) => T + (1 - v / top) * (H - T - B);
-  const labelEvery = days.length > 10 ? Math.ceil(days.length / 7) : 1;
+  const labelEvery = days.length > 10 ? Math.ceil(days.length / (isPhone ? 5 : 7)) : 1;
   const fmt = (d: Date) => d.toLocaleDateString(locale, { day: "numeric", month: "short" });
+  // Seven days on a phone: weekday names ("Mon") fit under the points; dates do not.
+  const axisLabel = (d: Date) => (isPhone && days.length <= 7 ? d.toLocaleDateString(locale, { weekday: "short" }) : fmt(d));
 
   return (
-    <section className="flex h-full flex-col rounded-[20px] border border-border bg-surface p-5 shadow-xs [--series-appointments:#1d8a6a] [--series-messages:#3b6fd6] [--series-orders:#c46f1c] dark:[--series-appointments:#35a77e] dark:[--series-messages:#5b8ee6] dark:[--series-orders:#c97a28]">
+    <section className="flex h-full flex-col rounded-[20px] border border-border bg-surface p-5 shadow-xs max-sm:rounded-[18px] max-sm:border-[#e8f0ed] max-sm:p-3.5 max-sm:shadow-[0_4px_14px_rgba(14,59,67,0.05)] max-sm:dark:border-border [--series-appointments:#1d8a6a] [--series-messages:#3b6fd6] [--series-orders:#c46f1c] dark:[--series-appointments:#35a77e] dark:[--series-messages:#5b8ee6] dark:[--series-orders:#c97a28]">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ChartLine className="h-5 w-5" /></span>
+          {isPhone
+            ? <ChartColumnIncreasing className="mt-0.5 h-6 w-6 shrink-0 text-[#1b8a6b] dark:text-primary" strokeWidth={2.6} />
+            : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ChartLine className="h-5 w-5" /></span>}
           <div>
             <h3 className="text-[16px] font-bold text-[#0e3b43] dark:text-accent">{tr("platformOverview")}</h3>
             <p className="text-[13px] text-accent-subtle">{tr("platformOverviewDesc")}</p>
@@ -192,7 +200,8 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
         </div>
         <SortMenu<Range>
           label={tr("platformOverview")}
-          className="[&>span]:sr-only"
+          className={cn("[&>span]:sr-only", isPhone && "[&_button]:h-9 [&_button]:min-w-0 [&_button]:rounded-full [&_button]:border-[#e3ece9] [&_button]:px-3 [&_button]:text-[12.5px] dark:[&_button]:border-border")}
+          triggerIcon={isPhone ? CalendarDays : undefined}
           value={range}
           onChange={(r) => { setRange(r); setHover(null); }}
           options={[
@@ -203,7 +212,7 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
       </header>
 
       {/* Legend: colour plus name, and the period total so identity never rests on colour alone. */}
-      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-accent-muted">
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-accent-muted max-sm:mt-3 max-sm:gap-x-3.5 max-sm:text-xs">
         {SERIES.map((s) => (
           <li key={s.key} className="flex items-center gap-2">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: `var(--series-${s.key})` }} />
@@ -229,7 +238,7 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
               </g>
             ))}
             {days.map((d, i) => (i % labelEvery === 0 || i === days.length - 1) && (
-              <text key={i} x={x(i)} y={H - 6} textAnchor="middle" className="fill-accent-faint text-xs">{fmt(d)}</text>
+              <text key={i} x={x(i)} y={H - 6} textAnchor="middle" className="fill-accent-faint text-xs">{axisLabel(d)}</text>
             ))}
             {/* Soft area under the first series, as in the design */}
             <path
@@ -284,7 +293,14 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
             </div>
           )}
           {total === 0 && (
-            <p className="absolute inset-x-0 top-1/3 text-center text-sm text-accent-subtle">{tr("chartNoActivity")}</p>
+            isPhone ? (
+              <div className="pointer-events-none absolute inset-x-0 top-[8%] flex flex-col items-center">
+                <img src={chartEmpty} alt="" aria-hidden="true" className="w-[44%] max-w-[170px] select-none mix-blend-multiply dark:opacity-70 dark:mix-blend-normal" />
+                <p className="mt-1 text-center text-[13px] text-[#2d3b55] dark:text-accent-subtle">{tr("chartNoActivity")}</p>
+              </div>
+            ) : (
+              <p className="absolute inset-x-0 top-1/3 text-center text-sm text-accent-subtle">{tr("chartNoActivity")}</p>
+            )
           )}
 
           {/* Table view for screen readers */}

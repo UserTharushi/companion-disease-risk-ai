@@ -128,7 +128,7 @@ export function SlotPicker({ slots, selected, onPick, emptyLabel, className, doc
       </div>
 
       {current && (
-        <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2">
+        <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-2 max-sm:grid-cols-3 max-sm:gap-1.5">
           {current.slots.map((slot) => {
             const isSel = slot.key === selected;
             return (
@@ -139,13 +139,13 @@ export function SlotPicker({ slots, selected, onPick, emptyLabel, className, doc
                 onClick={() => onPick(slot.key)}
                 aria-pressed={isSel}
                 className={cn(
-                  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-2 text-[13px] font-medium tabular-nums transition-colors",
+                  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-2 text-[13px] font-medium tabular-nums transition-colors max-sm:px-1 max-sm:py-1.5 max-sm:text-[12.5px]",
                   slot.disabled
                     ? "cursor-not-allowed border-border bg-surface-tertiary text-accent-faint line-through"
                     : isSel ? "border-primary bg-primary text-primary-fg shadow-sm" : "border-primary/30 bg-primary/5 text-primary hover:border-primary hover:bg-primary/15",
                 )}
               >
-                <Clock className="h-3.5 w-3.5" />
+                <Clock className="h-3.5 w-3.5 max-sm:hidden" />
                 {new Date(slot.datetime).toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", hour12: true }).replace(/\s/g, " ")}
               </button>
             );

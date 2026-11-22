@@ -13,7 +13,7 @@ import { getAccessToken, logout } from "./session";
  * Sign-in / sign-up / password calls are excluded — a 401 there means wrong
  * credentials, which those forms already explain.
  */
-const CREDENTIAL_ENDPOINTS = /\/api\/auth\/(login|register|forgot-password|reset-password|change-password)/;
+const CREDENTIAL_ENDPOINTS = /\/api\/auth\/(login|register|google|forgot-password|reset-password|change-password)/;
 
 let installed = false;
 

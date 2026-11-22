@@ -8,6 +8,10 @@ const AUTH_ENFORCE = String(process.env.AUTH_ENFORCE || "false").toLowerCase() =
 const PUBLIC_PATTERNS: RegExp[] = [
   /^\/health/,
   /^\/api\/auth\/(register|login|refresh-token|forgot-password|reset-password|verify)/,
+  // "Continue with Google": the public client ID, and the sign-in (auth-service verifies Google's token).
+  /^\/api\/auth\/google(\/config)?$/,
+  // Sign-up form's live VCSL check (status only; rate-limited in app.ts).
+  /^\/api\/auth\/vcsl\/check$/,
   // PayHere's server-to-server payment confirmation; clinic-service checks its md5sig.
   /^\/api\/shop\/payhere\/notify$/,
 ];

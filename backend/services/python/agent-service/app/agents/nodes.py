@@ -171,11 +171,82 @@ def _confidence_interpretation(language: str, confidence: float) -> str:
     return msg(language, key, confidence=f"{confidence:.0%}")
 
 
+# Readable, translated names for the form answers the model's factors map to
+# (ai-service tags each factor with its form field). The raw model terms are
+# n-grams such as "look, very, vomited" and must never reach the owner.
+_FIELD_NAMES = {
+    "appetite": ("Appetite", "ආහාර රුචිය", "பசி"),
+    "water_intake": ("Water intake", "ජල පානය", "நீர் அருந்துதல்"),
+    "activity": ("Activity", "ක්‍රියාකාරීත්වය", "செயல்பாடு"),
+    "urination": ("Urination", "මුත්‍රා කිරීම", "சிறுநீர் கழித்தல்"),
+    "vomiting": ("Vomiting", "වමනය", "வாந்தி"),
+    "diarrhea": ("Diarrhoea", "පාචනය", "வயிற்றுப்போக்கு"),
+}
+_VALUE_NAMES = {
+    "none": ("none", "නැත", "இல்லை"), "reduced": ("reduced", "අඩුයි", "குறைவு"), "increased": ("increased", "වැඩියි", "அதிகம்"),
+    "mild": ("mild", "සුළු", "இலகு"), "lethargic": ("lethargic", "අලසයි", "சோர்வு"), "once": ("once", "වරක්", "ஒருமுறை"),
+    "multiple": ("several times", "කිහිප වතාවක්", "பலமுறை"), "persistent": ("persistent", "අඛණ්ඩව", "தொடர்ச்சியாக"),
+    "moderate": ("moderate", "මධ්‍යම", "மிதம்"), "severe": ("severe", "දැඩි", "கடுமை"), "normal": ("normal", "සාමාන්‍ය", "இயல்பு"),
+}
+_SYMPTOM_NAMES = {
+    "lethargy": ("lethargy", "අලසභාවය", "சோர்வு"), "coughing": ("coughing", "කැස්ස", "இருமல்"), "fever": ("fever", "ජ්වරය", "காய்ச்சல்"),
+    "reduced-activity": ("reduced activity", "ක්‍රියාකාරීත්වය අඩුවීම", "செயல்பாடு குறைவு"), "stiff-gait": ("stiff gait", "ඇවිදීමේ අපහසුතාව", "நடையின் தடை"),
+    "loss-of-appetite": ("loss of appetite", "ආහාර රුචිය අඩුවීම", "பசியின்மை"), "skin-irritation": ("skin irritation", "සමේ කැසීම", "தோல் எரிச்சல்"),
+    "ear-scratching": ("ear scratching", "කන් කැසීම", "காது சொறிதல்"), "head-shaking": ("head shaking", "හිස සෙලවීම", "தலை ஆட்டுதல்"),
+    "breathing-difficulty": ("breathing difficulty", "හුස්ම ගැනීමේ අපහසුතාව", "மூச்சுத்திணறல்"), "pale-gums": ("pale gums", "සුදුමැලි විදුරුමස්", "வெளிறிய ஈறுகள்"),
+    "weight-loss": ("weight loss", "බර අඩුවීම", "எடை இழப்பு"), "swollen-abdomen": ("swollen abdomen", "ඉදිමුණු උදරය", "வீங்கிய வயிறு"),
+    "lump-swelling": ("lump or swelling", "ගැටිත්තක් / ඉදිමීමක්", "கட்டி / வீக்கம்"), "yellow-gums": ("yellow gums or eyes", "කහ පැහැති විදුරුමස්/ඇස්", "மஞ்சள் ஈறுகள்/கண்கள்"),
+    "fainting": ("fainting / collapse", "සිහිසුන් වීම", "மயக்கம்"),
+}
+# Red-flag keys from ai-service (app/services/triage.py).
+_FLAG_NAMES = {
+    "jaundice": ("yellow gums or eyes", "කහ පැහැති විදුරුමස්/ඇස්", "மஞ்சள் ஈறுகள்/கண்கள்"),
+    "pale_gums": ("pale gums", "සුදුමැලි විදුරුමස්", "வெளிறிய ஈறுகள்"),
+    "breathing": ("fast or difficult breathing", "වේගවත් හෝ අපහසු හුස්ම", "வேகமான அல்லது சிரமமான சுவாசம்"),
+    "collapse": ("fainting or collapse", "සිහිසුන් වීම හෝ ඇද වැටීම", "மயக்கம் அல்லது சரிவு"),
+    "swollen_abdomen": ("a swollen abdomen", "ඉදිමුණු උදරය", "வீங்கிய வயிறு"),
+    "persistent_vomiting": ("persistent vomiting", "අඛණ්ඩ වමනය", "தொடர்ச்சியான வாந்தி"),
+    "not_eating_lethargic": ("not eating and very weak", "කෑම නොකන අතර ඉතා දුර්වලයි", "சாப்பிடாமல் மிகவும் பலவீனம்"),
+    "severe_diarrhoea": ("severe diarrhoea", "දැඩි පාචනය", "கடுமையான வயிற்றுப்போக்கு"),
+    "abdominal_pain": ("belly pain", "උදර වේදනාව", "வயிற்று வலி"),
+    "cannot_keep_water": ("can't keep water down", "ජලය රඳවා ගත නොහැක", "நீரை வைத்திருக்க முடியவில்லை"),
+    "blood": ("blood in vomit or stool", "වමනයේ හෝ මළයේ රුධිරය", "வாந்தி அல்லது மலத்தில் இரத்தம்"),
+    "black_stool": ("black or tarry stool", "කළු හෝ තාර වැනි මළපහ", "கருப்பு அல்லது தார் போன்ற மலம்"),
+}
+
+
+def _pick(lang: str, triple: tuple[str, str, str]) -> str:
+    return triple[1] if lang == "si" else triple[2] if lang == "ta" else triple[0]
+
+
+def _factor_label(f: dict, lang: str) -> str | None:
+    field, value = f.get("field") or "", f.get("value") or ""
+    if field == "symptom":
+        return _pick(lang, _SYMPTOM_NAMES[value]) if value in _SYMPTOM_NAMES else None
+    if field == "duration":
+        return msg(lang, "factor_duration", n=value)
+    if field == "notes":
+        return msg(lang, "factor_notes")
+    if field in _FIELD_NAMES and value in _VALUE_NAMES:
+        return f"{_pick(lang, _FIELD_NAMES[field])}: {_pick(lang, _VALUE_NAMES[value])}"
+    return None  # untagged n-gram: never shown
+
+
+def flag_names(flags: list[str], lang: str) -> list[str]:
+    return [_pick(lang, _FLAG_NAMES[f]) for f in flags if f in _FLAG_NAMES]
+
+
 def _top_feature_sentence(state: AgentState) -> str:
-    """Explainability: surface the ML model's strongest signals."""
+    """Explainability: the owner's answers that most influenced the model."""
     lang = state.get("language", "en")
     features = (state.get("prediction") or {}).get("top_features") or []
-    names = [f.get("feature", "") for f in features[:3] if f.get("feature")]
+    names: list[str] = []
+    for f in features:
+        label = _factor_label(f, lang)
+        if label and label not in names:
+            names.append(label)
+        if len(names) == 3:
+            break
     if not names:
         # fall back to ontology links (symptom names, localized)
         links = (state.get("ontology") or {}).get("indicating", [])[:3]
@@ -237,6 +308,12 @@ Reply JSON schema:
     # Safety floor: never let the LLM relax a high-risk case below rule urgency
     if state.get("risk_level") == "high" and (urgency is None or urgency > 24):
         urgency = 24
+    # Red flags (ai-service triage) mean contact a vet today, whatever the LLM said.
+    if prediction.get("red_flags"):
+        urgency = 4 if urgency is None else min(urgency, 4)
+    # Routine ear/skin/parasite pattern: a visit within a few days is enough.
+    elif prediction.get("triage") == "routine":
+        urgency = 72
 
     # ── Preventive care: vaccination timeline analysis (deterministic) ──
     now = datetime.now(timezone.utc)
@@ -423,7 +500,23 @@ def response_composer(state: AgentState) -> AgentState:
     lang = state.get("language", "en")
     risk_localized = i18n_risk_word(lang, risk)
 
-    if risk in {"medium", "high"}:
+    prediction_flags = (state.get("prediction") or {}).get("red_flags") or []
+    triage_kind = (state.get("prediction") or {}).get("triage")
+    if prediction_flags:
+        recommendations.append({
+            "type": "emergency",
+            "title": msg(lang, "red_flag_title"),
+            "message": msg(lang, "red_flag_message", signs=", ".join(flag_names(prediction_flags, lang))),
+            "urgency_hours": urgency,
+        })
+    elif triage_kind == "routine":
+        recommendations.append({
+            "type": "vet_visit",
+            "title": msg(lang, "routine_title"),
+            "message": state.get("personalized_summary") or msg(lang, "routine_message"),
+            "urgency_hours": urgency,
+        })
+    elif risk in {"medium", "high"}:
         default_message = msg(lang, "composer_vet_message", risk=risk_localized)
         default_message += msg(lang, "composer_within_hours", hours=urgency) if urgency else "."
         recommendations.append({

@@ -1,5 +1,7 @@
-import { useState, type ReactElement, type ReactNode } from "react";
-import { Camera, Check, Clock, Heart, Loader2, Lock, Mail, PawPrint, Phone, Upload, X, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Calendar, Camera, Check, ChevronRight, ClipboardList, Clock, Heart, Loader2, Lock, Mail, PawPrint, Phone, ShieldCheck, Upload, X, type LucideIcon } from "lucide-react";
+import profileHeroArt from "../../assets/images/profile-hero-design.webp";
+import { useIsPhone } from "../../lib/use-phone";
 import { cn } from "../../lib/utils";
 import { toast } from "../../lib/use-toast";
 import { t, useLanguageStore } from "../../lib/language";
@@ -43,25 +45,130 @@ function formatLogin(iso: string | undefined, locale: string, language: string) 
   return `${date} • ${time}`;
 }
 
-export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIcon, stats, email, phone, lastLoginAt, children }: {
+/** Opens the profile edit card on phones (the summary's pencil and camera send it). */
+const PROFILE_EDIT_EVENT = "sathsuwa:profile-edit";
+function openProfileEdit(photo = false) {
+  window.dispatchEvent(new CustomEvent(PROFILE_EDIT_EVENT, { detail: { photo } }));
+}
+
+export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIcon, stats, statIcons, statActions, tagline, footer, email, phone, lastLoginAt, children }: {
   name: string;
   photoUrl?: string;
   roleLabel: string;
   roleIcon: LucideIcon;
   /** Exactly three: [value, label]. */
   stats: Array<[number, string]>;
+  /** Phones: an icon and a tap target for each stat. */
+  statIcons?: LucideIcon[];
+  statActions?: Array<(() => void) | undefined>;
+  /** Phones: the short line under the role chip ("Happy pets, healthier lives"). */
+  tagline?: string;
+  /** Phones: the closing card ("Your pet's health matters"). */
+  footer?: { title: string; text: string };
   email?: string;
   phone?: string;
   lastLoginAt?: string;
   children?: ReactNode;
 }) {
   const { tr, locale, language } = useTr();
+  const isPhone = useIsPhone();
   const [changing, setChanging] = useState(false);
   const contact: Array<[LucideIcon, string, string]> = [
     [Mail, tr("pfEmail"), email ?? ""],
     [Phone, tr("pfPhone"), formatPhone(phone)],
     [Clock, tr("pfLastLogin"), formatLogin(lastLoginAt, locale, language)],
   ];
+  const initial = (name.trim().replace(/^dr\.?\s+/i, "")[0] || "?").toUpperCase();
+  // Sinhala / Tamil make the card taller; scaling the art with it would push the dog over the words, so there the
+  // art keeps its design size at the bottom-right, the card grows upward in its mint and the text stops before the
+  // dog's ear (59% across profile-hero-design.webp).
+  const fixedArt = language !== "en";
+  if (isPhone) {
+    const icons = statIcons ?? [PawPrint, ClipboardList, Calendar];
+    return (
+      <div className="space-y-3">
+        {/* "SathSuwā Pet Health Profile.png": the design's card (dog and cat on the right) with the photo + camera,
+            name, role chip and tagline set on it. The contact rows open the edit form. */}
+        <section className="relative isolate overflow-hidden rounded-[22px] bg-[#e5f7ee]">
+          <img src={profileHeroArt} alt="" aria-hidden="true" className={cn("absolute -z-10 select-none dark:brightness-[0.92]", fixedArt ? "bottom-0 right-0 h-auto w-full" : "inset-0 h-full w-full object-cover object-right-bottom")} />
+          {/* min height = the artwork's own proportions (932 × 244) */}
+          <div className={cn("flex min-h-[calc((100vw-2rem)*0.2618)] items-center gap-2.5 py-2.5 pl-[4%]", fixedArt ? "pr-[43.5%]" : "pr-[38%]")}>
+            <span className="relative shrink-0">
+              <Avatar className="h-[54px] w-[54px] bg-surface ring-[3px] ring-white shadow-[0_4px_12px_rgba(14,59,67,0.12)] max-[359px]:h-12 max-[359px]:w-12 dark:ring-surface">
+                {photoUrl ? <AvatarImage src={photoUrl} alt={name} className="object-cover" /> : null}
+                <AvatarFallback className="bg-[#e6f4ee] text-2xl font-semibold text-[#1b6f5e]">{initial}</AvatarFallback>
+              </Avatar>
+              <button type="button" onClick={() => openProfileEdit(true)} aria-label={tr("phPfChangePhoto")} className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-[#1b6f5e] text-white">
+                <Camera className="h-3.5 w-3.5" />
+              </button>
+            </span>
+            <div className="min-w-0 py-1">
+              <p className={cn("break-words font-bold text-[#0d2a4a]", language === "en" ? "text-[14.5px]/[1.25]" : "text-[14px]/[1.3]", "line-clamp-2")}>{name}</p>
+              <span className="mt-1 inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-medium text-[#1b6f5e] shadow-[0_1px_4px_rgba(14,59,67,0.06)]">
+                <RoleIcon className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0">{roleLabel}</span>
+              </span>
+              {tagline ? <p className={cn("mt-1 text-xs/[1.3] text-[#2d3b55]", language === "en" && "line-clamp-2")}>{tagline} <Heart className="inline h-3.5 w-3.5 align-[-2px] text-[#1b6f5e]" /></p> : null}
+            </div>
+          </div>
+        </section>
+
+        {/* Three stats as separate cards, each a way into its section. */}
+        <section className="grid grid-cols-3 gap-2">
+          {stats.map(([value, label], i) => {
+            const Icon = icons[i] ?? PawPrint;
+            const action = statActions?.[i];
+            return (
+              <button key={label} type="button" disabled={!action} onClick={action} className={cn(card, "flex min-w-0 items-center gap-1.5 px-1.5 py-2.5 text-left disabled:cursor-default")}>
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#1b6f5e] max-[409px]:hidden dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1 max-[409px]:pl-1">
+                  <span className="block text-[17px] font-bold leading-tight tabular-nums text-[#0d2a4a] dark:text-accent">{value}</span>
+                  {/* long SI/TA labels wrap rather than being cut off */}
+                  <span className="block text-xs leading-tight text-[#2d3b55] dark:text-accent-subtle">{label}</span>
+                </span>
+                {action ? <ChevronRight className="h-4 w-4 shrink-0 text-[#2d3b55] max-[409px]:hidden dark:text-accent-faint" /> : null}
+              </button>
+            );
+          })}
+        </section>
+
+        {/* Contact rows open the edit card. */}
+        <section className={cn(card, "px-3")}>
+          {contact.map(([Icon, label, value], i) => (
+            <button key={label} type="button" onClick={() => openProfileEdit()} className="flex w-full items-center gap-3 text-left">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Icon className="h-5 w-5" /></span>
+              <span className={cn("flex min-w-0 flex-1 items-center gap-2 py-3", i > 0 && "border-t border-[#e6ecea] dark:border-border")}>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[14px] font-medium text-[#0d2a4a] dark:text-accent">{label}</span>
+                  <span className={cn("block break-words text-[13px]", value ? "text-[#2d3b55] dark:text-accent-muted" : "italic text-accent-faint")}>{value || tr("pfNotGiven")}</span>
+                </span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#2d3b55] dark:text-accent-faint" />
+              </span>
+            </button>
+          ))}
+        </section>
+
+        {children}
+        <PushToggle className="rounded-[20px] border-[#e8f0ed] bg-surface shadow-[0_2px_10px_rgba(14,59,67,0.04)] [&_p:first-child]:text-[14px]" />
+        <button type="button" onClick={() => setChanging(true)} className={cn(card, "flex w-full items-center gap-3 p-3 text-left")}>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Lock className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1 text-[14px] font-medium text-[#0d2a4a] dark:text-accent">{tr("pfChangePassword")}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[#2d3b55] dark:text-accent-faint" />
+        </button>
+
+        {footer ? (
+          <section className="relative isolate flex items-center gap-3 overflow-hidden rounded-[20px] border border-[#d9eee6] bg-gradient-to-r from-[#eaf7f1] to-[#dcf1e7] px-4 py-3.5 pr-16 dark:border-border dark:from-surface dark:to-surface-secondary">
+            <PawPrint aria-hidden="true" className="absolute right-4 top-1/2 -z-10 h-10 w-10 -translate-y-1/2 rotate-12 fill-current text-[#b6e3cd] dark:text-primary/20" />
+            <ShieldCheck className="h-9 w-9 shrink-0 text-[#1b6f5e] dark:text-primary" strokeWidth={1.7} />
+            <span className="min-w-0">
+              <span className="block text-[14.5px] font-semibold text-[#0d2a4a] [overflow-wrap:anywhere] dark:text-accent">{footer.title}</span>
+              <span className="block text-xs text-[#2d3b55] dark:text-accent-muted">{footer.text}</span>
+            </span>
+          </section>
+        ) : null}
+        <ChangePasswordDialog open={changing} onClose={() => setChanging(false)} />
+      </div>
+    );
+  }
   return (
     <section className={cn(card, "h-fit overflow-hidden")}>
       <div className="relative h-[104px] bg-gradient-to-br from-[#3aa892] via-[#1d8a76] to-[#11665a] dark:from-primary/40 dark:via-primary/30 dark:to-primary/20">
@@ -122,22 +229,42 @@ export function ProfileDetailsCard({ children, photo, onCancel, onSave, saving, 
   loading?: boolean;
 }) {
   const { tr } = useTr();
+  const isPhone = useIsPhone();
+  const [open, setOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const onEdit = (e: Event) => {
+      setOpen(true);
+      if ((e as CustomEvent<{ photo?: boolean }>).detail?.photo) setPhotoOpen(true);
+      window.setTimeout(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    };
+    window.addEventListener(PROFILE_EDIT_EVENT, onEdit);
+    return () => window.removeEventListener(PROFILE_EDIT_EVENT, onEdit);
+  }, []);
+  // Phones show the summary first; this card opens from its pencil, camera or contact rows.
+  if (isPhone && !open) {
+    return <PhotoRow {...photo} hidden open={photoOpen} onOpenChange={setPhotoOpen} />;
+  }
   return (
-    <section className={cn(card, "p-5 sm:p-6")}>
+    <section ref={ref} className={cn(card, "scroll-mt-20 p-5 sm:p-6 max-sm:p-4")}>
       <div className="flex items-start gap-3.5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><PawPrint className="h-5 w-5 fill-current" /></span>
-        <div>
-          <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{tr("pfDetails")}</h3>
-          <p className="text-[13px] text-accent-subtle">{tr("pfDetailsSub")}</p>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[16px]">{tr("pfDetails")}</h3>
+          <p className="text-[13px] text-accent-subtle max-sm:text-xs">{tr("pfDetailsSub")}</p>
         </div>
+        {isPhone ? (
+          <button type="button" onClick={() => setOpen(false)} aria-label={tr("phPfClose")} className="-mr-1 -mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-accent-subtle hover:bg-surface-secondary"><X className="h-5 w-5" /></button>
+        ) : null}
       </div>
       {loading ? (
         <div className="mt-6 flex items-center gap-2 text-sm text-accent-subtle"><Loader2 className="h-4 w-4 animate-spin" />{tr("loadingProfile")}</div>
       ) : null}
       <div className="mt-6 grid gap-x-6 gap-y-5 sm:grid-cols-2">{children}</div>
-      <PhotoRow {...photo} />
+      <PhotoRow {...photo} open={photoOpen} onOpenChange={setPhotoOpen} />
       <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
-        <Button variant="secondary" className="h-11 rounded-full px-10" disabled={saving} onClick={onCancel}>{tr("cancel")}</Button>
+        <Button variant="secondary" className="h-11 rounded-full px-10" disabled={saving} onClick={() => { onCancel(); if (isPhone) setOpen(false); }}>{tr("cancel")}</Button>
         <Button className="h-11 rounded-full px-6" disabled={saving || loading} onClick={onSave}>
           {saving ? <Loader2 className="animate-spin" /> : <Check />}{tr("pfSave")}
         </Button>
@@ -190,9 +317,30 @@ export function BioField({ value, onChange }: { value: string; onChange: (v: str
   );
 }
 
-function PhotoRow({ name, value, onChange, onClear }: { name: string; value?: string; onChange: (dataUrl: string) => void; onClear: () => void }) {
+function PhotoRow({ name, value, onChange, onClear, open: openProp, onOpenChange, hidden }: {
+  name: string; value?: string; onChange: (dataUrl: string) => void; onClear: () => void;
+  open?: boolean; onOpenChange?: (open: boolean) => void;
+  /** Only the upload dialog (phones, while the edit card is closed). */
+  hidden?: boolean;
+}) {
   const { tr } = useTr();
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
+  const dialog = (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{tr("pfUpload")}</DialogTitle>
+          <DialogDescription>{tr("photoHint")}</DialogDescription>
+        </DialogHeader>
+        <div className="mt-4">
+          <Dropzone avatar cropShape="round" label={tr("profilePhotoChoose")} onChange={(dataUrl) => { onChange(dataUrl); setOpen(false); }} />
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+  if (hidden) return dialog;
   return (
     <div className="mt-2">
       <div className="flex items-start gap-3.5">
@@ -215,17 +363,7 @@ function PhotoRow({ name, value, onChange, onClear }: { name: string; value?: st
         <Button className="h-10 rounded-full px-5" onClick={() => setOpen(true)}><Upload />{tr("pfUpload")}</Button>
         <Button variant="dangerOutline" className="h-10 rounded-full px-5" disabled={!value} onClick={onClear}><X />{tr("pfRemove")}</Button>
       </div>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{tr("pfUpload")}</DialogTitle>
-            <DialogDescription>{tr("photoHint")}</DialogDescription>
-          </DialogHeader>
-          <div className="mt-4">
-            <Dropzone avatar cropShape="round" label={tr("profilePhotoChoose")} onChange={(dataUrl) => { onChange(dataUrl); setOpen(false); }} />
-          </div>
-        </DialogContent>
-      </Dialog>
+      {dialog}
     </div>
   );
 }

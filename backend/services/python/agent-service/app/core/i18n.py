@@ -200,6 +200,24 @@ MESSAGES: dict[str, dict[str, str]] = {
         "si": " මෙම පුරෝකථනයට වැඩිම බලපෑමක් කළ සංඥා: {features}.",
         "ta": " இந்த கணிப்பை அதிகம் பாதித்த சமிக்ஞைகள்: {features}.",
     },
+    "red_flag_title": {
+        "en": "Warning signs: contact a vet today",
+        "si": "අනතුරු ඇඟවීමේ ලක්ෂණ: අද පශු වෛද්‍යවරයෙකු අමතන්න",
+        "ta": "எச்சரிக்கை அறிகுறிகள்: இன்றே கால்நடை மருத்துவரைத் தொடர்பு கொள்ளுங்கள்",
+    },
+    "red_flag_message": {
+        "en": "You reported {signs}. These can be signs of an emergency, so please contact a vet today rather than waiting.",
+        "si": "ඔබ වාර්තා කළේ {signs}. මේවා හදිසි තත්ත්වයක ලක්ෂණ විය හැකි බැවින් බලා නොසිට අදම පශු වෛද්‍යවරයෙකු අමතන්න.",
+        "ta": "நீங்கள் தெரிவித்தது: {signs}. இவை அவசர நிலையின் அறிகுறிகளாக இருக்கலாம், எனவே காத்திருக்காமல் இன்றே கால்நடை மருத்துவரைத் தொடர்பு கொள்ளுங்கள்.",
+    },
+    "routine_title": {"en": "Routine vet visit", "si": "සාමාන්‍ය පශු වෛද්‍ය පරීක්ෂාව", "ta": "வழக்கமான கால்நடை வருகை"},
+    "routine_message": {
+        "en": "These signs are usually not urgent. Book a routine vet visit within the next few days, and go sooner if they get worse.",
+        "si": "මෙම ලක්ෂණ සාමාන්‍යයෙන් හදිසි නොවේ. ඉදිරි දින කිහිපය තුළ සාමාන්‍ය පශු වෛද්‍ය පරීක්ෂාවක් වෙන් කරන්න, ලක්ෂණ උග්‍ර වුවහොත් ඉක්මනින් යන්න.",
+        "ta": "இந்த அறிகுறிகள் பொதுவாக அவசரமானவை அல்ல. அடுத்த சில நாட்களில் வழக்கமான கால்நடை வருகையைப் பதிவு செய்யுங்கள்; மோசமானால் விரைவில் செல்லுங்கள்.",
+    },
+    "factor_notes": {"en": "your notes", "si": "ඔබේ සටහන්", "ta": "உங்கள் குறிப்புகள்"},
+    "factor_duration": {"en": "signs for {n} day(s)", "si": "දින {n}ක් තිස්සේ ලක්ෂණ", "ta": "{n} நாட்களாக அறிகுறிகள்"},
     "match_reason_spec": {
         "en": "Best nearby match for {spec}",
         "si": "{spec} සඳහා ආසන්නතම ගැළපීම",

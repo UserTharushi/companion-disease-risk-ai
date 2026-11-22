@@ -23,6 +23,13 @@ export async function login(req: Request, res: Response, next: NextFunction) {
   } catch (err) { next(err); }
 }
 
+export async function googleLogin(req: Request, res: Response, next: NextFunction) {
+  try {
+    const result = await authService.googleSignIn(req.body ?? {});
+    res.status(result.created ? 201 : 200).json({ success: true, data: result });
+  } catch (err) { next(err); }
+}
+
 export async function logout(req: Request, res: Response, next: NextFunction) {
   try {
     await authService.logout(req.body.uid);

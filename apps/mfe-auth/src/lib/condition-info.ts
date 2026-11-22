@@ -97,6 +97,28 @@ const INFO: Record<string, { icon: LucideIcon; text: Record<Lang, string> }> = {
   },
 };
 
+type Tri = [string, string, string];
+const SOONER: Record<string, Tri[]> = {
+  "Digestive Issues": [["Repeated vomiting or can't keep water down", "නැවත නැවත වමනය හෝ ජලය රඳවා ගත නොහැකි වීම", "தொடர் வாந்தி அல்லது நீரை வைத்திருக்க முடியாமை"], ["Blood in vomit or stool", "වමනයේ හෝ මළයේ රුධිරය", "வாந்தி அல்லது மலத்தில் இரத்தம்"], ["Belly pain or a swollen belly", "උදර වේදනාව හෝ ඉදිමුණු බඩ", "வயிற்று வலி அல்லது வீங்கிய வயிறு"]],
+  Pancreatitis: [["Repeated vomiting with belly pain", "උදර වේදනාව සමඟ නැවත නැවත වමනය", "வயிற்று வலியுடன் தொடர் வாந்தி"], ["Very weak or collapsing", "ඉතා දුර්වල හෝ ඇද වැටීම", "மிகவும் பலவீனம் அல்லது சரிவு"]],
+  "Liver Disease": [["Yellow gums, eyes or skin", "කහ පැහැති විදුරුමස්, ඇස් හෝ සම", "மஞ்சள் ஈறுகள், கண்கள் அல்லது தோல்"], ["Confusion, wobbling or seizures", "ව්‍යාකූලත්වය, ගැස්සීම හෝ වලිප්පුව", "குழப்பம், தள்ளாட்டம் அல்லது வலிப்பு"]],
+  "Heart Disease": [["Fast breathing at rest (over 40 a minute)", "විවේකයේදී වේගවත් හුස්ම (මිනිත්තුවට 40ට වැඩි)", "ஓய்வில் வேகமான சுவாசம் (நிமிடத்திற்கு 40க்கு மேல்)"], ["Breathing with mouth open, blue or pale gums", "කට ඇර හුස්ම ගැනීම, නිල් හෝ සුදුමැලි විදුරුමස්", "வாய் திறந்து சுவாசம், நீல அல்லது வெளிறிய ஈறுகள்"], ["Fainting or collapse", "සිහිසුන් වීම හෝ ඇද වැටීම", "மயக்கம் அல்லது சரிவு"]],
+  "Diabetes Mellitus": [["Vomiting, not eating or very dull", "වමනය, කෑම නොකෑම හෝ ඉතා අලස", "வாந்தி, சாப்பிடாமை அல்லது மிகவும் சோர்வு"], ["Weakness or collapse", "දුර්වලතාව හෝ ඇද වැටීම", "பலவீனம் அல்லது சரிவு"]],
+  "Chronic Kidney Disease": [["Not eating or vomiting", "කෑම නොකෑම හෝ වමනය", "சாப்பிடாமை அல்லது வாந்தி"], ["Not passing urine", "මුත්‍රා නොකිරීම", "சிறுநீர் கழிக்காமை"]],
+  Cancer: [["A lump that grows fast or bleeds", "වේගයෙන් වැඩෙන හෝ ලේ ගලන ගැටිත්තක්", "வேகமாக வளரும் அல்லது இரத்தம் வரும் கட்டி"], ["Not eating or sudden weakness", "කෑම නොකෑම හෝ හදිසි දුර්වලතාව", "சாப்பிடாமை அல்லது திடீர் பலவீனம்"]],
+  "Ear Infections": [["Head tilt, circling or loss of balance", "හිස ඇල වීම, රවුම් යාම හෝ සමබරතාව නැතිවීම", "தலை சாய்வு, சுற்றுதல் அல்லது சமநிலை இழப்பு"], ["Severe pain when the ear is touched", "කන ස්පර්ශ කළ විට දැඩි වේදනාව", "காதைத் தொட்டால் கடுமையான வலி"]],
+  "Skin Irritations": [["Open wounds, maggots or a bad smell", "විවෘත තුවාල, පණුවන් හෝ නරක ගඳ", "திறந்த காயங்கள், புழுக்கள் அல்லது துர்நாற்றம்"], ["Dull, weak or pale gums with many ticks", "කිනිතුල්ලන් බොහෝ සමඟ අලස, දුර්වල හෝ සුදුමැලි විදුරුමස්", "பல உண்ணிகளுடன் சோர்வு, பலவீனம் அல்லது வெளிறிய ஈறுகள்"]],
+  Parasites: [["Many ticks with dullness or pale gums (possible tick fever)", "අලසකම හෝ සුදුමැලි විදුරුමස් සමඟ කිනිතුල්ලන් බොහෝ (කිනිතුල්ලන් උණ විය හැක)", "சோர்வு அல்லது வெளிறிய ஈறுகளுடன் பல உண்ணிகள் (உண்ணிக் காய்ச்சல் இருக்கலாம்)"], ["Blood in stool or a swollen belly", "මළයේ රුධිරය හෝ ඉදිමුණු බඩ", "மலத்தில் இரத்தம் அல்லது வீங்கிய வயிறு"]],
+  "Mobility Problems": [["Won't put the leg down or can't stand", "කකුල බිම නොතබයි හෝ නැගිටිය නොහැක", "காலை வைக்காது அல்லது நிற்க முடியாது"], ["Weakness in both back legs", "පසු කකුල් දෙකෙහිම දුර්වලතාව", "இரு பின்னங்கால்களிலும் பலவீனம்"], ["Sudden severe pain", "හදිසි දැඩි වේදනාව", "திடீர் கடுமையான வலி"]],
+};
+
+/** Signs that mean "go to a vet sooner" for this condition (vet review, Oct 2026). */
+export function soonerIf(name: string | undefined, lang: string): string[] {
+  const list = (name && SOONER[name]) || [];
+  const i = lang === "si" ? 1 : lang === "ta" ? 2 : 0;
+  return list.map((t) => t[i]);
+}
+
 export function conditionInfo(name: string | undefined, lang: string): { icon: LucideIcon; text: string } | null {
   const entry = name ? INFO[name] : undefined;
   if (!entry) return null;

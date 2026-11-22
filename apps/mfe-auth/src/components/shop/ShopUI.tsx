@@ -386,34 +386,93 @@ export function CartAddedPanel({ cartCount }: { cartCount: number }) {
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       className={cn(
-        "fixed z-50 animate-slide-up rounded-2xl border-2 border-primary/30 bg-surface p-4 shadow-2xl",
-        "inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:inset-x-auto lg:bottom-auto lg:right-6 lg:top-20 lg:w-[360px]",
+        "fixed z-50 animate-slide-up rounded-3xl border border-[#d9eee6] bg-surface p-4 shadow-[0_12px_40px_rgba(14,59,67,0.22)] dark:border-border",
+        "inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:inset-x-auto lg:bottom-auto lg:right-6 lg:top-20 lg:w-[380px]",
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-[15px] font-bold text-success-fg">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-success text-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
-          {tr("shAddedToast")}
-        </p>
-        <button type="button" onClick={hide} aria-label={tr("supClose")} className="flex h-9 w-9 items-center justify-center rounded-full text-accent-subtle hover:bg-surface-secondary"><X className="h-4 w-4" /></button>
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success text-white"><Check className="h-[18px] w-[18px]" strokeWidth={3} /></span>
+        <p className="min-w-0 flex-1 text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shAddedToast")}</p>
+        <button type="button" onClick={hide} aria-label={tr("supClose")} className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-accent-subtle hover:bg-surface-secondary"><X className="h-5 w-5" /></button>
       </div>
-      <div className="mt-3 flex items-center gap-3">
-        <span className="h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-border bg-surface">
+      <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#f4faf8] p-2.5 dark:bg-surface-secondary">
+        <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white">
           <ProductImage src={p.thumbnail} category={p.category} alt="" className="h-full w-full object-contain" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-sm font-semibold text-accent">{productName(p, language)}</p>
-          <p className="mt-0.5 text-xs text-accent-subtle">{tr("shQtyInCart").replace("{n}", String(flash.qty))} · {formatLKR(p.price * flash.qty, language)}</p>
+          <p className="line-clamp-2 text-[14px] font-semibold leading-snug text-accent">{productName(p, language)}</p>
+          <p className="mt-0.5 text-[13px] text-accent-subtle">{tr("shQtyInCart").replace("{n}", String(flash.qty))} · <span className="font-semibold text-[#17806a] dark:text-primary">{formatLKR(p.price * flash.qty, language)}</span></p>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-2">
-        <Button variant="secondary" className="h-11 rounded-full" onClick={hide}>{tr("shContinueShopping")}</Button>
-        <Button className="h-11 rounded-full" onClick={() => { hide(); navigate("/pets/shop/checkout"); }}>
-          <ShoppingCart />{tr("shViewCart")}
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <Button variant="outline" className="h-auto min-h-12 whitespace-normal rounded-full border-2 border-[#1b6f5e] px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#1b6f5e] hover:bg-primary/5 dark:border-primary dark:text-primary" onClick={hide}>{tr("shContinueShopping")}</Button>
+        <Button className="h-auto min-h-12 whitespace-normal rounded-full bg-[#1b6f5e] px-3 py-2 text-center text-[14px] font-semibold leading-tight hover:bg-[#165d4f] dark:bg-primary" onClick={() => { hide(); navigate("/pets/shop/checkout"); }}>
+          <ShoppingCart className="h-[18px] w-[18px] shrink-0" />{tr("shViewCart")}
           <span className="rounded-full bg-white/25 px-1.5 text-xs tabular-nums">{cartCount}</span>
         </Button>
       </div>
     </div>
+  );
+}
+
+
+const NEW_DAYS = 14;
+
+/**
+ * A product in the two-column phone grid (Pet Shop phone design): a badge
+ * (featured / new / only n left — all from the product's own data) and the
+ * heart on top, the photo beside the name, size, rating and price, then Add to
+ * cart across the card (or − n + once it is in the cart).
+ */
+export function PhoneProductCard({ product: p, onOpen, onAdd }: { product: ShopProduct; onOpen: () => void; onAdd: (() => void) | null }) {
+  const { tr, language } = useShopTr();
+  const out = p.stock < 1;
+  const name = productName(p, language);
+  const { lines, setQty } = useCart();
+  const qty = lines.find((l) => l.productId === p.id)?.qty ?? 0;
+  const isNew = p.createdAt ? Date.now() - new Date(p.createdAt).getTime() < NEW_DAYS * 86_400_000 : false;
+  const badge = out ? null
+    : p.featured ? { cls: "bg-[#1b6f5e] text-white dark:bg-primary", icon: true, label: tr("shFeatured") }
+    : p.stock <= 5 ? { cls: "bg-warning-light text-warning-fg", icon: false, label: tr("shOnlyLeft").replace("{n}", String(p.stock)) }
+    : isNew ? { cls: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg", icon: false, label: tr("phNew") }
+    : null;
+  const sub = [p.brand, p.size].filter(Boolean).join(" · ");
+  return (
+    <li className="flex min-w-0 flex-col rounded-2xl border border-[#e3efea] bg-surface p-2 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border">
+      <div className="relative">
+        <button type="button" onClick={onOpen} className="block h-[96px] w-full overflow-hidden rounded-xl bg-white" aria-label={name}>
+          <ProductImage src={p.thumbnail} category={p.category} alt="" className="h-full w-full object-contain" />
+          {out && <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/45 px-1 text-center text-xs font-semibold text-white">{tr("shOutOfStock")}</span>}
+        </button>
+        {badge ? (
+          <span className={cn("absolute left-1 top-1 inline-flex max-w-[70%] items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold", badge.cls)}>
+            {badge.icon && <Star className="h-3 w-3 shrink-0 fill-current" />}<span className="truncate">{badge.label}</span>
+          </span>
+        ) : null}
+        <WishlistButton productId={p.id} className="absolute right-1 top-1 h-7 w-7 bg-white/85 dark:bg-surface/80 [&>svg]:h-4 [&>svg]:w-4" />
+      </div>
+      <button type="button" onClick={onOpen} className="mt-1.5 flex min-w-0 flex-1 flex-col text-left">
+        <span className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0e3b43] [overflow-wrap:anywhere] dark:text-accent">{name}</span>
+        {sub ? <span className="mt-0.5 truncate text-xs text-accent-subtle">{sub}</span> : null}
+        <span className="mt-auto flex flex-wrap items-center justify-between gap-x-1.5 pt-1">
+          <span className="text-[14px] font-bold text-[#17806a] dark:text-primary">{formatLKR(p.price, language)}</span>
+          {p.ratingCount && p.ratingAvg !== undefined ? (
+            <span className="inline-flex items-center gap-0.5 text-xs text-accent-subtle"><Star className="h-3.5 w-3.5 text-[#f5a524]" fill="currentColor" strokeWidth={0} />{p.ratingAvg.toFixed(1)}</span>
+          ) : null}
+        </span>
+      </button>
+      {qty > 0 && !out ? (
+        <div className="mt-1.5 flex h-8 w-full items-center justify-between rounded-full border border-success/40 bg-success-light">
+          <button type="button" aria-label={tr("shLess")} onClick={() => setQty(p.id, qty - 1)} className="flex h-7 w-8 items-center justify-center rounded-full text-success-fg"><Minus className="h-4 w-4" /></button>
+          <span className="flex items-center gap-1 text-[13px] font-semibold tabular-nums text-success-fg"><Check className="h-4 w-4" strokeWidth={3} />{qty}</span>
+          <button type="button" aria-label={tr("shMore")} disabled={!onAdd} onClick={onAdd ?? undefined} className="flex h-7 w-8 items-center justify-center rounded-full text-success-fg disabled:opacity-40"><Plus className="h-4 w-4" /></button>
+        </div>
+      ) : (
+        <Button variant="secondary" className="mt-1.5 h-auto min-h-8 w-full whitespace-normal rounded-full px-2 py-1 text-[12.5px] font-semibold leading-tight" disabled={!onAdd} onClick={onAdd ?? undefined}>
+          <ShoppingCart className="h-3.5 w-3.5" />{out ? tr("shOutOfStock") : onAdd ? tr("shAddToCart") : tr("shMaxInCart")}
+        </Button>
+      )}
+    </li>
   );
 }
 
@@ -459,7 +518,7 @@ export function ProductCard({ product: p, onOpen, onAdd, compact }: {
           <button type="button" aria-label={tr("shMore")} disabled={!onAdd} onClick={onAdd ?? undefined} className={cn("flex items-center justify-center rounded-[8px] text-success-fg hover:bg-success/15 disabled:opacity-40", compact ? "h-7 w-7" : "h-9 w-9")}><Plus className="h-4 w-4" /></button>
         </div>
       ) : (
-        <Button className={cn("w-full rounded-[10px] bg-[#1b6f5e] font-semibold hover:bg-[#165d4f] dark:bg-primary", compact ? "mt-2 h-8 text-xs" : "mt-3 h-10 text-[14px]")} disabled={!onAdd} onClick={onAdd ?? undefined}>
+        <Button className={cn("w-full rounded-[10px] bg-[#1b6f5e] font-semibold hover:bg-[#165d4f] dark:bg-primary", compact ? "mt-2 h-auto min-h-8 whitespace-normal py-1 text-center text-xs leading-tight" : "mt-3 h-10 text-[14px]")} disabled={!onAdd} onClick={onAdd ?? undefined}>
           <ShoppingCart className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />{out ? tr("shOutOfStock") : onAdd ? tr("shAddToCart") : tr("shMaxInCart")}
         </Button>
       )}

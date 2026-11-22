@@ -122,6 +122,25 @@ const limiter = rateLimit({
 });
 app.use(limiter);
 
+// The live VCSL check is public, so it gets its own tighter bucket: enough for
+// people filling in the form, far too slow to walk the whole register.
+app.use("/api/auth/vcsl/check", rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many checks, please try again in a few minutes." },
+}));
+
+// Google sign-in creates accounts, so it gets its own bucket too.
+app.use("/api/auth/google", rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many sign-in attempts, please try again in a few minutes." },
+}));
+
 function identityHeaders<T extends { headers: OutgoingHttpHeaders }>(proxyReqOpts: T, srcReq: Request): T {
   const user = (srcReq as AuthenticatedRequest).user;
   delete proxyReqOpts.headers["x-user-id"];

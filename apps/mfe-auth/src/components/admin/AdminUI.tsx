@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, CalendarDays, Check, ChevronDown, Info, MoreVertical, X, type LucideIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { useLanguageStore } from "../../lib/language";
 
 /**
  * Small building blocks shared by the admin Veterinarians, Approvals and
@@ -11,14 +12,14 @@ import { cn } from "../../lib/utils";
 /** Plain page header (Clinics design): mint circle icon, title, subtitle, actions on the right. */
 export function AdminPageHeader({ icon: Icon, title, subtitle, action }: { icon: LucideIcon; title: string; subtitle?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-4">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#dcefe7] text-[#1d8a76] sm:h-[76px] sm:w-[76px] dark:bg-primary/15 dark:text-primary">
-          <Icon className="h-8 w-8 sm:h-9 sm:w-9" strokeWidth={1.75} />
+    <div className="flex flex-wrap items-center justify-between gap-4 max-sm:gap-3">
+      <div className="flex min-w-0 items-center gap-4 max-sm:gap-3">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#dcefe7] text-[#1d8a76] max-sm:h-11 max-sm:w-11 sm:h-[76px] sm:w-[76px] dark:bg-primary/15 dark:text-primary">
+          <Icon className="h-8 w-8 max-sm:h-5 max-sm:w-5 sm:h-9 sm:w-9" strokeWidth={1.75} />
         </span>
         <div className="min-w-0">
-          <h2 className="text-[24px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[28px]/[1.2]">{title}</h2>
-          {subtitle ? <p className="mt-1 text-[14px] text-[#4b6475] dark:text-accent-subtle sm:text-[15px]">{subtitle}</p> : null}
+          <h2 className="text-[24px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent max-sm:text-[17px]/[1.25] sm:text-[28px]/[1.2]">{title}</h2>
+          {subtitle ? <p className="mt-1 text-[14px] text-[#4b6475] dark:text-accent-subtle max-sm:mt-0.5 max-sm:text-[13px] sm:text-[15px]">{subtitle}</p> : null}
         </div>
       </div>
       {action ? <div className="flex flex-wrap items-center gap-2">{action}</div> : null}
@@ -28,7 +29,7 @@ export function AdminPageHeader({ icon: Icon, title, subtitle, action }: { icon:
 
 /** White rounded strip that holds search and filters. */
 export function FilterBar({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("flex flex-wrap items-center gap-2.5 rounded-[18px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border", className)}>{children}</div>;
+  return <div className={cn("flex flex-wrap items-center gap-2.5 rounded-[18px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border max-sm:gap-2 max-sm:p-2.5 max-sm:[&>*]:min-w-0", className)}>{children}</div>;
 }
 
 /** "All statuses ⌄" pill: a dropdown of options with a check on the current one. */
@@ -42,10 +43,12 @@ export function FilterSelect<T extends string>({ value, options, onChange, label
   className?: string;
 }) {
   const current = options.find((o) => o.value === value) ?? options[0];
+  // Phones below 400px: the Sinhala/Tamil label gets the icon's room
+  const language = useLanguageStore((st) => st.language);
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger aria-label={label} className={cn("group inline-flex h-11 min-w-[150px] items-center justify-between gap-3 rounded-full border border-[#dfece7] bg-surface pl-4 pr-3.5 text-[14px] font-medium text-[#0e3b43] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent", className)}>
-        <span className="flex min-w-0 items-center gap-2">{Icon ? <Icon className="h-4 w-4 shrink-0 text-[#1d8a76] dark:text-primary" /> : null}<span className="truncate">{current?.label}</span></span>
+      <DropdownMenu.Trigger aria-label={label} data-long={language !== "en" && (current?.label.length ?? 0) > 14} className={cn("group inline-flex h-11 min-w-[150px] items-center justify-between gap-3 rounded-full max-sm:h-auto max-sm:min-h-9 max-sm:py-1 max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[calc(50%-4px)] max-[399px]:data-[long=true]:basis-full max-sm:gap-1.5 max-sm:pl-3 max-sm:pr-2.5 max-sm:text-[13px] border border-[#dfece7] bg-surface pl-4 pr-3.5 text-[14px] font-medium text-[#0e3b43] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent", className)}>
+        <span className="flex min-w-0 items-center gap-2">{Icon ? <Icon className={cn("h-4 w-4 shrink-0 text-[#1d8a76] dark:text-primary", language !== "en" && "max-[399px]:hidden")} /> : null}{/* phones: long SI/TA labels wrap instead of being cut */}<span className="truncate max-sm:whitespace-normal max-sm:text-left max-sm:leading-tight">{current?.label}</span></span>
         <ChevronDown className="h-4 w-4 shrink-0 text-accent-faint transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -186,7 +189,7 @@ export function InfoBar({ children, linkLabel, onLink }: { children: ReactNode; 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[16px] border border-[#dcefe7] bg-[#eef8f4] px-4 py-3 dark:border-border dark:bg-surface-secondary">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1b6f5e] text-white dark:bg-primary"><Info className="h-4 w-4" /></span>
-      <p className="min-w-0 flex-1 text-[13px] text-[#0e4c5f] dark:text-accent-muted">{children}</p>
+      <p className="min-w-[55%] flex-1 text-[13px] text-[#0e4c5f] dark:text-accent-muted">{children}</p>
       {linkLabel && onLink ? (
         <button type="button" onClick={onLink} className="inline-flex items-center gap-1 py-2 text-[13px] font-semibold text-[#1b6f5e] hover:underline dark:text-primary">{linkLabel}<ArrowRight className="h-4 w-4" /></button>
       ) : null}

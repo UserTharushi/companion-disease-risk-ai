@@ -137,6 +137,8 @@ export type Announcement = {
   active: boolean;
   publishedAt: string;
   expiresAt?: string;
+  /** Optional picture (resized JPEG data URL). */
+  photo?: string;
 };
 
 export async function listAnnouncements(includeInactive = false): Promise<Announcement[]> {
@@ -150,6 +152,7 @@ export async function createAnnouncement(input: {
   severity?: Announcement["severity"];
   /** ISO date the announcement stops showing. */
   expiresAt?: string;
+  photo?: string;
 }): Promise<Announcement> {
   return request<Announcement>("/api/announcements", { method: "POST", body: JSON.stringify(input) });
 }

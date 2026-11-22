@@ -44,10 +44,13 @@ import {
   Mars,
   Venus,
 } from "lucide-react";
-import { ShoppingBag } from "lucide-react";
+import { CalendarDays, ChevronRight, CircleCheck, Scale, SlidersHorizontal, Star, UserRound, ShoppingBag } from "lucide-react";
+import { useIsPhone } from "../lib/use-phone";
+import petsCutoutImg from "../assets/images/pets-cutout.png";
 import { ShopSection } from "../components/shop/ShopSection";
 import { OwnerAppointments } from "../components/owner/OwnerAppointments";
 import { ClinicRatingLine } from "../components/ClinicReviews";
+import { ClinicFinderDesk } from "../components/owner/ClinicFinderDesk";
 import { OwnerMessages } from "../components/owner/OwnerMessages";
 import { ProductPage } from "../components/shop/ProductPage";
 import { CheckoutPage } from "../components/shop/CheckoutPage";
@@ -67,12 +70,14 @@ import { PetStaysSection } from "../components/boarding/PetStaysSection";
 import { PlaceCover } from "../components/boarding/BoardingUI";
 import { OwnerOverview, type OverviewUpcoming } from "../components/owner/OwnerOverview";
 import { PetsGrid } from "../components/owner/PetsGrid";
+import { OwnerSidebarCard } from "../components/owner/OwnerDesk";
 import { AiChat } from "../components/owner/AiChat";
 import { BrandMark } from "../components/AppShell";
 import { BoardingPlacePage } from "../components/boarding/BoardingPlacePage";
 import type { PetOption } from "../components/boarding/StayDialogs";
 import { daysUntil, geocodeTown, listMyStays, type PetStay } from "../lib/boarding-api";
-import { EmptyState, FeatureBanner, Panel, SectionHeader, SegmentedTabs } from "../components/ui/page";
+import { EmptyState, FeatureBanner, Panel, PhoneHero, SectionHeader, SegmentedTabs } from "../components/ui/page";
+import { PhonePillTabs } from "../components/ui/role-phone";
 import { Alert } from "../components/ui/alert";
 import { ClinicMap, type MapClinic } from "../components/ClinicMap";
 import { cn } from "../lib/utils";
@@ -181,7 +186,7 @@ function toPetRecord(pet: BackendPet): PetRecord {
     breed: pet.breed,
     age: String(pet.ageYears),
     sex: pet.sex,
-    weightKg: String(pet.weightKg),
+    weightKg: pet.weightKg != null ? String(pet.weightKg) : "",
     emoji: pet.species === "cat" ? "🐈" : "🐕",
     photoDataUrl: pet.photoURL,
     vaccinationName: pet.vaccinationName,
@@ -363,6 +368,7 @@ export function PetOwnerDashboardPage() {
   const [deletingAssessment, setDeletingAssessment] = useState<PredictionDisplay | null>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const [clinicsView, setClinicsView] = useState<"find" | "appointments" | "messages">("find");
+  const isPhone = useIsPhone();
   // The conversation open under Messages (null = the list of conversations).
   const [openInquiryId, setOpenInquiryId] = useState<string | null>(null);
   const [showAllChecks, setShowAllChecks] = useState(false);
@@ -498,6 +504,8 @@ export function PetOwnerDashboardPage() {
   const [clinicQuery, setClinicQuery] = useState("");
   const [clinicService, setClinicService] = useState("");
   const [clinicSort, setClinicSort] = useState<"nearest" | "name">("nearest");
+  // Phones: "Search distance" in km ("" = any distance); only applies once the location is known.
+  const [clinicRadius, setClinicRadius] = useState("");
   const [expandedClinic, setExpandedClinic] = useState<string | null>(null);
   const [clinics, setClinics] = useState<ClinicDirectoryRecord[]>(() => {
     const stored = loadJson<ClinicDirectoryRecord[]>(CLINIC_DIRECTORY_KEY, []);
@@ -676,8 +684,8 @@ export function PetOwnerDashboardPage() {
   }
 
   // Typed address or area instead of the device position.
-  async function findAddress() {
-    const q = addressQuery.trim();
+  async function findAddress(text?: string) {
+    const q = (text ?? addressQuery).trim();
     if (q.length < 2) return;
     setLocating(true);
     setAddressError("");
@@ -1150,15 +1158,28 @@ export function PetOwnerDashboardPage() {
     <>
       <AppShell
         navItems={navItems.map((item) => ({ id: item.id, label: tr(item.labelKey), icon: item.icon }))}
+        featuredId="ai"
         // Sub-pages (pet profile, add/edit pet, clinic details) belong to a
         // section even though they are not tabs; highlight that section.
+        tintHeader={isPhone && !(petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute || clinicRouteClinicId || stayPlaceRouteId || shopProductRouteId || isCheckoutRoute || isFlowRoute) && (activeTab === "ai" || activeTab === "shop") || (isPhone && !!(clinicRouteClinicId || stayPlaceRouteId || shopProductRouteId || isCheckoutRoute))}
+        roundBack={isPhone && (!!stayPlaceRouteId || !!shopProductRouteId || isCheckoutRoute || (activeTab === "shop" && !isFlowRoute && !(petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute || clinicRouteClinicId || stayPlaceRouteId)) || (activeTab === "stays" && !isFlowRoute && !(petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute || clinicRouteClinicId || shopProductRouteId || isCheckoutRoute)))}
         activeId={petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute ? "pets" : clinicRouteClinicId ? "clinics" : stayPlaceRouteId ? "stays" : shopProductRouteId || isCheckoutRoute ? "shop" : activeTab}
-        onNavigate={handleSelectTab}
+        // Desktop My Appointments has no tabs: Clinics in the sidebar leads back to the finder.
+        onNavigate={(tab) => { if (!isPhone && tab === "clinics") { setOpenInquiryId(null); setClinicsView("find"); } handleSelectTab(tab); }}
         title={headerTitle}
         user={{ name: resolvedDisplayName, roleLabel: tr("petOwner"), photoUrl: profile.photoDataUrl || undefined }}
         onOpenProfile={() => handleSelectTab("profile")}
         onSignOut={handleLogout}
         headerActions={<NotificationCenter />}
+        sidebarExtra={<OwnerSidebarCard text={tr("dkSideCard")} />}
+        deskTheme
+        // Phones: the designs put a back arrow in the header. Pages with their own
+        // back button (pet profile, result, clinic, stay, shop) don't get a second one.
+        onBack={
+          // Phones: the clinic and product pages use the header's back arrow (their phone designs have no back row).
+          isPhone && shopProductRouteId ? () => navigate("/pets?tab=shop")
+          : symptomsRoutePetId || (isPhone && (clinicRouteClinicId || stayPlaceRouteId || petProfileRoutePetId || isCheckoutRoute)) || (!isFlowRoute && activeTab !== "home") ? goBack : undefined
+        }
       >
             {petProfileRoutePetId && (
               <PetProfilePage embedded petIdOverride={petProfileRoutePetId} onBack={goBack} />
@@ -1173,7 +1194,7 @@ export function PetOwnerDashboardPage() {
             )}
 
             {clinicRouteClinicId && (
-              <ClinicDetailsPage embedded clinicIdOverride={clinicRouteClinicId} onBack={goBack} />
+              <ClinicDetailsPage embedded clinicIdOverride={clinicRouteClinicId} onBack={isPhone ? goBack : () => { setClinicsView("find"); navigate("/pets?tab=clinics"); }} />
             )}
 
             {stayPlaceRouteId && (
@@ -1190,16 +1211,32 @@ export function PetOwnerDashboardPage() {
 
             {isCreatePetRoute && (
               <div className="mx-auto max-w-3xl animate-in">
-                <button type="button" onClick={() => navigate("/pets?tab=pets")} className="mb-2 inline-flex min-h-[40px] items-center gap-1.5 py-2 pr-3 text-sm font-medium text-accent-subtle hover:text-accent">
+                <button type="button" onClick={() => navigate("/pets?tab=pets")} className="mb-2 inline-flex min-h-[40px] items-center gap-1.5 py-2 pr-3 text-sm font-medium text-accent-subtle hover:text-accent max-lg:font-semibold max-lg:text-primary">
                   <ArrowLeft className="h-4 w-4" />{tr("back")}
                 </button>
-                <SectionHeader icon={PawPrint} title={editingPetId ? tr("editPetTitle") : tr("createPetTitle")} subtitle={tr("petFormSubtitle")} />
+                <div className="max-lg:hidden"><SectionHeader icon={PawPrint} title={editingPetId ? tr("editPetTitle") : tr("createPetTitle")} subtitle={tr("petFormSubtitle")} /></div>
+                {/* Phones: mint banner with the pets (design). */}
+                <div className="relative isolate mb-4 overflow-hidden rounded-[22px] bg-gradient-to-r from-[#e7f5ee] to-[#d9efe4] px-4 py-4 dark:from-surface-tertiary dark:to-surface-tertiary lg:hidden">
+                  <img src={petsCutoutImg} alt="" aria-hidden="true" className="pointer-events-none absolute -bottom-1 -right-2 -z-10 w-[36%] max-w-[150px]" />
+                  <div className="flex max-w-[66%] items-center gap-3">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-white shadow-sm"><PawPrint className="h-6 w-6 fill-current" /></span>
+                    <div className="min-w-0">
+                      <h1 className="text-[19px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{editingPetId ? tr("editPetTitle") : tr("createPetTitle")}</h1>
+                      <p className="mt-1 text-[12px] leading-snug text-accent-subtle">{tr("petFormSubtitle")}</p>
+                    </div>
+                  </div>
+                </div>
 
-                <div className="space-y-6">
-                  <Panel title={tr("basicDetails")}>
+                <div className="space-y-6 max-lg:space-y-4">
+                  <Panel title={<span className="flex items-center gap-2.5"><span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary lg:hidden"><UserRound className="h-4 w-4" /></span>{tr("basicDetails")}</span>} className="max-lg:rounded-[22px]">
                     <div className="grid gap-4 sm:grid-cols-2">
-                      <div className="space-y-1.5 sm:col-span-2"><Label>{tr("name")}</Label><Input value={newPet.name} onInput={nameCaseOnInput} onChange={(e) => setNewPet((p) => ({ ...p, name: e.target.value }))} placeholder={tr("petName")} /></div>
-                      <div className="space-y-1.5">
+                      <div className="sm:col-span-2"><div className="flex gap-3"><span aria-hidden="true" className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white lg:hidden"><PawPrint className="h-4 w-4" /></span><div className="min-w-0 flex-1 space-y-1.5"><Label>{tr("name")}</Label>
+                        <div className="relative">
+                          <PawPrint aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint lg:hidden" />
+                          <Input className="max-lg:rounded-full max-lg:pl-10" value={newPet.name} onInput={nameCaseOnInput} onChange={(e) => setNewPet((p) => ({ ...p, name: e.target.value }))} placeholder={tr("petName")} />
+                        </div>
+                      </div></div></div>
+                      <div><div className="flex gap-3"><span aria-hidden="true" className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white lg:hidden"><PawPrint className="h-4 w-4" /></span><div className="min-w-0 flex-1 space-y-1.5">
                         <Label>{tr("species")}</Label>
                         {/* Values stay the canonical "Dog"/"Cat": the save code and
                             the breed list key on them. Using the translated label as
@@ -1212,17 +1249,18 @@ export function PetOwnerDashboardPage() {
                               onClick={() => setNewPet((p) => ({ ...p, species, breed: p.species === species ? p.breed : "" }))}
                               aria-pressed={newPet.species === species}
                               className={cn(
-                                "flex h-10 items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors",
+                                "relative flex h-10 items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors max-lg:h-11 max-lg:rounded-full",
                                 newPet.species === species ? "border-primary bg-primary/10 text-primary" : "border-border-strong text-accent-subtle hover:bg-surface-tertiary",
                               )}
                             >
                               {species === "Dog" ? <Dog className="h-4 w-4" /> : <Cat className="h-4 w-4" />}
                               {tr(species === "Dog" ? "dog" : "cat")}
+                              {newPet.species === species && <CircleCheck aria-hidden="true" className="absolute right-3 h-5 w-5 fill-primary text-white lg:hidden" />}
                             </button>
                           ))}
                         </div>
-                      </div>
-                      <div className="space-y-1.5">
+                      </div></div></div>
+                      <div><div className="flex gap-3"><span aria-hidden="true" className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white lg:hidden"><Mars className="h-4 w-4" /></span><div className="min-w-0 flex-1 space-y-1.5">
                         <Label>{tr("petSex")}</Label>
                         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={tr("petSex")}>
                           {(["male", "female"] as const).map((sex) => (
@@ -1233,17 +1271,18 @@ export function PetOwnerDashboardPage() {
                               aria-checked={newPet.sex === sex}
                               onClick={() => setNewPet((p) => ({ ...p, sex }))}
                               className={cn(
-                                "flex h-10 items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors",
+                                "relative flex h-10 items-center justify-center gap-2 rounded-lg border text-sm font-medium transition-colors max-lg:h-11 max-lg:rounded-full",
                                 newPet.sex === sex ? "border-primary bg-primary/10 text-primary" : "border-border-strong text-accent-subtle hover:bg-surface-tertiary",
                               )}
                             >
                               {sex === "male" ? <Mars className="h-4 w-4" /> : <Venus className="h-4 w-4" />}
                               {tr(sex)}
+                              {newPet.sex === sex && <CircleCheck aria-hidden="true" className="absolute right-3 h-5 w-5 fill-primary text-white lg:hidden" />}
                             </button>
                           ))}
                         </div>
-                      </div>
-                      <div className="space-y-1.5">
+                      </div></div></div>
+                      <div><div className="flex gap-3"><span aria-hidden="true" className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white lg:hidden"><PawPrint className="h-4 w-4" /></span><div className="min-w-0 flex-1 space-y-1.5">
                         <Label>{tr("breed")}</Label>
                         <SelectField
                           aria-label={tr("breed")}
@@ -1251,14 +1290,15 @@ export function PetOwnerDashboardPage() {
                           onValueChange={(v) => setNewPet((p) => ({ ...p, breed: v }))}
                           placeholder={tr("selectBreed")}
                           options={(breedsBySpecies[newPet.species] ?? []).map((b) => ({ value: b, label: b }))}
+                          triggerClassName="max-lg:rounded-full"
                         />
-                      </div>
-                      <div className="space-y-1.5"><Label>{tr("ageYearsLabel")}</Label><Input inputMode="decimal" value={newPet.age} onChange={(e) => setNewPet((p) => ({ ...p, age: e.target.value }))} placeholder="3" /></div>
-                      <div className="space-y-1.5"><Label>{tr("weightKgLabel")}</Label><Input inputMode="decimal" value={newPet.weightKg} onChange={(e) => setNewPet((p) => ({ ...p, weightKg: e.target.value }))} placeholder="12" /></div>
+                      </div></div></div>
+                      <div><div className="flex gap-3"><span aria-hidden="true" className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white lg:hidden"><CalendarDays className="h-4 w-4" /></span><div className="min-w-0 flex-1 space-y-1.5"><Label>{tr("ageYearsLabel")}</Label><Input className="max-lg:rounded-full" inputMode="decimal" value={newPet.age} onChange={(e) => setNewPet((p) => ({ ...p, age: e.target.value }))} placeholder="3" /></div></div></div>
+                      <div><div className="flex gap-3"><span aria-hidden="true" className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white lg:hidden"><Scale className="h-4 w-4" /></span><div className="min-w-0 flex-1 space-y-1.5"><Label>{tr("weightKgLabel")}</Label><Input className="max-lg:rounded-full" inputMode="decimal" value={newPet.weightKg} onChange={(e) => setNewPet((p) => ({ ...p, weightKg: e.target.value }))} placeholder="12" /></div></div></div>
                     </div>
                   </Panel>
 
-                  <Panel title={tr("vaccinationDetails")}>
+                  <Panel title={tr("vaccinationDetails")} className="max-lg:rounded-[22px] max-lg:[&_input]:rounded-full max-lg:[&_button[role=combobox]]:rounded-full max-lg:[&_button[aria-haspopup]]:rounded-full">
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="space-y-1.5"><Label>{tr("vaccineName")}</Label><Input value={newPet.vaccinationName} onChange={(e) => setNewPet((p) => ({ ...p, vaccinationName: e.target.value }))} placeholder={tr("egRabies")} /></div>
                       <div className="space-y-1.5"><Label>{tr("lastVaccinationDate")}</Label><DateField aria-label={tr("lastVaccinationDate")} value={newPet.vaccinationDate} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setNewPet((p) => withPetAutoDue(p, { vaccinationDate: v }))} /></div>
@@ -1278,7 +1318,7 @@ export function PetOwnerDashboardPage() {
                     </div>
                   </Panel>
 
-                  <Panel title={tr("petPhoto")}>
+                  <Panel title={tr("petPhoto")} className="max-lg:rounded-[22px]">
                     <Dropzone
                       value={newPet.photoDataUrl || undefined}
                       cropShape="rect"
@@ -1289,7 +1329,7 @@ export function PetOwnerDashboardPage() {
                     />
                   </Panel>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 max-lg:pb-2">
                     {editingPetId ? (
                       <Button
                         variant="dangerGhost"
@@ -1298,10 +1338,11 @@ export function PetOwnerDashboardPage() {
                       >
                         <Trash2 />{tr("delete")}
                       </Button>
-                    ) : <span />}
-                    <div className="flex gap-2">
-                      <Button variant="secondary" onClick={() => navigate("/pets?tab=pets")}>{tr("cancel")}</Button>
+                    ) : <span className="max-lg:hidden" />}
+                    <div className="flex gap-2 max-lg:w-full">
+                      <Button variant="secondary" className="max-lg:hidden" onClick={() => navigate("/pets?tab=pets")}>{tr("cancel")}</Button>
                       <Button
+                        className="max-lg:h-12 max-lg:flex-1 max-lg:rounded-full max-lg:text-[15px] max-lg:shadow-[0_6px_16px_rgba(17,115,101,0.22)]"
                         disabled={savingPet}
                         onClick={async () => {
                           const success = editingPetId ? await handleUpdatePet(editingPetId) : await handleAddPet();
@@ -1383,17 +1424,21 @@ export function PetOwnerDashboardPage() {
                       {/* Notices from the clinic/platform: news, not an upcoming event. */}
                       <AnnouncementBanners />
                       {highRisk ? (
-                        <div className="flex flex-col gap-4 rounded-2xl border border-danger/25 bg-danger-light p-4 sm:flex-row sm:items-center sm:p-5">
-                          <div className="flex min-w-0 flex-1 items-start gap-3">
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger/15 text-danger-fg"><AlertTriangle className="h-5 w-5" /></span>
-                            <div className="min-w-0">
-                              <p className="font-semibold text-danger-fg">{tr("attentionRequired")}</p>
-                              <p className="mt-0.5 text-sm text-danger-fg/90">
-                                {tr("highRiskAlert").replace("{pet}", highRisk.pet).replace("{condition}", highRisk.title).replace("{n}", String(highRisk.confidence))}
-                              </p>
-                            </div>
+                        <div className={cn("flex items-center gap-3 rounded-2xl border border-danger/25 bg-danger-light p-4 max-sm:gap-2.5 max-sm:border-[#f6c9c9] max-sm:bg-[#fdecec] max-sm:p-2.5 max-sm:pr-2 sm:p-5 max-[359px]:flex-wrap", language !== "en" && "max-sm:flex-wrap")}>
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-danger/15 text-danger-fg max-sm:bg-transparent max-sm:text-[#e5484d] lg:h-14 lg:w-14 lg:rounded-2xl lg:bg-white/70 lg:text-[#e03131] lg:dark:bg-danger/15"><AlertTriangle className="h-5 w-5 max-sm:h-9 max-sm:w-9 max-sm:fill-[#e5484d] max-sm:text-white lg:h-9 lg:w-9 lg:fill-[#e03131] lg:text-white" strokeWidth={2.2} /></span>
+                          <div className={cn("min-w-0 flex-1", language !== "en" ? "max-sm:basis-[calc(100%-3.25rem)]" : "max-[359px]:basis-[calc(100%-3.25rem)]")}>
+                            <p className="font-semibold text-danger-fg lg:text-[16px] lg:font-bold max-sm:text-[14px] max-sm:font-bold max-sm:text-[#d92d20]">{tr("attentionRequired")}</p>
+                            <p className="mt-0.5 text-sm text-danger-fg/90 max-sm:line-clamp-2 max-sm:text-xs max-sm:leading-snug max-sm:text-[#4b2a2a] dark:max-sm:text-danger-fg/90">
+                              {tr("highRiskAlert").replace("{pet}", highRisk.pet).replace("{condition}", highRisk.title).replace("{n}", String(highRisk.confidence))}
+                            </p>
                           </div>
-                          <Button className="w-full sm:w-auto" onClick={() => { setClinicsView("find"); handleSelectTab("clinics"); }}>{tr("bookAppointment")}<ArrowRight /></Button>
+                          <Button className="shrink-0 max-sm:hidden lg:h-12 lg:rounded-full lg:bg-[#14614f] lg:px-6 lg:text-[15px] lg:shadow-[0_6px_16px_rgba(20,97,79,0.25)] lg:hover:bg-[#0f4f40] lg:dark:bg-primary" onClick={() => { setClinicsView("find"); handleSelectTab("clinics"); }}>
+                            <CalendarDays className="max-lg:hidden" />{tr("bookAppointment")}<ArrowRight />
+                          </Button>
+                          {/* Phones: a red "Book now" pill, as in the design */}
+                          <button type="button" onClick={() => { setClinicsView("find"); handleSelectTab("clinics"); }} className={cn("inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-full bg-[#e5484d] px-3 py-1.5 text-xs font-semibold leading-tight text-white shadow-[0_4px_10px_rgba(229,72,77,0.3)] active:scale-[0.98] sm:hidden", language === "en" ? "max-w-[38%] max-[359px]:ml-auto max-[359px]:max-w-none" : "ml-auto")}>
+                            <span className="min-w-0">{tr("phBookNow")}</span><ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                          </button>
                         </div>
                       ) : null}
                     </>
@@ -1419,6 +1464,7 @@ export function PetOwnerDashboardPage() {
                   onCheck={(id) => navigate(`/pets/symptoms/${id}`)}
                   onOpenReport={(check) => navigate(`/pets/prediction/${check.petId}?prediction=${encodeURIComponent(check.id)}`)}
                   onOpenAiChat={() => handleSelectTab("ai")}
+                  onBook={() => { setClinicsView("find"); handleSelectTab("clinics"); }}
                 />
               </div>
             )}
@@ -1426,32 +1472,75 @@ export function PetOwnerDashboardPage() {
             {/* ═══ AI CHAT ═══ */}
             {activeTab === "ai" && !isFlowRoute && (
               <div className="animate-in">
-                <AiChat tr={tr} locale={locale} ownerId={ownerId} onFindClinic={() => { setClinicsView("find"); handleSelectTab("clinics"); }} />
+                <AiChat
+                  tr={tr}
+                  locale={locale}
+                  ownerId={ownerId}
+                  onFindClinic={() => { setClinicsView("find"); handleSelectTab("clinics"); }}
+                  // One pet: straight to its vaccinations; several: the Pets list to pick one.
+                  onOpenVaccinations={pets.length === 1 ? () => navigate(`/pets/profile/${pets[0].id}?section=vaccinations`) : () => handleSelectTab("pets")}
+                />
               </div>
             )}
 
             {/* ═══ CLINICS ═══ */}
             {activeTab === "clinics" && !isFlowRoute && (
               <div className="animate-in">
-                {!(clinicsView === "messages" && openInquiryId) && (
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-4">
-                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Hospital className="h-7 w-7" /></span>
-                    <div>
-                      <h2 className="text-[22px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[24px]/[1.2]">{tr("navClinics")}</h2>
-                      <p className="mt-0.5 text-[14px] text-accent-subtle">{tr("clinicsPageSubtitle")}</p>
+                {/* Phones: the Appointments / Messages banner from the phone designs, above the tabs. */}
+                {isPhone && clinicsView !== "find" && !(clinicsView === "messages" && openInquiryId) && (
+                  <PhoneHero
+                    art="photo"
+                    className="mb-3"
+                    icon={clinicsView === "appointments" ? CalendarDays : MessageCircleMore}
+                    title={tr(clinicsView === "appointments" ? "phApptTitle" : "phMsgTitle")}
+                    subtitle={tr(clinicsView === "appointments" ? "phApptSub" : "phMsgSub")}
+                  />
+                )}
+                {/* Desktop: the finder and My Appointments have their own banners. */}
+                {!(clinicsView === "messages" && openInquiryId) && (isPhone || clinicsView === "messages") && (
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-4 max-sm:mb-3 max-sm:gap-2.5">
+                  <div className={cn("flex items-center gap-4", isPhone && "hidden", clinicsView === "find" && "max-sm:w-full max-sm:gap-3 max-sm:rounded-2xl max-sm:border max-sm:border-[#d9eee6] max-sm:bg-[#eef8f4] max-sm:px-3 max-sm:py-2.5 max-sm:dark:border-border max-sm:dark:bg-surface")}>
+                    <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary", clinicsView === "find" && "max-sm:h-10 max-sm:w-10 max-sm:!bg-[#1b6f5e] max-sm:!text-white max-sm:dark:!bg-primary")}>
+                      {clinicsView === "find" ? <><MapPin className="h-5 w-5 sm:hidden" /><Hospital className="h-7 w-7 max-sm:hidden" /></> : <Hospital className="h-7 w-7" />}
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className={cn("text-[22px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[24px]/[1.2]", clinicsView === "find" && "max-sm:hidden")}>{tr("navClinics")}</h2>
+                      <p className={cn("mt-0.5 text-[14px] text-accent-subtle", clinicsView === "find" && "max-sm:hidden")}>{tr("clinicsPageSubtitle")}</p>
+                      {clinicsView === "find" && (
+                        <div className="sm:hidden">
+                          <h2 className="text-[15.5px]/[1.25] font-bold text-[#0e3b43] dark:text-accent">{tr("clFindTitle")}</h2>
+                          <p className="text-xs leading-snug text-accent-subtle">{tr("clFindSub")}</p>
+                        </div>
+                      )}
                     </div>
                   </div>
+                {isPhone ? (
+                  <div className="w-full">
+                    <PhonePillTabs
+                      wideIcons
+                      label={tr("navClinics")}
+                      value={clinicsView}
+                      onChange={setClinicsView}
+                      tabs={[
+                        { key: "find", label: tr("pdFindVet"), icon: Hospital },
+                        { key: "appointments", label: tr("pdAppointments"), icon: CalendarDays },
+                        { key: "messages", label: tr("pdMessages"), icon: MessageCircleMore },
+                      ]}
+                    />
+                  </div>
+                ) : (
                 <SegmentedTabs
                   value={clinicsView}
                   onChange={setClinicsView}
-                  className="w-full sm:w-auto [&>button]:flex-1 [&>button]:justify-center [&>button]:gap-1 [&>button]:px-1.5 sm:[&>button]:flex-none sm:[&>button]:gap-2 sm:[&>button]:px-4"
+                  className="w-full sm:w-auto [&>button]:flex-1 [&>button]:justify-center [&>button]:gap-1 [&>button]:px-1.5 max-sm:[&>button]:min-w-[30%] max-sm:[&>button]:flex-auto max-sm:[&>button]:flex-wrap max-sm:[&>button]:whitespace-normal max-sm:[&>button]:[overflow-wrap:break-word] max-sm:[&>button]:text-center max-sm:[&>button]:leading-tight sm:[&>button]:flex-none sm:[&>button]:gap-2 sm:[&>button]:px-4"
                   options={[
-                    { value: "find", label: tr("tabFindVet") },
-                    { value: "appointments", label: tr("tabMyAppointments"), count: appointments.filter((a) => a.status !== "cancelled").length },
-                    { value: "messages", label: tr("navMessages"), count: surgeonInquiries.length },
+                    { value: "find", label: tr(isPhone ? "phTabFind" : "tabFindVet") },
+                    // A count only when there is something to count ("0" crowded the tabs on phones).
+                    { value: "appointments", label: tr(isPhone ? "phTabAppts" : "tabMyAppointments"), count: isPhone ? undefined : appointments.filter((a) => a.status !== "cancelled").length || undefined },
+                    { value: "messages", label: tr("navMessages"), count: isPhone ? undefined : surgeonInquiries.length || undefined },
                   ]}
                 />
+                )}
                 </div>
                 )}
 
@@ -1466,6 +1555,7 @@ export function PetOwnerDashboardPage() {
                   const shown = nearbyClinics
                     .filter((c) => !q || `${c.name} ${c.address} ${c.specialization}`.toLowerCase().includes(q))
                     .filter((c) => !clinicService || servicesOf(c).includes(clinicService))
+                    .filter((c) => !clinicRadius || !userLocation || (distOf(c) ?? Infinity) <= Number(clinicRadius))
                     .sort((a, b) => (clinicSort === "name" || !userLocation ? a.name.localeCompare(b.name) : (distOf(a) ?? Infinity) - (distOf(b) ?? Infinity)));
                   const mapClinics: MapClinic[] = [
                     ...shown
@@ -1473,61 +1563,246 @@ export function PetOwnerDashboardPage() {
                       .map((c) => ({ id: c.id, name: c.name, latitude: c.latitude as number, longitude: c.longitude as number, external: false })),
                     ...externalClinics.map((c) => ({ id: `ext-${c.id}`, name: c.name, latitude: c.latitude, longitude: c.longitude, distanceKm: c.distanceKm, external: true })),
                   ];
+                  const bookingPanel = (clinic: ClinicDirectoryRecord) => (
+                    <div className="grid gap-4 border-t border-border bg-surface-secondary/40 p-4 max-sm:hidden lg:grid-cols-[minmax(0,1fr)_280px]">
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Label className="text-sm">{tr("bookFor")}</Label>
+                          <SelectField
+                            size="sm"
+                            className="min-w-[170px]"
+                            triggerClassName="rounded-full"
+                            aria-label={tr("bookFor")}
+                            value={bookingPetByClinic[clinic.id] || pets[0]?.id || ""}
+                            onValueChange={(v) => setBookingPetByClinic((p) => ({ ...p, [clinic.id]: v }))}
+                            disabled={!pets.length}
+                            placeholder={tr("addPetFirst")}
+                            options={pets.map((p) => ({ value: p.id, label: p.name, icon: PawPrint }))}
+                          />
+                        </div>
+                        {clinic.surgeons.length === 0 ? (
+                          <p className="rounded-xl bg-surface px-4 py-3 text-sm text-accent-subtle">{tr("noSlots")}</p>
+                        ) : clinic.surgeons.map((surgeon) => (
+                          <div key={surgeon.id} className="rounded-xl border border-border bg-surface p-4">
+                            <div className="flex items-center gap-3">
+                              <VetAvatar name={surgeon.name} photoUrl={surgeon.userId ? vetPhotos.get(surgeon.userId) || undefined : undefined} className="h-12 w-12" />
+                              <div>
+                                <p className="font-bold text-accent">{surgeon.name}</p>
+                                <p className="text-sm text-accent-subtle">{surgeon.specialization}</p>
+                              </div>
+                            </div>
+                            <p className="mb-2 mt-3 text-xs font-medium text-accent-faint">{tr("availableTimes")}</p>
+                            <div className="flex flex-wrap gap-2">
+                              <SlotPicker
+                                className="w-full"
+                                doctorName={surgeon.name}
+                                slots={surgeon.availableSlots.map((slot) => ({ key: slot, datetime: surgeon.slotTimes?.[slot] ?? "", disabled: isSlotBooked(clinic.id, surgeon.id, slot) }))}
+                                onPick={(slot) => requestBooking(clinic, surgeon, slot)}
+                              />
+                            </div>
+                            <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void handleSendInquiry(clinic, surgeon); }}>
+                              <Input value={inquiryBySurgeon[`${clinic.id}_${surgeon.id}`] || ""} onChange={(e) => setInquiryBySurgeon((p) => ({ ...p, [`${clinic.id}_${surgeon.id}`]: e.target.value }))} placeholder={tr("sendInquiryPlaceholder")} className="h-10 flex-1 rounded-full" aria-label={tr("askQuestion")} />
+                              <Button type="submit" variant="secondary" className="h-9 w-9 rounded-full p-0" aria-label={tr("send")}><Send /></Button>
+                            </form>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="rounded-xl border border-border bg-surface p-4">
+                        <OpeningHoursTable hours={clinic.openingHours} />
+                      </div>
+                    </div>
+                  );
+                  const externalPanel = externalClinics.length > 0 && (
+                    <Panel className="max-sm:order-7" title={tr("alsoNearby")} description={tr("alsoNearbyHint")} bodyClassName="p-0">
+                      <ul className="divide-y divide-border">
+                        {externalClinics.slice(0, 10).map((clinic) => (
+                          <li key={clinic.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <p className="truncate font-medium text-accent">{clinic.name}</p>
+                                <Badge variant="outline">{tr("notOnPlatform")}</Badge>
+                              </div>
+                              <p className="truncate text-sm text-accent-subtle">{clinic.address || "-"}{clinic.distanceKm != null ? ` · ${clinic.distanceKm.toFixed(1)} km` : ""}</p>
+                            </div>
+                            <Button asChild size="sm" variant="secondary">
+                              <a href={`https://www.google.com/maps/dir/?api=1&destination=${clinic.latitude},${clinic.longitude}`} target="_blank" rel="noreferrer">
+                                <Navigation />{tr("directions")}
+                              </a>
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    </Panel>
+                  );
+                  if (!isPhone) {
+                    // Several pets: the Pets page to pick one.
+                    const petSection = (section: string) => (pets.length === 1 ? navigate(`/pets/profile/${pets[0].id}?section=${section}`) : handleSelectTab("pets"));
+                    return (
+                      <ClinicFinderDesk
+                        tr={tr}
+                        locale={locale}
+                        query={clinicQuery}
+                        onQuery={setClinicQuery}
+                        onSearchArea={(text) => {
+                          if (text.length < 2 || clinics.some((c) => `${c.name} ${c.address} ${c.specialization}`.toLowerCase().includes(text.toLowerCase()))) return false;
+                          setClinicQuery("");
+                          void findAddress(text);
+                          return true;
+                        }}
+                        service={clinicService}
+                        onService={setClinicService}
+                        services={allServices}
+                        onLocate={locateMe}
+                        locating={locating}
+                        userLocation={userLocation}
+                        locationLabel={locationLabel}
+                        notice={addressError || locationError}
+                        radius={clinicRadius}
+                        onRadius={setClinicRadius}
+                        sort={clinicSort}
+                        onSort={setClinicSort}
+                        mapClinics={mapClinics}
+                        clinics={shown.map((c) => ({ ...c, services: servicesOf(c), distanceKm: distOf(c), vets: c.surgeons.length, openTimes: c.surgeons.reduce((n, sg) => n + sg.availableSlots.length, 0) }))}
+                        emptyText={clinics.length === 0 ? tr("noClinicsYet") : shown.length ? null : clinicRadius && userLocation ? tr("noClinicsInRange").replace("{km}", clinicRadius) : tr("noClinicsMatch")}
+                        farNote={userLocation && shown.length > 0 && Math.min(...shown.map((c) => distOf(c) ?? Infinity)) > 25 ? tr("noNearbyRegistered").replace("{km}", "25") : null}
+                        expandedId={expandedClinic}
+                        onExpand={setExpandedClinic}
+                        renderBooking={(id) => { const c = clinics.find((x) => x.id === id); return c ? bookingPanel(c) : null; }}
+                        vetAvatars={(id) => clinics.find((x) => x.id === id)?.surgeons.slice(0, 3).map((sg) => (
+                          <VetAvatar key={sg.id} name={sg.name} photoUrl={sg.userId ? vetPhotos.get(sg.userId) || undefined : undefined} className="h-7 w-7 text-xs ring-2 ring-surface" />
+                        ))}
+                        onOpenClinic={(id) => navigate(`/pets/clinic/${id}`)}
+                        extra={externalPanel}
+                        appointmentCount={appointments.filter((a) => a.status !== "cancelled").length}
+                        messageCount={surgeonInquiries.length}
+                        onAppointments={() => setClinicsView("appointments")}
+                        onMessages={() => setClinicsView("messages")}
+                        onReminder={() => petSection("vaccinations")}
+                        onRecords={() => petSection("records")}
+                        onChat={() => handleSelectTab("ai")}
+                      />
+                    );
+                  }
                   return (
                     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-                      <div className="min-w-0 space-y-5">
+                      <div className="flex min-w-0 flex-col gap-5 max-sm:gap-2.5">
                         {/* Search row */}
-                        <div className="flex flex-wrap gap-3">
-                          <div className="relative min-w-[220px] flex-1">
-                            <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" />
+                        <div className="flex flex-wrap gap-3 max-sm:order-3 max-sm:flex-nowrap max-sm:gap-2">
+                          <div className="relative min-w-[220px] flex-1 max-sm:min-w-0">
+                            <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint max-sm:left-3.5 max-sm:h-5 max-sm:w-5 max-sm:text-[#4b6475]" />
                             <input
                               type="search"
                               value={clinicQuery}
                               onChange={(e) => setClinicQuery(e.target.value)}
-                              placeholder={tr("searchClinicsPh")}
-                              aria-label={tr("searchClinicsPh")}
-                              className="h-11 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-sm text-accent shadow-xs placeholder:text-accent-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                              // Phones have one box for both: Enter on an area no clinic matches moves the search there.
+                              onKeyDown={(e) => {
+                                if (!isPhone || e.key !== "Enter") return;
+                                const text = clinicQuery.trim().toLowerCase();
+                                if (text.length >= 2 && !clinics.some((c) => `${c.name} ${c.address} ${c.specialization}`.toLowerCase().includes(text))) {
+                                  e.preventDefault();
+                                  setClinicQuery("");
+                                  void findAddress(text);
+                                }
+                              }}
+                              placeholder={tr(isPhone ? "pdClinicSearchPh" : "searchClinicsPh")}
+                              aria-label={tr(isPhone ? "pdClinicSearchPh" : "searchClinicsPh")}
+                              className="h-11 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-sm text-accent shadow-xs max-sm:h-11 max-sm:border-[#dfeae6] max-sm:pl-10 max-sm:pr-2 max-sm:text-[13px] placeholder:text-accent-faint max-sm:placeholder:text-[#6b7f8c] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
                             />
                           </div>
                           <SelectField
                             size="lg"
-                            className="min-w-[11rem]"
-                            triggerClassName="rounded-full font-medium"
+                            className="min-w-[11rem] max-sm:w-auto max-sm:min-w-0 max-sm:max-w-[40%] max-sm:shrink-0"
+                            triggerClassName="rounded-full font-medium max-sm:h-11 max-sm:gap-1 max-sm:border-transparent max-sm:bg-[#e4f3ec] max-sm:px-3 max-sm:text-[13px] max-sm:text-[#0e3b43] max-sm:dark:bg-primary/15 max-sm:dark:text-accent"
                             aria-label={tr("allServices")}
                             value={clinicService}
                             onValueChange={setClinicService}
-                            options={[{ value: "", label: tr("allServices"), icon: Stethoscope }, ...allServices.map((sv) => ({ value: sv, label: sv }))]}
+                            options={[{ value: "", label: tr("allServices"), icon: isPhone ? SlidersHorizontal : Stethoscope }, ...allServices.map((sv) => ({ value: sv, label: sv }))]}
                           />
-                          <Button variant="outline" onClick={locateMe} disabled={locating} className="h-10 rounded-full border-border bg-surface px-4 text-[#0e3b43] shadow-xs hover:border-primary/40 dark:text-accent">
+                          <Button variant="outline" onClick={locateMe} disabled={locating} className="h-10 rounded-full border-border bg-surface px-4 text-[#0e3b43] shadow-xs hover:border-primary/40 dark:text-accent max-sm:hidden">
                             <MapPin className="text-primary" />{locating ? tr("locating") : tr("nearMe")}
                           </Button>
                         </div>
 
                         {/* Map */}
-                        <div className="overflow-hidden rounded-2xl border border-border shadow-xs">
-                          <ClinicMap userLocation={userLocation} clinics={mapClinics} />
+                        {/* ClinicMap draws nothing without a point; don't leave an empty box (or a floating button). */}
+                        {(userLocation || mapClinics.length > 0) && (
+                        <div className="relative isolate overflow-hidden rounded-2xl border border-border shadow-xs max-sm:order-1 max-sm:rounded-[22px] max-sm:border-[#e3efea]">
+                          <ClinicMap userLocation={userLocation} clinics={mapClinics} pins={isPhone} className="h-[320px] max-sm:h-[240px] max-sm:rounded-[22px] max-sm:border-0" />
+                          <button type="button" onClick={locateMe} disabled={locating} className="absolute right-2 top-2 z-[500] inline-flex h-9 max-w-[62%] items-center gap-2 rounded-full bg-surface px-3.5 text-[13px] font-semibold text-[#0e3b43] shadow-md disabled:opacity-60 dark:text-accent sm:hidden">
+                            <LocateFixed className="h-4 w-4 shrink-0 text-primary" /><span className="truncate">{locating ? tr("locating") : tr("useMyLocationShort")}</span>
+                          </button>
                           {userLocation && (
-                            <p className="flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-2.5 text-xs text-accent-subtle">
+                            <p className="flex flex-wrap items-center gap-2 border-t border-border bg-surface px-4 py-2.5 text-xs text-accent-subtle max-sm:hidden">
                               <MapPin className="h-3.5 w-3.5 text-primary" />{tr("yourLocation")}: {locationLabel ?? `${userLocation.latitude.toFixed(4)}, ${userLocation.longitude.toFixed(4)}`}
                               {userLocation.accuracyKm != null && userLocation.accuracyKm > 2 ? <span className="text-warning-fg">±{userLocation.accuracyKm} km, {tr("locationApprox")}</span> : null}
                             </p>
                           )}
                         </div>
+                        )}
+
+                        {/* Phones: where you are + how far to look */}
+                        <div className="grid grid-cols-2 items-center rounded-[20px] border border-[#e3efea] bg-surface px-3 py-2.5 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border max-sm:order-2 sm:hidden">
+                          <div className="flex min-w-0 items-center gap-2.5 border-r border-[#dfeae6] pr-2 dark:border-border">
+                            <MapPin className="h-[18px] w-[18px] shrink-0 text-[#1b6f5e] dark:text-primary" />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-medium text-[#1b6f5e] dark:text-primary">{tr("yourLocation")}</p>
+                              <p className="truncate text-[14px] font-bold text-[#0e3b43] dark:text-accent">{userLocation ? (locationLabel ?? `${userLocation.latitude.toFixed(4)}, ${userLocation.longitude.toFixed(4)}`) : tr("locationNotSet")}</p>
+                            </div>
+                          </div>
+                          <div className="flex min-w-0 items-center gap-2 pl-3">
+                            <Navigation className="h-4 w-4 shrink-0 text-[#1b6f5e] dark:text-primary" aria-hidden="true" />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-medium text-[#1b6f5e] dark:text-primary">{tr("searchDistance")}</p>
+                              <SelectField
+                                size="sm"
+                                className="w-full"
+                                triggerClassName="h-6 border-0 bg-transparent px-0 text-[14px] font-bold text-[#0e3b43] shadow-none dark:text-accent"
+                                aria-label={tr("searchDistance")}
+                                value={clinicRadius}
+                                onValueChange={setClinicRadius}
+                                disabled={!userLocation}
+                                options={[{ value: "", label: tr("anyDistance") }, ...["5", "10", "25", "50"].map((km) => ({ value: km, label: tr("pdKm").replace("{km}", km) }))]}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
+                        <form className="relative hidden" onSubmit={(e) => { e.preventDefault(); void findAddress(); }}>
+                          <MapPin aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" />
+                          <input
+                            value={addressQuery}
+                            onChange={(e) => setAddressQuery(e.target.value)}
+                            placeholder={tr("enterAddressArea")}
+                            aria-label={tr("enterAddressArea")}
+                            className="h-11 w-full rounded-full border border-border bg-surface pl-10 pr-12 text-[13.5px] text-accent max-sm:h-9 placeholder:text-accent-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                          />
+                          <button type="submit" disabled={locating || addressQuery.trim().length < 2} aria-label={tr("search")} className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-primary-fg disabled:opacity-40"><Search className="h-4 w-4" /></button>
+                        </form>
+                        {(locationError || addressError) && (
+                          <p className="flex items-start gap-2 rounded-xl bg-[#fff6e8] px-3 py-2 text-xs text-[#b45309] dark:bg-warning/10 dark:text-warning-fg max-sm:order-2 sm:hidden"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />{addressError || locationError}</p>
+                        )}
 
                         {userLocation && shown.length > 0 && Math.min(...shown.map((c) => distOf(c) ?? Infinity)) > 25 && (
-                          <Alert variant="info"><Info />{tr("noNearbyRegistered").replace("{km}", "25")}</Alert>
+                          <>
+                            <div className="max-sm:hidden"><Alert variant="info"><Info />{tr("noNearbyRegistered").replace("{km}", "25")}</Alert></div>
+                            {/* Phones: a one-line note, not a full alert box */}
+                            <p className="flex items-start gap-1.5 rounded-xl bg-info-light px-3 py-2 text-xs leading-snug text-info-fg max-sm:order-4 sm:hidden"><Info className="mt-px h-3.5 w-3.5 shrink-0" />{tr("noNearbyRegistered").replace("{km}", "25")}</p>
+                          </>
                         )}
 
                         {/* List header */}
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <h3 className="text-lg font-bold text-[#0e3b43] dark:text-accent">
-                            {userLocation ? tr("nearbyClinics") : tr("clinicsOnSathsuwa")} <span className="font-normal text-accent-subtle">{tr("nFound").replace("{n}", String(shown.length))}</span>
+                        <div className="flex flex-wrap items-center justify-between gap-3 max-sm:order-5 max-sm:flex-nowrap max-sm:gap-2">
+                          <h3 className="flex items-center gap-2 text-lg font-bold text-[#0e3b43] dark:text-accent max-sm:min-w-0 max-sm:text-[18px]">
+                            <PawPrint aria-hidden="true" className="h-6 w-6 shrink-0 fill-[#1b6f5e] text-[#1b6f5e] dark:fill-primary dark:text-primary sm:hidden" />
+                            {userLocation ? tr("nearbyClinics") : tr("clinicsOnSathsuwa")} <span className="font-normal text-accent-subtle max-sm:hidden">{tr("nFound").replace("{n}", String(shown.length))}</span>
+                            <span className="flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full bg-[#dff1e9] px-2 text-[13px] font-semibold tabular-nums text-[#1b6f5e] dark:bg-primary/15 dark:text-primary sm:hidden">{shown.length}</span>
                           </h3>
                           {userLocation && (
                             <SortMenu<"nearest" | "name">
                               label={tr("sortBy")}
                               value={clinicSort}
                               onChange={setClinicSort}
+                              className="max-sm:shrink-0 max-sm:[&>span:first-child]:sr-only max-sm:[&_button]:h-10 max-sm:[&_button]:min-w-0 max-sm:[&_button]:gap-2 max-sm:[&_button]:rounded-full max-sm:[&_button]:border-[#dfeae6] max-sm:[&_button]:px-4 max-sm:[&_button]:text-[13px] max-sm:[&_button]:text-[#0e3b43]"
                               options={[
                                 { key: "nearest", icon: Navigation, label: tr("sortNearest"), hint: tr("sortNearestHint") },
                                 { key: "name", icon: ArrowDownAZ, label: tr("sortName"), hint: tr("sortNameHint") },
@@ -1536,12 +1811,13 @@ export function PetOwnerDashboardPage() {
                           )}
                         </div>
 
+                        <div className="max-sm:order-6">
                         {clinics.length === 0 ? (
                           <Panel><EmptyState icon={MapPin} title={tr("noClinicsYet")} /></Panel>
                         ) : shown.length === 0 ? (
-                          <Panel><EmptyState icon={Search} title={tr("noClinicsMatch")} /></Panel>
+                          <Panel><EmptyState icon={Search} title={clinicRadius && userLocation ? tr("noClinicsInRange").replace("{km}", clinicRadius) : tr("noClinicsMatch")} /></Panel>
                         ) : (
-                          <ul className="space-y-4">
+                          <ul className="space-y-4 max-sm:space-y-2">
                             {shown.map((clinic) => {
                               const dist = distOf(clinic);
                               const services = servicesOf(clinic);
@@ -1550,13 +1826,13 @@ export function PetOwnerDashboardPage() {
                               const expanded = expandedClinic === clinic.id;
                               const slotCount = clinic.surgeons.reduce((n, sg) => n + sg.availableSlots.length, 0);
                               return (
-                                <li key={clinic.id} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md">
-                                  <div className="flex flex-col gap-4 p-4 sm:flex-row">
-                                    <button type="button" onClick={() => navigate(`/pets/clinic/${clinic.id}`)} className="group relative h-40 w-full shrink-0 overflow-hidden rounded-xl bg-surface-tertiary sm:h-[120px] sm:w-[160px]" aria-label={clinic.name}>
+                                <li key={clinic.id} className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs transition-shadow hover:shadow-md max-sm:rounded-[20px] max-sm:border-[#e8f0ed] max-sm:shadow-[0_2px_10px_rgba(14,59,67,0.05)]">
+                                  <div className="flex flex-col gap-4 p-4 max-sm:flex-row max-sm:items-center max-sm:gap-3 max-sm:p-2.5 sm:flex-row">
+                                    <button type="button" onClick={() => navigate(`/pets/clinic/${clinic.id}`)} className="group relative h-40 w-full shrink-0 overflow-hidden rounded-xl bg-surface-tertiary max-sm:h-[66px] max-sm:w-[80px] max-sm:rounded-[14px] sm:h-[120px] sm:w-[160px]" aria-label={clinic.name}>
                                       <PlaceCover src={clinic.thumbnail} alt="" className="transition-transform duration-300 group-hover:scale-[1.04]" />
                                       {status.state !== "unknown" && (
                                         <span className={cn(
-                                          "absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm",
+                                          "absolute bottom-2 left-2 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm max-sm:hidden",
                                           status.state === "closed" ? "bg-[#b42318]/90" : status.state === "open" && status.soon ? "bg-[#c2700c]/90" : "bg-[#17734f]/90",
                                         )}>
                                           {status.state === "always" ? tr("open24h") : status.state === "closed" ? tr("closedNow") : status.soon ? tr("closesAt").replace("{time}", formatTime(status.closesAt, locale)) : tr("openNow")}
@@ -1564,19 +1840,33 @@ export function PetOwnerDashboardPage() {
                                       )}
                                     </button>
                                     <div className="min-w-0 flex-1">
-                                      <button type="button" onClick={() => navigate(`/pets/clinic/${clinic.id}`)} className="text-left text-[16px] font-bold text-[#0e3b43] hover:text-primary dark:text-accent">{clinic.name}</button>
-                                      <ClinicRatingLine avg={clinic.ratingAvg} count={clinic.ratingCount} className="ml-2 align-middle" />
-                                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                      <button type="button" onClick={() => navigate(`/pets/clinic/${clinic.id}`)} className="text-left text-[16px] font-bold text-[#0e3b43] hover:text-primary dark:text-accent max-sm:block max-sm:w-full max-sm:truncate max-sm:text-[15px]">{clinic.name}</button>
+                                      <ClinicRatingLine avg={clinic.ratingAvg} count={clinic.ratingCount} className="ml-2 align-middle max-sm:hidden" />
+                                      {/* Phones: rating · open status · distance on one line */}
+                                      <p className="mt-1 flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-[13px] sm:hidden">
+                                        {clinic.ratingCount && clinic.ratingAvg !== undefined ? <span className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-accent"><Star className="h-4 w-4 fill-star text-star" />{clinic.ratingAvg.toFixed(1)}</span> : null}
+                                        {status.state !== "unknown" && (
+                                          <span className={cn("inline-flex min-w-0 items-center gap-1 truncate font-semibold", status.state === "closed" ? "text-danger-fg" : status.state === "open" && status.soon ? "text-warning-fg" : "text-[#17734f] dark:text-success-fg")}>
+                                            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-current" />
+                                            {status.state === "always" ? tr("open24h") : status.state === "closed" ? tr("closedNow") : status.soon ? tr("closesAt").replace("{time}", formatTime(status.closesAt, locale)) : tr("openNow")}
+                                          </span>
+                                        )}
+                                        {dist !== null ? <span className="shrink-0 text-accent-subtle">· {dist.toFixed(1)} km</span> : null}
+                                      </p>
+                                      <div className="mt-1.5 flex flex-wrap gap-1.5 max-sm:hidden">
                                         {services.slice(0, 3).map((s) => (
                                           <span key={s} className="inline-flex items-center gap-1 rounded-full bg-[#dff4ec] px-2.5 py-0.5 text-xs font-medium text-[#17734f] dark:bg-success/15 dark:text-success-fg"><ShieldCheck className="h-3 w-3" />{s}</span>
                                         ))}
                                         {services.length > 3 && <span className="rounded-full bg-surface-secondary px-2.5 py-0.5 text-xs font-medium text-accent-subtle">+{services.length - 3} {tr("moreWord")}</span>}
                                       </div>
-                                      <p className="mt-2 flex items-start gap-1.5 text-[13px] text-accent-subtle"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-faint" />{clinic.address}</p>
-                                      {clinic.phone && <a href={`tel:${clinic.phone}`} className="mt-1 flex items-center gap-1.5 text-[13px] text-accent-muted hover:text-primary"><Phone className="h-3.5 w-3.5 shrink-0 text-accent-faint" />{clinic.phone}</a>}
-                                      {today && <p className="mt-1 flex items-center gap-1.5 text-[13px] text-accent-muted"><Clock className="h-3.5 w-3.5 shrink-0 text-accent-faint" />{tr("todayHours").replace("{hours}", today)}</p>}
-                                    </div>
-                                    <div className="flex shrink-0 flex-col justify-between gap-3 sm:items-end">
+                                      <p className="mt-2 flex items-start gap-1.5 text-[13px] text-accent-subtle max-sm:mt-1 max-sm:items-center max-sm:text-[13px] max-sm:text-[#24485a]"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-faint max-sm:mt-0 max-sm:h-4 max-sm:w-4 max-sm:text-[#4b6475]" /><span className="max-sm:truncate">{clinic.address}</span></p>
+                                      {clinic.phone && <a href={`tel:${clinic.phone}`} className="mt-1 flex items-center gap-1.5 text-[13px] text-accent-muted hover:text-primary max-sm:hidden"><Phone className="h-3.5 w-3.5 shrink-0 text-accent-faint" />{clinic.phone}</a>}
+                                      {today && <p className="mt-1 flex items-center gap-1.5 text-[13px] text-accent-muted max-sm:hidden"><Clock className="h-3.5 w-3.5 shrink-0 text-accent-faint" />{tr("todayHours").replace("{hours}", today)}</p>}
+                                                                          </div>
+                                    <button type="button" onClick={() => navigate(`/pets/clinic/${clinic.id}`)} aria-label={`${tr("viewDetails")}: ${clinic.name}`} className="-ml-1 flex h-9 w-7 shrink-0 items-center justify-center text-[#0e3b43] dark:text-accent sm:hidden">
+                                      <ChevronRight className="h-5 w-5" />
+                                    </button>
+                                    <div className="flex shrink-0 flex-col justify-between gap-3 max-sm:hidden sm:items-end">
                                       {dist !== null ? (
                                         <p className="flex items-center gap-1.5 text-sm text-accent-muted"><Navigation className="h-4 w-4 text-primary" />{dist.toFixed(1)} {tr("kmAway")}</p>
                                       ) : <span />}
@@ -1596,7 +1886,7 @@ export function PetOwnerDashboardPage() {
                                     type="button"
                                     onClick={() => setExpandedClinic(expanded ? null : clinic.id)}
                                     aria-expanded={expanded}
-                                    className="flex w-full items-center gap-3 border-t border-border bg-surface-secondary/50 px-4 py-2.5 text-left text-sm transition-colors hover:bg-surface-secondary"
+                                    className="flex w-full items-center gap-3 border-t border-border bg-surface-secondary/50 px-4 py-2.5 text-left text-sm transition-colors hover:bg-surface-secondary max-sm:hidden"
                                   >
                                     <span className="flex -space-x-2">
                                       {clinic.surgeons.slice(0, 3).map((sg) => (
@@ -1611,87 +1901,19 @@ export function PetOwnerDashboardPage() {
                                     </span>
                                     <ChevronDown className={cn("h-4 w-4 shrink-0 text-accent-faint transition-transform", expanded && "rotate-180")} />
                                   </button>
-                                  {expanded && (
-                                    <div className="grid gap-4 border-t border-border bg-surface-secondary/40 p-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-                                      <div className="space-y-3">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                          <Label className="text-sm">{tr("bookFor")}</Label>
-                                          <SelectField
-                                            size="sm"
-                                            className="min-w-[170px]"
-                                            triggerClassName="rounded-full"
-                                            aria-label={tr("bookFor")}
-                                            value={bookingPetByClinic[clinic.id] || pets[0]?.id || ""}
-                                            onValueChange={(v) => setBookingPetByClinic((p) => ({ ...p, [clinic.id]: v }))}
-                                            disabled={!pets.length}
-                                            placeholder={tr("addPetFirst")}
-                                            options={pets.map((p) => ({ value: p.id, label: p.name, icon: PawPrint }))}
-                                          />
-                                        </div>
-                                        {clinic.surgeons.length === 0 ? (
-                                          <p className="rounded-xl bg-surface px-4 py-3 text-sm text-accent-subtle">{tr("noSlots")}</p>
-                                        ) : clinic.surgeons.map((surgeon) => (
-                                          <div key={surgeon.id} className="rounded-xl border border-border bg-surface p-4">
-                                            <div className="flex items-center gap-3">
-                                              <VetAvatar name={surgeon.name} photoUrl={surgeon.userId ? vetPhotos.get(surgeon.userId) || undefined : undefined} className="h-12 w-12" />
-                                              <div>
-                                                <p className="font-bold text-accent">{surgeon.name}</p>
-                                                <p className="text-sm text-accent-subtle">{surgeon.specialization}</p>
-                                              </div>
-                                            </div>
-                                            <p className="mb-2 mt-3 text-xs font-medium text-accent-faint">{tr("availableTimes")}</p>
-                                            <div className="flex flex-wrap gap-2">
-                                              <SlotPicker
-                                                className="w-full"
-                                                doctorName={surgeon.name}
-                                                slots={surgeon.availableSlots.map((slot) => ({ key: slot, datetime: surgeon.slotTimes?.[slot] ?? "", disabled: isSlotBooked(clinic.id, surgeon.id, slot) }))}
-                                                onPick={(slot) => requestBooking(clinic, surgeon, slot)}
-                                              />
-                                            </div>
-                                            <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); void handleSendInquiry(clinic, surgeon); }}>
-                                              <Input value={inquiryBySurgeon[`${clinic.id}_${surgeon.id}`] || ""} onChange={(e) => setInquiryBySurgeon((p) => ({ ...p, [`${clinic.id}_${surgeon.id}`]: e.target.value }))} placeholder={tr("sendInquiryPlaceholder")} className="h-10 flex-1 rounded-full" aria-label={tr("askQuestion")} />
-                                              <Button type="submit" variant="secondary" className="h-9 w-9 rounded-full p-0" aria-label={tr("send")}><Send /></Button>
-                                            </form>
-                                          </div>
-                                        ))}
-                                      </div>
-                                      <div className="rounded-xl border border-border bg-surface p-4">
-                                        <OpeningHoursTable hours={clinic.openingHours} />
-                                      </div>
-                                    </div>
-                                  )}
+                                  {expanded && bookingPanel(clinic)}
                                 </li>
                               );
                             })}
                           </ul>
                         )}
+                        </div>
 
-                        {externalClinics.length > 0 && (
-                          <Panel title={tr("alsoNearby")} description={tr("alsoNearbyHint")} bodyClassName="p-0">
-                            <ul className="divide-y divide-border">
-                              {externalClinics.slice(0, 10).map((clinic) => (
-                                <li key={clinic.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-2">
-                                      <p className="truncate font-medium text-accent">{clinic.name}</p>
-                                      <Badge variant="outline">{tr("notOnPlatform")}</Badge>
-                                    </div>
-                                    <p className="truncate text-sm text-accent-subtle">{clinic.address || "-"}{clinic.distanceKm != null ? ` · ${clinic.distanceKm.toFixed(1)} km` : ""}</p>
-                                  </div>
-                                  <Button asChild size="sm" variant="secondary">
-                                    <a href={`https://www.google.com/maps/dir/?api=1&destination=${clinic.latitude},${clinic.longitude}`} target="_blank" rel="noreferrer">
-                                      <Navigation />{tr("directions")}
-                                    </a>
-                                  </Button>
-                                </li>
-                              ))}
-                            </ul>
-                          </Panel>
-                        )}
+                        {externalPanel}
                       </div>
 
                       {/* Right column */}
-                      <aside className="space-y-5">
+                      <aside className="space-y-5 max-sm:hidden">
                         <section className="rounded-2xl border border-border bg-surface p-5 shadow-xs">
                           <div className="flex items-start gap-3.5">
                             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><MapPin className="h-5 w-5" /></span>
@@ -1700,7 +1922,7 @@ export function PetOwnerDashboardPage() {
                               <p className="mt-1 text-[13px] text-accent-subtle">{tr("findNearbyClinicsDesc")}</p>
                             </div>
                           </div>
-                          <Button onClick={locateMe} disabled={locating} className="mt-4 h-10 w-full rounded-full"><LocateFixed />{locating ? tr("locating") : tr("useMyLocation")}</Button>
+                          <Button onClick={locateMe} disabled={locating} className="mt-4 h-10 w-full rounded-full max-sm:h-auto max-sm:min-h-10 max-sm:whitespace-normal max-sm:py-2 max-sm:text-center max-sm:leading-snug"><LocateFixed />{locating ? tr("locating") : tr("useMyLocation")}</Button>
                           <p className="my-3 text-center text-xs font-medium uppercase tracking-wide text-accent-faint">{tr("orWord")}</p>
                           <form className="relative" onSubmit={(e) => { e.preventDefault(); void findAddress(); }}>
                             <MapPin aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-accent-faint" />
@@ -1721,7 +1943,7 @@ export function PetOwnerDashboardPage() {
                           </p>
                         </section>
 
-                        <section className="relative isolate overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-surface to-[#eef8f4] p-5 shadow-xs dark:to-surface-secondary">
+                        <section className="relative isolate overflow-hidden rounded-2xl border border-border bg-gradient-to-b from-surface to-[#eef8f4] p-5 shadow-xs dark:to-surface-secondary max-sm:hidden">
                           <h3 className="flex items-center gap-3 text-[16px] font-bold text-[#0e3b43] dark:text-accent">
                             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary"><PawPrint className="h-5 w-5 fill-current" /></span>
                             {tr("whyLocalClinics")}
@@ -1811,7 +2033,7 @@ export function PetOwnerDashboardPage() {
 
             {activeTab === "profile" && !isFlowRoute && (
               <div className="animate-in space-y-5">
-                <FeatureBanner icon={User} title={tr("pfOwnerTitle")} subtitle={tr("pfOwnerSub")} />
+                <div className="max-lg:hidden"><FeatureBanner icon={User} title={tr("pfOwnerTitle")} subtitle={tr("pfOwnerSub")} /></div>
                 <div className="grid gap-5 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
                   <ProfileSummaryCard
                     name={resolvedDisplayName}
@@ -1819,6 +2041,9 @@ export function PetOwnerDashboardPage() {
                     roleLabel={tr("petOwner")}
                     roleIcon={PawPrint}
                     stats={[[pets.length, tr("navPets")], [predictions.length, tr("checksShort")], [appointments.filter((ap) => ap.status !== "cancelled").length, tr("appointments")]]}
+                    statActions={[() => handleSelectTab("pets"), () => handleSelectTab("pets"), () => { setClinicsView("appointments"); handleSelectTab("clinics"); }]}
+                    tagline={tr("phPfTaglineOwner")}
+                    footer={{ title: tr("phPfFootOwnerT"), text: tr("phPfFootOwnerS") }}
                     email={profile.email}
                     phone={(savedProfile ?? profile).phone}
                     lastLoginAt={lastLoginAt}

@@ -15,7 +15,7 @@ from app.schemas.prediction import (
     SymptomPayload,
     TopFeature,
 )
-from app.services import feature_bridge, model_store, names_i18n, ontology
+from app.services import feature_bridge, model_store, names_i18n, ontology, triage
 
 logger = logging.getLogger("ai-service.predictor")
 
@@ -225,6 +225,14 @@ def predict(payload: SymptomPayload) -> PredictionResponse:
     if not diseases:
         diseases = _keyword_disease_guess(tokens)
 
+    # Clinical safety rules: red flags escalate, routine skin/ear cases de-escalate.
+    risk_level, risk_score, flags, triage_kind = triage.apply(
+        payload, risk_level, risk_score, diseases[0].disease if diseases else None
+    )
+    # When the leading conditions are within 10 points, say they can't be told
+    # apart rather than implying the first one is the answer.
+    differential_close = len(diseases) >= 2 and (diseases[0].probability - diseases[1].probability) < 0.10
+
     # Localized display names (canonical English stays in `disease`/`symptom`)
     for item in diseases:
         item.disease_localized = names_i18n.localize_disease(item.disease, payload.language)
@@ -247,4 +255,7 @@ def predict(payload: SymptomPayload) -> PredictionResponse:
         ontology_links=ontology_links,
         top_features=top_features,
         model_version=model_version,
+        red_flags=flags,
+        triage=triage_kind,
+        differential_close=differential_close,
     )

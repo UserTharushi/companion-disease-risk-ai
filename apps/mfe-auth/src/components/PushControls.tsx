@@ -60,7 +60,7 @@ export function PushToggle({ className }: { className?: string }) {
             aria-label={tr("pushTitle")}
             disabled={busy}
             onClick={() => void toggle()}
-            className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60", on ? "bg-success" : "bg-border-strong")}
+            className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60", on ? "bg-[#1b6f5e] dark:bg-primary" : "bg-border-strong")}
           >
             <span className={cn("absolute top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow transition-all", on ? "left-[1.375rem]" : "left-0.5")}>
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-subtle" /> : null}

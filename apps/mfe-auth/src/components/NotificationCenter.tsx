@@ -100,7 +100,9 @@ export function NotificationCenter() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+        // Phones: a full-width sheet under the header (a 320px box anchored to the
+        // bell ran off the left edge of the screen).
+        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-border bg-surface shadow-lg dark:border-neutral-700 dark:bg-neutral-900 max-sm:fixed max-sm:inset-x-3 max-sm:top-[calc(env(safe-area-inset-top)+4.25rem)] max-sm:mt-0 max-sm:w-auto">
           <div className="flex items-center justify-between border-b border-border px-4 py-2.5 dark:border-neutral-800">
             <p className="text-sm font-semibold text-accent">
               {language === "si" ? "දැනුම්දීම්" : language === "ta" ? "அறிவிப்புகள்" : "Notifications"}
@@ -113,7 +115,7 @@ export function NotificationCenter() {
             )}
           </div>
 
-          <div className="max-h-80 overflow-y-auto">
+          <div className="max-h-80 overflow-y-auto overscroll-contain max-sm:max-h-[min(70dvh,30rem)]">
             {items.length === 0 ? (
               <p className="px-4 py-6 text-center text-sm text-accent-subtle">
                 {language === "si" ? "දැනුම්දීම් නොමැත" : language === "ta" ? "அறிவிப்புகள் இல்லை" : "No notifications yet"}
@@ -123,15 +125,15 @@ export function NotificationCenter() {
                 <button
                   key={notification.id}
                   onClick={() => onItemClick(notification)}
-                  className={`flex w-full items-start gap-3 border-b border-border/60 px-4 py-3 text-left transition hover:bg-surface-secondary dark:border-neutral-800 dark:hover:bg-neutral-800 ${notification.read ? "opacity-70" : ""}`}
+                  className={`flex w-full min-w-0 items-start gap-3 border-b border-border/60 px-4 py-3 text-left transition hover:bg-surface-secondary dark:border-neutral-800 dark:hover:bg-neutral-800 ${notification.read ? "opacity-70" : ""}`}
                 >
                   <span className="mt-0.5 shrink-0">{typeIcon(notification.type)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2">
-                      <span className={`truncate text-[13px] ${notification.read ? "font-normal text-accent-muted" : "font-semibold text-accent"}`}>{notification.title}</span>
+                    <span className="flex items-start justify-between gap-2">
+                      <span className={`line-clamp-2 text-[13px] leading-snug ${notification.read ? "font-normal text-accent-muted" : "font-semibold text-accent"}`}>{notification.title}</span>
                       <span className="shrink-0 text-xs text-accent-faint">{relativeTime(notification.createdAt)}</span>
                     </span>
-                    <span className="mt-0.5 block text-xs leading-relaxed text-accent-subtle">{notification.body}</span>
+                    <span className="mt-0.5 line-clamp-3 text-xs leading-relaxed text-accent-subtle [overflow-wrap:anywhere]">{notification.body}</span>
                   </span>
                   {!notification.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}
                 </button>

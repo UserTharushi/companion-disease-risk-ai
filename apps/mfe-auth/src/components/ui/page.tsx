@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { ArrowLeft, ChevronRight, Heart, Moon, PawPrint, Search, Sun, Sunset, X, type LucideIcon } from "lucide-react";
 import greetingPets from "../../assets/images/greeting-pets.png";
 import heroPets from "../../assets/images/hero-pets.png";
+import petsCutout from "../../assets/images/pets-cutout.png";
+import petsLine from "../../assets/images/pets-line.png";
 import { cn } from "../../lib/utils";
 import { t, useLanguageStore } from "../../lib/language";
 
@@ -257,14 +259,14 @@ export function EmptyState({
 }) {
   const error = tone === "error";
   return (
-    <div role={error ? "alert" : undefined} className={cn("flex flex-col items-center justify-center px-6 py-10 text-center", className)}>
+    <div role={error ? "alert" : undefined} className={cn("flex flex-col items-center justify-center px-6 py-10 text-center max-sm:px-4 max-sm:py-6", className)}>
       {/* A small illustration: soft rings, the section's icon on a teal tile, paws and hearts around it. */}
-      <span aria-hidden="true" className="relative mb-4 flex h-28 w-28 items-center justify-center">
+      <span aria-hidden="true" className="relative mb-4 flex h-28 w-28 items-center justify-center max-sm:mb-2.5 max-sm:h-20 max-sm:w-20">
         <span className={cn("absolute inset-0 rounded-full", error ? "bg-danger/[0.06]" : "bg-primary/[0.06]")} />
         <span className={cn("absolute inset-3 rounded-full", error ? "bg-danger/[0.08]" : "bg-primary/[0.08]")} />
-        <span className={cn("relative flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-md",
+        <span className={cn("relative flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-md max-sm:h-11 max-sm:w-11 max-sm:rounded-full",
           error ? "bg-danger shadow-danger/20" : "bg-gradient-to-br from-[#3aa892] to-[#117365] shadow-primary/20")}>
-          <Icon className="h-7 w-7" strokeWidth={1.9} />
+          <Icon className="h-7 w-7 max-sm:h-5 max-sm:w-5" strokeWidth={1.9} />
         </span>
         {!error && (
           <>
@@ -275,8 +277,8 @@ export function EmptyState({
           </>
         )}
       </span>
-      <p className={cn("text-base font-bold", error ? "text-danger-fg" : "text-accent")}>{title}</p>
-      {description ? <p className="mt-1 max-w-sm text-sm text-accent-subtle">{description}</p> : null}
+      <p className={cn("text-base font-bold max-sm:text-[14.5px]", error ? "text-danger-fg" : "text-accent")}>{title}</p>
+      {description ? <p className="mt-1 max-w-sm text-sm text-accent-subtle max-sm:text-[12.5px]">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
@@ -424,6 +426,94 @@ export function HeroBanner({ icon: Icon, iconClassName, eyebrow, title, subtitle
  * subtitle (plus optional content such as feature pills), the dog-and-cat
  * photo on a mint hill, scattered paws, and a handwritten tagline.
  */
+/**
+ * Phone page banner (the Oct 2026 mobile designs: health check, AI chat): mint
+ * card with an icon circle and title on top, text on the left 60% and the dog and
+ * cat cut-out in the bottom-right corner, so no words ever sit over the photo.
+ * Phones and tablets only; pages keep their desktop banner from lg up.
+ */
+export function MobileHero({ icon: Icon, title, subtitle, body }: {
+  icon: LucideIcon;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  body?: ReactNode;
+}) {
+  return (
+    <section className="relative isolate overflow-hidden rounded-2xl border border-[#d9eee6] bg-gradient-to-br from-[#f3faf7] via-[#ebf6f1] to-[#dcefe6] py-2.5 pl-3 pr-3 shadow-xs dark:border-border dark:from-surface dark:via-surface dark:to-surface-secondary lg:hidden">
+      <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-auto max-h-full w-[30%] max-w-[130px] select-none object-contain object-right-bottom" />
+      <div className="flex items-center gap-2.5 pr-[30%]">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/85 text-[#1b6f5e] shadow-xs dark:bg-primary/15 dark:text-primary">
+          <Icon className="h-5 w-5" strokeWidth={2} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-[16px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{title}</h2>
+          {subtitle ? <p className="mt-0.5 line-clamp-2 text-xs/[1.35] text-[#3d5868] dark:text-accent-muted">{subtitle}</p> : null}
+        </div>
+      </div>
+      {/* The longer explanation is kept for screen readers; on a phone it only pushed the page down. */}
+      {body ? <p className="sr-only">{body}</p> : null}
+    </section>
+  );
+}
+
+/**
+ * Phone banner from the Oct 2026 phone designs (appointments, messages, boarding,
+ * shop): a mint card with a large icon circle on the left, the title and
+ * subtitle, and the pets in the bottom-right corner — the line drawing
+ * (`art="line"`, cut from the appointments design) or the photo cut-out. The
+ * subtitle keeps clear of the picture, so no words ever sit on it.
+ */
+export function PhoneHero({ icon: Icon, title, subtitle, art = "line", solidIcon, className, children }: {
+  icon: LucideIcon;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  /** "paw": a paw-print watermark instead of a photo (admin Veterinarians design). */
+  art?: "line" | "photo" | "paw";
+  /** White icon on a teal circle (Pet Boarding "My stays"), instead of teal on mint. */
+  solidIcon?: boolean;
+  className?: string;
+  /** A chip or small control under the subtitle. */
+  children?: ReactNode;
+}) {
+  return (
+    <section className={cn("relative isolate overflow-hidden rounded-[18px] border border-[#d9eee6] bg-gradient-to-r from-[#f3faf7] via-[#ecf7f2] to-[#dcefe6] py-3 pl-3 pr-3 shadow-xs dark:border-border dark:from-surface dark:via-surface dark:to-surface-secondary", className)}>
+      {art === "paw" ? (
+        <PawPrint aria-hidden="true" className="pointer-events-none absolute -right-2 -top-1 -z-10 h-20 w-20 rotate-12 fill-current text-[#1b6f5e]/[0.08] dark:text-primary/10" />
+      ) : art === "line" ? (
+        <img src={petsLine} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-auto max-h-[92%] w-[34%] max-w-[170px] select-none object-contain object-right-bottom [mask-image:linear-gradient(to_right,transparent,#000_18%)] dark:opacity-40" />
+      ) : (
+        <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-auto max-h-[96%] w-[36%] max-w-[180px] select-none object-contain object-right-bottom" />
+      )}
+      <div className="flex items-center gap-2.5">
+        <span className={cn(
+          "flex h-11 w-11 shrink-0 items-center justify-center rounded-full",
+          solidIcon ? "bg-gradient-to-br from-[#2f957f] to-[#1b6f5e] text-white shadow-sm" : "bg-[#d5efe4] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary",
+        )}>
+          <Icon className="h-[22px] w-[22px]" strokeWidth={1.9} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className={cn("text-[17px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent", art === "paw" ? "pr-10" : "pr-[24%]")}>{title}</h2>
+          {subtitle ? <p className={cn("mt-0.5 line-clamp-2 text-xs/[1.4] text-[#3d5868] dark:text-accent-muted", art === "paw" ? "pr-10" : "pr-[36%]")}>{subtitle}</p> : null}
+          {children}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** "Upcoming Appointments —" section title from the phone designs, with an optional control on the right. */
+export function PhoneSectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-2">
+      <h3 className="flex min-w-0 items-center gap-2 text-[15px] font-bold leading-tight text-[#0e3b43] dark:text-accent">
+        <span className="min-w-0">{children}</span>
+        {action ? null : <span aria-hidden="true" className="h-0.5 w-4 shrink-0 rounded-full bg-accent-faint/50" />}
+      </h3>
+      {action}
+    </div>
+  );
+}
+
 export function FeatureBanner({ icon: Icon, iconShape = "tile", iconClassName, eyebrow, title, subtitle, tagline, children, onBack, backLabel }: {
   icon: LucideIcon;
   /** Flow pages (health check): a round back button takes the icon's place. */
@@ -440,7 +530,7 @@ export function FeatureBanner({ icon: Icon, iconShape = "tile", iconClassName, e
   children?: ReactNode;
 }) {
   return (
-    <section className={cn("relative isolate flex flex-col justify-center overflow-hidden rounded-[20px] border border-[#d9eee6] bg-gradient-to-r from-[#f4fbf8] via-[#eef8f4] to-[#e1f2ea] px-5 py-5 shadow-xs dark:border-border dark:from-surface dark:via-surface dark:to-surface-secondary sm:px-6", children ? "xl:min-h-[184px]" : "xl:min-h-[140px] xl:py-6")}>
+    <section className={cn("relative isolate flex flex-col justify-center overflow-hidden rounded-[20px] border border-[#d9eee6] bg-gradient-to-r from-[#f4fbf8] via-[#eef8f4] to-[#e1f2ea] px-5 py-5 max-sm:rounded-2xl max-sm:px-3.5 max-sm:py-3 shadow-xs dark:border-border dark:from-surface dark:via-surface dark:to-surface-secondary sm:px-6", children ? "xl:min-h-[184px]" : "xl:min-h-[140px] xl:py-6")}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 hidden w-[620px] xl:block [&>img]:max-h-[184px]">
         <img src={heroPets} alt="" className="absolute bottom-0 right-0 h-full w-auto max-w-none [mask-image:linear-gradient(to_right,transparent,#000_16%,#000_84%,transparent)] dark:hidden min-[1680px]:right-[180px]" />
         {/* The photo has a mint backdrop; on dark surfaces use the cut-out pets instead. */}
@@ -454,30 +544,30 @@ export function FeatureBanner({ icon: Icon, iconShape = "tile", iconClassName, e
           <Heart className="ml-auto mr-2 mt-1 h-7 w-7 rotate-[8deg]" strokeWidth={1.5} />
         </p>
       ) : null}
-      <div className="flex items-center gap-4 sm:gap-5 xl:max-w-[calc(100%-480px)] min-[1680px]:max-w-[calc(100%-640px)]">
+      <div className="flex items-center gap-4 max-sm:gap-3 sm:gap-5 xl:max-w-[calc(100%-480px)] min-[1680px]:max-w-[calc(100%-640px)]">
         {onBack ? (
           <button type="button" onClick={onBack} aria-label={backLabel} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/80 text-[#0e3b43] shadow-xs transition-colors hover:bg-white sm:h-16 sm:w-16 dark:bg-primary/15 dark:text-accent">
             <ArrowLeft className="h-6 w-6" />
           </button>
         ) : iconShape === "tile" ? (
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4aa891] to-[#2a8c77] text-white shadow-sm sm:h-[72px] sm:w-[72px] dark:from-primary/30 dark:to-primary/20 dark:text-primary">
-            <Icon className="h-7 w-7 sm:h-9 sm:w-9" strokeWidth={1.75} />
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4aa891] to-[#2a8c77] text-white shadow-sm max-sm:h-11 max-sm:w-11 max-sm:rounded-xl sm:h-[72px] sm:w-[72px] dark:from-primary/30 dark:to-primary/20 dark:text-primary">
+            <Icon className="h-7 w-7 max-sm:h-5 max-sm:w-5 sm:h-9 sm:w-9" strokeWidth={1.75} />
           </span>
         ) : iconClassName ? (
-          <span className={cn("flex h-16 w-16 shrink-0 items-center justify-center rounded-full shadow-xs sm:h-[88px] sm:w-[88px]", iconClassName)}>
-            <Icon className="h-8 w-8 sm:h-11 sm:w-11" strokeWidth={1.75} />
+          <span className={cn("flex h-16 w-16 shrink-0 items-center justify-center rounded-full shadow-xs max-sm:h-11 max-sm:w-11 sm:h-[88px] sm:w-[88px]", iconClassName)}>
+            <Icon className="h-8 w-8 max-sm:h-5 max-sm:w-5 sm:h-11 sm:w-11" strokeWidth={1.75} />
           </span>
         ) : (
-          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/80 shadow-xs sm:h-[88px] sm:w-[88px] dark:bg-primary/15">
-            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#4aa891] to-[#2a8c77] text-white sm:h-16 sm:w-16">
-              <Icon className="h-6 w-6 sm:h-8 sm:w-8" strokeWidth={1.75} />
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/80 shadow-xs max-sm:h-11 max-sm:w-11 sm:h-[88px] sm:w-[88px] dark:bg-primary/15">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-[#4aa891] to-[#2a8c77] text-white max-sm:h-9 max-sm:w-9 sm:h-16 sm:w-16">
+              <Icon className="h-6 w-6 max-sm:h-[18px] max-sm:w-[18px] sm:h-8 sm:w-8" strokeWidth={1.75} />
             </span>
           </span>
         )}
         <div className="min-w-0">
           {eyebrow ? <p className="text-[13px] font-semibold text-primary">{eyebrow}</p> : null}
-          <h2 className="text-[24px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[30px]/[1.2]">{title}</h2>
-          {subtitle ? <p className="mt-1.5 text-[14px] text-[#4b6475] dark:text-accent-subtle sm:text-[15px]">{subtitle}</p> : null}
+          <h2 className="text-[24px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent max-sm:text-[17px]/[1.25] sm:text-[30px]/[1.2]">{title}</h2>
+          {subtitle ? <p className="mt-1.5 text-[14px] text-[#4b6475] dark:text-accent-subtle max-sm:mt-0.5 max-sm:text-[12.5px] max-sm:leading-snug sm:text-[15px]">{subtitle}</p> : null}
         </div>
       </div>
       {children ? <div className="xl:max-w-[calc(100%-430px)] min-[1680px]:max-w-[calc(100%-600px)]">{children}</div> : null}

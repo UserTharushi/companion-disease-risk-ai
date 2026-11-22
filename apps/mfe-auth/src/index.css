@@ -156,11 +156,16 @@
   ::-webkit-scrollbar-thumb { background: rgb(var(--color-border-strong)); border-radius: 4px; border: 2px solid transparent; background-clip: content-box; }
   ::-webkit-scrollbar-thumb:hover { background: rgb(var(--color-accent-faint)); background-clip: content-box; }
 
-  /* iOS Safari zooms the page into any field under 16px when it is tapped,
-     which shifted every form on phones. 16px on small screens, the compact
-     14px from the sm breakpoint up. */
+  /* Fields on phones: 14px like the rest of the body text. iOS Safari would
+     zoom into a field under 16px when tapped, but index.html's viewport sets
+     maximum-scale=1, which stops that zoom, so the forced 16px (which made every
+     field look oversized) is no longer needed. */
   @media (max-width: 639px) {
-    input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+    input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 14px !important; }
+    /* Dialog button rows stack (flex-col-reverse) on phones and only become a
+       row from sm. In a column, flex-1 sets the height basis to 0, which
+       squashed the buttons to the height of their text; keep their own height. */
+    .flex-col-reverse > :is(button, a).flex-1 { flex: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -232,3 +237,19 @@ button:disabled.text-primary-fg, button:disabled.text-primary, button:disabled.t
 .bg-danger-light { background-color: rgb(var(--color-danger-light)) !important; }
 .text-danger { color: rgb(var(--color-danger)) !important; }
 .text-danger-fg { color: rgb(var(--color-danger-fg)) !important; }
+
+/* Phone tab bar: a short "pop" on the tapped tab (icon), the active pill growing in,
+   and the raised AI Chat button bouncing. Turned off by the reduced-motion rule above. */
+@keyframes tab-pop { 0% { transform: translateY(0) scale(1); } 40% { transform: translateY(-5px) scale(1.12); } 70% { transform: translateY(1px) scale(0.97); } 100% { transform: translateY(0) scale(1); } }
+@keyframes tab-pill { 0% { opacity: 0; transform: scaleX(0.4); } 100% { opacity: 1; transform: scaleX(1); } }
+@keyframes tab-fab { 0% { transform: translateX(-50%) rotate(0) scale(1); } 30% { transform: translateX(-50%) rotate(-10deg) scale(1.08); } 60% { transform: translateX(-50%) rotate(7deg) scale(1.08); } 100% { transform: translateX(-50%) rotate(0) scale(1); } }
+.anim-tab-pop { animation: tab-pop 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+.anim-tab-pill { animation: tab-pill 300ms cubic-bezier(0.22, 1, 0.36, 1); }
+.anim-tab-fab { animation: tab-fab 460ms ease-out; }
+.anim-tab-label { }
+
+/* Desktop clinic finder map: the design's zoom buttons (one rounded white block). */
+.map-desk .leaflet-control-zoom { border: 0; border-radius: 12px; overflow: hidden; margin: 0 16px 14px 0; box-shadow: 0 4px 14px rgba(14, 59, 67, 0.16); }
+.map-desk .leaflet-control-zoom a { width: 42px; height: 42px; line-height: 40px; font-size: 24px; font-weight: 600; color: #0f2a4d; border-color: #e4edf2; }
+.map-desk .leaflet-tile-pane { filter: saturate(0.72) brightness(1.05); }
+.map-desk .leaflet-control-attribution { font-size: 10px; }

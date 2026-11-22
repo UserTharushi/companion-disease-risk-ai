@@ -1,5 +1,6 @@
 import { Router, type Request, type Response, type NextFunction } from "express";
 import {
+  ANNOUNCEMENT_PHOTO_MAX,
   AnnouncementModel,
   ApprovalModel,
   AuditModel,
@@ -298,7 +299,12 @@ announcementRouter.get("/", async (req, res, next) => {
 
 announcementRouter.post("/", requireAdmin, async (req, res, next) => {
   try {
-    const { title, body, audience, severity, expiresAt } = req.body ?? {};
+    const { title, body, audience, severity, expiresAt, photo } = req.body ?? {};
+    // Optional photo: an image data URL the browser has already resized.
+    if (photo !== undefined && photo !== null && photo !== "" &&
+        (typeof photo !== "string" || !/^data:image\/(jpeg|png|webp);base64,/.test(photo) || photo.length > ANNOUNCEMENT_PHOTO_MAX)) {
+      return res.status(400).json({ success: false, message: "photo must be a JPEG, PNG or WebP image under 300 KB", code: "announcement_photo_invalid" });
+    }
     if (!body || typeof body !== "string" || !body.trim()) {
       return res.status(400).json({ success: false, message: "body is required" });
     }
@@ -325,6 +331,7 @@ announcementRouter.post("/", requireAdmin, async (req, res, next) => {
       createdBy: identity(req)?.uid,
       publishedAt,
       expiresAt: expiry ?? effectiveExpiry({ publishedAt }),
+      photo: typeof photo === "string" && photo ? photo : undefined,
     });
     res.status(201).json({ success: true, data: toAnnouncement(doc) });
   } catch (err) {

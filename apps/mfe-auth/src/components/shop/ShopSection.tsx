@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { goToPayhere, payhereBases, payhereEmail } from "../../lib/payhere";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { ArrowLeft, ArrowRight, Cat, Check, ChevronDown, CreditCard, Dog, Heart, Landmark, LayoutGrid, LifeBuoy, Package, PackageCheck, Search, ShieldCheck, ShoppingBag, ShoppingCart, Star, Stethoscope, Truck, TriangleAlert, Wallet, X } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowLeft, ArrowRight, ArrowUpNarrowWide, Cat, Check, ChevronDown, CreditCard, Dog, Heart, Landmark, LayoutGrid, LifeBuoy, Package, PackageCheck, Search, ShieldCheck, ShoppingBag, ShoppingCart, SlidersHorizontal, Sparkles, Star, Stethoscope, Truck, TriangleAlert, Wallet, X } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { useIsPhone } from "../../lib/use-phone";
+import { SortMenu } from "../ui/sort-menu";
 import { toast } from "../../lib/use-toast";
 import { useCart } from "../../lib/cart";
 import { useWishlist } from "../../lib/wishlist";
@@ -18,10 +20,12 @@ import { confirmAction, fill } from "../ConfirmHost";
 import { CardBrandLogo } from "./CardBrandLogo";
 import { ShopRecommendedStrip } from "./Recommendations";
 import { GetHelpDialog, HelpRequests, useMyTickets } from "./ShopHelp";
+import { ShopBigCard, ShopFab, ShopFilterSheet, ShopHero, ShopTiles } from "./PhoneShop";
 import { BankDetails, CartAddedPanel, FloatingCartButton, OrderProgress, ProductCard, SHOP_TILES, SlipDialog, StatusPill, tileLabelKey, tileMatches, useQuickAdd, useShopTr, type ShopTile } from "./ShopUI";
 
 type View = "shop" | "orders";
 type Species = "all" | "dog" | "cat";
+type ShopSort = "featured" | "priceLow" | "priceHigh" | "rating" | "newest";
 
 /**
  * Owner's pet shop: everyday care products, a cart, checkout with bank
@@ -29,7 +33,7 @@ type Species = "all" | "dog" | "cat";
  * — nothing here is suggested by the AI risk check (see shop.models.ts).
  */
 export function ShopSection() {
-  const { tr, locale } = useShopTr();
+  const { tr, locale, language } = useShopTr();
   const [view, setView] = useState<View>("shop");
   const [products, setProducts] = useState<ShopProduct[] | null>(null);
   // A failed load must not read as "the shop has no products".
@@ -47,6 +51,9 @@ export function ShopSection() {
   const quickAdd = useQuickAdd();
   const savedIds = useWishlist((s) => s.ids);
   const [savedOnly, setSavedOnly] = useState(false);
+  const [sortKey, setSortKey] = useState<ShopSort>("featured");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const isPhone = useIsPhone();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
 
@@ -106,6 +113,112 @@ export function ShopSection() {
     </ul>
   );
   const pill = "inline-flex h-12 items-center gap-2.5 rounded-full border border-[#dfece7] bg-surface px-4 text-[14px] font-semibold text-[#0e3b43] shadow-xs transition-colors hover:border-primary/40 dark:border-border dark:text-accent";
+
+  const sortedShown = (() => {
+    const list = [...shown];
+    if (sortKey === "priceLow") return list.sort((a, b) => a.price - b.price);
+    if (sortKey === "priceHigh") return list.sort((a, b) => b.price - a.price);
+    if (sortKey === "rating") return list.sort((a, b) => (b.ratingAvg ?? 0) - (a.ratingAvg ?? 0) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0));
+    if (sortKey === "newest") return list.sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+    // Featured first, then the rest as listed.
+    return list.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
+  })();
+
+  if (isPhone && view === "shop") {
+    // "SathSuwā Pet Shop App.png": hero card, search + filters, category tiles, All Products with the sort,
+    // every product as the same card (photo, name, price, Add to cart), and a floating Chat with AI / Cart button.
+    const open = (p: ShopProduct) => navigate(`/pets/shop/product/${p.id}`);
+    return (
+      <div className="space-y-3 animate-in">
+        <ShopHero onShop={() => document.getElementById("all-products")?.scrollIntoView({ behavior: "smooth", block: "start" })} />
+
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#2d3b55] dark:text-accent-subtle" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={tr("psSearch")}
+              aria-label={tr("shSearchPh")}
+              className="h-11 w-full rounded-full border border-[#e3ece9] bg-surface pl-11 pr-3 text-[13.5px] text-accent shadow-[0_2px_10px_rgba(14,59,67,0.05)] placeholder:text-[#7a8696] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-border"
+            />
+          </div>
+          <button type="button" onClick={() => setFiltersOpen(true)} aria-label={tr("psFilters")} className={cn("relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border bg-surface shadow-[0_2px_10px_rgba(14,59,67,0.05)]", species !== "all" || savedOnly ? "border-[#1b6f5e] dark:border-primary" : "border-[#e3ece9] dark:border-border")}>
+            <SlidersHorizontal className="h-5 w-5 text-[#0e3b43] dark:text-accent" />
+            {openOrders ? <span className="absolute -right-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warning px-1 text-xs font-bold leading-none tabular-nums text-white">{openOrders}</span> : null}
+          </button>
+        </div>
+
+        <ShopTiles value={savedOnly ? ("" as ShopTile) : tile} onChange={(t) => { setTile(t); setSavedOnly(false); }} />
+
+        <ShopRecommendedStrip />
+
+        {products === null ? (
+          <div className="grid grid-cols-2 gap-2.5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[230px] rounded-[20px]" />)}</div>
+        ) : (
+          <section id="all-products" className="scroll-mt-20 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className={cn("flex min-w-0 overflow-hidden font-bold text-[#0d2a4a] dark:text-accent", language === "en" ? "items-baseline gap-2 text-[18px]" : "flex-col text-[16px]/[1.3]")}>
+                <span className="truncate">{savedOnly ? tr("psSaved") : tile === "all" ? tr("psAllProducts") : tr(tileLabelKey(tile))}</span>
+                <span className="shrink-0 text-[13px] font-normal text-[#5a6678] dark:text-accent-subtle">{tr("phItemsN").replace("{n}", String(shown.length))}</span>
+              </h2>
+              <SortMenu<ShopSort>
+                label={tr("sortBy")}
+                value={sortKey}
+                onChange={setSortKey}
+                className="min-w-0 max-w-[46%] shrink-0 [&>span]:hidden [&_button]:h-10 [&_button]:min-w-0 [&_button]:max-w-full [&_button]:rounded-full [&_button]:border-[#e3ece9] [&_button]:pl-4 [&_button]:pr-3 [&_button]:text-[13.5px] [&_button]:text-[#0e3b43] dark:[&_button]:border-border dark:[&_button]:text-accent"
+                options={[
+                  { key: "featured", icon: Star, label: tr("phSortFeatured") },
+                  { key: "priceLow", icon: ArrowUpNarrowWide, label: tr("phSortPriceLow") },
+                  { key: "priceHigh", icon: ArrowDownWideNarrow, label: tr("phSortPriceHigh") },
+                  { key: "rating", icon: Star, label: tr("phSortRating") },
+                  { key: "newest", icon: Sparkles, label: tr("phSortNewest") },
+                ]}
+              />
+            </div>
+            {species !== "all" && (
+              <button type="button" onClick={() => setSpecies("all")} className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-[13px] font-semibold text-primary">
+                {species === "dog" ? <Dog className="h-4 w-4" /> : <Cat className="h-4 w-4" />}{tr(species === "dog" ? "shDogs" : "shCats")}<X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            {sortedShown.length === 0 ? (
+              <section className="rounded-2xl border border-border bg-surface shadow-xs">
+                {savedOnly
+                  ? <EmptyState icon={Heart} title={tr("shWishlistEmpty")} description={tr("shWishlistEmptyDesc")} />
+                  : productsFailed
+                    ? <EmptyState tone="error" icon={TriangleAlert} title={tr("shLoadFailed")} description={tr("shLoadFailedDesc")} action={<Button variant="secondary" onClick={() => { setProducts(null); loadProducts(); }}>{tr("tryAgain")}</Button>} />
+                  : products.length === 0
+                    ? <EmptyState icon={ShoppingBag} title={tr("shNoProducts")} description={tr("shNoProductsDesc")} />
+                    : <EmptyState icon={Search} title={tr("noMatches")} description={tr("noMatchesDesc")} />}
+              </section>
+            ) : (
+              <>
+                <ul className="grid grid-cols-2 gap-2.5">{sortedShown.map((p) => <ShopBigCard key={p.id} product={p} onOpen={() => open(p)} onAdd={quickAdd(p)} />)}</ul>
+              </>
+            )}
+          </section>
+        )}
+
+        <p className="flex items-start gap-2.5 rounded-xl bg-[#eef6f4] px-3.5 py-3 text-xs leading-relaxed text-[#0e4c5f] dark:bg-surface-tertiary dark:text-accent-muted">
+          <Stethoscope className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{tr("shNoMedicines")}
+        </p>
+        <ShopFab cartCount={cartCount} onCart={() => navigate("/pets/shop/checkout")} onChat={() => navigate("/pets?tab=ai")} />
+        <ShopFilterSheet
+          open={filtersOpen}
+          onOpenChange={setFiltersOpen}
+          species={species}
+          onSpecies={setSpecies}
+          savedOnly={savedOnly}
+          onSavedOnly={setSavedOnly}
+          savedCount={savedCount}
+          openOrders={openOrders}
+          onOrders={() => { setFiltersOpen(false); setView("orders"); }}
+        />
+        <CartAddedPanel cartCount={cartCount} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 animate-in">
@@ -400,12 +513,12 @@ function MyOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onShop, onH
 }
 
 /** "All categories" pill from the shop design; kept in step with the tiles. */
-function CategoryMenu({ value, onChange }: { value: ShopTile; onChange: (tile: ShopTile) => void }) {
+function CategoryMenu({ value, onChange, compact }: { value: ShopTile; onChange: (tile: ShopTile) => void; compact?: boolean }) {
   const { tr } = useShopTr();
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className="group inline-flex h-12 min-w-[168px] items-center justify-between gap-3 rounded-full border border-[#dfece7] bg-surface pl-5 pr-4 text-[14px] font-medium text-[#0e3b43] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent">
-        {value === "all" ? tr("shAllCategories") : tr(tileLabelKey(value))}
+      <DropdownMenu.Trigger className={cn("group inline-flex h-12 items-center justify-between gap-3 rounded-full border border-[#dfece7] bg-surface pl-5 pr-4 text-[14px] font-medium text-[#0e3b43] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent", compact ? "h-11 w-[36%] max-w-[160px] shrink-0 gap-0.5 pl-3 pr-2 text-[13px]" : "min-w-[168px]")}>
+        <span className="truncate">{value === "all" ? tr(compact ? "phCategoryShort" : "shAllCategories") : tr(tileLabelKey(value))}</span>
         <ChevronDown className="h-4 w-4 text-accent-faint transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

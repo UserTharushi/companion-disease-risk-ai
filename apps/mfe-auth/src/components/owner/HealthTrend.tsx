@@ -125,20 +125,20 @@ export function HealthTrend({ history, language, locale, petName, onOpen, onChec
     return (
       <section className={cardClass}>
         {header}
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border p-4">
-          <p className="min-w-0 flex-1 text-sm text-accent-subtle">
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border p-4 max-sm:mt-3 max-sm:flex-col max-sm:items-stretch max-sm:p-3">
+          <p className="min-w-0 flex-1 text-sm text-accent-subtle max-sm:text-[13px]">
             {checks.length === 0
               ? L([`No health checks for ${petName} yet. After two checks, changes over time show here.`, `${petName} සඳහා තවම සෞඛ්‍ය පරීක්ෂා නැත. පරීක්ෂා දෙකකට පසු කාලයත් සමඟ වෙනස්කම් මෙහි පෙන්වයි.`, `${petName}-க்கு இன்னும் சுகாதாரச் சோதனைகள் இல்லை. இரண்டு சோதனைகளுக்குப் பிறகு காலப்போக்கில் ஏற்படும் மாற்றங்கள் இங்கே காட்டப்படும்.`])
               : L([`One health check so far. Run another in a few days, or whenever something changes, to see a trend.`, `මෙතෙක් සෞඛ්‍ය පරීක්ෂා එකකි. ප්‍රවණතාවක් බැලීමට දින කිහිපයකින් හෝ යමක් වෙනස් වූ විට තවත් එකක් කරන්න.`, `இதுவரை ஒரு சுகாதாரச் சோதனை. போக்கைக் காண சில நாட்களில் அல்லது ஏதேனும் மாறும்போது மற்றொன்றைச் செய்யுங்கள்.`])}
           </p>
-          <button type="button" onClick={onCheck} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-primary/10 px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/15"><Activity className="h-4 w-4" />{L(["Run a health check", "සෞඛ්‍ය පරීක්ෂාවක් කරන්න", "சுகாதாரச் சோதனை செய்"])}</button>
+          <button type="button" onClick={onCheck} className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-full bg-primary/10 px-4 text-sm font-medium text-primary transition-colors hover:bg-primary/15"><Activity className="h-4 w-4" />{L(["Run a health check", "සෞඛ්‍ය පරීක්ෂාවක් කරන්න", "சுகாதாரச் சோதனை செய்"])}</button>
         </div>
       </section>
     );
   }
 
   // Chart geometry (viewBox units; the svg scales to the card width).
-  const H = W < 480 ? 170 : 200, padL = 34, padR = 30, padT = 16, padB = 34;
+  const H = W < 480 ? 132 : 200, padL = 30, padR = 26, padT = 12, padB = 28;
   const x = (i: number) => padL + (checks.length === 1 ? 0 : (i * (W - padL - padR)) / (checks.length - 1));
   const y = (score: number) => padT + (1 - score / 100) * (H - padT - padB);
   const scores = checks.map((c) => Math.round(c.risk_score * 100));
@@ -192,7 +192,7 @@ export function HealthTrend({ history, language, locale, petName, onOpen, onChec
             {signals.map((s) => {
               const Icon = s.kind === "worse" ? ArrowUpRight : s.kind === "better" ? ArrowDownRight : Repeat;
               return (
-                <li key={s.text} className="flex items-start gap-2.5 text-sm text-accent-muted">
+                <li key={s.text} className="flex items-start gap-2.5 text-[13px] text-accent-muted sm:text-sm">
                   <span className={cn("mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full", s.kind === "worse" ? "bg-warning-light text-warning-fg" : s.kind === "better" ? "bg-success-light text-success-fg" : "bg-surface-tertiary text-accent-muted")}><Icon className="h-3.5 w-3.5" /></span>
                   <span>{s.text}</span>
                 </li>
@@ -200,7 +200,7 @@ export function HealthTrend({ history, language, locale, petName, onOpen, onChec
             })}
           </ul>
         ) : (
-          <p className="mt-1 text-sm text-accent-subtle">{L(["No steady change in the answers between these checks.", "මෙම පරීක්ෂා අතර පිළිතුරුවල ස්ථාවර වෙනසක් නැත.", "இந்தச் சோதனைகளுக்கு இடையே பதில்களில் நிலையான மாற்றம் இல்லை."])}</p>
+          <p className="mt-1 text-[13px] text-accent-subtle sm:text-sm">{L(["No steady change in the answers between these checks.", "මෙම පරීක්ෂා අතර පිළිතුරුවල ස්ථාවර වෙනසක් නැත.", "இந்தச் சோதனைகளுக்கு இடையே பதில்களில் நிலையான மாற்றம் இல்லை."])}</p>
         )}
         <p className="mt-3 text-xs text-accent-faint">{L(["Based only on your answers in each check. A change that keeps going is worth mentioning to your vet. This is not a diagnosis.", "එක් එක් පරීක්ෂාවේ ඔබේ පිළිතුරු මත පමණක් පදනම් වේ. දිගටම පවතින වෙනසක් ඔබේ පශු වෛද්‍යවරයාට පැවසීම වටී. මෙය රෝග විනිශ්චයක් නොවේ.", "ஒவ்வொரு சோதனையிலும் உங்கள் பதில்களை மட்டுமே அடிப்படையாகக் கொண்டது. தொடரும் மாற்றத்தை உங்கள் கால்நடை மருத்துவரிடம் கூறுவது நல்லது. இது நோயறிதல் அல்ல."])}</p>
       </div>

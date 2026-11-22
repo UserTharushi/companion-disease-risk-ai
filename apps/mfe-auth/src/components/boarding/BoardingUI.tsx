@@ -60,10 +60,10 @@ export function Stars({ value, size = "sm", className }: { value: number; size?:
 }
 
 /** 1–5 star picker; keyboard and screen-reader friendly (it is a radio group). */
-export function StarInput({ value, onChange, label, size = "md" }: { value: number; onChange: (v: number) => void; label: string; size?: "md" | "lg" }) {
+export function StarInput({ value, onChange, label, size = "md" }: { value: number; onChange: (v: number) => void; label: string; size?: "sm" | "md" | "lg" }) {
   const [hover, setHover] = useState(0);
   const shown = hover || value;
-  const px = size === "lg" ? "h-8 w-8" : "h-6 w-6";
+  const px = size === "lg" ? "h-8 w-8" : size === "sm" ? "h-[22px] w-[22px]" : "h-6 w-6";
   return (
     <div role="radiogroup" aria-label={label} className="inline-flex items-center gap-1" onMouseLeave={() => setHover(0)}>
       {[1, 2, 3, 4, 5].map((i) => (

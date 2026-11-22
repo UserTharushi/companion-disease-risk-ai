@@ -56,9 +56,13 @@ export function AnnouncementBanners({ className }: { className?: string }) {
             role="status"
             className={cn("flex items-start gap-3 rounded-2xl border p-4", warning ? "border-warning/30 bg-warning-light" : "border-info/25 bg-info-light")}
           >
-            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", warning ? "bg-warning/15 text-warning-fg" : "bg-info/15 text-info-fg")}>
-              <Megaphone className="h-5 w-5" />
-            </span>
+            {a.photo ? (
+              <img src={a.photo} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20" />
+            ) : (
+              <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", warning ? "bg-warning/15 text-warning-fg" : "bg-info/15 text-info-fg")}>
+                <Megaphone className="h-5 w-5" />
+              </span>
+            )}
             <div className="min-w-0 flex-1">
               {/* The service defaults an untitled announcement to "Announcement";
                   showing that under an "Announcement" label read twice. */}

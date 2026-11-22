@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { OfflineBanner, useDocumentTitle } from "../components/AppStatus";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ClinicRatingLine, ClinicReviewsSection } from "../components/ClinicReviews";
-import { AlertTriangle, ArrowLeft, ArrowRight, Plus, ThumbsDown, ThumbsUp, Calendar, Camera, Check, Loader2, Mail, MapPin, Pencil, Phone, Share2, Stethoscope, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Plus, ThumbsDown, ThumbsUp, Calendar, Camera, Check, Loader2, Mail, MapPin, Pencil, Phone, Repeat, Share2, Stethoscope, Trash2, Upload } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Label } from "../components/ui/label";
@@ -37,14 +37,23 @@ import { SlotPicker } from "../components/SlotPicker";
 import { addMonths, monthsUntilNext } from "../lib/vaccine-schedule";
 import { RISK } from "../components/owner/PetsGrid";
 import { relativeDay } from "../components/owner/OwnerOverview";
-import { BannerDecor, FeatureBanner, Skeleton } from "../components/ui/page";
+import { BannerDecor, FeatureBanner, MobileHero, Skeleton } from "../components/ui/page";
+import petsCutoutArt from "../assets/images/pets-cutout.png";
+import profileHeaderArt from "../assets/images/profile-header-art.webp";
+import profileHeaderArtPlain from "../assets/images/profile-header-art-plain.webp";
+import { SolidPaw } from "../components/ui/solid-paw";
 import { PushPrompt } from "../components/PushControls";
-import { conditionInfo } from "../lib/condition-info";
+import { conditionInfo, soonerIf } from "../lib/condition-info";
 import { HealthTrend } from "../components/owner/HealthTrend";
 import { CalendarCheck, ChevronDown, Download, FileText, Info, Minus, Target } from "lucide-react";
 import { CalendarClock, Droplet, Droplets, Footprints, GlassWater, HeartPulse, ListChecks, NotebookPen, Soup, Waves } from "lucide-react";
-import { Activity, BellPlus, CalendarDays, MessageCircle, CalendarPlus, Cat, ChevronRight, ClipboardList, Clock, Dog, Heart, Home, Lightbulb, Mars, PawPrint, Scale, ShieldCheck, ShieldPlus, Syringe, Venus, Zap, type LucideIcon } from "lucide-react";
+import { Activity, BellPlus, CalendarDays, CalendarPlus, Cat, ChevronRight, ClipboardList, Clock, Dog, FolderOpen, Heart, Home, Lightbulb, Mars, PawPrint, Scale, ShieldCheck, ShieldPlus, Syringe, Venus, Zap, type LucideIcon } from "lucide-react";
+import { NeedHelpCard } from "../components/owner/OwnerDesk";
 import type { OpeningHours } from "../lib/opening-hours";
+import { useIsPhone } from "../lib/use-phone";
+import { PhoneTabs } from "../components/ui/role-phone";
+import { ClinicDetailsDesk } from "../components/clinic/ClinicDetailsDesk";
+import { PhoneClinicDetails } from "../components/clinic/PhoneClinicDetails";
 import type { Appointment, VetClinic } from "@companion-ai/shared-types";
 import { confirmAction, fill } from "../components/ConfirmHost";
 
@@ -217,7 +226,7 @@ function toPetRecord(pet: BackendPet): Pet {
     sex: pet.sex,
     neutered: pet.neutered,
     notes: pet.notes,
-    weightKg: String(pet.weightKg),
+    weightKg: pet.weightKg != null ? String(pet.weightKg) : "",
     photoDataUrl: pet.photoURL,
     vaccinationName: pet.vaccinationName,
     vaccinationDate: pet.vaccinationDate,
@@ -337,6 +346,7 @@ type PetProfilePageProps = {
 const LEGACY_VACCINE_ID = "v1";
 
 export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetProfilePageProps = {}) {
+  const isPhone = useIsPhone();
   const { petId } = useParams();
   const navigate = useNavigate();
   const language = useLanguageStore((state) => state.language);
@@ -647,9 +657,9 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
     { key: "sharing", icon: ShieldCheck, label: tr("tabSharing") },
   ];
 
-  const card = "rounded-[20px] border border-[#e3efea] bg-surface p-5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border";
-  const heading = "flex items-center gap-2.5 text-lg font-bold text-[#0e3b43] dark:text-accent";
-  const sub = "mt-0.5 text-[13px] text-accent-subtle";
+  const card = "rounded-[22px] border border-[#e3efea] bg-surface p-5 shadow-[0_2px_12px_rgba(14,59,67,0.05)] dark:border-border max-sm:rounded-2xl max-sm:p-3.5 lg:border-transparent lg:shadow-[0_6px_22px_rgba(14,59,67,0.07)] lg:dark:border-border";
+  const heading = "flex items-center gap-2.5 text-lg font-bold text-[#0e3b43] dark:text-accent max-sm:gap-2 max-sm:text-[15px]";
+  const sub = "mt-0.5 text-[13px] text-accent-subtle max-sm:text-xs lg:mt-1 lg:text-[15px] lg:text-[#3a5468] lg:dark:text-accent-subtle";
 
   const vaccineList = (
     <div className="space-y-2.5">
@@ -740,55 +750,94 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
   const ageText = pet.age ? `${pet.age} ${tr("yearsWord")}` : "";
 
   const content = (
-    <div className="space-y-5">
+    <div className="space-y-5 max-sm:space-y-3">
       {/* ═══ Hero (full width) ═══ */}
-      <section className="relative isolate overflow-hidden rounded-[20px] border border-[#e3efea] bg-gradient-to-r from-surface via-surface to-[#e9f6f0] p-4 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border dark:to-surface-secondary sm:p-5">
-        <BannerDecor shapesOnly />
-        <PawPrint aria-hidden="true" className="absolute right-[30%] top-8 -z-10 hidden h-8 w-8 rotate-12 fill-current text-primary/[0.10] md:block" />
-        <PawPrint aria-hidden="true" className="absolute bottom-10 right-[22%] -z-10 hidden h-7 w-7 -rotate-12 fill-current text-primary/[0.10] md:block" />
-        <Heart aria-hidden="true" className="absolute right-[10%] top-[45%] -z-10 hidden h-7 w-7 text-primary/[0.14] md:block" />
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-          <div className="h-32 w-full shrink-0 overflow-hidden rounded-2xl shadow-sm sm:h-[140px] sm:w-[180px]">
+      <section className="relative isolate overflow-hidden rounded-[20px] border border-[#e3efea] bg-gradient-to-r max-sm:from-surface max-sm:via-surface max-sm:to-[#e9f6f0] p-4 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border dark:to-surface-secondary max-sm:rounded-[22px] max-sm:p-2.5 sm:rounded-[24px] sm:border-[#d3eee1] sm:from-[#f7fdfa] sm:via-[#e9f8f1] sm:to-[#d2efe1] sm:p-5 sm:shadow-[0_6px_24px_rgba(14,59,67,0.07)] sm:dark:border-border sm:dark:from-surface sm:dark:via-surface sm:dark:to-surface-secondary lg:!p-0 lg:!pt-6 lg:pr-6 lg:border-[#cfe9df] lg:from-[#eef9f6] lg:via-[#e2f5ee] lg:to-[#e3f6f0] lg:shadow-[0_6px_22px_rgba(14,59,67,0.06)] lg:dark:border-border">
+        {/* Desktop, light (PNG): the design's own background to the right of the photo — white name panel, mint waves,
+            paw and, in English from 1400px, the hand-written line with its heart. Anchored right, so narrower screens
+            crop the plain white left part. The two inner paws are drawn separately and only where they can't meet text. */}
+        <img src={language === "en" ? profileHeaderArt : profileHeaderArtPlain} alt="" aria-hidden="true" className={cn("pointer-events-none absolute inset-y-0 left-[272px] right-0 -z-10 hidden h-full w-[calc(100%-272px)] select-none object-cover object-right lg:block lg:dark:hidden", language === "en" && "max-[1399px]:hidden")} />
+        {language === "en" ? <img src={profileHeaderArtPlain} alt="" aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-[272px] right-0 -z-10 hidden h-full w-[calc(100%-272px)] select-none object-cover object-right lg:block lg:dark:hidden min-[1400px]:hidden" /> : null}
+        <span aria-hidden="true" className="absolute right-[536px] top-[18px] -z-10 hidden h-[58px] w-[58px] rotate-[18deg] text-[#b3e2d5] min-[1600px]:block dark:!hidden"><SolidPaw className="h-full w-full" /></span>
+        <span aria-hidden="true" className="absolute right-[462px] top-[150px] -z-10 hidden h-[50px] w-[50px] -rotate-[14deg] text-[#b3e2d5] min-[1600px]:block dark:!hidden"><SolidPaw className="h-full w-full" /></span>
+        <div aria-hidden="true" className="absolute bottom-0 left-0 top-6 -z-10 hidden w-[54%] rounded-tr-[40px] bg-gradient-to-r dark:from-surface/60 dark:via-surface/40 dark:to-transparent lg:dark:block" />
+        <PawPrint aria-hidden="true" className="absolute left-[46%] top-5 -z-10 hidden h-14 w-14 rotate-12 fill-current dark:text-primary/20 lg:dark:block" />
+        <PawPrint aria-hidden="true" className="absolute right-6 top-4 -z-10 hidden h-11 w-11 rotate-12 fill-current dark:text-primary/20 lg:dark:block" />
+        {/* Desktop: the design's hand-written "Healthy Pets, Happy Lives" (Caveat has no Sinhala / Tamil letters, so English only) */}
+        {language === "en" ? (
+          <p aria-hidden="true" className="pointer-events-none absolute right-[5%] top-1/2 hidden -translate-y-1/2 -rotate-6 select-none font-hand text-[34px]/[1.05] font-semibold text-[#14614f] dark:text-primary xl:dark:block">
+            Healthy Pets,<br /><span className="pl-6">Happy Lives</span>
+            <svg viewBox="0 0 160 14" className="ml-4 mt-0.5 block h-3 w-40 text-[#1b6f5e] dark:text-primary"><path d="M2 11 C 50 3, 110 2, 158 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>
+            <svg viewBox="0 0 40 36" className="absolute -right-11 -top-1 h-9 w-10 text-[#1b8f6c] dark:text-primary"><path d="M20 33C8 24 2 17 4 10c2-6 9-8 13-3l3 4 3-4c4-5 11-3 13 3 2 7-4 14-16 23" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </p>
+        ) : null}
+        <PawPrint aria-hidden="true" className="absolute right-3 top-3 -z-10 h-6 w-6 rotate-12 fill-current text-primary/[0.12] sm:hidden" />
+        <PawPrint aria-hidden="true" className="absolute bottom-3 right-4 -z-10 h-5 w-5 -rotate-12 fill-current text-primary/[0.12] sm:hidden" />
+        <div className="contents lg:hidden lg:dark:contents"><BannerDecor shapesOnly /></div>
+        <PawPrint aria-hidden="true" className="absolute right-[30%] top-8 -z-10 hidden h-8 w-8 rotate-12 fill-current text-primary/[0.10] md:block lg:hidden" />
+        <PawPrint aria-hidden="true" className="absolute bottom-10 right-[22%] -z-10 hidden h-7 w-7 -rotate-12 fill-current text-primary/[0.10] md:block lg:hidden" />
+        <Heart aria-hidden="true" className="absolute right-[10%] top-[45%] -z-10 hidden h-7 w-7 text-primary/[0.14] md:block xl:hidden" />
+        <div className="flex flex-row items-center gap-3 sm:gap-6 lg:gap-9">
+          <div className="relative isolate h-[76px] w-[76px] shrink-0 self-start overflow-hidden rounded-2xl shadow-sm max-sm:h-[96px] max-sm:w-[112px] max-sm:self-center sm:h-[150px] sm:w-[200px] sm:self-auto sm:rounded-[20px] 2xl:h-[190px] 2xl:w-[256px] lg:!h-[204px] lg:!w-[272px] lg:!rounded-[24px] lg:shadow-none">
             {pet.photoDataUrl ? (
-              <img src={pet.photoDataUrl} alt={pet.name} className="h-full w-full object-cover" />
+              <>
+                                <img src={pet.photoDataUrl} alt={pet.name} className="h-full w-full object-cover" />
+              </>
             ) : (
               <span className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", isCat ? "from-[#f1edff] to-[#e3dcfd] text-[#6c5ce7]" : "from-[#e9f6f1] to-[#d5ede4] text-primary")}>
-                <SpeciesIcon className="h-16 w-16" strokeWidth={1.5} />
+                <SpeciesIcon className="h-9 w-9 sm:h-16 sm:w-16" strokeWidth={1.5} />
               </span>
             )}
+            <button type="button" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} aria-label={tr("editProfile")} className="absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#0e3b43]/75 text-white transition-colors hover:bg-[#0e3b43] sm:bottom-3 sm:right-3 sm:h-10 sm:w-10 lg:h-11 lg:w-11 lg:bg-[#1b6f5e] lg:shadow-[0_4px_12px_rgba(14,59,67,0.3)] lg:ring-2 lg:ring-white/70 lg:hover:bg-[#14614f]"><Camera className="h-4 w-4 sm:h-5 sm:w-5" /></button>
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-1 gap-3">
+                    <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-3">
-              <h2 className="flex items-center gap-2 text-[26px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[30px]/[1.2]">
+              <h2 className="flex min-w-0 items-center gap-1 text-[17px]/[1.2] font-bold tracking-tight max-sm:text-[21px]/[1.2] text-[#0e3b43] dark:text-accent sm:gap-3 sm:text-[32px]/[1.2] 2xl:text-[38px]/[1.15] lg:!text-[40px]/[1.15] lg:font-black lg:tracking-[-0.01em] lg:text-[#102c44] lg:dark:text-accent 2xl:!text-[44px]/[1.15]">
+                <span aria-hidden="true" className={cn("mr-1 hidden h-10 w-10 shrink-0 items-center justify-center rounded-full", isCat ? "bg-[#f1edff] text-[#6c5ce7]" : "bg-[#e3f2ec] text-primary")}><SpeciesIcon className="h-5 w-5" strokeWidth={1.8} /></span>
                 <span className="truncate">{pet.name}</span>
-                <button type="button" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} aria-label={tr("editProfile")} className="rounded-full p-2 text-[#0e3b43] transition-colors hover:bg-surface-secondary hover:text-primary dark:text-accent"><Pencil className="h-4 w-4" /></button>
+                <button type="button" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} aria-label={tr("editProfile")} title={tr("editProfile")} className="-my-1 rounded-full p-2 text-[#0e3b43] transition-colors hover:bg-surface-secondary hover:text-primary dark:text-accent sm:flex sm:h-10 sm:w-10 sm:items-center sm:justify-center sm:bg-[#eef6f3] sm:p-0 lg:ml-1 lg:h-11 lg:w-11 lg:bg-[#e9f5f1] lg:text-[#1b6f5e] sm:hover:bg-[#dff3ea] sm:dark:bg-surface-tertiary lg:dark:text-primary"><Pencil className="h-4 w-4 sm:h-[18px] sm:w-[18px] lg:h-5 lg:w-5" /></button>
               </h2>
-              <Button variant="secondary" size="sm" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} className="hidden h-10 shrink-0 rounded-full px-4 sm:inline-flex"><Pencil />{tr("editProfile")}</Button>
             </div>
-            <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px] text-[#0e3b43] dark:text-accent">
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-[#0e3b43] dark:text-accent sm:mt-2 sm:text-[13px] max-sm:[&_svg]:h-3.5 max-sm:[&_svg]:w-3.5 sm:gap-x-6 sm:gap-y-1.5 sm:text-[16px] sm:[&_svg]:text-[#14614f] sm:dark:[&_svg]:text-primary lg:mt-3 lg:gap-x-6 lg:text-[16px] lg:font-medium lg:text-[#13304a] lg:dark:text-accent lg:[&>span]:gap-2.5 lg:[&_svg]:!box-content lg:[&_svg]:!h-[22px] lg:[&_svg]:!w-[22px] lg:[&_svg]:rounded-full lg:[&_svg]:bg-[#e6f2ef] lg:[&_svg]:p-[7px] lg:[&_svg]:[stroke-width:2] lg:[&_svg]:!text-[#13304a] lg:dark:[&_svg]:bg-surface-tertiary lg:dark:[&_svg]:!text-primary">
               <span className="inline-flex items-center gap-1.5"><SpeciesIcon className="h-[18px] w-[18px]" strokeWidth={1.7} />{tr(isCat ? "cat" : "dog")}</span>
               {pet.sex ? <span className="inline-flex items-center gap-1.5">{isFemale ? <Venus className="h-[18px] w-[18px]" strokeWidth={1.7} /> : <Mars className="h-[18px] w-[18px]" strokeWidth={1.7} />}{isFemale ? tr("female") : tr("male")}</span> : null}
               {ageText ? <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-[18px] w-[18px]" strokeWidth={1.7} />{ageText}</span> : null}
               {pet.weightKg ? <span className="inline-flex items-center gap-1.5"><Scale className="h-[18px] w-[18px]" strokeWidth={1.7} />{pet.weightKg} kg</span> : null}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-1.5 flex flex-wrap gap-1.5 max-sm:[&>span]:px-2.5 max-sm:[&>span]:py-0.5 max-sm:[&>span]:text-xs max-sm:[&_svg]:h-3.5 max-sm:[&_svg]:w-3.5 sm:mt-4 sm:gap-2.5 sm:[&>span]:px-4 sm:[&>span]:py-2 sm:[&>span]:text-[14px] sm:[&>span]:font-semibold sm:[&_svg]:h-[18px] sm:[&_svg]:w-[18px] lg:mt-5 lg:gap-3 lg:[&>span]:px-5 lg:[&>span]:py-2.5 lg:[&>span]:text-[16px] lg:[&_svg]:h-5 lg:[&_svg]:w-5">
               {latestRisk ? (
-                <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium", latestRisk.cls)}><latestRisk.icon className="h-4 w-4" />{tr(latestRisk.key)}</span>
+                <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium lg:gap-2 lg:!font-bold lg:shadow-[0_3px_10px_rgba(14,59,67,0.08)]", latestRisk.cls, latest?.risk === "moderate" ? "lg:bg-[#fee4b2] lg:text-[#b14f0a] lg:dark:bg-warning/15 lg:dark:text-warning-fg" : latest?.risk === "low" ? "lg:bg-[#cff3e3] lg:text-[#14614f] lg:dark:bg-success/15 lg:dark:text-success-fg" : "")}><latestRisk.icon className="h-4 w-4" strokeWidth={2.4} />{tr(latestRisk.key)}</span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-tertiary px-3.5 py-1.5 text-[13px] font-medium text-accent-muted"><Clock className="h-4 w-4" />{tr("notCheckedYet")}</span>
               )}
-              {pet.breed ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef4f1] px-3.5 py-1.5 text-[13px] font-medium text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted"><PawPrint className="h-4 w-4" />{pet.breed}</span> : null}
+              {pet.breed ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef4f1] px-3.5 py-1.5 text-[13px] font-medium text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted sm:bg-[#dff3ea] sm:text-[#14614f] sm:dark:bg-surface-secondary sm:dark:text-accent-muted lg:gap-2 lg:bg-[#cff3e3] lg:!font-semibold lg:text-[#163c3c] lg:shadow-[0_3px_10px_rgba(27,111,94,0.08)] lg:dark:bg-surface-secondary lg:dark:text-accent-muted"><PawPrint className="h-4 w-4 lg:hidden" /><SolidPaw className="hidden text-[#1b8f6c] dark:text-primary lg:block" />{pet.breed}</span> : null}
               {pet.neutered ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eef4f1] px-3.5 py-1.5 text-[13px] font-medium text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted"><ShieldCheck className="h-4 w-4" />{isFemale ? tr("spayed") : tr("neuteredLabel")}</span> : null}
             </div>
+          </div>
           </div>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid grid-cols-1 gap-5 max-sm:gap-3 xl:grid-cols-[minmax(0,1fr)_350px] 2xl:grid-cols-[minmax(0,1fr)_400px]">
         {/* ═══ Main column ═══ */}
-        <div className="min-w-0 space-y-5">
-          {/* Tabs */}
-          <div id="pet-profile-tabs" role="tablist" aria-label={pet.name} className="flex gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface px-2 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border">
+        <div className="min-w-0 space-y-5 max-sm:space-y-3">
+          {/* Tabs (phones: thin underline tabs, no box) */}
+          <div id="pet-profile-tabs" className="scroll-mt-20">
+          <div role="tablist" aria-label={pet.name} className="flex overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1 shadow-xs [scrollbar-width:none] dark:border-border sm:hidden">
+            {tabs.map((tab) => {
+              const active = profileTab === tab.key;
+              return (
+                <button key={tab.key} type="button" role="tab" aria-selected={active} onClick={() => setProfileTab(tab.key)}
+                  className={cn("relative flex min-w-0 flex-1 basis-0 flex-col items-center gap-1 rounded-xl px-1 pb-2 pt-1.5 text-xs leading-tight transition-colors", active ? "bg-[#e6f4ee] font-semibold text-[#1b6f5e] dark:bg-primary/15 dark:text-primary" : "text-[#0e3b43] dark:text-accent-muted")}>
+                  <tab.icon className="h-[18px] w-[18px]" strokeWidth={active ? 2.2 : 1.8} />
+                  <span className="max-w-full truncate">{tr(`phPTab_${tab.key}`)}</span>
+                  {active ? <span aria-hidden="true" className="absolute inset-x-2 bottom-0 h-[3px] rounded-full bg-[#1b6f5e] dark:bg-primary" /> : null}
+                </button>
+              );
+            })}
+          </div>
+          <div role="tablist" aria-label={pet.name} className={cn("flex gap-1 overflow-x-auto border border-[#e3efea] bg-surface p-1.5 shadow-[0_6px_22px_rgba(14,59,67,0.07)] lg:border-transparent [scrollbar-width:none] dark:border-border max-sm:hidden [&::-webkit-scrollbar]:hidden", language === "en" ? "rounded-full" : "flex-wrap rounded-[24px] [&_svg]:hidden")}>
             {tabs.map((tab) => {
               const active = profileTab === tab.key;
               return (
@@ -799,41 +848,84 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
                   type="button"
                   onClick={() => setProfileTab(tab.key)}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-2 border-b-[3px] px-3.5 py-4 text-[15px] transition-colors sm:px-5",
-                    active ? "border-[#1b6f5e] font-semibold text-[#1b6f5e] dark:border-primary dark:text-primary" : "border-transparent text-[#0e3b43] hover:text-primary dark:text-accent-muted",
+                    "inline-flex h-11 flex-1 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3.5 text-[14px] font-medium transition-colors min-[1400px]:h-12 min-[1400px]:text-[16px] 2xl:px-5 [&>svg]:max-[1399px]:hidden",
+                    active ? "bg-gradient-to-r from-[#1f8f73] to-[#0f6e57] font-semibold text-white shadow-[0_6px_14px_rgba(19,112,93,0.3)] dark:from-primary dark:to-primary" : "text-[#0e3b43] hover:bg-[#f0f8f4] hover:text-[#14614f] dark:text-accent-muted dark:hover:bg-surface-tertiary lg:text-[#13304a] lg:dark:text-accent-muted",
                   )}
                 >
-                  <tab.icon className="h-[18px] w-[18px]" />{tab.label}
+                  <tab.icon className="h-[18px] w-[18px] min-[1400px]:h-[22px] min-[1400px]:w-[22px]" />{tab.label}
                 </button>
               );
             })}
           </div>
+          </div>
 
           {/* ── Overview ── */}
           {profileTab === "overview" && (
-            <div className="space-y-5">
+            <div className="space-y-5 max-sm:space-y-3">
               <section className={card}>
-                <div className="flex items-start gap-3">
-                  <Heart className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary" strokeWidth={1.8} />
-                  <div>
-                    <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{tr("psHealthStatus")}</h3>
-                    <p className={sub}>{tr("psAtGlance")}</p>
+                <div className="flex items-start gap-3 max-sm:flex-wrap max-sm:items-center max-sm:gap-2">
+                  <Heart className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary max-sm:mt-0 max-sm:h-[22px] max-sm:w-[22px] lg:h-7 lg:w-7 lg:fill-[#c9eedc] lg:text-[#1b8f6c] lg:dark:fill-transparent" strokeWidth={1.8} />
+                  <div className={cn("min-w-0 flex-1", language !== "en" && "max-sm:min-w-[55%]")}>
+                    <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[17px] max-sm:font-bold sm:text-[20px] sm:font-bold lg:text-[21px] lg:font-extrabold lg:text-[#13304a] lg:dark:text-accent"><span className="sm:hidden">{tr("psHealthStatus")}</span><span className="max-sm:hidden">{tr("dkHealthStatus")}</span></h3>
+                    <p className={cn(sub, "max-sm:hidden")}>{tr("psAtGlance")}</p>
                   </div>
+                  <button type="button" onClick={() => goTab("records")} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#e6f4ee] px-3 text-[13px] font-semibold text-[#1b6f5e] dark:bg-primary/15 dark:text-primary sm:hidden">{tr("viewDetails")}<ArrowRight className="h-3.5 w-3.5" /></button>
                 </div>
-                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <ul className="mt-1.5 divide-y divide-[#eef3f1] dark:divide-border sm:hidden">
+                  <StatusRow
+                    tone="mint"
+                    icon={latest ? Check : Clock}
+                    label={tr("psHealthCheck")}
+                    pillIcon={latest ? Check : Clock}
+                    value={latest ? tr("nCompleted").replace("{n}", String(checks.length)) : tr("notCheckedYet")}
+                    note={latest ? tr("psLastCheck").replace("{date}", fmtDate(latest.createdAt)) : tr("psNoCheckYetNote")}
+                    onClick={latest ? () => goTab("records") : startCheck}
+                  />
+                  <StatusRow
+                    tone={latest?.risk === "high" ? "red" : latest?.risk === "low" ? "mint" : "amber"}
+                    icon={AlertTriangle}
+                    label={tr("riskLevel")}
+                    pillIcon={Check}
+                    value={latestRisk ? tr(`riskWord_${latest!.risk}`) : tr("psNone")}
+                    note={latest ? tr("psBasedOnAi") : tr("notCheckedYet")}
+                    onClick={latest ? () => openReport(latest.id) : startCheck}
+                  />
+                  <StatusRow
+                    tone={vaccineState === "overdue" ? "red" : "blue"}
+                    icon={Syringe}
+                    label={tr("vaccinationsTitle")}
+                    pillIcon={CalendarDays}
+                    value={tr(vaccineState === "overdue" ? "psVaccOverdue" : vaccineState === "ok" ? "psVaccUpToDate" : "psVaccNone")}
+                    note={nextVaccine ? tr("psNextDue").replace("{date}", fmtDate(nextVaccine.due)) : overdueVaccines[0] ? overdueVaccines[0].name : tr("psAddFirstVaccine")}
+                    onClick={() => goTab("vaccinations")}
+                  />
+                  <StatusRow
+                    tone="violet"
+                    icon={CalendarDays}
+                    label={tr("nextAppointment")}
+                    pillIcon={nextAppointment?.at ? CalendarDays : undefined}
+                    pillArrow={!nextAppointment?.at}
+                    value={nextAppointment?.at ? fmtDate(nextAppointment.at) : tr("phFindClinic")}
+                    note={nextAppointment?.clinicName ?? tr("bookVetDesc")}
+                    onClick={nextAppointment?.at ? () => goTab("appointments") : () => navigate("/pets?tab=clinics")}
+                  />
+                </ul>
+                <div className={cn("mt-4 grid grid-cols-2 gap-3 max-sm:hidden", language === "en" && "min-[1400px]:grid-cols-4")}>
                   <StatusTile
                     tone="mint"
                     icon={latest ? Check : Clock}
                     label={tr("psHealthCheck")}
                     value={latest ? tr("nCompleted").replace("{n}", String(checks.length)) : tr("notCheckedYet")}
                     note={latest ? tr("psLastCheck").replace("{date}", fmtDate(latest.createdAt)) : tr("psNoCheckYetNote")}
+                    onClick={latest ? () => goTab("records") : startCheck}
                   />
                   <StatusTile
                     tone={latest?.risk === "high" ? "red" : "amber"}
                     icon={AlertTriangle}
-                    label={tr("riskLevel")}
+                    label={tr("dkRiskLevel")}
                     value={latestRisk ? tr(`riskWord_${latest!.risk}`) : tr("notCheckedYet")}
                     note={tr("psBasedOnAi")}
+                    onClick={latest ? () => openReport(latest.id) : startCheck}
                   />
                   <StatusTile
                     tone="blue"
@@ -841,26 +933,31 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
                     label={tr("vaccinationsTitle")}
                     value={tr(vaccineState === "overdue" ? "psVaccOverdue" : vaccineState === "ok" ? "psVaccUpToDate" : "psVaccNone")}
                     note={nextVaccine ? tr("psNextDue").replace("{date}", fmtDate(nextVaccine.due)) : overdueVaccines[0] ? overdueVaccines[0].name : tr("psAddFirstVaccine")}
+                    onClick={() => goTab("vaccinations")}
                   />
                   <StatusTile
                     tone="violet"
                     icon={CalendarDays}
-                    label={tr("nextAppointment")}
+                    label={tr("dkNextAppt")}
                     value={nextAppointment?.at ? fmtDate(nextAppointment.at) : tr("psNoneBooked")}
-                    note={nextAppointment?.clinicName ?? tr("bookVetDesc")}
+                    note={nextAppointment?.clinicName ?? tr("phFindClinic")}
+                    noteArrow={!nextAppointment?.at}
+                    onClick={nextAppointment?.at ? () => goTab("appointments") : () => navigate("/pets?tab=clinics")}
                   />
                 </div>
               </section>
 
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-                {/* Latest health check */}
-                <section className={card}>
-                  <div className="flex items-start gap-3">
-                    <Stethoscope className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary" strokeWidth={1.8} />
-                    <div>
-                      <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{tr("latestHealthCheck")}</h3>
-                      <p className={sub}>{latest ? `${tr("psLastCheck").replace("{date}", fmtDate(latest.createdAt))} • ${relativeDay(latest.createdAt, locale)}` : named("noChecksForPet")}</p>
+              <div className={cn("grid grid-cols-1 gap-5 max-sm:gap-3", language === "en" && "min-[1400px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]")}>
+                {/* Latest health check (phones: not repeated while there is none — Health status already says so) */}
+                <section className={cn(card, history !== null && !latest && "max-sm:hidden")}>
+                  <div className="flex items-start gap-3 max-sm:flex-wrap max-sm:items-center max-sm:gap-2">
+                    <Stethoscope className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary max-sm:mt-0 max-sm:h-[22px] max-sm:w-[22px] lg:hidden" strokeWidth={1.8} />
+                    <Activity aria-hidden="true" className="mt-0.5 hidden h-7 w-7 text-[#1b8f6c] dark:text-primary lg:block" strokeWidth={2} />
+                    <div className={cn("min-w-0 flex-1", language !== "en" && "max-sm:min-w-[55%]")}>
+                      <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[17px] max-sm:font-bold sm:text-[19px] sm:font-bold sm:text-[#14614f] sm:dark:text-primary lg:text-[21px] lg:font-extrabold lg:text-[#13304a] lg:dark:text-accent"><span className="sm:hidden">{tr("latestHealthCheck")}</span><span className="max-sm:hidden">{language === "en" ? <><span className="text-[#14614f] dark:text-primary">Recent</span> Health Check</> : tr("dkRecentCheck")}</span></h3>
+                      <p className={cn(sub, "max-sm:hidden")}>{latest ? `${tr("psLastCheck").replace("{date}", fmtDate(latest.createdAt))} • ${relativeDay(latest.createdAt, locale)}` : named("noChecksForPet")}</p>
                     </div>
+                    <button type="button" onClick={() => goTab("records")} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#e6f4ee] px-3 text-[13px] font-semibold text-[#1b6f5e] dark:bg-primary/15 dark:text-primary sm:hidden">{tr("viewAll")}<ArrowRight className="h-3.5 w-3.5" /></button>
                   </div>
                   {history === null ? (
                     <Skeleton className="mt-4 h-40 rounded-xl" />
@@ -868,16 +965,31 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
                     <Button className="mt-4 rounded-full" onClick={startCheck}><Activity />{tr("startHealthCheck")}</Button>
                   ) : (
                     <>
-                      <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-                        <div className={cn("flex items-center gap-3 rounded-xl p-4", latest.risk === "high" ? "bg-danger-light" : latest.risk === "moderate" ? "bg-[#fff6e8] dark:bg-warning/10" : "bg-[#eef8f4] dark:bg-success/10")}>
-                          {latestRisk ? <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full", latestRisk.cls)}><latestRisk.icon className="h-6 w-6" /></span> : null}
-                          <div className="min-w-0">
-                            <p className="text-xs text-accent-subtle">{tr("possibleCondition")}</p>
-                            <p className="truncate text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{latest.title}</p>
-                            <p className="text-xs text-accent-subtle">{latestRisk ? tr(latestRisk.key) : ""}</p>
+                      {/* Phones: condition | date, in one tinted box (design) */}
+                      <button type="button" onClick={() => openReport(latest.id)} className="mt-2.5 flex w-full items-center gap-3 rounded-2xl bg-[#f1f8f5] p-3 text-left dark:bg-surface-secondary sm:hidden">
+                        {latestRisk ? <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", latestRisk.cls)}><latestRisk.icon className="h-[22px] w-[22px]" /></span> : null}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[13px] text-[#4b6475] dark:text-accent-muted">{tr("possibleCondition")}</span>
+                          <span className="block truncate text-[16px] font-bold text-[#0e3b43] dark:text-accent">{latest.title}</span>
+                          <span className={cn("block text-[13px] font-medium", latest.risk === "high" ? "text-danger-fg" : latest.risk === "moderate" ? "text-[#e0661b] dark:text-warning-fg" : "text-[#17734f] dark:text-success-fg")}>{latestRisk ? tr(latestRisk.key) : ""}</span>
+                        </span>
+                        <span aria-hidden="true" className="h-12 w-px shrink-0 bg-[#d5e3de] dark:bg-border" />
+                        <span className="flex shrink-0 items-start gap-1.5 text-[13px] text-[#0e3b43] dark:text-accent">
+                          <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-[#1b6f5e] dark:text-primary" />
+                          <span>{fmtDate(latest.createdAt)}<span className="block text-[#4b6475] dark:text-accent-muted">{relativeDay(latest.createdAt, locale)}</span></span>
+                        </span>
+                      </button>
+                      <div className="mt-4 space-y-3 max-sm:hidden">
+                        <div className={cn("flex items-center gap-3 rounded-2xl p-3.5 lg:gap-4 lg:p-4 lg:dark:bg-none", latest.risk === "high" ? "bg-danger-light" : latest.risk === "moderate" ? "bg-[#fff6e8] dark:bg-warning/10 lg:bg-gradient-to-r lg:from-[#fff3e2] lg:to-[#fff9f1]" : "bg-[#eef8f4] dark:bg-success/10 lg:bg-gradient-to-r lg:from-[#e2f5ec] lg:to-[#f1faf6]")}>
+                          {latestRisk ? <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full lg:shadow-[0_3px_10px_rgba(14,59,67,0.08)] 2xl:h-14 2xl:w-14", latestRisk.cls)}><latestRisk.icon className="h-6 w-6 lg:h-7 lg:w-7" strokeWidth={2.2} /></span> : null}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs text-accent-subtle lg:text-[13px] lg:text-[#3a5468]">{tr("possibleCondition")}</p>
+                            <p className="truncate text-[15px] font-bold text-[#0e3b43] dark:text-accent lg:text-[17px] lg:text-[#13304a] lg:dark:text-accent">{latest.title}</p>
+                            <p className={cn("text-xs font-medium text-accent-subtle lg:text-[14px] lg:font-semibold", latest.risk === "high" ? "lg:text-[#c42b2b]" : latest.risk === "moderate" ? "lg:text-[#b4530a]" : "lg:text-[#17734f]")}>{latestRisk ? tr(latestRisk.key) : ""}</p>
                           </div>
+                          <button type="button" onClick={() => openReport(latest.id)} className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full border border-[#cfe0da] bg-white px-3.5 text-[13px] font-semibold text-[#0e3b43] lg:border-[1.5px] lg:border-[#a9dcc8] 2xl:h-10 2xl:px-4 2xl:text-[14px] lg:text-[#13304a] lg:shadow-[0_2px_8px_rgba(14,59,67,0.06)] transition-colors hover:border-[#14614f] hover:text-[#14614f] dark:border-border dark:bg-surface dark:text-accent">{tr("dkViewDetails")}<ArrowRight className="h-3.5 w-3.5" /></button>
                         </div>
-                        <div className="rounded-xl border border-[#e3efea] p-3.5 dark:border-border">
+                        <div className="rounded-2xl border border-[#e3efea] p-3.5 dark:border-border lg:hidden">
                           <p className="text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{tr("top3Conditions")}</p>
                           <ul className="mt-2 space-y-1.5">
                             {latest.diseases.map((d) => (
@@ -890,18 +1002,18 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
                           <p className="mt-2 text-xs text-accent-subtle">{tr("confidenceScore")}: <span className="font-semibold text-accent">{Math.round(latest.confidence * 100)}%</span></p>
                         </div>
                       </div>
-                      <Button variant="secondary" className="mt-4 h-11 w-full rounded-full" onClick={() => openReport(latest.id)}><ClipboardList />{tr("psViewDetailedReport")}<ChevronRight /></Button>
                     </>
                   )}
                 </section>
 
-                {/* Recent health records */}
-                <section className={card}>
+                {/* Recent health records (desktop; phones reach them through View all) */}
+                <section className={cn(card, "max-sm:hidden")}>
                   <div className="flex items-start gap-3">
-                    <ClipboardList className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary" strokeWidth={1.8} />
+                    <ClipboardList className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary max-sm:h-5 max-sm:w-5 lg:hidden" strokeWidth={1.8} />
+                    <FileText aria-hidden="true" className="mt-0.5 hidden h-7 w-7 text-[#1b8f6c] dark:text-primary lg:block" strokeWidth={1.9} />
                     <div>
-                      <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{tr("psRecentRecords")}</h3>
-                      <p className={sub}>{tr("psLatestUpdates")}</p>
+                      <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] sm:text-[19px] sm:font-bold lg:text-[21px] lg:font-extrabold lg:text-[#13304a] lg:dark:text-accent">{tr("dkHealthRecords")}</h3>
+                      <p className={cn(sub, "max-sm:hidden")}>{tr("psLatestUpdates")}</p>
                     </div>
                   </div>
                   {history === null ? (
@@ -909,21 +1021,21 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
                   ) : recentRecords.length === 0 ? (
                     <p className="mt-4 rounded-xl bg-surface-secondary px-4 py-3 text-sm text-accent-subtle">{tr("psNoRecordsYet")}</p>
                   ) : (
-                    <ul className="mt-4 space-y-2">
+                    <ul className="mt-4 space-y-2 max-sm:mt-2.5 max-sm:space-y-1.5">
                       {recentRecords.map((r) => {
                         const look = r.risk ? RISK[r.risk] : null;
                         return (
                           <li key={r.id}>
-                            <button type="button" onClick={r.open} className="flex w-full items-center gap-3 rounded-xl border border-[#e3efea] px-3 py-2.5 text-left transition-colors hover:border-primary/40 dark:border-border">
-                              <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", r.kind === "vaccine" ? "bg-[#e3eefc] text-[#2f62b8] dark:bg-info/15 dark:text-info-fg" : "bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary")}>
-                                {r.kind === "vaccine" ? <Syringe className="h-4 w-4" /> : <Stethoscope className="h-4 w-4" />}
+                            <button type="button" onClick={r.open} className={cn("flex w-full items-center gap-3 rounded-xl border border-[#e3efea] px-3 py-2.5 text-left transition-colors hover:border-primary/40 dark:border-border max-sm:gap-2.5 max-sm:py-2 lg:gap-4 lg:rounded-2xl lg:border-transparent lg:py-3 lg:shadow-[0_3px_12px_rgba(14,59,67,0.06)] lg:dark:border-border", r.risk === "high" ? "lg:bg-gradient-to-r lg:from-white lg:to-[#fff1f1]" : r.risk === "moderate" ? "lg:bg-gradient-to-r lg:from-white lg:to-[#fff5e8]" : "lg:bg-gradient-to-r lg:from-white lg:to-[#eef8f4]", "lg:dark:bg-none")}>
+                              <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full lg:h-11 lg:w-11 lg:[&>svg]:h-6 lg:[&>svg]:w-6 2xl:h-14 2xl:w-14 2xl:[&>svg]:h-7 2xl:[&>svg]:w-7", r.kind === "vaccine" ? "bg-[#e3eefc] text-[#2f62b8] dark:bg-info/15 dark:text-info-fg" : "bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary")}>
+                                {r.kind === "vaccine" ? <Syringe className="h-4 w-4" /> : <><Stethoscope className="h-4 w-4 lg:hidden" /><FileText className="hidden h-4 w-4 lg:block" strokeWidth={1.9} /></>}
                               </span>
                               <span className="min-w-0 flex-1">
-                                <span className="block truncate text-[14px] font-medium text-[#0e3b43] dark:text-accent">{r.kind === "vaccine" ? `${tr("psVaccination")} (${r.title})` : r.title}</span>
-                                <span className="block text-xs text-accent-subtle">{fmtDate(r.at)}</span>
+                                <span className="block truncate text-[14px] font-medium text-[#0e3b43] dark:text-accent max-sm:text-[13px] lg:line-clamp-2 lg:whitespace-normal lg:text-[16px] lg:font-semibold lg:leading-tight lg:text-[#13304a] lg:dark:text-accent">{r.kind === "vaccine" ? `${tr("psVaccination")} (${r.title})` : r.title}</span>
+                                <span className="block text-xs text-accent-subtle lg:mt-0.5 lg:text-[14px] lg:text-[#3a5468] lg:dark:text-accent-subtle">{fmtDate(r.at)}</span>
                               </span>
                               {look ? (
-                                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-medium", look.cls)}>{tr(look.key)}</span>
+                                <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-xs font-medium lg:font-bold 2xl:px-4 2xl:py-2 2xl:text-[14px]", look.cls)}>{tr(look.key)}</span>
                               ) : (
                                 <span className="shrink-0 rounded-full bg-[#e3eefc] px-2.5 py-1 text-xs font-medium text-[#2f62b8] dark:bg-info/15 dark:text-info-fg">{tr("psGiven")}</span>
                               )}
@@ -933,14 +1045,16 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
                       })}
                     </ul>
                   )}
-                  <button type="button" onClick={() => goTab("records")} className="mt-3 inline-flex min-h-[40px] items-center gap-1 py-2 text-sm font-medium text-[#1b6f5e] hover:underline dark:text-primary">{tr("psViewAllRecords")}<ChevronRight className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => goTab("records")} className="mx-auto mt-3 flex min-h-[40px] items-center gap-1.5 py-2 text-[14px] font-semibold text-[#14614f] hover:underline dark:text-primary lg:text-[16px] lg:font-bold">{tr("psViewAllRecords")}<ArrowRight className="h-4 w-4 lg:h-5 lg:w-5" /></button>
                 </section>
               </div>
 
               {history === null ? (
                 <Skeleton className="h-64 rounded-[20px]" />
               ) : (
-                <HealthTrend history={history} language={language} locale={locale} petName={pet.name} onOpen={openReport} onCheck={startCheck} cardClass={card} />
+                <div className="max-sm:hidden">
+                  <HealthTrend history={history} language={language} locale={locale} petName={pet.name} onOpen={openReport} onCheck={startCheck} cardClass={card} />
+                </div>
               )}
             </div>
           )}
@@ -1072,21 +1186,24 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
         </div>
 
         {/* ═══ Right column ═══ */}
-        <aside className="space-y-5">
+        <aside className="space-y-5 max-sm:space-y-3 xl:relative xl:z-10 xl:-mt-7">
           <section className={card}>
-            <h3 className="flex items-center gap-2.5 text-lg font-semibold text-[#0e3b43] dark:text-accent"><Zap className="h-5 w-5 text-[#1b6f5e] dark:text-primary" />{tr("quickActions")}</h3>
-            <div className="mt-3 space-y-2.5">
-              <ProfileAction highlight icon={ShieldPlus} title={tr("runAiCheck")} body={named("runAiCheckDesc")} onClick={startCheck} />
+            <h3 className="flex items-center gap-2.5 text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:gap-2 max-sm:text-[15px] sm:text-[20px] sm:font-bold lg:text-[21px] lg:font-extrabold lg:text-[#13304a] lg:dark:text-accent"><Zap className="h-5 w-5 text-[#1b6f5e] dark:text-primary sm:h-6 sm:w-6 sm:text-[#1b8f6c] lg:h-7 lg:w-7 lg:fill-[#1b8f6c] lg:dark:fill-primary" /><span className="sm:hidden">{tr("quickActions")}</span><span className="max-sm:hidden">{tr("dkQuickActions")}</span></h3>
+            <div className="mt-3 space-y-2.5 max-sm:mt-2.5 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2 max-sm:space-y-0 max-sm:[&>button:first-child]:col-span-2">
+              <ProfileAction highlight icon={Stethoscope} title={tr(isPhone ? "runAiCheck" : "dkRunAiCheck")} body={named("runAiCheckDesc")} onClick={startCheck} />
               <ProfileAction icon={CalendarPlus} title={tr("bookVetAppointment")} body={tr("bookVetDesc")} onClick={() => navigate("/pets?tab=clinics")} />
               <ProfileAction icon={BellPlus} title={tr("addReminder")} body={tr("addReminderDesc")} onClick={() => { setShowAddVaccine(true); goTab("vaccinations"); }} />
-              <ProfileAction icon={ClipboardList} title={tr("viewHealthRecords")} body={tr("viewHealthRecordsDesc")} onClick={() => goTab("records")} />
-              <ProfileAction icon={MessageCircle} title={tr("psOpenAiChat")} body={named("psOpenAiChatDesc")} onClick={() => navigate("/pets?tab=ai")} />
+              {/* desktop: the tabs already open the records (design keeps four actions) */}
+              {isPhone ? <ProfileAction icon={ClipboardList} title={tr("viewHealthRecords")} body={tr("viewHealthRecordsDesc")} onClick={() => goTab("records")} /> : null}
+              <ProfileAction icon={FolderOpen} title={tr(isPhone ? "psOpenAiChat" : "dkOpenAiChat")} body={named("psOpenAiChatDesc")} onClick={() => navigate("/pets?tab=ai")} />
             </div>
           </section>
 
+          {isPhone ? null : <NeedHelpCard title={tr("dkNeedHelp")} body={tr("dkNeedHelpBody")} action={tr("dkStartChat")} onAction={() => navigate("/pets?tab=ai")} />}
+
           <section className={card}>
-            <h3 className="flex items-center gap-2.5 text-lg font-semibold text-[#0e3b43] dark:text-accent"><PawPrint className="h-5 w-5 fill-current text-[#1b6f5e] dark:text-primary" />{named("aboutPet")}</h3>
-            <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
+            <h3 className="flex items-center gap-2.5 text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:gap-2 max-sm:text-[15px]"><PawPrint className="h-5 w-5 fill-current text-[#1b6f5e] dark:text-primary" />{named("aboutPet")}</h3>
+            <dl className="mt-3 max-sm:mt-2 max-sm:gap-y-1.5 max-sm:text-[13px] grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
               <dt className="text-accent-subtle">{tr("breedLabel")}</dt><dd className="text-accent">{pet.breed || "-"}</dd>
               <dt className="text-accent-subtle">{tr("ageLabel")}</dt><dd className="text-accent">{ageText || "-"}</dd>
               <dt className="text-accent-subtle">{tr("genderLabel")}</dt>
@@ -1094,12 +1211,12 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
               <dt className="text-accent-subtle">{tr("weightLabel")}</dt><dd className="text-accent">{pet.weightKg ? `${pet.weightKg} kg` : "-"}</dd>
               <dt className="text-accent-subtle">{tr("spayedNeutered")}</dt><dd className="text-accent">{pet.neutered ? tr("yesWord") : tr("noWord")}</dd>
             </dl>
-            <Button variant="secondary" className="mt-4 h-10 w-full rounded-full" onClick={() => navigate(`/pets/create?edit=${pet.id}`)}><Pencil />{tr("psEditDetails")}</Button>
+            <Button variant="secondary" className="mt-4 h-10 w-full rounded-full max-sm:mt-3 max-sm:h-9" onClick={() => navigate(`/pets/create?edit=${pet.id}`)}><Pencil />{tr("psEditDetails")}</Button>
           </section>
 
           <PetRecommendations petId={pet.id} petName={pet.name} className={card} />
 
-          <section className="rounded-2xl bg-primary/[0.08] p-5">
+          <section className="rounded-2xl bg-primary/[0.08] p-5 max-sm:p-3.5">
             <div className="flex items-center gap-2.5">
               <Lightbulb className="h-5 w-5 text-primary" />
               <h3 className="flex-1 text-[16px] font-bold text-[#0e3b43] dark:text-accent">{tr("quickNote")}</h3>
@@ -1138,9 +1255,9 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
 
   if (embedded) {
     return (
-      <div className="w-full space-y-6 animate-in">
-        <button type="button" onClick={() => (onBack ? onBack() : navigate("/pets?tab=pets"))} className="-my-2 inline-flex min-h-[40px] items-center gap-1.5 py-2 pr-3 text-sm font-medium text-accent-subtle hover:text-accent">
-          <ArrowLeft className="h-4 w-4" />{tr("backToMyPets")}
+      <div className="w-full space-y-5 animate-in max-sm:space-y-2">
+        <button type="button" onClick={() => (onBack ? onBack() : navigate("/pets?tab=pets"))} className="-my-2 inline-flex min-h-[40px] items-center gap-2 py-2 pr-3 text-[15px] font-medium lg:text-[17px] lg:text-[#13304a] lg:dark:text-accent text-[#0e3b43] hover:text-[#14614f] dark:text-accent max-sm:hidden lg:-mt-[58px] lg:flex lg:w-fit">
+          <ArrowLeft className="h-[18px] w-[18px] text-[#14614f] dark:text-primary" />{tr("backToMyPets")}
         </button>
         {content}
       </div>
@@ -1158,25 +1275,51 @@ export function PetProfilePage({ embedded = false, petIdOverride, onBack }: PetP
 type ProfileTab = "overview" | "records" | "vaccinations" | "appointments" | "sharing";
 
 const TILE_TONES = {
-  mint: { box: "bg-[#eef8f4] dark:bg-success/10", icon: "bg-[#d5efe4] text-[#17734f] dark:bg-success/20 dark:text-success-fg", value: "text-[#17734f] dark:text-success-fg" },
-  amber: { box: "bg-[#fff6e8] dark:bg-warning/10", icon: "bg-[#fde9c8] text-[#c2700c] dark:bg-warning/20 dark:text-warning-fg", value: "text-[#c2700c] dark:text-warning-fg" },
-  red: { box: "bg-danger-light", icon: "bg-danger/15 text-danger-fg", value: "text-danger-fg" },
-  blue: { box: "bg-[#eef5fc] dark:bg-info/10", icon: "bg-[#d6e8fa] text-[#1d4f7a] dark:bg-info/20 dark:text-info-fg", value: "text-[#1d6fb0] dark:text-info-fg" },
-  violet: { box: "bg-[#f3f0ff] dark:bg-primary/10", icon: "bg-[#e1dcfe] text-[#4c3fa8] dark:bg-primary/20 dark:text-primary", value: "text-[#4c3fa8] dark:text-primary" },
+  mint: { box: "border-transparent bg-gradient-to-b from-[#ecf9f2] to-[#dcf3e8] dark:from-success/10 dark:to-success/10", icon: "bg-white/70 text-[#17734f] dark:bg-success/20 dark:text-success-fg", disc: "bg-[#cdeedd] text-[#14614f] dark:bg-success/20 dark:text-success-fg", value: "text-[#14614f] dark:text-success-fg" },
+  amber: { box: "border-transparent bg-gradient-to-b from-[#fff5e8] to-[#ffecd4] dark:from-warning/10 dark:to-warning/10", icon: "bg-white/70 text-[#d26a07] dark:bg-warning/20 dark:text-warning-fg", disc: "bg-[#ffe1bc] text-[#d9620b] dark:bg-warning/20 dark:text-warning-fg", value: "text-[#b4530a] dark:text-warning-fg" },
+  red: { box: "border-transparent bg-gradient-to-b from-[#fff2f2] to-[#fde2e2] dark:from-danger/10 dark:to-danger/10", icon: "bg-white/70 text-[#c42b2b] dark:bg-danger/15 dark:text-danger-fg", disc: "bg-[#fbd0d0] text-[#c42b2b] dark:bg-danger/15 dark:text-danger-fg", value: "text-[#c42b2b] dark:text-danger-fg" },
+  blue: { box: "border-transparent bg-gradient-to-b from-[#eef6fe] to-[#dfeefd] dark:from-info/10 dark:to-info/10", icon: "bg-white/70 text-[#1d6fb0] dark:bg-info/20 dark:text-info-fg", disc: "bg-[#cfe4fa] text-[#1d6fb0] dark:bg-info/20 dark:text-info-fg", value: "text-[#1a5d99] dark:text-info-fg" },
+  violet: { box: "border-transparent bg-gradient-to-b from-[#f6f2ff] to-[#ebe4fd] dark:from-primary/10 dark:to-primary/10", icon: "bg-white/70 text-[#5b3fc4] dark:bg-primary/20 dark:text-primary", disc: "bg-[#ddd3fb] text-[#5b3fc4] dark:bg-primary/20 dark:text-primary", value: "text-[#4c34b0] dark:text-primary" },
 } as const;
 
 /** Health status tile (pet profile design): tinted box, round icon, label, value and a small note. */
-function StatusTile({ tone, icon: Icon, label, value, note }: { tone: keyof typeof TILE_TONES; icon: LucideIcon; label: string; value: string; note: string }) {
+function StatusTile({ tone, icon: Icon, label, value, note, noteArrow, onClick }: { tone: keyof typeof TILE_TONES; icon: LucideIcon; label: string; value: string; note: string; noteArrow?: boolean; onClick: () => void }) {
   const look = TILE_TONES[tone];
   return (
-    <div className={cn("flex gap-3 rounded-2xl p-4", look.box)}>
-      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", look.icon)}><Icon className="h-5 w-5" strokeWidth={2.2} /></span>
-      <div className="min-w-0">
-        <p className={cn("text-[13px] font-medium", look.value)}>{label}</p>
-        <p className={cn("truncate text-[16px] font-semibold", look.value)}>{value}</p>
-        <p className="mt-1.5 text-xs text-accent-subtle">{note}</p>
-      </div>
-    </div>
+    <button type="button" onClick={onClick} className={cn("flex min-w-0 flex-col items-center rounded-[20px] border px-3 py-5 text-center lg:py-4 shadow-[0_3px_12px_rgba(14,59,67,0.05)] transition-all hover:-translate-y-px hover:shadow-[0_8px_18px_rgba(14,59,67,0.09)]", look.box)}>
+      <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full", look.disc)}><Icon className="h-6 w-6" strokeWidth={2.2} /></span>
+      <span className={cn("mt-2.5 block max-w-full text-[15px] font-medium leading-tight [overflow-wrap:anywhere]", look.value)}>{label}</span>
+      <span className={cn("mt-1 block max-w-full text-[21px] font-extrabold leading-tight tracking-tight [overflow-wrap:break-word]", look.value)}>{value}</span>
+      <span className="mt-1.5 flex max-w-full items-center gap-1 text-[14px] leading-snug text-[#2c4256] dark:text-accent-subtle"><span className="line-clamp-2">{note}</span>{noteArrow ? <ArrowRight className="h-3.5 w-3.5 shrink-0" /> : null}</span>
+    </button>
+  );
+}
+
+/** Phone health-status row (design): tinted icon circle, label + note, a tinted pill on the right. */
+const PILL_TONES = {
+  mint: "bg-[#e3f4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg",
+  amber: "bg-[#fff1dc] text-[#d97706] dark:bg-warning/15 dark:text-warning-fg",
+  red: "bg-danger-light text-danger-fg",
+  blue: "bg-[#e3effc] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg",
+  violet: "bg-[#efeafd] text-[#5b3fc4] dark:bg-primary/15 dark:text-primary",
+} as const;
+function StatusRow({ tone, icon: Icon, label, value, note, onClick, pillIcon: PillIcon, pillArrow }: { tone: keyof typeof TILE_TONES; icon: LucideIcon; label: string; value: string; note: string; onClick: () => void; pillIcon?: LucideIcon; pillArrow?: boolean }) {
+  const look = TILE_TONES[tone];
+  return (
+    <li>
+      <button type="button" onClick={onClick} className="flex w-full items-center gap-3 py-2.5 text-left">
+        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", look.icon)}><Icon className="h-5 w-5" strokeWidth={2.2} /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-bold leading-tight text-[#0e3b43] dark:text-accent">{label}</span>
+          <span className="mt-0.5 block truncate text-[13px] text-[#4b6475] dark:text-accent-muted">{note}</span>
+        </span>
+        <span className={cn("inline-flex max-w-[44%] shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-semibold leading-tight", PILL_TONES[tone])}>
+          {PillIcon ? <PillIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} /> : null}
+          <span className="min-w-0 [overflow-wrap:anywhere]">{value}</span>
+          {pillArrow ? <ArrowRight className="h-3.5 w-3.5 shrink-0" /> : null}
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -1186,16 +1329,16 @@ function ProfileAction({ icon: Icon, title, body, onClick, highlight }: { icon: 
       type="button"
       onClick={onClick}
       className={cn(
-        "group flex w-full items-center gap-3.5 rounded-xl border p-3 text-left transition-all hover:shadow-sm",
-        highlight ? "border-primary/20 bg-primary/[0.08] hover:bg-primary/[0.12]" : "border-border bg-surface hover:border-primary/30",
+        "group flex w-full items-center gap-3.5 rounded-xl border p-3 text-left transition-all hover:shadow-sm max-sm:gap-2 max-sm:p-2.5 sm:rounded-2xl sm:p-3.5 lg:p-3 lg:!border-transparent lg:!bg-[#f6fbf9] lg:shadow-[0_4px_14px_rgba(14,59,67,0.07)] lg:dark:!bg-surface lg:hover:shadow-[0_8px_20px_rgba(14,59,67,0.1)] lg:dark:!border-border",
+        highlight ? "border-primary/20 bg-primary/[0.08] hover:bg-primary/[0.12] sm:border-[#cfe8dd] sm:bg-[#f1faf6] sm:dark:border-primary/30 sm:dark:bg-primary/[0.08]" : "border-border bg-surface hover:border-primary/30 sm:bg-[#fbfdfc] sm:dark:bg-surface",
       )}
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary max-sm:h-8 max-sm:w-8 sm:h-12 sm:w-12 sm:bg-[#dff3ea] sm:text-[#1b6f5e] sm:dark:bg-primary/15 sm:dark:text-primary lg:h-[58px] lg:w-[58px] lg:bg-[#d9f1e5] lg:text-[#14614f]"><Icon className="h-5 w-5 max-sm:h-4 max-sm:w-4 sm:h-[22px] sm:w-[22px] lg:h-7 lg:w-7" strokeWidth={1.9} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-[#0e3b43] dark:text-accent">{title}</span>
-        <span className="block text-xs text-accent-subtle">{body}</span>
+        <span className="block text-sm font-semibold leading-tight text-[#0e3b43] [overflow-wrap:anywhere] dark:text-accent max-sm:text-[12.5px] sm:text-[15px] sm:font-bold lg:text-[16px] lg:text-[#13304a] lg:dark:text-accent">{title}</span>
+        <span className="block text-xs text-accent-subtle max-sm:hidden sm:mt-0.5 sm:text-[13px] lg:text-[13.5px] lg:text-[#3a5468] lg:dark:text-accent-subtle">{body}</span>
       </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint group-hover:text-primary" />
+      <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint group-hover:text-primary max-sm:hidden lg:h-5 lg:w-5 lg:text-[#0e3b43] lg:dark:text-accent-subtle" />
     </button>
   );
 }
@@ -1276,6 +1419,7 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
   // The directory list carries only a thumbnail; fetch the gallery for this clinic.
   const [photos, setPhotos] = useState<string[] | null>(null);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const isPhone = useIsPhone();
   useEffect(() => {
     if (!clinic?.id) return;
     let active = true;
@@ -1349,6 +1493,78 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
       ? `https://www.google.com/maps/dir/?api=1&destination=${clinic.latitude},${clinic.longitude}`
       : null;
 
+  const bookingSection = (
+        <section className={cardClassP4}>
+          <h3 className="text-[14px] font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වෛද්‍යවරු" : language === "ta" ? "கிடைக்கும் மருத்துவர்கள்" : "Available vets"}</h3>
+          {clinic.surgeons.length === 0 ? (
+            <p className="mt-3 text-sm text-accent-subtle">{language === "si" ? "මෙම ක්ලිනිකයට තවම වෛද්‍යවරුන් නොමැත." : language === "ta" ? "இந்த கிளினிக்கில் இன்னும் மருத்துவர்கள் இல்லை." : "No vets listed for this clinic yet."}</p>
+          ) : (
+            <>
+              <div className="mt-3 space-y-2">
+                {clinic.surgeons.map((surgeon) => {
+                  const active = selectedSurgeonId === surgeon.id;
+                  return (
+                    <button key={surgeon.id} onClick={() => { setSelectedSurgeonId(surgeon.id); setSelectedSlot(""); }} className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition max-sm:rounded-full max-sm:p-1.5 max-sm:pr-4 ${active ? "border-primary bg-info-light dark:border-primary dark:bg-primary/20" : "border-border bg-surface dark:border-neutral-700 dark:bg-neutral-950"}`}>
+                      <VetAvatar name={surgeon.name} photoUrl={surgeon.userId ? vetPhotos.get(surgeon.userId) || undefined : undefined} className="h-12 w-12" />
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-semibold text-accent">{surgeon.name}</span>
+                        <span className="block text-xs text-accent-subtle">{surgeon.specialization}</span>
+                        {surgeon.qualifications.length ? <span className="block text-xs text-accent-faint">{surgeon.qualifications.join(", ")}</span> : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {!hasPets ? (
+                <div className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-info/30 bg-info-light px-4 py-3.5 text-sm text-info-fg sm:flex-row sm:items-center sm:justify-between">
+                  <span>{language === "si" ? "හමුවීමක් වෙන් කිරීමට පෙර සුරතලෙකු එක් කරන්න." : language === "ta" ? "நியமனம் பதிவு செய்வதற்கு முன் ஒரு செல்லப்பிராணியைச் சேர்க்கவும்." : "Add a pet before booking an appointment."}</span>
+                  <Button size="sm" onClick={() => navigate("/pets/create")}><Plus />{t(language, "addPet")}</Button>
+                </div>
+              ) : (
+              <div className="mt-4 space-y-2">
+                <Label className="text-sm">{language === "si" ? "සුරතලය තෝරන්න" : language === "ta" ? "செல்லப்பிராணியைத் தேர்ந்தெடுக்கவும்" : "Select pet"}</Label>
+                <SelectField
+                  aria-label={language === "si" ? "සුරතලය තෝරන්න" : language === "ta" ? "செல்லப்பிராணியைத் தேர்ந்தெடுக்கவும்" : "Select pet"}
+                  value={selectedPetId || pets[0]?.id || ""}
+                  onValueChange={setSelectedPetId}
+                  options={pets.map((pet) => ({ value: pet.id, label: pet.name, icon: PawPrint }))}
+                />
+              </div>
+              )}
+
+              <div className="mt-4">
+                <p className="mb-2 text-base font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වේලාවන්" : language === "ta" ? "கிடைக்கும் நேர இடங்கள்" : "Available time slots"}</p>
+                <SlotPicker
+                  doctorName={selectedSurgeon?.name}
+                  slots={(selectedSurgeon?.slotRecords ?? []).map((slot) => ({ key: slot.label, datetime: slot.datetime }))}
+                  selected={selectedSlot}
+                  onPick={setSelectedSlot}
+                  emptyLabel={language === "si" ? "දැනට ලබා ගත හැකි වේලාවන් නොමැත." : language === "ta" ? "தற்போது கிடைக்கும் நேரம் இல்லை." : "No open slots right now."}
+                />
+              </div>
+
+              <Button size="xl" className="mt-4 w-full" onClick={() => { setBookingError(""); setAskingToBook(true); }} disabled={!selectedSlot || !hasPets}>{language === "si" ? "හමුවීම් වෙන් කරන්න" : language === "ta" ? "நேரம் பதிவு செய்யவும்" : "Book appointment"}</Button>
+              {bookingError && !askingToBook ? <p className="mt-2 text-sm text-danger-fg ">{bookingError}</p> : null}
+              <BookingConfirmDialog
+                open={askingToBook}
+                busy={bookingBusy}
+                error={bookingError || undefined}
+                onCancel={() => setAskingToBook(false)}
+                onConfirm={confirmBooking}
+                details={selectedSurgeon && selectedSlot ? {
+                  pet: (pets.find((p) => p.id === selectedPetId) ?? pets[0])?.name ?? "",
+                  clinic: clinic.name,
+                  vet: selectedSurgeon.name,
+                  vetPhoto: selectedSurgeon.userId ? vetPhotos.get(selectedSurgeon.userId) || undefined : undefined,
+                  when: selectedSlot,
+                } : null}
+              />
+            </>
+          )}
+        </section>
+  );
+
   const content = (
     <>
       <ClinicGallery
@@ -1395,91 +1611,44 @@ export function ClinicDetailsPage({ embedded = false, clinicIdOverride, onBack }
         ) : null}
       </section>
 
-      <section className={cardClassP4}>
-        <h3 className="text-[14px] font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වෛද්‍යවරු" : language === "ta" ? "கிடைக்கும் மருத்துவர்கள்" : "Available vets"}</h3>
-        {clinic.surgeons.length === 0 ? (
-          <p className="mt-3 text-sm text-accent-subtle">{language === "si" ? "මෙම ක්ලිනිකයට තවම වෛද්‍යවරුන් නොමැත." : language === "ta" ? "இந்த கிளினிக்கில் இன்னும் மருத்துவர்கள் இல்லை." : "No vets listed for this clinic yet."}</p>
-        ) : (
-          <>
-            <div className="mt-3 space-y-2">
-              {clinic.surgeons.map((surgeon) => {
-                const active = selectedSurgeonId === surgeon.id;
-                return (
-                  <button key={surgeon.id} onClick={() => { setSelectedSurgeonId(surgeon.id); setSelectedSlot(""); }} className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition ${active ? "border-primary bg-info-light dark:border-primary dark:bg-primary/20" : "border-border bg-surface dark:border-neutral-700 dark:bg-neutral-950"}`}>
-                    <VetAvatar name={surgeon.name} photoUrl={surgeon.userId ? vetPhotos.get(surgeon.userId) || undefined : undefined} className="h-12 w-12" />
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-semibold text-accent">{surgeon.name}</span>
-                      <span className="block text-xs text-accent-subtle">{surgeon.specialization}</span>
-                      {surgeon.qualifications.length ? <span className="block text-xs text-accent-faint">{surgeon.qualifications.join(", ")}</span> : null}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+      {bookingSection}
 
-            {!hasPets ? (
-              <div className="mt-4 flex flex-col items-start gap-3 rounded-xl border border-info/30 bg-info-light px-4 py-3.5 text-sm text-info-fg sm:flex-row sm:items-center sm:justify-between">
-                <span>{language === "si" ? "හමුවීමක් වෙන් කිරීමට පෙර සුරතලෙකු එක් කරන්න." : language === "ta" ? "நியமனம் பதிவு செய்வதற்கு முன் ஒரு செல்லப்பிராணியைச் சேர்க்கவும்." : "Add a pet before booking an appointment."}</span>
-                <Button size="sm" onClick={() => navigate("/pets/create")}><Plus />{t(language, "addPet")}</Button>
-              </div>
-            ) : (
-            <div className="mt-4 space-y-2">
-              <Label className="text-sm">{language === "si" ? "සුරතලය තෝරන්න" : language === "ta" ? "செல்லப்பிராணியைத் தேர்ந்தெடுக்கவும்" : "Select pet"}</Label>
-              <SelectField
-                aria-label={language === "si" ? "සුරතලය තෝරන්න" : language === "ta" ? "செல்லப்பிராணியைத் தேர்ந்தெடுக்கவும்" : "Select pet"}
-                value={selectedPetId || pets[0]?.id || ""}
-                onValueChange={setSelectedPetId}
-                options={pets.map((pet) => ({ value: pet.id, label: pet.name, icon: PawPrint }))}
-              />
-            </div>
-            )}
-
-            <div className="mt-4">
-              <p className="mb-2 text-base font-semibold text-accent">{language === "si" ? "ලබා ගත හැකි වේලාවන්" : language === "ta" ? "கிடைக்கும் நேர இடங்கள்" : "Available time slots"}</p>
-              <SlotPicker
-                doctorName={selectedSurgeon?.name}
-                slots={(selectedSurgeon?.slotRecords ?? []).map((slot) => ({ key: slot.label, datetime: slot.datetime }))}
-                selected={selectedSlot}
-                onPick={setSelectedSlot}
-                emptyLabel={language === "si" ? "දැනට ලබා ගත හැකි වේලාවන් නොමැත." : language === "ta" ? "தற்போது கிடைக்கும் நேரம் இல்லை." : "No open slots right now."}
-              />
-            </div>
-
-            <Button size="xl" className="mt-4 w-full" onClick={() => { setBookingError(""); setAskingToBook(true); }} disabled={!selectedSlot || !hasPets}>{language === "si" ? "හමුවීම් වෙන් කරන්න" : language === "ta" ? "நேரம் பதிவு செய்யவும்" : "Book appointment"}</Button>
-            {bookingError && !askingToBook ? <p className="mt-2 text-sm text-danger-fg ">{bookingError}</p> : null}
-            <BookingConfirmDialog
-              open={askingToBook}
-              busy={bookingBusy}
-              error={bookingError || undefined}
-              onCancel={() => setAskingToBook(false)}
-              onConfirm={confirmBooking}
-              details={selectedSurgeon && selectedSlot ? {
-                pet: (pets.find((p) => p.id === selectedPetId) ?? pets[0])?.name ?? "",
-                clinic: clinic.name,
-                vet: selectedSurgeon.name,
-                vetPhoto: selectedSurgeon.userId ? vetPhotos.get(selectedSurgeon.userId) || undefined : undefined,
-                when: selectedSlot,
-              } : null}
-            />
-          </>
-        )}
-      </section>
-
-      <ClinicReviewsSection clinicId={clinic.id} clinicName={clinic.name} openForAppointment={reviewParam} />
+      <ClinicReviewsSection clinicId={clinic.id} clinicName={clinic.name} clinicAddress={clinic.address} clinicPhoto={photos?.[0]} openForAppointment={reviewParam} />
     </>
   );
 
+  if (embedded && !isPhone) {
+    return (
+      <div className="w-full animate-in">
+        <ClinicDetailsDesk
+          key={clinic.id}
+          clinic={clinic}
+          photos={photos}
+          onOpenPhoto={setViewerIndex}
+          vetPhoto={(userId) => (userId ? vetPhotos.get(userId) || undefined : undefined)}
+          booking={bookingSection}
+          initialTab={reviewParam ? "reviews" : "overview"}
+          reviews={<ClinicReviewsSection clinicId={clinic.id} clinicName={clinic.name} clinicAddress={clinic.address} clinicPhoto={photos?.[0]} openForAppointment={reviewParam} />}
+          onBack={() => (onBack ? onBack() : navigate("/pets?tab=clinics"))}
+        />
+        {photos && photos.length > 0 && <PhotoViewer key={viewerIndex ?? -1} photos={photos} index={viewerIndex} onClose={() => setViewerIndex(null)} />}
+      </div>
+    );
+  }
+
   if (embedded) {
     return (
-      <div className="w-full space-y-6 animate-in">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-[14px] font-semibold text-accent">{language === "si" ? "ක්ලිනික් විස්තර" : language === "ta" ? "கிளினிக் விவரங்கள்" : "Clinic details"}</h2>
-            <p className="mt-0.5 text-sm text-accent-subtle dark:text-accent-faint">{language === "si" ? "හමුවීම් වෙන් කර ක්ලිනික් සේවය රේට් කරන්න" : language === "ta" ? "முன்பதிவுகளை செய்து கிளினிக் சேவையை மதிப்பிடவும்" : "Book appointments and rate clinic service"}</p>
-          </div>
-          <Button size="sm" variant="secondary" onClick={() => (onBack ? onBack() : navigate("/pets"))}>{language === "si" ? "ආපසු" : language === "ta" ? "பின்னால்" : "Back"}</Button>
-        </div>
-        {content}
+      <div className="w-full animate-in">
+        <PhoneClinicDetails
+          clinic={clinic}
+          photos={photos}
+          onOpenPhoto={setViewerIndex}
+          vetPhoto={(userId) => (userId ? vetPhotos.get(userId) || undefined : undefined)}
+          booking={bookingSection}
+          initialTab={reviewParam ? "reviews" : "overview"}
+          reviews={<ClinicReviewsSection clinicId={clinic.id} clinicName={clinic.name} clinicAddress={clinic.address} clinicPhoto={photos?.[0]} openForAppointment={reviewParam} />}
+        />
+        {photos && photos.length > 0 && <PhotoViewer key={viewerIndex ?? -1} photos={photos} index={viewerIndex} onClose={() => setViewerIndex(null)} />}
       </div>
     );
   }
@@ -1548,6 +1717,7 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
   const [analyzing, setAnalyzing] = useState(false);
   // One step per screen (triage pattern): 1 vitals, 2 symptoms, 3 notes + review.
   const [step, setStep] = useState(1);
+  const isPhone = useIsPhone();
 
   // Every hook must run before this early return: pets load asynchronously, so
   // the first render has no pet and a later one does — returning above the
@@ -1581,33 +1751,34 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
   ];
 
   // Clear, field-specific options (value = the enum the model understands).
-  type VitalOption = { v: string; en: string; si: string; ta: string };
+  // `s`: short label [en, si, ta] for the equal-width answer buttons on phones.
+  type VitalOption = { v: string; en: string; si: string; ta: string; s?: [string, string, string] };
   const VITALS: Record<string, VitalOption[]> = {
     activity: [
       { v: "normal", en: "Normal", si: "සාමාන්‍ය", ta: "இயல்பு" },
-      { v: "mild", en: "Slightly less active", si: "මඳක් අඩු ක්‍රියාකාරී", ta: "சற்று குறைவான செயல்பாடு" },
-      { v: "lethargic", en: "Very low (lethargic)", si: "ඉතා අඩු (අලස)", ta: "மிகக் குறைவு (சோர்வு)" },
+      { v: "mild", en: "Slightly less active", si: "මඳක් අඩු ක්‍රියාකාරී", ta: "சற்று குறைவான செயல்பாடு", s: ["Less active", "අඩුවෙන්", "குறைவு"] },
+      { v: "lethargic", en: "Very low (lethargic)", si: "ඉතා අඩු (අලස)", ta: "மிகக் குறைவு (சோர்வு)", s: ["Very low", "ඉතා අඩු", "மிகக் குறைவு"] },
     ],
     appetite: [
-      { v: "normal", en: "Eating normally", si: "සාමාන්‍යයෙන් අනුභව කරයි", ta: "இயல்பாக சாப்பிடுகிறது" },
-      { v: "reduced", en: "Eating less", si: "අඩුවෙන් අනුභව කරයි", ta: "குறைவாக சாப்பிடுகிறது" },
-      { v: "none", en: "Not eating", si: "අනුභව නොකරයි", ta: "சாப்பிடவில்லை" },
+      { v: "normal", en: "Eating normally", si: "සාමාන්‍යයෙන් අනුභව කරයි", ta: "இயல்பாக சாப்பிடுகிறது", s: ["Normal", "සාමාන්‍ය", "இயல்பு"] },
+      { v: "reduced", en: "Eating less", si: "අඩුවෙන් අනුභව කරයි", ta: "குறைவாக சாப்பிடுகிறது", s: ["Eating less", "අඩුවෙන්", "குறைவு"] },
+      { v: "none", en: "Not eating", si: "අනුභව නොකරයි", ta: "சாப்பிடவில்லை", s: ["Not eating", "කන්නේ නැත", "இல்லை"] },
     ],
     water: [
-      { v: "normal", en: "Drinking normally", si: "සාමාන්‍යයෙන් ජලය පානය", ta: "இயல்பாக தண்ணீர் குடிக்கிறது" },
-      { v: "increased", en: "Drinking more than usual", si: "සුපුරුදුට වඩා වැඩියෙන්", ta: "வழக்கத்தை விட அதிகம்" },
-      { v: "reduced", en: "Drinking less than usual", si: "සුපුරුදුට වඩා අඩුවෙන්", ta: "வழக்கத்தை விட குறைவு" },
+      { v: "normal", en: "Drinking normally", si: "සාමාන්‍යයෙන් ජලය පානය", ta: "இயல்பாக தண்ணீர் குடிக்கிறது", s: ["Normal", "සාමාන්‍ය", "இயல்பு"] },
+      { v: "increased", en: "Drinking more than usual", si: "සුපුරුදුට වඩා වැඩියෙන්", ta: "வழக்கத்தை விட அதிகம்", s: ["More", "වැඩියෙන්", "அதிகம்"] },
+      { v: "reduced", en: "Drinking less than usual", si: "සුපුරුදුට වඩා අඩුවෙන්", ta: "வழக்கத்தை விட குறைவு", s: ["Less", "අඩුවෙන්", "குறைவு"] },
     ],
     urine: [
       { v: "normal", en: "Normal", si: "සාමාන්‍ය", ta: "இயல்பு" },
-      { v: "increased", en: "Urinating more than usual", si: "සුපුරුදුට වඩා වැඩියෙන් මුත්‍රා", ta: "வழக்கத்தை விட அதிக சிறுநீர்" },
-      { v: "reduced", en: "Urinating less / straining", si: "අඩුවෙන් / අපහසුවෙන් මුත්‍රා", ta: "குறைவாக / சிரமத்துடன் சிறுநீர்" },
+      { v: "increased", en: "Urinating more than usual", si: "සුපුරුදුට වඩා වැඩියෙන් මුත්‍රා", ta: "வழக்கத்தை விட அதிக சிறுநீர்", s: ["More", "වැඩියෙන්", "அதிகம்"] },
+      { v: "reduced", en: "Urinating less / straining", si: "අඩුවෙන් / අපහසුවෙන් මුත්‍රා", ta: "குறைவாக / சிரமத்துடன் சிறுநீர்", s: ["Straining", "අපහසුයි", "சிரமம்"] },
     ],
     vomiting: [
-      { v: "none", en: "No vomiting", si: "වමනය නැත", ta: "வாந்தி இல்லை" },
+      { v: "none", en: "No vomiting", si: "වමනය නැත", ta: "வாந்தி இல்லை", s: ["None", "නැත", "இல்லை"] },
       { v: "once", en: "Once", si: "වරක්", ta: "ஒருமுறை" },
-      { v: "multiple", en: "Several times", si: "කිහිප වතාවක්", ta: "பலமுறை" },
-      { v: "persistent", en: "Persistent (can't keep food down)", si: "නිරන්තරයෙන්", ta: "தொடர்ச்சியாக" },
+      { v: "multiple", en: "Several times", si: "කිහිප වතාවක්", ta: "பலமுறை", s: ["Several", "කිහිපවරක්", "பலமுறை"] },
+      { v: "persistent", en: "Persistent (can't keep food down)", si: "නිරන්තරයෙන්", ta: "தொடர்ச்சியாக", s: ["Persistent", "නිරන්තර", "தொடர்ச்சி"] },
     ],
     diarrhea: [
       { v: "none", en: "None", si: "නැත", ta: "இல்லை" },
@@ -1617,6 +1788,7 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
     ],
   };
   const optLabel = (o: VitalOption) => (language === "si" ? o.si : language === "ta" ? o.ta : o.en);
+  const optShort = (o: VitalOption) => (o.s ? o.s[language === "si" ? 1 : language === "ta" ? 2 : 0] : optLabel(o));
 
   function toggleSymptom(value: string) {
     setSymptoms((prev) => (prev.includes(value) ? prev.filter((s) => s !== value) : [...prev, value]));
@@ -1768,6 +1940,14 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
   const dayLabel = (d: number) => `${d} ${L(d === 1 ? "day" : "days", d === 1 ? "දිනයක්" : "දින", d === 1 ? "நாள்" : "நாட்கள்")}`;
   // ── Health check design: banner, pet card, numbered stepper, icon rows ──
   const rowIcons: Record<string, LucideIcon> = { activity: Footprints, appetite: Soup, water: GlassWater, urine: Droplet, vomiting: Waves, diarrhea: Droplets };
+  const phoneHints: Record<string, string> = {
+    activity: L("How active is your pet?", "ඔබේ සුරතලා කෙතරම් ක්‍රියාශීලීද?", "எவ்வளவு சுறுசுறுப்பாக உள்ளது?"),
+    appetite: L("Is your pet eating well?", "ඔබේ සුරතලා හොඳින් කනවාද?", "நன்றாகச் சாப்பிடுகிறதா?"),
+    water: L("How much water do they drink?", "කොපමණ ජලය බොනවාද?", "எவ்வளவு தண்ணீர் குடிக்கிறது?"),
+    urine: L("How often do they pee?", "කොපමණ වාරයක් මුත්‍රා කරනවාද?", "எவ்வளவு அடிக்கடி சிறுநீர் கழிக்கிறது?"),
+    vomiting: L("Have they vomited?", "වමනය කළාද?", "வாந்தி எடுத்ததா?"),
+    diarrhea: L("Any loose stools?", "ලිහිල් මළපහ තිබේද?", "தளர்வான மலம் உள்ளதா?"),
+  };
   const vitalRows = [
     { key: "activity", ...vitalFields[0] },
     { key: "appetite", ...vitalFields[1] },
@@ -1800,43 +1980,104 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
     window.scrollTo({ top: 0 });
   };
   const SexIcon = pet.sex === "female" ? Venus : Mars;
+  const SpeciesIcon = String(pet.species).toLowerCase() === "cat" ? Cat : Dog;
+  const hcTitle = L("Health check", "සෞඛ්‍ය පරීක්ෂාව", "ஆரோக்கிய சோதனை");
+  const hcSubtitle = L("Answer a few questions about your pet's symptoms. This helps us find the best possible match.", "ඔබේ සුරතලාගේ රෝග ලක්ෂණ ගැන ප්‍රශ්න කිහිපයකට පිළිතුරු දෙන්න. මෙය හොඳම ගැළපීම සොයා ගැනීමට අපට උපකාරී වේ.", "உங்கள் செல்லப்பிராணியின் அறிகுறிகள் பற்றிய சில கேள்விகளுக்குப் பதிலளிக்கவும். இது சிறந்த பொருத்தத்தைக் கண்டறிய உதவும்.");
+  const changePetSelect = (className: string) => (
+    <SelectField
+      className={cn("w-auto shrink-0", className)}
+      triggerClassName="h-11 rounded-full border-[#cfe3dc] px-4 font-medium max-sm:h-8 max-sm:gap-1 max-sm:px-2.5 max-sm:text-xs"
+      aria-label={L("Change pet", "සුරතලා වෙනස් කරන්න", "செல்லப்பிராணியை மாற்று")}
+      value={pet.id}
+      onValueChange={(id) => { if (id !== pet.id) navigate(`/pets/symptoms/${id}`); }}
+      options={pets.map((p) => ({ value: p.id, label: p.id === pet.id ? L("Change pet", "සුරතලා වෙනස් කරන්න", "செல்லப்பிராணியை மாற்று") : p.name, icon: p.id === pet.id ? Pencil : PawPrint }))}
+    />
+  );
 
   const body = (
-    <div className="space-y-4">
-      <FeatureBanner
-        icon={HeartPulse}
-        onBack={goBackStep}
-        backLabel={L("Back", "ආපසු", "பின்")}
-        title={L("Health check", "සෞඛ්‍ය පරීක්ෂාව", "ஆரோக்கிய சோதனை")}
-        subtitle={L("Answer a few questions about your pet's symptoms. This helps us find the best possible match.", "ඔබේ සුරතලාගේ රෝග ලක්ෂණ ගැන ප්‍රශ්න කිහිපයකට පිළිතුරු දෙන්න. මෙය හොඳම ගැළපීම සොයා ගැනීමට අපට උපකාරී වේ.", "உங்கள் செல்லப்பிராணியின் அறிகுறிகள் பற்றிய சில கேள்விகளுக்குப் பதிலளிக்கவும். இது சிறந்த பொருத்தத்தைக் கண்டறிய உதவும்.")}
-      />
+    <div className="space-y-4 max-sm:space-y-3">
+      {/* Phones ("SathSuwā Pet Health Check.png"): banner with the dog and cat, the step pill and
+          progress bars, then the pet card with Change pet. */}
+      <div className="space-y-2.5 sm:hidden">
+        <section className="relative isolate overflow-hidden rounded-[20px] bg-gradient-to-br from-[#e6f5ee] via-[#dcf0e6] to-[#c9e8d9] dark:from-surface-tertiary dark:to-surface-secondary">
+          <img src={petsCutoutArt} alt="" aria-hidden="true" className="pointer-events-none absolute -right-1 bottom-0 -z-10 w-[46%] max-w-[190px] select-none" />
+          <PawPrint aria-hidden="true" className="pointer-events-none absolute bottom-3 left-[44%] -z-10 h-4 w-4 rotate-12 fill-current text-[#1b6f5e]/25" />
+          <div className="py-3.5 pl-4 pr-[44%]">
+            <h1 className="text-[22px]/[1.15] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{L("Health Check", "සෞඛ්‍ය පරීක්ෂාව", "ஆரோக்கிய சோதனை")}</h1>
+            <p className="mt-1 text-[13px]/[1.35] text-[#24485a] dark:text-accent-muted">{L("Answer a few simple questions to check your pet's health.", "ඔබේ සුරතලාගේ සෞඛ්‍යය පරීක්ෂා කිරීමට සරල ප්‍රශ්න කිහිපයකට පිළිතුරු දෙන්න.", "உங்கள் செல்லப்பிராணியின் ஆரோக்கியத்தைச் சோதிக்க சில எளிய கேள்விகளுக்குப் பதிலளிக்கவும்.")}</p>
+          </div>
+        </section>
+        <div className="flex items-center gap-2.5 rounded-full border border-[#e3efea] bg-surface py-1.5 pl-1.5 pr-3 shadow-xs dark:border-border">
+          <span className="shrink-0 rounded-full bg-[#f3f8f6] px-3 py-1 text-xs font-medium text-[#0e3b43] dark:bg-surface-secondary dark:text-accent">{L("Step", "පියවර", "படி")} {step} {L("of", "/", "/")} 3 • {stepNames[step - 1]}</span>
+          <span className="grid min-w-0 flex-1 grid-cols-3 gap-1.5" aria-hidden="true">
+            {[1, 2, 3].map((n) => <span key={n} className={cn("h-1.5 rounded-full", n <= step ? "bg-[#1b6f5e] dark:bg-primary" : "bg-[#dfe9e5] dark:bg-surface-tertiary")} />)}
+          </span>
+        </div>
+        <section className={cn("flex items-center gap-3 rounded-2xl border border-[#e3efea] bg-surface p-2.5 shadow-xs dark:border-border", language !== "en" && "flex-wrap")}>
+          <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoDataUrl} size="lg" className="h-12 w-14 rounded-xl" />
+          <div className="min-w-0 flex-1">
+            <p className="flex min-w-0 items-center gap-1 text-[15px] font-bold text-[#0e3b43] dark:text-accent"><span className="truncate">{pet.name}</span>{pet.sex ? <SexIcon className={cn("h-4 w-4 shrink-0", pet.sex === "female" ? "text-[#d6457a]" : "text-[#1d6fb0]")} aria-label={pet.sex} /> : null}</p>
+            <p className="truncate text-[13px] text-[#4b6475] dark:text-accent-muted">{[pet.breed || pet.species, pet.age ? `${pet.age} ${L("yrs", "අවු.", "வயது")}` : ""].filter(Boolean).join(" • ")}</p>
+          </div>
+          {pets.length > 1 && (
+            <SelectField
+              className={cn("w-auto shrink-0", language !== "en" && "w-full basis-full [&_button]:w-full")}
+              triggerClassName="h-9 gap-1.5 rounded-full border-[#cfe8de] bg-[#eef8f4] px-3 text-[13px] font-medium text-[#0e3b43] dark:border-border dark:bg-primary/10 dark:text-accent"
+              aria-label={L("Change pet", "සුරතලා වෙනස් කරන්න", "செல்லப்பிராணியை மாற்று")}
+              value={pet.id}
+              onValueChange={(id) => { if (id !== pet.id) navigate(`/pets/symptoms/${id}`); }}
+              options={pets.map((p) => ({ value: p.id, label: p.id === pet.id ? L("Change pet", "සුරතලා වෙනස් කරන්න", "செல்லப்பிராணியை மாற்று") : p.name, icon: p.id === pet.id ? Repeat : PawPrint }))}
+            />
+          )}
+        </section>
+      </div>
+      <div className="max-sm:hidden"><MobileHero icon={PawPrint} title={hcTitle} subtitle={hcSubtitle} /></div>
+      <div className="max-lg:hidden">
+        <FeatureBanner
+          icon={HeartPulse}
+          onBack={goBackStep}
+          backLabel={L("Back", "ආපසු", "பின்")}
+          title={hcTitle}
+          subtitle={hcSubtitle}
+        />
+      </div>
 
       {/* Which pet this check is for */}
-      <section className={cn(box, "flex items-center gap-4 p-4")}>
-        <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoDataUrl} size="lg" />
+      <section className={cn(box, "flex items-center gap-4 p-4 max-sm:hidden")}>
+        <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoDataUrl} size="lg" className="max-sm:h-12 max-sm:w-12" />
         <div className="min-w-0 flex-1">
-          <p className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{pet.name}</p>
-          <p className="flex flex-wrap items-center gap-x-2 text-sm text-accent-subtle">
-            <span>{pet.breed || pet.species}</span>
-            {pet.age ? <><span aria-hidden="true">•</span><span>{pet.age} {L("years", "අවුරුදු", "வயது")}</span></> : null}
-            {pet.weightKg ? <><span aria-hidden="true">•</span><span>{pet.weightKg} kg</span></> : null}
-            {pet.sex ? <SexIcon className="h-4 w-4" aria-label={pet.sex} /> : null}
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[16px] max-sm:leading-tight">{pet.name}</p>
+
+          </div>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-accent-subtle max-sm:mt-0.5 max-sm:gap-x-2.5 max-sm:text-[12.5px]">
+            <span className="inline-flex min-w-0 items-center gap-1"><SpeciesIcon className="h-3.5 w-3.5 shrink-0 sm:hidden" aria-hidden="true" />{pet.breed || pet.species}</span>
+            {pet.sex ? <><span aria-hidden="true" className="max-sm:hidden">•</span><span className="inline-flex items-center gap-1"><SexIcon className="h-4 w-4" aria-label={pet.sex} /><span className="sm:hidden">{tr(pet.sex === "female" ? "female" : "male")}</span></span></> : null}
+            {pet.age ? <><span aria-hidden="true" className="max-sm:hidden">•</span><span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" />{pet.age} {L("years", "අවුරුදු", "வயது")}</span></> : null}
+            {pet.weightKg ? <><span aria-hidden="true" className="max-sm:hidden">•</span><span className="inline-flex items-center gap-1"><Scale className="h-3.5 w-3.5 sm:hidden" aria-hidden="true" />{pet.weightKg} kg</span></> : null}
           </p>
         </div>
-        {pets.length > 1 && (
-          <SelectField
-            className="w-auto"
-            triggerClassName="h-11 rounded-full border-[#cfe3dc] px-4 font-medium"
-            aria-label={L("Change pet", "සුරතලා වෙනස් කරන්න", "செல்லப்பிராணியை மாற்று")}
-            value={pet.id}
-            onValueChange={(id) => { if (id !== pet.id) navigate(`/pets/symptoms/${id}`); }}
-            options={pets.map((p) => ({ value: p.id, label: p.id === pet.id ? L("Change pet", "සුරතලා වෙනස් කරන්න", "செல்லப்பிராணியை மாற்று") : p.name, icon: p.id === pet.id ? Pencil : PawPrint }))}
-          />
-        )}
+        {pets.length > 1 && changePetSelect("max-sm:hidden")}
       </section>
 
       {/* Stepper */}
-      <section className={cn(box, "flex items-center gap-3 px-4 py-3.5 sm:px-6")} aria-label={`${L("Step", "පියවර", "படி")} ${step} / 3`}>
+      <ol className="hidden" aria-label={`${L("Step", "පියවර", "படி")} ${step} / 3`}>
+        {stepNames.map((name, i) => {
+          const n = i + 1;
+          const done = n < step;
+          const current = n === step;
+          return (
+            <li key={name} className="relative flex flex-1 flex-col items-center gap-1" aria-current={current ? "step" : undefined}>
+              {n < 3 && <span aria-hidden="true" className={cn("absolute left-[calc(50%+20px)] right-[calc(-50%+20px)] top-3.5 h-px", done ? "bg-[#1b6f5e] dark:bg-primary" : "bg-[#cfe3dc] dark:bg-border")} />}
+              <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-semibold", done || current ? "bg-[#1b6f5e] text-white dark:bg-primary" : "bg-[#e3efea] text-accent-subtle dark:bg-surface-tertiary")}>
+                {done ? <Check className="h-4 w-4" strokeWidth={3} /> : n}
+              </span>
+              <span className={cn("text-xs", current ? "font-semibold text-[#1b6f5e] dark:text-primary" : done ? "text-[#0e3b43] dark:text-accent" : "text-accent-subtle")}>{name}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <section className={cn(box, "flex items-center gap-3 px-4 py-3.5 max-sm:hidden sm:px-6")} aria-label={`${L("Step", "පියවර", "படி")} ${step} / 3`}>
         <ol className="flex min-w-0 flex-1 items-center">
           {stepNames.map((name, i) => {
             const n = i + 1;
@@ -1858,21 +2099,25 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
         <span className="shrink-0 text-[13px] text-accent-subtle">{L("Step", "පියවර", "படி")} {step} {L("of", "/", "/")} 3</span>
       </section>
 
-      <section className={cn(box, "p-4 sm:p-5")}>
+      <section className={cn(box, "p-4 max-sm:rounded-2xl sm:p-5")}>
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
             {/* Question header */}
-            <div className="mb-4 flex items-start gap-4">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">
-                {step === 1 ? <Stethoscope className="h-7 w-7" /> : step === 2 ? <ListChecks className="h-7 w-7" /> : <NotebookPen className="h-7 w-7" />}
+            <div className="mb-4 flex items-start gap-4 max-sm:mb-1 max-sm:items-center max-sm:gap-3 max-sm:pb-1">
+              <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1b6f5e] text-[16px] font-bold text-white dark:bg-primary sm:hidden">{step}</span>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary max-sm:hidden">
+                {step === 1 ? <Stethoscope className="h-7 w-7 max-sm:h-5 max-sm:w-5" /> : step === 2 ? <ListChecks className="h-7 w-7 max-sm:h-5 max-sm:w-5" /> : <NotebookPen className="h-7 w-7 max-sm:h-5 max-sm:w-5" />}
               </span>
               <div>
-                <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">
-                  {step === 1 ? L("1. How is your pet doing?", "1. ඔබේ සුරතලා කෙසේද?", "1. உங்கள் செல்லப்பிராணி எப்படி இருக்கிறது?")
-                    : step === 2 ? L("2. What symptoms have you noticed?", "2. ඔබ දුටු රෝග ලක්ෂණ මොනවාද?", "2. நீங்கள் கவனித்த அறிகுறிகள் என்ன?")
-                    : L("3. Review and send", "3. සමාලෝචනය කර යවන්න", "3. சரிபார்த்து அனுப்பவும்")}
+                <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[16px] max-sm:font-bold max-sm:leading-snug">
+                  {(() => {
+                    const q = step === 1 ? L("1. How is your pet doing?", "1. ඔබේ සුරතලා කෙසේද?", "1. உங்கள் செல்லப்பிராணி எப்படி இருக்கிறது?")
+                      : step === 2 ? L("2. What symptoms have you noticed?", "2. ඔබ දුටු රෝග ලක්ෂණ මොනවාද?", "2. நீங்கள் கவனித்த அறிகுறிகள் என்ன?")
+                      : L("3. Review and send", "3. සමාලෝචනය කර යවන්න", "3. சரிபார்த்து அனுப்பவும்");
+                    return <><span className="max-sm:hidden">{q}</span><span className="sm:hidden">{q.replace(/^\d\.\s*/, "")}</span></>;
+                  })()}
                 </h3>
-                <p className="mt-0.5 text-sm text-accent-subtle">
+                <p className="mt-0.5 text-sm text-accent-subtle max-sm:text-[12.5px] max-sm:leading-snug">
                   {step === 1 ? L("Pick the option that best matches today.", "අදට වඩාත් ගැළපෙන විකල්පය තෝරන්න.", "இன்றைக்கு மிகவும் பொருந்தும் விருப்பத்தைத் தேர்ந்தெடுக்கவும்.")
                     : step === 2 ? L("Select everything that applies, then how long it has been going on.", "අදාළ සියල්ල තෝරා, එය කොපමණ කලක සිටද යන්න තෝරන්න.", "பொருந்தும் அனைத்தையும் தேர்ந்தெடுத்து, எவ்வளவு காலமாக என்பதைத் தேர்ந்தெடுக்கவும்.")
                     : L("Add anything else the vet should know, then check the risk.", "පශු වෛද්‍යවරයා දැනගත යුතු වෙනත් දේ එක් කර අවදානම පරීක්ෂා කරන්න.", "மருத்துவர் அறிய வேண்டிய வேறு எதையும் சேர்த்து, ஆபத்தைச் சோதிக்கவும்.")}
@@ -1881,21 +2126,32 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
             </div>
 
             {step === 1 && (
-              <div className="space-y-2">
+              <div className="space-y-2 max-sm:space-y-0 max-sm:divide-y max-sm:divide-[#e3efea] max-sm:dark:divide-border">
                 {vitalRows.map((field) => {
                   const Icon = rowIcons[field.key];
                   return (
-                    <div key={field.key} role="radiogroup" aria-label={field.label} className="flex flex-col gap-3 rounded-2xl bg-[#f5faf8] px-3 py-3 dark:bg-surface-secondary sm:flex-row sm:items-center">
-                      <span className="flex items-center gap-3 sm:w-48 sm:shrink-0">
-                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-[#1b6f5e] shadow-xs dark:bg-surface-tertiary dark:text-primary"><Icon className="h-5 w-5" /></span>
-                        <span className="text-[14px] font-medium text-[#0e3b43] dark:text-accent">{field.label}</span>
+                    <div key={field.key} role="radiogroup" aria-label={field.label} className="flex flex-col gap-3 rounded-2xl bg-[#f5faf8] px-3 py-3 dark:bg-surface-secondary max-sm:gap-2 max-sm:rounded-none max-sm:bg-transparent max-sm:px-0 max-sm:py-3 max-sm:dark:bg-transparent sm:flex-row sm:items-center">
+                      <span className="flex items-center gap-3 max-sm:gap-2.5 sm:w-48 sm:shrink-0">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#d6eee3] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary max-sm:h-10 max-sm:w-10 sm:bg-white sm:shadow-xs"><Icon className="h-5 w-5" /></span>
+                        <span className="min-w-0">
+                          <span className="block text-[14px] font-medium text-[#0e3b43] dark:text-accent max-sm:font-bold max-sm:leading-tight">{field.label}</span>
+                          <span className="block text-xs text-[#4b6475] dark:text-accent-muted sm:sr-only">{phoneHints[field.key]}</span>
+                        </span>
                       </span>
-                      <span className="flex flex-wrap gap-2">
-                        {field.options.map((o) => (
-                          <button key={o.v} type="button" role="radio" aria-checked={field.value === o.v} onClick={() => field.set(o.v)} className={pill(field.value === o.v)}>
-                            {optLabel(o)}
-                          </button>
-                        ))}
+                      {/* Phones: one-line pills that flow onto the next row by their own width
+                          (a fixed 3-column grid squeezed labels onto two or three lines). */}
+                      {/* Phones: every question the same way — one row of equal buttons with
+                          short labels (the full wording stays the accessible name). */}
+                      <span className={cn("grid gap-1.5 max-sm:gap-1 max-sm:bg-[#eef5f2] max-sm:p-1 max-sm:dark:bg-surface-secondary sm:flex sm:flex-wrap sm:gap-2", field.options.length === 4 && language !== "en" ? "grid-cols-2 max-sm:rounded-[20px]" : field.options.length === 4 ? "grid-cols-4 max-sm:rounded-full" : "grid-cols-3 max-sm:rounded-full")}>
+                        {field.options.map((o) => {
+                          const on = field.value === o.v;
+                          return (
+                            <button key={o.v} type="button" role="radio" aria-checked={on} aria-label={optLabel(o)} title={optLabel(o)} onClick={() => field.set(o.v)} className={cn(pill(on), "max-sm:flex max-sm:min-h-9 max-sm:min-w-0 max-sm:items-center max-sm:justify-center max-sm:px-1 max-sm:py-1 max-sm:text-center max-sm:text-[13px] max-sm:leading-tight", on ? "max-sm:border-[#1b6f5e] max-sm:shadow-sm" : "max-sm:border-transparent max-sm:!bg-transparent max-sm:shadow-none")}>
+                              <span className="sm:hidden">{optShort(o)}</span>
+                              <span className="max-sm:hidden">{optLabel(o)}</span>
+                            </button>
+                          );
+                        })}
                       </span>
                     </div>
                   );
@@ -1904,56 +2160,55 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
             )}
 
             {step === 2 && (
-              <div className="space-y-4">
-                <div className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-4 max-sm:space-y-0 max-sm:divide-y max-sm:divide-[#e3efea] max-sm:dark:divide-border max-sm:[&>*]:py-4 max-sm:[&>*:first-child]:pt-3 max-sm:[&>*:last-child]:pb-0">
+                <div className="grid grid-cols-2 gap-2 max-sm:flex max-sm:flex-wrap max-sm:gap-1.5">
                   {symptomOptions.map((option) => {
                     const selected = symptoms.includes(option.id);
                     return (
                       <label
                         key={option.id}
                         className={cn(
-                          "flex cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm transition-colors",
-                          selected ? "border-[#1b6f5e] bg-[#e6f4ee] font-medium text-[#0e3b43] dark:border-primary dark:bg-primary/15 dark:text-accent" : "border-[#e3efea] bg-[#f5faf8] text-[#0e3b43] hover:border-primary/40 dark:border-border dark:bg-surface-secondary dark:text-accent-muted",
+                          "flex cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-sm transition-colors max-sm:min-h-9 max-sm:gap-1.5 max-sm:rounded-full max-sm:px-3 max-sm:py-1.5 max-sm:text-[13px] max-sm:leading-snug",
+                          selected ? "border-[#1b6f5e] bg-[#e6f4ee] font-medium text-[#0e3b43] dark:border-primary dark:bg-primary/15 dark:text-accent" : "border-[#e3efea] bg-[#f5faf8] text-[#0e3b43] hover:border-primary/40 dark:border-border dark:bg-surface-secondary dark:text-accent-muted max-sm:bg-surface",
                         )}
                       >
                         <input type="checkbox" checked={selected} onChange={() => toggleSymptom(option.id)} className="sr-only" />
-                        <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md border", selected ? "border-[#1b6f5e] bg-[#1b6f5e] text-white dark:border-primary dark:bg-primary" : "border-border-strong bg-surface")}>
-                          {selected ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : null}
+                        <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md border max-sm:h-4 max-sm:w-4 max-sm:rounded-full", selected ? "border-[#1b6f5e] bg-[#1b6f5e] text-white dark:border-primary dark:bg-primary" : "border-border-strong bg-surface max-sm:hidden")}>
+                          {selected ? <Check className="h-3.5 w-3.5 max-sm:h-3 max-sm:w-3" strokeWidth={3} /> : null}
                         </span>
-                        <span>{option.label}</span>
+                        <span className="min-w-0 [overflow-wrap:break-word]">{option.label}</span>
                       </label>
                     );
                   })}
                 </div>
-                <div className="rounded-2xl border border-[#e3efea] p-4 dark:border-border">
-                  <label htmlFor="other-symptoms" className="flex items-center gap-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
-                    <NotebookPen className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />
-                    {L("Other symptoms", "වෙනත් රෝග ලක්ෂණ", "பிற அறிகுறிகள்")}
-                    <span className="font-normal text-accent-subtle">{L("(optional)", "(විකල්ප)", "(விருப்பத்தேர்வு)")}</span>
+                <div className="rounded-2xl border border-[#e3efea] p-4 dark:border-border max-sm:rounded-none max-sm:border-0 max-sm:px-0">
+                  <label htmlFor="other-symptoms" className="flex items-start gap-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+                    <NotebookPen className="h-4 w-4 mt-0.5 shrink-0 text-[#1b6f5e] dark:text-primary" />
+                    <span>{L("Other symptoms", "වෙනත් රෝග ලක්ෂණ", "பிற அறிகுறிகள்")} <span className="font-normal text-accent-subtle">{L("(optional)", "(විකල්ප)", "(விருப்பத்தேர்வு)")}</span></span>
                   </label>
-                  <p className="mt-1 text-xs text-accent-subtle">{L("Anything not in the list, in your own words. The AI reads this together with your answers.", "ලැයිස්තුවේ නැති ඕනෑම දෙයක් ඔබේම වචනවලින්. AI මෙය ඔබේ පිළිතුරු සමඟ කියවයි.", "பட்டியலில் இல்லாதவற்றை உங்கள் சொந்த வார்த்தைகளில். AI இதை உங்கள் பதில்களுடன் சேர்த்துப் படிக்கும்.")}</p>
+                  <p className="mt-1 text-xs text-accent-subtle max-sm:hidden">{L("Anything not in the list, in your own words. The AI reads this together with your answers.", "ලැයිස්තුවේ නැති ඕනෑම දෙයක් ඔබේම වචනවලින්. AI මෙය ඔබේ පිළිතුරු සමඟ කියවයි.", "பட்டியலில் இல்லாதவற்றை உங்கள் சொந்த வார்த்தைகளில். AI இதை உங்கள் பதில்களுடன் சேர்த்துப் படிக்கும்.")}</p>
                   <textarea
                     id="other-symptoms"
                     value={otherSymptoms}
                     maxLength={500}
-                    rows={3}
+                    rows={isPhone ? 2 : 3}
                     onChange={(e) => { setOtherSymptoms(e.target.value); if (formError) setFormError(""); }}
                     className={`mt-2 resize-none ${textAreaClass}`}
                     placeholder={L("e.g. sneezing, red eyes, hair loss on the back, limping on the front left leg", "උදා. කිවිසීම, රතු ඇස්, පිටේ ලොම් හැලීම, ඉදිරි වම් කකුලෙන් කොර ගැසීම", "எ.கா. தும்மல், சிவந்த கண்கள், முதுகில் முடி உதிர்தல், முன் இடது காலில் நொண்டுதல்")}
                   />
                   <p className="mt-1 text-right text-xs tabular-nums text-accent-faint">{otherSymptoms.length}/500</p>
                 </div>
-                <div role="radiogroup" aria-label={L("How long has this been going on?", "මෙය කොපමණ කාලයක් තිස්සේද?", "இது எவ்வளவு காலமாக நடக்கிறது?")} className="flex flex-col gap-3 rounded-2xl bg-[#f5faf8] px-3 py-3 dark:bg-surface-secondary sm:flex-row sm:items-center">
-                  <span className="flex items-center gap-3 sm:w-48 sm:shrink-0">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-[#1b6f5e] shadow-xs dark:bg-surface-tertiary dark:text-primary"><CalendarClock className="h-5 w-5" /></span>
-                    <span className="text-[14px] font-medium text-[#0e3b43] dark:text-accent">{L("How long?", "කොපමණ කලක සිටද?", "எவ்வளவு காலம்?")}</span>
+                <div role="radiogroup" aria-label={L("How long has this been going on?", "මෙය කොපමණ කාලයක් තිස්සේද?", "இது எவ்வளவு காலமாக நடக்கிறது?")} className="flex flex-col gap-3 rounded-2xl bg-[#f5faf8] px-3 py-3 dark:bg-surface-secondary max-sm:gap-2.5 max-sm:rounded-none max-sm:bg-transparent max-sm:px-0 max-sm:dark:bg-transparent sm:flex-row sm:items-center">
+                  <span className="flex items-center gap-3 max-sm:gap-2.5 sm:w-48 sm:shrink-0">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-[#1b6f5e] shadow-xs dark:bg-surface-tertiary dark:text-primary max-sm:h-8 max-sm:w-8"><CalendarClock className="h-5 w-5 max-sm:h-4 max-sm:w-4" /></span>
+                    <span className="text-[14px] font-medium text-[#0e3b43] dark:text-accent max-sm:font-semibold">{L("How long?", "කොපමණ කලක සිටද?", "எவ்வளவு காலம்?")}</span>
                   </span>
-                  <span className="flex flex-wrap items-center gap-2">
+                  <span className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-center">
                     {[1, 2, 3, 5, 7, 14].map((d) => (
-                      <button key={d} type="button" role="radio" aria-checked={durationDays === d} onClick={() => setDurationDays(d)} className={pill(durationDays === d)}>{dayLabel(d)}</button>
+                      <button key={d} type="button" role="radio" aria-checked={durationDays === d} onClick={() => setDurationDays(d)} className={cn(pill(durationDays === d), "max-sm:min-h-8 max-sm:px-2 max-sm:py-0.5 max-sm:text-xs")}>{dayLabel(d)}</button>
                     ))}
                     {/* Any other number of days: type it or step it. */}
-                    <span className={cn("inline-flex items-center gap-1 rounded-full border bg-surface p-1", [1, 2, 3, 5, 7, 14].includes(durationDays) ? "border-[#cfe3dc] dark:border-border" : "border-[#1b6f5e] ring-1 ring-[#1b6f5e] dark:border-primary dark:ring-primary")}>
+                    <span className={cn("inline-flex items-center gap-1 rounded-full border bg-surface p-1 max-sm:col-span-3 max-sm:justify-between", [1, 2, 3, 5, 7, 14].includes(durationDays) ? "border-[#cfe3dc] dark:border-border" : "border-[#1b6f5e] ring-1 ring-[#1b6f5e] dark:border-primary dark:ring-primary")}>
                       <button type="button" onClick={() => setDurationDays((d) => Math.max(1, d - 1))} disabled={durationDays <= 1} aria-label={L("One day less", "දිනයක් අඩුවෙන්", "ஒரு நாள் குறைவு")} className="flex h-8 w-8 items-center justify-center rounded-full text-[#0e3b43] transition-colors hover:bg-surface-secondary disabled:opacity-40 dark:text-accent"><Minus className="h-4 w-4" /></button>
                       <input
                         type="number"
@@ -1977,19 +2232,18 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
             )}
 
             {step === 3 && (
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-[#e3efea] p-4 dark:border-border">
-                  <label htmlFor="extra-notes" className="flex items-center gap-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
-                    <NotebookPen className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />
-                    {L("Anything else the vet should know?", "පශු වෛද්‍යවරයා දැනගත යුතු වෙනත් දෙයක්?", "கால்நடை மருத்துவர் அறிய வேண்டிய வேறு ஏதேனும்?")}
-                    <span className="font-normal text-accent-subtle">{L("(optional)", "(විකල්ප)", "(விருப்பத்தேர்வு)")}</span>
+              <div className="space-y-4 max-sm:space-y-0 max-sm:divide-y max-sm:divide-[#e3efea] max-sm:dark:divide-border max-sm:[&>*]:py-4 max-sm:[&>*:first-child]:pt-3">
+                <div className="rounded-2xl border border-[#e3efea] p-4 dark:border-border max-sm:rounded-none max-sm:border-0 max-sm:px-0">
+                  <label htmlFor="extra-notes" className="flex items-start gap-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+                    <NotebookPen className="h-4 w-4 mt-0.5 shrink-0 text-[#1b6f5e] dark:text-primary" />
+                    <span>{L("Anything else the vet should know?", "පශු වෛද්‍යවරයා දැනගත යුතු වෙනත් දෙයක්?", "கால்நடை மருத்துவர் அறிய வேண்டிய வேறு ஏதேனும்?")} <span className="font-normal text-accent-subtle">{L("(optional)", "(විකල්ප)", "(விருப்பத்தேர்வு)")}</span></span>
                   </label>
-                  <p className="mt-1 text-xs text-accent-subtle">{L("Helpful: when it started, what changed (food, place, other pets), and whether it is getting better or worse.", "ප්‍රයෝජනවත්: එය ආරම්භ වූයේ කවදාද, වෙනස් වූයේ කුමක්ද (ආහාර, ස්ථානය, වෙනත් සතුන්), සහ එය හොඳ වෙමින්ද නරක් වෙමින්ද යන්න.", "உதவியாக இருக்கும்: எப்போது தொடங்கியது, என்ன மாறியது (உணவு, இடம், பிற விலங்குகள்), நிலை மேம்படுகிறதா மோசமாகிறதா.")}</p>
+                  <p className="mt-1 text-xs text-accent-subtle max-sm:hidden">{L("Helpful: when it started, what changed (food, place, other pets), and whether it is getting better or worse.", "ප්‍රයෝජනවත්: එය ආරම්භ වූයේ කවදාද, වෙනස් වූයේ කුමක්ද (ආහාර, ස්ථානය, වෙනත් සතුන්), සහ එය හොඳ වෙමින්ද නරක් වෙමින්ද යන්න.", "உதவியாக இருக்கும்: எப்போது தொடங்கியது, என்ன மாறியது (உணவு, இடம், பிற விலங்குகள்), நிலை மேம்படுகிறதா மோசமாகிறதா.")}</p>
                   <textarea
                     id="extra-notes"
                     value={notes}
                     maxLength={1000}
-                    rows={3}
+                    rows={isPhone ? 2 : 3}
                     onChange={(e) => setNotes(e.target.value)}
                     className={`mt-2 resize-none ${textAreaClass}`}
                     placeholder={L("e.g. started after a change in food, worse in the mornings…", "උදා. ආහාර වෙනස් කිරීමෙන් පසු ආරම්භ විය, උදෑසන වඩාත් නරකයි…", "எ.கா. உணவு மாற்றத்திற்குப் பிறகு தொடங்கியது, காலையில் மோசமாக உள்ளது…")}
@@ -1997,13 +2251,13 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
                   <p className="mt-1 text-right text-xs tabular-nums text-accent-faint">{notes.length}/1000</p>
                 </div>
 
-                <div className="rounded-2xl border border-[#e3efea] p-4 dark:border-border">
-                  <p className="flex items-center gap-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
-                    <Camera className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />
-                    {L("Photo of the problem", "ගැටලුවේ ඡායාරූපය", "பிரச்சினையின் புகைப்படம்")}
-                    <span className="font-normal text-accent-subtle">{L("(optional)", "(විකල්ප)", "(விருப்பத்தேர்வு)")}</span>
+                <div className="rounded-2xl border border-[#e3efea] p-4 dark:border-border max-sm:rounded-none max-sm:border-0 max-sm:px-0">
+                  <p className="flex items-start gap-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+                    <Camera className="h-4 w-4 mt-0.5 shrink-0 text-[#1b6f5e] dark:text-primary" />
+                    <span>{L("Photo of the problem", "ගැටලුවේ ඡායාරූපය", "பிரச்சினையின் புகைப்படம்")} <span className="font-normal text-accent-subtle">{L("(optional)", "(විකල්ප)", "(விருப்பத்தேர்வு)")}</span></span>
                   </p>
-                  <p className="mt-1 text-xs text-accent-subtle">{L("A clear, close photo of the affected area (skin, eyes, ears, a wound, stool or vomit) is attached to the report for the vet. The condition match itself comes from your answers and notes, not from the photo.", "බලපෑමට ලක් වූ ප්‍රදේශයේ (සම, ඇස්, කන්, තුවාලයක්, මළපහ හෝ වමනය) පැහැදිලි, සමීප ඡායාරූපයක් පශු වෛද්‍යවරයා සඳහා වාර්තාවට අමුණනු ලැබේ. තත්ත්වයේ ගැළපීම ලැබෙන්නේ ඡායාරූපයෙන් නොව ඔබේ පිළිතුරු සහ සටහන් වලිනි.", "பாதிக்கப்பட்ட பகுதியின் (தோல், கண்கள், காதுகள், காயம், மலம் அல்லது வாந்தி) தெளிவான, அருகிலிருந்து எடுத்த புகைப்படம் கால்நடை மருத்துவருக்காக அறிக்கையுடன் இணைக்கப்படும். நிலைமைப் பொருத்தம் புகைப்படத்திலிருந்து அல்ல, உங்கள் பதில்கள் மற்றும் குறிப்புகளிலிருந்தே வருகிறது.")}</p>
+                  <p className="mt-1 text-xs text-accent-subtle sm:hidden">{L("For the vet only. It doesn't change the match.", "පශු වෛද්‍යවරයාට පමණි. එය ගැළපීම වෙනස් නොකරයි.", "கால்நடை மருத்துவருக்கு மட்டும். இது பொருத்தத்தை மாற்றாது.")}</p>
+                  <p className="mt-1 text-xs text-accent-subtle max-sm:hidden">{L("A clear, close photo of the affected area (skin, eyes, ears, a wound, stool or vomit) is attached to the report for the vet. The condition match itself comes from your answers and notes, not from the photo.", "බලපෑමට ලක් වූ ප්‍රදේශයේ (සම, ඇස්, කන්, තුවාලයක්, මළපහ හෝ වමනය) පැහැදිලි, සමීප ඡායාරූපයක් පශු වෛද්‍යවරයා සඳහා වාර්තාවට අමුණනු ලැබේ. තත්ත්වයේ ගැළපීම ලැබෙන්නේ ඡායාරූපයෙන් නොව ඔබේ පිළිතුරු සහ සටහන් වලිනි.", "பாதிக்கப்பட்ட பகுதியின் (தோல், கண்கள், காதுகள், காயம், மலம் அல்லது வாந்தி) தெளிவான, அருகிலிருந்து எடுத்த புகைப்படம் கால்நடை மருத்துவருக்காக அறிக்கையுடன் இணைக்கப்படும். நிலைமைப் பொருத்தம் புகைப்படத்திலிருந்து அல்ல, உங்கள் பதில்கள் மற்றும் குறிப்புகளிலிருந்தே வருகிறது.")}</p>
                   {imageDataUrl ? (
                     <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
                       <img src={imageDataUrl} alt={tr("symptomUploadAlt")} className="h-40 w-full rounded-xl object-cover sm:h-28 sm:w-40" />
@@ -2025,19 +2279,19 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
                       onDragLeave={() => setDragOver(false)}
                       onDrop={(e) => { e.preventDefault(); setDragOver(false); handleImageUpload(e.dataTransfer.files?.[0] ?? null); }}
                       className={cn(
-                        "mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors focus-within:ring-2 focus-within:ring-primary/30",
+                        "mt-3 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-7 text-center transition-colors focus-within:ring-2 focus-within:ring-primary/30 max-sm:mt-2 max-sm:flex-row max-sm:justify-start max-sm:gap-2.5 max-sm:rounded-xl max-sm:border max-sm:px-3 max-sm:py-2.5 max-sm:text-left",
                         dragOver ? "border-primary bg-primary/[0.06]" : "border-[#cfe3dc] bg-[#f8fcfa] hover:border-primary/60 dark:border-border dark:bg-surface-secondary",
                       )}
                     >
-                      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e3f2ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Upload className="h-5 w-5" /></span>
-                      <span className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{L("Tap to upload or take a photo", "උඩුගත කිරීමට හෝ ඡායාරූපයක් ගැනීමට තට්ටු කරන්න", "பதிவேற்ற அல்லது புகைப்படம் எடுக்கத் தட்டவும்")}</span>
-                      <span className="text-xs text-accent-subtle">{L("or drag a photo here · JPG, PNG or HEIC, up to 20 MB", "නැතහොත් ඡායාරූපයක් මෙතැනට අදින්න · JPG, PNG හෝ HEIC, 20 MB දක්වා", "அல்லது புகைப்படத்தை இங்கே இழுக்கவும் · JPG, PNG அல்லது HEIC, 20 MB வரை")}</span>
+                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#e3f2ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary max-sm:h-9 max-sm:w-9"><Upload className="h-5 w-5 max-sm:h-4 max-sm:w-4" /></span>
+                      <span className="text-sm font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[13px]">{L("Tap to upload or take a photo", "උඩුගත කිරීමට හෝ ඡායාරූපයක් ගැනීමට තට්ටු කරන්න", "பதிவேற்ற அல்லது புகைப்படம் எடுக்கத் தட்டவும்")}</span>
+                      <span className="text-xs text-accent-subtle max-sm:hidden">{L("or drag a photo here · JPG, PNG or HEIC, up to 20 MB", "නැතහොත් ඡායාරූපයක් මෙතැනට අදින්න · JPG, PNG හෝ HEIC, 20 MB දක්වා", "அல்லது புகைப்படத்தை இங்கே இழுக்கவும் · JPG, PNG அல்லது HEIC, 20 MB வரை")}</span>
                       <input type="file" accept="image/*" className="sr-only" onChange={(e) => { handleImageUpload(e.target.files?.[0] ?? null); e.target.value = ""; }} />
                     </label>
                   )}
                 </div>
 
-                <div className="rounded-2xl bg-[#f5faf8] p-4 dark:bg-surface-secondary">
+                <div className="rounded-2xl bg-[#f5faf8] p-4 dark:bg-surface-secondary max-sm:!mt-4 max-sm:!border-t-0 max-sm:!p-3">
                   <p className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{L("You reported", "ඔබ වාර්තා කළේ", "நீங்கள் தெரிவித்தவை")}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {vitalFields.filter((f) => f.value !== f.options[0].v).map((f) => (
@@ -2055,7 +2309,7 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
           </div>
 
           {/* Good to know */}
-          <aside className="h-fit rounded-2xl bg-[#f3f9f7] p-5 dark:bg-surface-secondary">
+          <aside className="h-fit rounded-2xl bg-[#f3f9f7] p-5 dark:bg-surface-secondary max-sm:hidden">
             <p className="flex items-center gap-3 text-[15px] font-semibold text-[#0e3b43] dark:text-accent">
               <span className="flex h-10 w-10 items-center justify-center rounded-full bg-surface text-[#1b6f5e] dark:bg-surface-tertiary dark:text-primary"><Lightbulb className="h-5 w-5" /></span>
               {L("Good to know", "දැනගත යුතු දේ", "அறிய வேண்டியவை")}
@@ -2075,11 +2329,11 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
           <div role="alert" className="mt-4 rounded-xl border border-warning/30 bg-warning-light px-3.5 py-2.5 text-sm text-warning-fg">{formError}</div>
         ) : null}
 
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#e3efea] pt-4 dark:border-border">
-          <Button variant="secondary" className="h-11 rounded-full px-6" onClick={goBackStep}><ArrowLeft />{L("Back", "ආපසු", "பின்")}</Button>
+        <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#e3efea] pt-4 dark:border-border max-sm:mt-4">
+          <Button variant="secondary" className={cn("h-11 rounded-full px-6 max-sm:px-5", step === 1 && "max-sm:hidden")} onClick={goBackStep}><ArrowLeft />{L("Back", "ආපසු", "பின்")}</Button>
           {step < 3 ? (
             <Button
-              className="h-11 rounded-full px-8"
+              className={cn("h-11 rounded-full px-8 max-sm:px-6 max-sm:text-[15px]", step === 1 ? "max-sm:ml-auto" : "max-sm:flex-1")}
               onClick={() => {
                 if (step === 2 && symptoms.length === 0 && !otherSymptoms.trim()) {
                   setFormError(L("Please tick at least one symptom, or describe it under Other symptoms.", "කරුණාකර අවම වශයෙන් එක් රෝග ලක්ෂණයක් තෝරන්න, නැතහොත් වෙනත් රෝග ලක්ෂණ යටතේ විස්තර කරන්න.", "குறைந்தது ஒரு அறிகுறியைத் தேர்ந்தெடுக்கவும், அல்லது பிற அறிகுறிகள் பகுதியில் விவரிக்கவும்."));
@@ -2090,10 +2344,10 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
                 window.scrollTo({ top: 0 });
               }}
             >
-              {L("Next", "ඊළඟ", "அடுத்து")}{step === 2 && symptoms.length ? ` · ${symptoms.length}` : ""}<ArrowRight />
+              <span>{L("Next", "ඊළඟ", "அடுத்து")}</span>{step === 2 && symptoms.length ? ` · ${symptoms.length}` : ""}<ArrowRight />
             </Button>
           ) : (
-            <Button className="h-11 rounded-full px-8" onClick={analyze} disabled={analyzing}>
+            <Button className="h-11 rounded-full px-8 max-sm:flex-1 max-sm:px-4" onClick={analyze} disabled={analyzing}>
               {analyzing ? <Loader2 className="animate-spin" /> : <ShieldPlus />}
               {analyzing ? L("Analysing…", "විශ්ලේෂණය කරමින්…", "பகுப்பாய்வு செய்கிறது…") : L("Check risk", "අවදානම පරීක්ෂා කරන්න", "ஆபத்தைச் சோதிக்கவும்")}
             </Button>
@@ -2154,6 +2408,7 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
   const [showAllConditions, setShowAllConditions] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const [meaningOpen, setMeaningOpen] = useState(false);
+  const isPhone = useIsPhone();
   // The owner's appointments, for the "Next appointment" tile.
   const [appts, setAppts] = useState<Array<Appointment & { datetime?: string | null }> | null>(null);
   const [apptClinics, setApptClinics] = useState<VetClinic[]>([]);
@@ -2239,6 +2494,9 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
             top_features: doc.top_features ?? [],
             model_version: doc.model_version,
             disclaimer: doc.disclaimer ?? "",
+            red_flags: (doc as { red_flags?: string[] }).red_flags ?? [],
+            triage: (doc as { triage?: "red_flag" | "routine" | null }).triage ?? null,
+            differential_close: Boolean((doc as { differential_close?: boolean }).differential_close),
           },
         });
       })
@@ -2409,7 +2667,11 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
         : language === "ta"
           ? ["இயல்பான நீர் அருந்துதலும் சமச்சீர் உணவும் பராமரிக்கவும்.", "24-48 மணிநேரம் அறிகுறிகளை கவனிக்கவும்.", "குறைந்த மன அழுத்த சூழலில் வைத்து நடத்தையை கண்காணிக்கவும்."]
           : ["Maintain normal hydration and balanced meals.", "Observe symptoms for 24-48 hours.", "Keep pet in a low-stress environment and monitor behavior."];
-  const vetAdvice = riskLevel === "HIGH RISK"
+  const vetAdvice = (result?.red_flags?.length ?? 0) > 0
+    ? pickLang("Warning signs reported: contact a vet today. Don't wait to see if it settles.", "අනතුරු ඇඟවීමේ ලක්ෂණ වාර්තා විය: අදම පශු වෛද්‍යවරයෙකු අමතන්න. සමනය වේදැයි බලා නොසිටින්න.", "எச்சரிக்கை அறிகுறிகள் தெரிவிக்கப்பட்டன: இன்றே கால்நடை மருத்துவரைத் தொடர்பு கொள்ளுங்கள். சரியாகுமா என்று காத்திருக்க வேண்டாம்.")
+    : result?.triage === "routine"
+      ? pickLang("Usually not urgent. Book a routine vet visit within the next few days, and go sooner if it gets worse.", "සාමාන්‍යයෙන් හදිසි නොවේ. ඉදිරි දින කිහිපය තුළ සාමාන්‍ය පශු වෛද්‍ය පරීක්ෂාවක් වෙන් කරන්න; උග්‍ර වුවහොත් ඉක්මනින් යන්න.", "பொதுவாக அவசரமில்லை. அடுத்த சில நாட்களில் வழக்கமான கால்நடை வருகையைப் பதிவு செய்யுங்கள்; மோசமானால் விரைவில் செல்லுங்கள்.")
+    : riskLevel === "HIGH RISK"
     ? (language === "si" ? "වහාම වෙට් උපදේශනයක් නිර්දේශ කරයි." : language === "ta" ? "உடனடி வெட் ஆலோசனை பரிந்துரைக்கப்படுகிறது." : "Immediate veterinary consultation recommended.")
     : riskLevel === "MODERATE RISK"
       ? (language === "si" ? "රෝග ලක්ෂණ දිගටම පවතින්නේ නම් පැය 24ක් ඇතුළත වෙට් පරීක්ෂාවක් වෙන් කරන්න." : language === "ta" ? "அறிகுறிகள் தொடர்ந்தால் 24 மணிநேரத்திற்குள் வெட் பரிசோதனை செய்யவும்." : "Schedule a veterinary check within 24 hours if symptoms persist.")
@@ -2478,20 +2740,37 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
     .filter((a) => a.petId === pet.id && a.status !== "cancelled" && a.datetime && new Date(a.datetime).getTime() > Date.now())
     .sort((a, b) => (a.datetime ?? "").localeCompare(b.datetime ?? ""))[0];
   const nextApptClinic = nextAppt ? apptClinics.find((c) => c.id === nextAppt.clinicId)?.name : undefined;
-  const lowCertainty = (top?.probability ?? 1) < 0.3;
+  const lowCertainty = (top?.probability ?? 1) < 0.3 || Boolean(result?.differential_close);
+  const redFlags = result?.red_flags ?? [];
+  const FLAG_LABELS: Record<string, [string, string, string]> = {
+    jaundice: ["Yellow gums or eyes", "කහ පැහැති විදුරුමස් හෝ ඇස්", "மஞ்சள் ஈறுகள் அல்லது கண்கள்"],
+    pale_gums: ["Pale gums", "සුදුමැලි විදුරුමස්", "வெளிறிய ஈறுகள்"],
+    breathing: ["Fast or difficult breathing", "වේගවත් හෝ අපහසු හුස්ම", "வேகமான அல்லது சிரமமான சுவாசம்"],
+    collapse: ["Fainting or collapse", "සිහිසුන් වීම හෝ ඇද වැටීම", "மயக்கம் அல்லது சரிவு"],
+    swollen_abdomen: ["Swollen belly", "ඉදිමුණු උදරය", "வீங்கிய வயிறு"],
+    persistent_vomiting: ["Persistent vomiting", "අඛණ්ඩ වමනය", "தொடர்ச்சியான வாந்தி"],
+    not_eating_lethargic: ["Not eating and very weak", "කෑම නොකන අතර ඉතා දුර්වලයි", "சாப்பிடாமல் மிகவும் பலவீனம்"],
+    severe_diarrhoea: ["Severe diarrhoea", "දැඩි පාචනය", "கடுமையான வயிற்றுப்போக்கு"],
+    abdominal_pain: ["Belly pain", "උදර වේදනාව", "வயிற்று வலி"],
+    cannot_keep_water: ["Can't keep water down", "ජලය රඳවා ගත නොහැක", "நீரை வைத்திருக்க முடியவில்லை"],
+    blood: ["Blood in vomit or stool", "වමනයේ හෝ මළයේ රුධිරය", "வாந்தி அல்லது மலத்தில் இரத்தம்"],
+    black_stool: ["Black or tarry stool", "කළු හෝ තාර වැනි මළපහ", "கருப்பு அல்லது தார் போன்ற மலம்"],
+  };
+  const flagLabels = redFlags.filter((f) => FLAG_LABELS[f]).map((f) => pickLang(...FLAG_LABELS[f]));
   const meaning = riskKey === "high"
     ? pickLang("The AI found signs that may need prompt attention. Please contact a vet soon and keep a close eye on your pet.", "ඉක්මන් අවධානය අවශ්‍ය විය හැකි ලක්ෂණ AI හඳුනා ගත්තේය. කරුණාකර ඉක්මනින් පශු වෛද්‍යවරයෙකු අමතා ඔබේ සුරතලා හොඳින් නිරීක්ෂණය කරන්න.", "உடனடி கவனம் தேவைப்படக்கூடிய அறிகுறிகளை AI கண்டது. விரைவில் கால்நடை மருத்துவரைத் தொடர்புகொண்டு உங்கள் செல்லப்பிராணியை நன்கு கவனியுங்கள்.")
     : riskKey === "moderate"
       ? pickLang("The AI found some possible conditions with moderate risk level. Please follow the advice below and keep an eye on your pet's symptoms.", "AI මධ්‍යම අවදානම් මට්ටමක ඇති විය හැකි තත්ත්ව කිහිපයක් හඳුනා ගත්තේය. පහත උපදෙස් අනුගමනය කර ඔබේ සුරතලාගේ රෝග ලක්ෂණ නිරීක්ෂණය කරන්න.", "AI நடுத்தர அபாய நிலையில் சில சாத்தியமான நிலைமைகளைக் கண்டது. கீழே உள்ள ஆலோசனையைப் பின்பற்றி உங்கள் செல்லப்பிராணியின் அறிகுறிகளைக் கவனியுங்கள்.")
       : pickLang("The AI found a low risk level. Keep watching your pet at home and check again if anything changes.", "AI අඩු අවදානම් මට්ටමක් හඳුනා ගත්තේය. නිවසේදී ඔබේ සුරතලා නිරීක්ෂණය කර යමක් වෙනස් වුවහොත් නැවත පරීක්ෂා කරන්න.", "AI குறைந்த அபாய நிலையைக் கண்டது. வீட்டில் உங்கள் செல்லப்பிராணியைக் கவனித்து, ஏதேனும் மாறினால் மீண்டும் சோதியுங்கள்.");
-  const urgentSigns = [
+  const conditionSigns = soonerIf(top?.disease, language);
+  const urgentSigns = conditionSigns.length ? conditionSigns : [
     pickLang("Repeated vomiting", "නැවත නැවත වමනය", "தொடர்ச்சியான வாந்தி"),
     pickLang("No appetite for 24h+", "පැය 24කට වඩා ආහාර රුචිය නැතිවීම", "24 மணிநேரத்திற்கு மேல் பசியின்மை"),
     pickLang("Lethargy or weakness", "අලසකම හෝ දුර්වලතාව", "சோம்பல் அல்லது பலவீனம்"),
     pickLang("Trouble breathing", "හුස්ම ගැනීමේ අපහසුතාව", "மூச்சு விடுவதில் சிரமம்"),
   ];
-  const card = "rounded-[20px] border border-[#e3efea] bg-surface p-5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border";
-  const sub = "mt-0.5 text-[13px] text-accent-subtle";
+  const card = "rounded-[20px] border border-[#e3efea] bg-surface p-5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border max-sm:rounded-2xl max-sm:p-3.5";
+  const sub = "mt-0.5 text-[13px] text-accent-subtle max-sm:text-xs";
   const profileTabs: Array<{ key: string; icon: LucideIcon; label: string }> = [
     { key: "overview", icon: Home, label: tr("tabOverview") },
     { key: "records", icon: ClipboardList, label: tr("tabHealthRecords") },
@@ -2501,13 +2780,161 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
   ];
   const openDetails = () => { setShowDetails(true); window.setTimeout(() => document.getElementById("detailed-report")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
 
+  // ── Phones: one calm column (owner asked for less text and tidier cards) ──
+  const phCard = "rounded-2xl border border-[#e3efea] bg-surface p-3.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border";
+  const phTitle = "text-[15px] font-semibold text-[#0e3b43] dark:text-accent";
+  const petFacts = [tr(isCat ? "cat" : "dog"), pet.sex ? (isFemale ? tr("female") : tr("male")) : "", ageText, pet.weightKg ? `${pet.weightKg} kg` : ""].filter(Boolean).join(" · ");
+  const careGroups: Array<{ icon: LucideIcon; tone: string; title: string; items: string[] }> = [
+    { icon: Home, tone: "bg-[#e3f2ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary", title: pickLang("Home care", "නිවසේ රැකවරණය", "வீட்டுப் பராமரிப்பு"), items: remedies },
+    { icon: AlertTriangle, tone: "bg-danger-light text-danger-fg", title: pickLang("Go sooner if you see", "මේවා දුටුවහොත් ඉක්මනින් යන්න", "இவற்றைக் கண்டால் விரைவில் செல்லுங்கள்"), items: urgentSigns },
+  ];
+  const phoneResult = (
+    <div className="space-y-3">
+      {/* Pet + result in one card */}
+      <section className={phCard}>
+        <div className="flex items-center gap-3">
+          <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl">
+            {pet.photoDataUrl ? (
+              <img src={pet.photoDataUrl} alt={pet.name} className="h-full w-full object-cover" />
+            ) : (
+              <span className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", isCat ? "from-[#f1edff] to-[#e3dcfd] text-[#6c5ce7]" : "from-[#e9f6f1] to-[#d5ede4] text-primary")}><SpeciesIcon className="h-7 w-7" strokeWidth={1.5} /></span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[16px] font-bold leading-tight text-[#0e3b43] dark:text-accent">{pet.name}</p>
+            {petFacts ? <p className="mt-0.5 truncate text-xs text-accent-subtle">{petFacts}</p> : null}
+          </div>
+          <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold", riskLook.cls)}><riskLook.icon className="h-3.5 w-3.5" />{riskWord}</span>
+        </div>
+        <dl className="mt-3 grid grid-cols-3 divide-x divide-[#e3efea] rounded-xl bg-[#f6faf8] py-2 text-center dark:divide-border dark:bg-surface-secondary">
+          <div className="min-w-0 px-1">
+            <dt className="text-xs leading-tight text-accent-subtle [overflow-wrap:anywhere]">{pickLang("Risk score", "අවදානම් ලකුණු", "அபாய மதிப்பு")}</dt>
+            <dd className={cn("text-[15px] font-bold tabular-nums", riskTone.text)}>{riskScore}<span className="text-xs font-medium text-accent-subtle">/100</span></dd>
+          </div>
+          <div className="min-w-0 px-1">
+            <dt className="text-xs leading-tight text-accent-subtle [overflow-wrap:anywhere]">{pickLang("Confidence", "විශ්වාසය", "நம்பகத்தன்மை")}</dt>
+            <dd className="text-[15px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{confidence !== null ? `${confidence}%` : "—"}</dd>
+          </div>
+          <div className="min-w-0 px-1">
+            <dt className="text-xs leading-tight text-accent-subtle [overflow-wrap:anywhere]">{pickLang("Symptoms", "රෝග ලක්ෂණ", "அறிகுறிகள்")}</dt>
+            <dd className="text-[15px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{localizedSymptoms.length}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <PhoneTabs
+        label={pet.name}
+        value="overview"
+        onChange={(key) => { if (key !== "overview") navigate(`/pets/profile/${pet.id}?section=${key}`); }}
+        tabs={profileTabs.map(({ key, label }) => ({ key, label }))}
+      />
+
+      {flagLabels.length > 0 && (
+        <section role="alert" className="rounded-2xl border border-danger/40 bg-danger-light p-3.5">
+          <p className="flex items-center gap-2 text-[15px] font-bold text-danger-fg"><AlertTriangle className="h-5 w-5 shrink-0" />{pickLang("Contact a vet today", "අදම පශු වෛද්‍යවරයෙකු අමතන්න", "இன்றே கால்நடை மருத்துவரைத் தொடர்பு கொள்ளுங்கள்")}</p>
+          <p className="mt-1 text-[13px] text-danger-fg">{flagLabels.join(" · ")}</p>
+          <Button className="mt-2.5 h-auto min-h-10 w-full whitespace-normal rounded-full bg-danger py-2 text-[13.5px] leading-snug text-white hover:bg-danger-fg" onClick={() => navigate("/pets?tab=clinics")}><MapPin />{pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்")}</Button>
+        </section>
+      )}
+
+      {/* Closest match */}
+      <section className={phCard}>
+        <p className="text-xs font-medium text-accent-subtle">{pickLang("Closest match", "ආසන්නතම ගැළපීම", "மிக நெருக்கமான பொருத்தம்")}</p>
+        <div className="mt-1.5 flex items-center gap-2.5">
+          <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full", riskTone.ring)}><TopIcon className="h-[18px] w-[18px]" /></span>
+          <p className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-[#0e3b43] dark:text-accent">{finding}</p>
+          {topPct !== null ? <span className="shrink-0 text-[15px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{topPct}%</span> : null}
+        </div>
+        {topPct !== null ? (
+          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary" title={pickLang("Likelihood", "ඉඩකඩ", "சாத்தியக்கூறு")}><div className={cn("h-full rounded-full", riskTone.bar)} style={{ width: `${topPct}%` }} /></div>
+        ) : null}
+        {topInfo ? <p className="mt-2 line-clamp-3 text-[13px] leading-snug text-accent-muted">{topInfo.text}</p> : null}
+        {lowCertainty ? <p className="mt-1.5 text-xs text-accent-subtle">{pickLang("Low certainty: several conditions are similarly likely. A vet can tell them apart.", "අඩු නිශ්චිතභාවය: තත්ත්ව කිහිපයක් සමානව ඉඩ ඇත. පශු වෛද්‍යවරයෙකුට ඒවා වෙන්කර හඳුනාගත හැක.", "குறைந்த உறுதித்தன்மை: பல நிலைமைகள் ஒரே அளவு சாத்தியம். கால்நடை மருத்துவர் அவற்றை வேறுபடுத்த முடியும்.")}</p> : null}
+        <button type="button" onClick={() => setMeaningOpen((v) => !v)} aria-expanded={meaningOpen} className="mt-2 flex min-h-9 w-full items-center justify-between gap-2 border-t border-[#eef3f1] pt-2 text-left text-[13px] font-semibold text-[#1b6f5e] dark:border-border dark:text-primary">
+          {pickLang("What this means", "මෙහි අර්ථය", "இதன் அர்த்தம்")}
+          <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", meaningOpen && "rotate-180")} />
+        </button>
+        {meaningOpen ? (
+          <div className="space-y-1.5 pt-1 text-[13px] leading-snug text-accent-muted">
+            <p>{meaning}</p>
+            <p>{pickLang("This is decision support, not a diagnosis. Only a vet can examine your pet and confirm what is wrong.", "මෙය තීරණ සහායකි, රෝග විනිශ්චයක් නොවේ. ඔබේ සුරතලා පරීක්ෂා කර ගැටලුව තහවුරු කළ හැක්කේ පශු වෛද්‍යවරයෙකුට පමණි.", "இது முடிவெடுக்க உதவும் ஆதரவே, நோயறிதல் அல்ல. கால்நடை மருத்துவர் மட்டுமே உங்கள் செல்லப்பிராணியைப் பரிசோதித்து உறுதிப்படுத்த முடியும்.")}</p>
+          </div>
+        ) : null}
+      </section>
+
+      {/* Next step */}
+      <section className={phCard}>
+        <div className="flex items-start justify-between gap-2">
+          <h3 className={phTitle}>{pickLang("Recommended next step", "නිර්දේශිත ඊළඟ පියවර", "பரிந்துரைக்கப்பட்ட அடுத்த படி")}</h3>
+          {agent?.urgency_hours != null ? (
+            <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold", riskLook.cls)}><Clock className="h-3.5 w-3.5" />{pickLang(`Within ${agent.urgency_hours} h`, `පැය ${agent.urgency_hours}ක් තුළ`, `${agent.urgency_hours} மணிக்குள்`)}</span>
+          ) : null}
+        </div>
+        <p className="mt-1 text-[13px] leading-snug text-accent-muted">{vetAdvice}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <Button className="h-auto min-h-10 whitespace-normal rounded-full px-3 py-2 text-[13.5px] leading-snug [overflow-wrap:anywhere] max-[360px]:px-2 max-[360px]:[&>svg]:hidden" onClick={() => navigate("/pets?tab=clinics")}><MapPin />{riskKey === "high" ? pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்") : pickLang("Find a vet", "පශු වෛද්‍යවරයෙකු සොයන්න", "கால்நடை மருத்துவரைக் கண்டறியவும்")}</Button>
+          <Button variant="secondary" className="h-auto min-h-10 whitespace-normal rounded-full px-3 py-2 text-[13.5px] leading-snug [overflow-wrap:anywhere] max-[360px]:px-2 max-[360px]:[&>svg]:hidden" onClick={() => void shareReport().catch(() => undefined)}><Share2 />{pickLang("Share report", "වාර්තාව බෙදාගන්න", "அறிக்கையைப் பகிரவும்")}</Button>
+        </div>
+      </section>
+
+      {/* Other possible conditions */}
+      {others.length ? (
+        <section className={phCard}>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className={phTitle}>{pickLang("Other possible conditions", "වෙනත් විය හැකි තත්ත්ව", "பிற சாத்தியமான நிலைமைகள்")}</h3>
+            {others.length > 2 ? (
+              <button type="button" onClick={() => setShowAllConditions((v) => !v)} className="shrink-0 py-1.5 text-[13px] font-semibold text-[#1b6f5e] dark:text-primary">
+                {showAllConditions ? pickLang("Show less", "අඩුවෙන් පෙන්වන්න", "குறைவாகக் காட்டு") : pickLang("View all", "සියල්ල බලන්න", "அனைத்தையும் பார்")}
+              </button>
+            ) : null}
+          </div>
+          <ul className="mt-1 divide-y divide-[#eef3f1] dark:divide-border">
+            {shownOthers.map((item) => {
+              const pct = Math.round(item.probability * 100);
+              return (
+                <li key={item.disease} className="py-2">
+                  <div className="flex items-center justify-between gap-2 text-[13.5px]">
+                    <span className="min-w-0 truncate font-medium text-[#0e3b43] dark:text-accent">{item.disease_localized || item.disease}</span>
+                    <span className="shrink-0 font-semibold tabular-nums text-accent-muted">{pct}%</span>
+                  </div>
+                  <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-surface-tertiary"><div className="h-full rounded-full bg-[#1b6f5e]/70 dark:bg-primary/70" style={{ width: `${pct}%` }} /></div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* Care: folded so the page stays short */}
+      <section className={cn(phCard, "py-1")}>
+        {careGroups.map((g) => (
+          <details key={g.title} className="group border-b border-[#eef3f1] last:border-0 dark:border-border">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2.5 [&::-webkit-details-marker]:hidden">
+              <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", g.tone)}><g.icon className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-[#0e3b43] dark:text-accent">{g.title}</span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-accent-subtle transition-transform group-open:rotate-180" />
+            </summary>
+            <ul className="mb-3 ml-[42px] list-disc space-y-1 pl-4 text-[13px] leading-snug text-accent-muted">{g.items.map((x) => <li key={x}>{x}</li>)}</ul>
+          </details>
+        ))}
+      </section>
+
+      <button type="button" onClick={() => (showDetails ? setShowDetails(false) : openDetails())} aria-expanded={showDetails} className={cn(phCard, "flex w-full items-center gap-2.5 py-3 text-left")}>
+        <FileText className="h-5 w-5 shrink-0 text-[#1b6f5e] dark:text-primary" />
+        <span className="min-w-0 flex-1 text-[13.5px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Detailed report", "සවිස්තර වාර්තාව", "விரிவான அறிக்கை")}</span>
+        <ChevronRight className={cn("h-4 w-4 shrink-0 text-accent-subtle transition-transform", showDetails && "rotate-90")} />
+      </button>
+    </div>
+  );
+
+
   const body = (
-    <div className="space-y-5">
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={() => (onBack ? onBack() : navigate(`/pets/profile/${pet.id}`))} aria-label={tr("back")} className="flex h-10 w-10 items-center justify-center rounded-full text-[#0e3b43] transition-colors hover:bg-surface-secondary dark:text-accent">
+    <div className="space-y-5 max-sm:space-y-3">
+      <div className="flex items-center gap-2 max-sm:-ml-2 max-sm:gap-1">
+        <button type="button" onClick={() => (onBack ? onBack() : navigate(`/pets/profile/${pet.id}`))} aria-label={tr("back")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#0e3b43] transition-colors hover:bg-surface-secondary dark:text-accent">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="text-xl font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-2xl">{pickLang("Health check result", "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය", "சுகாதாரச் சோதனை முடிவு")}</h1>
+        <h1 className="min-w-0 text-xl font-bold tracking-tight text-[#0e3b43] dark:text-accent max-sm:text-lg sm:text-2xl">{pickLang("Health check result", "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය", "சுகாதாரச் சோதனை முடிவு")}</h1>
       </div>
 
       {data?.offline ? (
@@ -2516,41 +2943,42 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
         </div>
       ) : null}
 
-      {/* Grid per "Modern Pet Health Dashboard.png": on wide screens three
+      {isPhone ? phoneResult : (
+      /* Grid per "Modern Pet Health Dashboard.png": on wide screens three
           columns, with the advice column beside the hero and tabs and the
-          care recommendations under the overview tiles and advice. */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_400px]">
+          care recommendations under the overview tiles and advice. */
+      <div className="grid grid-cols-1 gap-5 max-sm:gap-3 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_400px]">
           {/* Hero */}
-          <section className="relative isolate overflow-hidden lg:col-span-2 xl:col-start-1 xl:col-end-3 xl:row-start-1 rounded-[20px] border border-[#e3efea] bg-gradient-to-r from-surface via-surface to-[#e9f6f0] p-4 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border dark:to-surface-secondary sm:p-5">
+          <section className="relative isolate overflow-hidden lg:col-span-2 xl:col-start-1 xl:col-end-3 xl:row-start-1 rounded-[20px] border border-[#e3efea] bg-gradient-to-r from-surface via-surface to-[#e9f6f0] p-4 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border dark:to-surface-secondary max-sm:rounded-2xl max-sm:p-3 sm:p-5">
             <BannerDecor shapesOnly />
             <PawPrint aria-hidden="true" className="absolute right-[24%] top-[45%] -z-10 hidden h-8 w-8 rotate-12 fill-current text-primary/[0.10] md:block" />
             <PawPrint aria-hidden="true" className="absolute bottom-8 right-[6%] -z-10 hidden h-7 w-7 -rotate-12 fill-current text-primary/[0.10] md:block" />
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
-              <div className="h-32 w-full shrink-0 overflow-hidden rounded-2xl shadow-sm sm:h-[136px] sm:w-[176px]">
+            <div className="flex flex-row items-center gap-3 sm:gap-6">
+              <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-xl shadow-sm sm:h-[136px] sm:w-[176px] sm:rounded-2xl">
                 {pet.photoDataUrl ? (
                   <img src={pet.photoDataUrl} alt={pet.name} className="h-full w-full object-cover" />
                 ) : (
                   <span className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", isCat ? "from-[#f1edff] to-[#e3dcfd] text-[#6c5ce7]" : "from-[#e9f6f1] to-[#d5ede4] text-primary")}>
-                    <SpeciesIcon className="h-16 w-16" strokeWidth={1.5} />
+                    <SpeciesIcon className="h-9 w-9 sm:h-16 sm:w-16" strokeWidth={1.5} />
                   </span>
                 )}
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <h2 className="flex items-center gap-2 text-[26px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent">
+                <div className="flex flex-wrap items-start justify-between gap-3 max-sm:gap-x-2 max-sm:gap-y-1">
+                  <h2 className="flex min-w-0 items-center gap-2 text-[26px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent max-sm:gap-0.5 max-sm:text-[18px]/[1.25]">
                     <span className="truncate">{pet.name}</span>
-                    <button type="button" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} aria-label={tr("editProfile")} className="rounded-full p-2 text-[#0e3b43] transition-colors hover:bg-surface-secondary hover:text-primary dark:text-accent"><Pencil className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => navigate(`/pets/create?edit=${pet.id}`)} aria-label={tr("editProfile")} className="shrink-0 rounded-full p-2 text-[#0e3b43] transition-colors hover:bg-surface-secondary hover:text-primary dark:text-accent"><Pencil className="h-4 w-4" /></button>
                   </h2>
-                  <span className={cn("inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-semibold", riskLook.cls)}><riskLook.icon className="h-[18px] w-[18px]" />{riskWord}</span>
+                  <span className={cn("inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[14px] font-semibold max-sm:gap-1 max-sm:px-2.5 max-sm:py-1 max-sm:text-xs", riskLook.cls)}><riskLook.icon className="h-[18px] w-[18px] max-sm:h-3.5 max-sm:w-3.5" />{riskWord}</span>
                 </div>
-                <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px] text-[#0e3b43] dark:text-accent">
+                <p className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[15px] text-[#0e3b43] dark:text-accent max-sm:mt-1 max-sm:gap-x-3 max-sm:gap-y-0.5 max-sm:text-[12.5px] [&_svg]:max-sm:h-3.5 [&_svg]:max-sm:w-3.5">
                   <span className="inline-flex items-center gap-1.5"><SpeciesIcon className="h-[18px] w-[18px]" strokeWidth={1.7} />{tr(isCat ? "cat" : "dog")}</span>
                   {pet.sex ? <span className="inline-flex items-center gap-1.5">{isFemale ? <Venus className="h-[18px] w-[18px]" strokeWidth={1.7} /> : <Mars className="h-[18px] w-[18px]" strokeWidth={1.7} />}{isFemale ? tr("female") : tr("male")}</span> : null}
                   {ageText ? <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-[18px] w-[18px]" strokeWidth={1.7} />{ageText}</span> : null}
                   {pet.weightKg ? <span className="inline-flex items-center gap-1.5"><Scale className="h-[18px] w-[18px]" strokeWidth={1.7} />{pet.weightKg} kg</span> : null}
                 </p>
                 {confidence !== null ? (
-                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#dff4ec] px-3.5 py-1.5 text-[13px] font-medium text-[#17734f] dark:bg-success/15 dark:text-success-fg">
+                  <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#dff4ec] px-3.5 py-1.5 text-[13px] font-medium text-[#17734f] max-sm:mt-1.5 max-sm:px-2.5 max-sm:py-0.5 max-sm:text-xs dark:bg-success/15 dark:text-success-fg">
                     <ShieldCheck className="h-4 w-4" />{pickLang("Confidence", "විශ්වාසය", "நம்பகத்தன்மை")} {confidence}%
                   </span>
                 ) : null}
@@ -2558,8 +2986,9 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
             </div>
           </section>
 
-          {/* Tabs: this page is the pet's overview of one check; the others open the pet profile. */}
-          <div role="tablist" aria-label={pet.name} className="flex h-fit lg:col-span-2 xl:col-start-1 xl:col-end-3 xl:row-start-2 gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border">
+          {/* Tabs: this page is the pet's overview of one check; the others open the pet profile.
+              Phones scroll the row; the fade on the right shows there is more. */}
+          <div role="tablist" aria-label={pet.name} className="flex h-fit lg:col-span-2 xl:col-start-1 xl:col-end-3 xl:row-start-2 gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] [scrollbar-width:none] dark:border-border max-sm:rounded-full max-sm:pr-8 max-sm:[mask-image:linear-gradient(to_right,#000_82%,transparent)] [&::-webkit-scrollbar]:hidden">
             {profileTabs.map((tab) => {
               const active = tab.key === "overview";
               return (
@@ -2570,23 +2999,36 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
                   type="button"
                   onClick={() => (active ? undefined : navigate(`/pets/profile/${pet.id}?section=${tab.key}`))}
                   className={cn(
-                    "inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-4 text-[15px] transition-colors sm:px-5",
+                    "inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl px-4 text-[15px] transition-colors max-sm:min-h-[40px] max-sm:gap-1.5 max-sm:rounded-full max-sm:px-3.5 max-sm:text-[13px] sm:px-5",
                     active ? "bg-[#1b6f5e] font-semibold text-white dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary hover:text-primary dark:text-accent-muted",
                   )}
                 >
-                  <tab.icon className="h-[18px] w-[18px]" />{tab.label}
+                  <tab.icon className="h-[18px] w-[18px] max-sm:h-4 max-sm:w-4" />{tab.label}
                 </button>
               );
             })}
           </div>
 
-        <aside className="min-w-0 space-y-5 lg:col-span-2 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:row-end-4">
-          <section className={cn("rounded-[20px] border p-5", riskKey === "high" ? "border-danger-fg/20 bg-danger-light" : riskKey === "moderate" ? "border-[#f6dfb5] bg-[#fff7ea] dark:border-warning/20 dark:bg-warning/10" : "border-[#cfeadd] bg-[#eef8f4] dark:border-success/20 dark:bg-success/10")}>
+        <aside className="min-w-0 space-y-5 max-sm:space-y-3 lg:col-span-2 xl:col-span-1 xl:col-start-3 xl:row-start-1 xl:row-end-4">
+          {flagLabels.length > 0 && (
+            <section role="alert" className="rounded-[20px] border-2 border-danger bg-danger-light p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-danger text-white"><AlertTriangle className="h-5 w-5" /></span>
+                <div className="min-w-0">
+                  <p className="text-[16px] font-bold text-danger-fg">{pickLang("Contact a vet today", "අදම පශු වෛද්‍යවරයෙකු අමතන්න", "இன்றே கால்நடை மருத்துவரைத் தொடர்பு கொள்ளுங்கள்")}</p>
+                  <p className="mt-1 text-sm text-danger-fg/90">{pickLang("You reported signs that can mean an emergency:", "ඔබ හදිසි තත්ත්වයක් අදහස් විය හැකි ලක්ෂණ වාර්තා කළා:", "அவசர நிலையைக் குறிக்கக்கூடிய அறிகுறிகளை நீங்கள் தெரிவித்தீர்கள்:")}</p>
+                  <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm font-medium text-danger-fg">{flagLabels.map((f) => <li key={f}>{f}</li>)}</ul>
+                  <Button className="mt-3 h-10 w-full rounded-xl bg-danger text-white hover:bg-danger-fg max-sm:h-auto max-sm:min-h-10 max-sm:whitespace-normal max-sm:py-2 max-sm:text-center max-sm:leading-snug" onClick={() => navigate("/pets?tab=clinics")}><MapPin />{pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்")}</Button>
+                </div>
+              </div>
+            </section>
+          )}
+          <section className={cn("rounded-[20px] border p-5 max-sm:rounded-2xl max-sm:p-3.5", riskKey === "high" ? "border-danger-fg/20 bg-danger-light" : riskKey === "moderate" ? "border-[#f6dfb5] bg-[#fff7ea] dark:border-warning/20 dark:bg-warning/10" : "border-[#cfeadd] bg-[#eef8f4] dark:border-success/20 dark:bg-success/10")}>
             <button type="button" onClick={() => setMeaningOpen((v) => !v)} aria-expanded={meaningOpen} className="flex w-full items-start gap-3 text-left">
-              <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", riskTone.ring)}><AlertTriangle className="h-5 w-5" /></span>
+              <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full max-sm:h-10 max-sm:w-10", riskTone.ring)}><AlertTriangle className="h-5 w-5" /></span>
               <span className="min-w-0 flex-1">
-                <span className={cn("block text-[16px] font-semibold", riskTone.text)}>{pickLang("What this means", "මෙහි අර්ථය", "இதன் அர்த்தம்")}</span>
-                <span className="mt-1 block text-sm text-accent-muted">{meaning}</span>
+                <span className={cn("block text-[16px] font-semibold max-sm:text-[15px]", riskTone.text)}>{pickLang("What this means", "මෙහි අර්ථය", "இதன் அர்த்தம்")}</span>
+                <span className="mt-1 block text-sm text-accent-muted max-sm:mt-0.5 max-sm:text-[13px] max-sm:leading-snug">{meaning}</span>
               </span>
               <ChevronDown className={cn("mt-1 h-5 w-5 shrink-0 text-accent-subtle transition-transform", meaningOpen && "rotate-180")} />
             </button>
@@ -2602,20 +3044,20 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
 
           <section className={card}>
             <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f2ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><CalendarCheck className="h-5 w-5" /></span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f2ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary max-sm:h-10 max-sm:w-10"><CalendarCheck className="h-5 w-5" /></span>
               <div className="min-w-0">
-                <h3 className="text-[16px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Recommended next step", "නිර්දේශිත ඊළඟ පියවර", "பரிந்துரைக்கப்பட்ட அடுத்த படி")}</h3>
-                <p className="mt-1 flex items-start gap-1.5 text-sm text-accent-muted"><Calendar className="mt-0.5 h-4 w-4 shrink-0" />{vetAdvice}</p>
+                <h3 className="text-[16px] font-semibold max-sm:text-[15px] text-[#0e3b43] dark:text-accent">{pickLang("Recommended next step", "නිර්දේශිත ඊළඟ පියවර", "பரிந்துரைக்கப்பட்ட அடுத்த படி")}</h3>
+                <p className="mt-1 flex items-start gap-1.5 text-sm text-accent-muted max-sm:mt-0.5 max-sm:text-[13px] max-sm:leading-snug"><Calendar className="mt-0.5 h-4 w-4 shrink-0" />{vetAdvice}</p>
                 {agent?.urgency_hours != null ? (
                   <p className="mt-1 flex items-start gap-1.5 text-sm text-accent-muted"><Clock className="mt-0.5 h-4 w-4 shrink-0" />{pickLang(`Seek veterinary advice within ${agent.urgency_hours} hours.`, `පැය ${agent.urgency_hours}ක් ඇතුළත පශු වෛද්‍ය උපදෙස් ලබාගන්න.`, `${agent.urgency_hours} மணிநேரத்திற்குள் கால்நடை ஆலோசனை பெறவும்.`)}</p>
                 ) : null}
               </div>
             </div>
-            <div className="mt-4 space-y-2.5">
-              <Button size="lg" className="w-full rounded-xl" onClick={() => navigate("/pets?tab=clinics")}>
+            <div className="mt-4 space-y-2.5 max-sm:mt-3 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2 max-sm:space-y-0">
+              <Button size="lg" className="w-full rounded-xl max-sm:h-auto max-sm:min-h-11 max-sm:rounded-full max-sm:px-3 max-sm:text-[13.5px] max-sm:whitespace-normal max-sm:py-2 max-sm:text-center max-sm:leading-snug" onClick={() => navigate("/pets?tab=clinics")}>
                 <CalendarDays />{riskKey === "high" ? pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்") : pickLang("Find a vet", "පශු වෛද්‍යවරයෙකු සොයන්න", "கால்நடை மருத்துவரைக் கண்டறியவும்")}
               </Button>
-              <Button size="lg" variant="secondary" className="w-full rounded-xl" onClick={() => void shareReport().catch(() => undefined)}><Share2 />{pickLang("Share report", "වාර්තාව බෙදාගන්න", "அறிக்கையைப் பகிரவும்")}</Button>
+              <Button size="lg" variant="secondary" className="w-full rounded-xl max-sm:h-auto max-sm:min-h-11 max-sm:rounded-full max-sm:px-3 max-sm:text-[13.5px] max-sm:whitespace-normal max-sm:py-2 max-sm:text-center max-sm:leading-snug" onClick={() => void shareReport().catch(() => undefined)}><Share2 />{pickLang("Share report", "වාර්තාව බෙදාගන්න", "அறிக்கையைப் பகிரவும்")}</Button>
             </div>
           </section>
 
@@ -2623,37 +3065,41 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
 
           {/* Closest match. "Closest match", not "most likely": this is decision
               support, and a bold single name overstates what the model knows. */}
-          <div className="min-w-0 space-y-5 xl:col-start-1 xl:row-start-3 xl:row-end-5">
+          <div className="min-w-0 space-y-5 max-sm:space-y-3 xl:col-start-1 xl:row-start-3 xl:row-end-5">
             <section className={card}>
-              <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Closest match", "ආසන්නතම ගැළපීම", "மிக நெருக்கமான பொருத்தம்")}</h3>
+              <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:text-base">{pickLang("Closest match", "ආසන්නතම ගැළපීම", "மிக நெருக்கமான பொருத்தம்")}</h3>
               <p className={sub}>{pickLang("Based on the AI analysis of your pet's symptoms", "ඔබේ සුරතලාගේ රෝග ලක්ෂණවල AI විශ්ලේෂණය මත", "உங்கள் செல்லப்பிராணியின் அறிகுறிகளின் AI பகுப்பாய்வின் அடிப்படையில்")}</p>
 
-              <div className={cn("mt-4 rounded-2xl border border-[#f3e3c6] p-4 dark:border-border", riskTone.box)}>
-                <div className="flex items-start gap-3.5">
-                  <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full", riskTone.ring)}><TopIcon className="h-6 w-6" /></span>
+              <div className={cn("mt-4 rounded-2xl border border-[#f3e3c6] p-4 dark:border-border max-sm:mt-3 max-sm:p-3", riskTone.box)}>
+                <div className="flex items-start gap-3.5 max-sm:gap-2.5">
+                  <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-full max-sm:h-10 max-sm:w-10", riskTone.ring)}><TopIcon className="h-6 w-6 max-sm:h-5 max-sm:w-5" /></span>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent">{finding}</p>
+                    <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+                      <p className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] max-sm:leading-snug">{finding}</p>
                       <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", riskLook.cls)}>{riskWord}</span>
                     </div>
-                    {topInfo ? <p className="mt-1 text-sm text-accent-muted">{topInfo.text}</p> : null}
+                    {topInfo ? <p className="mt-1 text-sm text-accent-muted max-sm:hidden">{topInfo.text}</p> : null}
                     {lowCertainty ? (
-                      <p className="mt-1 text-xs text-accent-subtle">{pickLang("Low certainty: several conditions are similarly likely. A vet can tell them apart.", "අඩු නිශ්චිතභාවය: තත්ත්ව කිහිපයක් සමානව ඉඩ ඇත. පශු වෛද්‍යවරයෙකුට ඒවා වෙන්කර හඳුනාගත හැක.", "குறைந்த உறுதித்தன்மை: பல நிலைமைகள் ஒரே அளவு சாத்தியம். கால்நடை மருத்துவர் அவற்றை வேறுபடுத்த முடியும்.")}</p>
+                      <p className="mt-1 text-xs text-accent-subtle max-sm:hidden">{pickLang("Low certainty: several conditions are similarly likely. A vet can tell them apart.", "අඩු නිශ්චිතභාවය: තත්ත්ව කිහිපයක් සමානව ඉඩ ඇත. පශු වෛද්‍යවරයෙකුට ඒවා වෙන්කර හඳුනාගත හැක.", "குறைந்த உறுதித்தன்மை: பல நிலைமைகள் ஒரே அளவு சாத்தியம். கால்நடை மருத்துவர் அவற்றை வேறுபடுத்த முடியும்.")}</p>
                     ) : null}
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-xl font-bold tabular-nums text-[#0e3b43] dark:text-accent">{riskScore}/100</p>
+                    <p className="text-xl font-bold tabular-nums text-[#0e3b43] dark:text-accent max-sm:text-[17px]">{riskScore}/100</p>
                     <p className="text-xs text-accent-subtle">{pickLang("Risk score", "අවදානම් ලකුණු", "அபாய மதிப்பு")}</p>
                   </div>
                 </div>
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface/80 dark:bg-surface-tertiary">
+                {topInfo ? <p className="mt-2 text-[13px] leading-snug text-accent-muted sm:hidden">{topInfo.text}</p> : null}
+                {lowCertainty ? (
+                  <p className="mt-1 text-xs text-accent-subtle sm:hidden">{pickLang("Low certainty: several conditions are similarly likely. A vet can tell them apart.", "අඩු නිශ්චිතභාවය: තත්ත්ව කිහිපයක් සමානව ඉඩ ඇත. පශු වෛද්‍යවරයෙකුට ඒවා වෙන්කර හඳුනාගත හැක.", "குறைந்த உறுதித்தன்மை: பல நிலைமைகள் ஒரே அளவு சாத்தியம். கால்நடை மருத்துவர் அவற்றை வேறுபடுத்த முடியும்.")}</p>
+                ) : null}
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface/80 dark:bg-surface-tertiary max-sm:mt-2">
                   <div className={cn("h-full rounded-full", riskTone.bar)} style={{ width: `${Math.min(100, riskScore)}%` }} />
                 </div>
               </div>
 
               {others.length ? (
                 <>
-                  <div className="mt-5 flex items-center justify-between">
+                  <div className="mt-5 flex items-center justify-between max-sm:mt-3">
                     <p className="text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Other possible conditions", "වෙනත් විය හැකි තත්ත්ව", "பிற சாத்தியமான நிலைமைகள்")}</p>
                     {others.length > 2 ? (
                       <Button variant="tertiary" size="sm" className="py-2" onClick={() => setShowAllConditions((v) => !v)}>
@@ -2661,22 +3107,26 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
                       </Button>
                     ) : null}
                   </div>
-                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                  <div className="mt-2 grid gap-3 max-sm:mt-1 max-sm:gap-0 max-sm:divide-y max-sm:divide-[#e3efea] max-sm:dark:divide-border sm:grid-cols-2">
                     {shownOthers.map((item, index) => {
                       const Icon = conditionInfo(item.disease, language)?.icon ?? Stethoscope;
                       const pct = Math.round(item.probability * 100);
                       return (
-                        <div key={item.disease} className="rounded-2xl border border-[#e3efea] p-3.5 dark:border-border">
-                          <div className="flex items-start gap-3">
-                            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", OTHER_TONES[index % OTHER_TONES.length])}><Icon className="h-5 w-5" /></span>
-                            <div className="min-w-0">
+                        <div key={item.disease} className="rounded-2xl border border-[#e3efea] p-3.5 dark:border-border max-sm:rounded-none max-sm:border-0 max-sm:px-0 max-sm:py-2.5">
+                          <div className="flex items-start gap-3 max-sm:items-center max-sm:gap-2.5">
+                            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full max-sm:h-9 max-sm:w-9", OTHER_TONES[index % OTHER_TONES.length])}><Icon className="h-5 w-5 max-sm:h-4 max-sm:w-4" /></span>
+                            <div className="min-w-0 flex-1">
                               <p className="truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{item.disease_localized || item.disease}</p>
-                              <span className="mt-1 inline-block rounded-full bg-surface-secondary px-2 py-0.5 text-xs text-accent-muted">{matchWord(item.probability)}</span>
+                              <span className="mt-1 inline-block rounded-full bg-surface-secondary px-2 py-0.5 text-xs text-accent-muted max-sm:mt-0.5">{matchWord(item.probability)}</span>
+                            </div>
+                            <div className="shrink-0 text-right sm:hidden">
+                              <p className="text-[14px] font-semibold tabular-nums text-[#0e3b43] dark:text-accent">{pct}%</p>
+                              <p className="text-xs text-accent-subtle">{pickLang("Likelihood", "ඉඩකඩ", "சாத்தியக்கூறு")}</p>
                             </div>
                           </div>
-                          <p className="mt-2 text-right text-[14px] font-semibold tabular-nums text-[#0e3b43] dark:text-accent">{pct}%</p>
-                          <p className="text-right text-xs text-accent-subtle">{pickLang("Likelihood", "ඉඩකඩ", "சாத்தியக்கூறு")}</p>
-                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary">
+                          <p className="mt-2 text-right text-[14px] font-semibold tabular-nums text-[#0e3b43] dark:text-accent max-sm:hidden">{pct}%</p>
+                          <p className="text-right text-xs text-accent-subtle max-sm:hidden">{pickLang("Likelihood", "ඉඩකඩ", "சாத்தியக்கூறு")}</p>
+                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-tertiary max-sm:mt-2">
                             <div className="h-full rounded-full bg-[#1b6f5e] dark:bg-primary" style={{ width: `${pct}%` }} />
                           </div>
                         </div>
@@ -2688,7 +3138,7 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
             </section>
 
             <button type="button" onClick={() => (showDetails ? setShowDetails(false) : openDetails())} aria-expanded={showDetails} className={cn(card, "flex w-full items-center gap-3.5 text-left transition-colors hover:border-primary/40")}>
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-secondary text-[#0e3b43] dark:text-accent"><FileText className="h-5 w-5" /></span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-secondary text-[#0e3b43] dark:text-accent max-sm:h-10 max-sm:w-10"><FileText className="h-5 w-5" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Detailed report", "සවිස්තර වාර්තාව", "விரிவான அறிக்கை")}</span>
                 <span className="block text-xs text-accent-subtle">{pickLang("View the full AI analysis and how it was reached", "සම්පූර්ණ AI විශ්ලේෂණය සහ එය ලැබුණු ආකාරය බලන්න", "முழு AI பகுப்பாய்வையும் அது எப்படி வந்தது என்பதையும் பார்க்கவும்")}</span>
@@ -2698,10 +3148,10 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
           </div>
 
           {/* Health overview tiles */}
-          <section className={cn(card, "h-fit min-w-0 xl:col-start-2 xl:row-start-3")}>
-            <h3 className="text-[16px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Your pet's health overview", "ඔබේ සුරතලාගේ සෞඛ්‍ය දළ විශ්ලේෂණය", "உங்கள் செல்லப்பிராணியின் சுகாதார மேலோட்டம்")}</h3>
+          <section className={cn(card, "h-fit min-w-0 max-sm:hidden xl:col-start-2 xl:row-start-3")}>
+            <h3 className="text-[16px] font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px]">{pickLang("Your pet's health overview", "ඔබේ සුරතලාගේ සෞඛ්‍ය දළ විශ්ලේෂණය", "உங்கள் செல்லப்பிராணியின் சுகாதார மேலோட்டம்")}</h3>
             <p className={sub}>{pickLang("Summary of key results from the health check", "සෞඛ්‍ය පරීක්ෂාවේ ප්‍රධාන ප්‍රතිඵල සාරාංශය", "சுகாதாரச் சோதனையின் முக்கிய முடிவுகளின் சுருக்கம்")}</p>
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-2 gap-3 max-sm:mt-2 max-sm:gap-2 [&>div]:max-sm:rounded-xl [&>div]:max-sm:p-3 [&>div>p:first-child]:items-start [&>div>p:first-child]:[overflow-wrap:anywhere] [&>div>p:first-child_svg]:shrink-0">
               <div className="rounded-2xl border border-[#e3efea] p-3.5 dark:border-border">
                 <p className="flex items-center gap-1.5 text-xs font-medium text-[#17734f] dark:text-success-fg"><Heart className="h-4 w-4" />{pickLang("Condition likelihood", "තත්ත්වයේ ඉඩකඩ", "நிலைமையின் சாத்தியக்கூறு")}</p>
                 <p className="mt-1.5 truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{topPct !== null ? finding : "—"}</p>
@@ -2710,7 +3160,7 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
               </div>
               <div className={cn("rounded-2xl p-3.5", riskTone.box)}>
                 <p className={cn("flex items-center gap-1.5 text-xs font-medium", riskTone.text)}><AlertTriangle className="h-4 w-4" />{tr("riskLevel")}</p>
-                <p className={cn("mt-1.5 text-[15px] font-semibold", riskTone.text)}>{tr(`riskWord_${riskKey}`)}</p>
+                <p className={cn("mt-1.5 text-[15px] font-semibold [overflow-wrap:break-word] max-sm:text-[14px]", riskTone.text)}>{tr(`riskWord_${riskKey}`)}</p>
                 <p className="mt-1 text-xs text-accent-subtle">{riskScore}/100 · {pickLang("based on AI analysis", "AI විශ්ලේෂණය මත", "AI பகுப்பாய்வின் அடிப்படையில்")}</p>
               </div>
               <div className="rounded-2xl border border-[#e3efea] p-3.5 dark:border-border">
@@ -2729,7 +3179,7 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
                   </>
                 ) : (
                   <>
-                    <p className="mt-1.5 text-[15px] font-semibold text-[#4c3fa8] dark:text-primary">{tr("psNoneBooked")}</p>
+                    <p className="mt-1.5 text-[15px] font-semibold leading-snug text-[#4c3fa8] [overflow-wrap:break-word] dark:text-primary max-sm:text-[14px]">{tr("psNoneBooked")}</p>
                     <button type="button" onClick={() => navigate("/pets?tab=clinics")} className="py-1 text-xs font-medium text-[#4c3fa8] underline-offset-2 hover:underline dark:text-primary">{pickLang("Book a visit", "හමුවක් වෙන් කරන්න", "வருகையைப் பதிவுசெய்")}</button>
                   </>
                 )}
@@ -2741,11 +3191,11 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
             <div className="flex items-start gap-3">
               <Lightbulb className="mt-0.5 h-6 w-6 shrink-0 text-[#0e3b43] dark:text-accent" strokeWidth={1.8} />
               <div>
-                <h3 className="text-[16px] font-semibold text-[#0e3b43] dark:text-accent">{pickLang("Care recommendations", "රැකවරණ නිර්දේශ", "பராமரிப்பு பரிந்துரைகள்")}</h3>
+                <h3 className="text-[16px] font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px]">{pickLang("Care recommendations", "රැකවරණ නිර්දේශ", "பராமரிப்பு பரிந்துரைகள்")}</h3>
                 <p className={sub}>{pickLang("Things you can do while waiting for the vet", "පශු වෛද්‍යවරයා එනතුරු ඔබට කළ හැකි දේ", "கால்நடை மருத்துவருக்காகக் காத்திருக்கும்போது செய்யக்கூடியவை")}</p>
               </div>
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:divide-x sm:divide-border [&>*]:sm:px-3 [&>*:first-child]:sm:pl-0">
+            <div className="mt-4 grid gap-4 max-sm:mt-3 max-sm:gap-3 sm:grid-cols-3 sm:divide-x sm:divide-border [&>*]:sm:px-3 [&>*:first-child]:sm:pl-0">
               <div className="flex gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e3f2ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Home className="h-5 w-5" /></span>
                 <div className="min-w-0">
@@ -2770,6 +3220,7 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
             </div>
           </section>
       </div>
+      )}
 
       <Disclaimer />
 
@@ -2991,16 +3442,16 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
                 <button
                   type="button"
                   onClick={() => setFbRating("helpful")}
-                  className={`flex-1 rounded-xl border px-3 py-2 text-sm font-medium transition ${fbRating === "helpful" ? "border-success-fg bg-success-light text-success-fg" : "border-border text-accent hover:border-primary dark:border-neutral-700"}`}
+                  className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-center text-sm font-medium leading-tight transition max-sm:text-[13px] ${fbRating === "helpful" ? "border-success-fg bg-success-light text-success-fg" : "border-border text-accent hover:border-primary dark:border-neutral-700"}`}
                 >
-                  <ThumbsUp className="mr-1.5 inline h-4 w-4" />{language === "si" ? "උපකාරී විය" : language === "ta" ? "உதவியாக இருந்தது" : "Helpful"}
+                  <ThumbsUp className="h-4 w-4 shrink-0" />{language === "si" ? "උපකාරී විය" : language === "ta" ? "உதவியாக இருந்தது" : "Helpful"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setFbRating("not_helpful")}
-                  className={`flex-1 rounded-xl border px-3 py-2 text-sm font-medium transition ${fbRating === "not_helpful" ? "border-danger-fg bg-danger-light text-danger-fg" : "border-border text-accent hover:border-primary dark:border-neutral-700"}`}
+                  className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-center text-sm font-medium leading-tight transition max-sm:text-[13px] ${fbRating === "not_helpful" ? "border-danger-fg bg-danger-light text-danger-fg" : "border-border text-accent hover:border-primary dark:border-neutral-700"}`}
                 >
-                  <ThumbsDown className="mr-1.5 inline h-4 w-4" />{language === "si" ? "උපකාරී නොවීය" : language === "ta" ? "உதவியாக இல்லை" : "Not helpful"}
+                  <ThumbsDown className="h-4 w-4 shrink-0" />{language === "si" ? "උපකාරී නොවීය" : language === "ta" ? "உதவியாக இல்லை" : "Not helpful"}
                 </button>
               </div>
 

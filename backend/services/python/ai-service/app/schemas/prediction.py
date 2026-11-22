@@ -93,4 +93,8 @@ class PredictionResponse(BaseModel):
     ontology_links: List[OntologyLink] = Field(default_factory=list)
     top_features: List[TopFeature] = Field(default_factory=list)
     model_version: str = "v1"
+    # Safety rules on top of the models (app/services/triage.py).
+    red_flags: List[str] = Field(default_factory=list)
+    triage: Optional[str] = None            # "red_flag" | "routine" | None
+    differential_close: bool = False        # top conditions too close to tell apart
     disclaimer: str = DISCLAIMER_TEXT

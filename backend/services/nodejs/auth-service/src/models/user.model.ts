@@ -32,6 +32,10 @@ export interface UserDocument extends Document {
   vcslRegisteredName?: string;
   /** Optional photo of the VCSL registration certificate, for admin spot checks. */
   vcslCertificate?: string;
+  /** Google account id ("sub") once the person has used "Continue with Google"; a different Google account for the same email is refused. */
+  googleSub?: string;
+  /** How the account was created: the sign-up form, or "Continue with Google" (random unusable password until reset). */
+  authProvider?: "password" | "google";
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidate: string): Promise<boolean>;
@@ -60,6 +64,8 @@ const userSchema = new Schema<UserDocument>(
     vcslVerifiedAt: { type: Date },
     vcslRegisteredName: { type: String },
     vcslCertificate: { type: String },
+    googleSub:    { type: String, index: true, sparse: true },
+    authProvider: { type: String, enum: ["password", "google"], default: "password" },
   },
   { timestamps: true },
 );

@@ -1,28 +1,72 @@
 """Gemini LLM access with graceful degradation.
 
-If GOOGLE_API_KEY is unset or a call fails (rate limit, timeout, network),
-callers receive None / their fallback value and the graph continues in
+A call goes to GEMINI_MODEL first and, when that fails or is too slow, to
+GEMINI_BACKUP_MODEL. If GOOGLE_API_KEY is unset or both fail, callers receive None / their fallback value and the graph continues in
 deterministic rule-based mode (state.degraded = True).
 """
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 import logging
 import os
 import re
+import time
 from typing import Any, Callable, Optional
 
 logger = logging.getLogger("agent-service.llm")
 
 _llm = None
+_backup_llm = None
 _llm_initialized = False
 
 LLM_TIMEOUT_SECONDS = 8
+# A hard ceiling on one model call, retries included. The client's own timeout
+# covers a single HTTP request, but on 503 "high demand" it keeps retrying with
+# back-off, which left the whole health check hanging for minutes instead of
+# falling back to the rules. Past this deadline the call is abandoned.
+LLM_HARD_DEADLINE_SECONDS = float(os.getenv("LLM_HARD_DEADLINE_SECONDS", "20"))
+# How much of that ceiling the main model gets before the backup takes over, and
+# how long it is then skipped, so one overloaded spell slows one call, not all.
+PRIMARY_DEADLINE_SECONDS = LLM_HARD_DEADLINE_SECONDS / 2
+PRIMARY_PAUSE_SECONDS = 120
+# A used-up daily allowance does not come back in two minutes.
+PRIMARY_QUOTA_PAUSE_SECONDS = 3600
+_primary_paused_until = 0.0
+# Abandoned calls keep their thread until the client gives up, so the pool needs
+# room for them beside the live ones.
+_executor = ThreadPoolExecutor(max_workers=16, thread_name_prefix="llm")
+
+
+def _call(llm, payload, seconds: float):
+    """llm.invoke(payload), but never longer than `seconds`."""
+    future = _executor.submit(llm.invoke, payload)
+    try:
+        return future.result(timeout=seconds)
+    except FutureTimeout:
+        future.cancel()
+        raise TimeoutError(f"LLM call exceeded {seconds:.0f}s")
+
+
+def _invoke(llm, payload):
+    """The main model, then the backup; together never longer than LLM_HARD_DEADLINE_SECONDS."""
+    global _primary_paused_until
+    if _backup_llm is None:
+        return _call(llm, payload, LLM_HARD_DEADLINE_SECONDS)
+    started = time.monotonic()
+    if started >= _primary_paused_until:
+        try:
+            return _call(llm, payload, PRIMARY_DEADLINE_SECONDS)
+        except Exception as ex:
+            pause = PRIMARY_QUOTA_PAUSE_SECONDS if "per day" in str(ex).lower() else PRIMARY_PAUSE_SECONDS
+            _primary_paused_until = time.monotonic() + pause
+            logger.warning("Main Gemini model failed (%s) — using the backup model", ex)
+    return _call(_backup_llm, payload, LLM_HARD_DEADLINE_SECONDS - (time.monotonic() - started))
 
 
 def get_llm():
     """Returns a ChatGoogleGenerativeAI instance, or None when no key is configured."""
-    global _llm, _llm_initialized
+    global _llm, _backup_llm, _llm_initialized
     if _llm_initialized:
         return _llm
     _llm_initialized = True
@@ -33,20 +77,39 @@ def get_llm():
         return None
 
     try:
-        from langchain_google_genai import ChatGoogleGenerativeAI
+        from langchain_google_genai import ChatGoogleGenerativeAI, chat_models
 
-        _llm = ChatGoogleGenerativeAI(
-            model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
-            google_api_key=api_key,
-            temperature=0.2,
-            timeout=LLM_TIMEOUT_SECONDS,
-            max_retries=1,
-        )
-        logger.info("Gemini LLM initialised (%s)", os.getenv("GEMINI_MODEL", "gemini-2.0-flash"))
+        # This client version retries every failure 10 times whatever max_retries says,
+        # which delays the backup and spends the free daily allowance on one question.
+        chat_models._create_retry_decorator = lambda: (lambda generate: generate)
+
+        def client(model: str):
+            return ChatGoogleGenerativeAI(
+                model=model,
+                google_api_key=api_key,
+                temperature=0.2,
+                timeout=LLM_TIMEOUT_SECONDS,
+                max_retries=1,
+            )
+
+        model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+        # Empty turns the backup off.
+        backup = os.getenv("GEMINI_BACKUP_MODEL", "gemini-flash-lite-latest").strip()
+        _llm = client(model)
+        _backup_llm = client(backup) if backup and backup != model else None
+        logger.info("Gemini LLM initialised (%s, backup %s)", model, backup or "none")
     except Exception as ex:
         logger.warning("Could not initialise Gemini LLM: %s", ex)
-        _llm = None
+        _llm = _backup_llm = None
     return _llm
+
+
+def _reply_text(reply) -> str:
+    """The reply as text; newer Gemini models may send it as a list of parts."""
+    content = reply.content if hasattr(reply, "content") else reply
+    if isinstance(content, list):
+        return "".join(p if isinstance(p, str) else str(p.get("text", "")) for p in content)
+    return str(content)
 
 
 def _extract_json(text: str) -> Optional[dict]:
@@ -71,8 +134,7 @@ def invoke_json(prompt: str, fallback: Callable[[], Optional[dict]] = lambda: No
     if llm is None:
         return fallback()
     try:
-        reply = llm.invoke(prompt)
-        parsed = _extract_json(reply.content if hasattr(reply, "content") else str(reply))
+        parsed = _extract_json(_reply_text(_invoke(llm, prompt)))
         if parsed is None:
             logger.warning("LLM reply was not parseable JSON — using fallback")
             return fallback()
@@ -94,8 +156,7 @@ def invoke_json_multimodal(prompt: str, image_data_url: str, fallback: Callable[
             {"type": "text", "text": prompt},
             {"type": "image_url", "image_url": image_data_url},
         ])
-        reply = llm.invoke([message])
-        parsed = _extract_json(reply.content if hasattr(reply, "content") else str(reply))
+        parsed = _extract_json(_reply_text(_invoke(llm, [message])))
         if parsed is None:
             logger.warning("Multimodal LLM reply was not parseable JSON — using fallback")
             return fallback()
@@ -111,9 +172,7 @@ def invoke_text(prompt: str) -> Optional[str]:
     if llm is None:
         return None
     try:
-        reply = llm.invoke(prompt)
-        content = reply.content if hasattr(reply, "content") else str(reply)
-        return content.strip() or None
+        return _reply_text(_invoke(llm, prompt)).strip() or None
     except Exception as ex:
         logger.warning("LLM invocation failed (%s)", ex)
         return None

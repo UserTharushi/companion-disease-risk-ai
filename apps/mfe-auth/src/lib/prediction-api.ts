@@ -41,6 +41,10 @@ export type PredictionResult = {
   top_features: Array<{ feature: string; weight: number; field?: string | null; value?: string | null }>;
   model_version: string;
   disclaimer: string;
+  /** Safety rules on top of the models (ai-service triage.py); absent on older checks. */
+  red_flags?: string[];
+  triage?: "red_flag" | "routine" | null;
+  differential_close?: boolean;
 };
 
 export type PredictionHistoryItem = {

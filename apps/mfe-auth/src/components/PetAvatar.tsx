@@ -49,7 +49,7 @@ export function PetAvatar({
       aria-label={name}
       className={cn(
         "flex shrink-0 items-center justify-center ring-1 ring-inset",
-        isCat ? "bg-warning-light text-warning-fg ring-warning/20" : "bg-primary/10 text-primary ring-primary/15",
+        isCat ? "bg-[#f1edff] text-[#6c5ce7] ring-[#6c5ce7]/15 dark:bg-[#6c5ce7]/20 dark:text-[#b7a9ff]" : "bg-primary/10 text-primary ring-primary/15",
         box,
         className,
       )}

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { nameCaseOnInput } from "../../lib/name-case";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  ArrowUpDown, Check, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, Copy, CreditCard, Eye, FileImage, Gift, Heart, ImagePlus, Info, Landmark, LayoutGrid, Loader2, MapPin, Package, Pencil, Phone, Plus, Save,
+  ArrowLeft, ArrowUpDown, CalendarDays, Check, ChevronLeft, Download, History, ChevronRight, CircleCheck, CircleX, Clock, Copy, CreditCard, Eye, FileImage, Gift, Heart, ImagePlus, Info, Landmark, LayoutGrid, Loader2, MapPin, Package, Pencil, Phone, Plus, Save,
   Search, Settings, ShoppingBag, ShoppingCart, Trash2, Truck, User, Wallet, X,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -18,6 +18,9 @@ import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { EmptyState, FeatureBanner, Skeleton } from "../ui/page";
+import { useIsPhone } from "../../lib/use-phone";
+import { PhoneListHeading, PhoneChips, PhoneDetailPage, PhonePillTabs, PhoneSearch, VetPageCard } from "../ui/role-phone";
+import shopCardArt from "../../assets/images/shop-card-art.webp";
 import { SelectField } from "../ui/select-field";
 import { DateRangeFilter, FilterSelect, MoreMenu, SortHeader, inDateRange, type SortDir } from "../admin/AdminUI";
 import { textareaClass } from "../boarding/StayDialogs";
@@ -47,12 +50,14 @@ const ADMIN_TONE: Record<OrderStatus, string> = {
 const ADMIN_ICON: Record<OrderStatus, typeof Clock> = {
   awaiting_payment: Clock, payment_submitted: FileImage, paid: CircleCheck, packed: Package, shipped: Truck, delivered: Truck, cancelled: CircleX,
 };
-function AdminStatus({ status }: { status: OrderStatus }) {
+function AdminStatus({ status, small, phone }: { status: OrderStatus; small?: boolean; phone?: boolean }) {
   const { tr } = useShopTr();
-  const Icon = ADMIN_ICON[status];
+  // Phone order cards follow "Mint Pet Shop Orders Dashboard.png": a submitted slip reads as a green ✓ pill.
+  const greenSlip = phone && status === "payment_submitted";
+  const Icon = greenSlip ? CircleCheck : ADMIN_ICON[status];
   return (
-    <span className={cn("inline-flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-medium", ADMIN_TONE[status])}>
-      <Icon className="h-4 w-4" strokeWidth={2} aria-hidden="true" />{tr(`shAdmSt_${status}`)}
+    <span className={cn("inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-medium", small ? "gap-1.5 px-2.5 py-1 text-xs font-semibold" : "gap-2 px-4 py-1.5 text-[13px]", greenSlip ? ADMIN_TONE.paid : ADMIN_TONE[status])}>
+      <Icon className={small ? "h-3.5 w-3.5" : "h-4 w-4"} strokeWidth={2} aria-hidden="true" />{tr(`shAdmSt_${status}`)}
     </span>
   );
 }
@@ -87,17 +92,23 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
     { value: "settings", label: tr("shTabSettings"), icon: Landmark },
   ];
 
+  const isPhone = useIsPhone();
   return (
-    <div className="animate-in space-y-5">
-      {view === "products"
+    <div className="animate-in space-y-5 max-sm:space-y-3">
+      {isPhone
+        ? <VetPageCard art={shopCardArt} clear={0.533} overflow={0.0734} ratio={0.1572} from="#e8f7f1" to="#cdf0e2" icon={ShoppingCart} iconStyle="solid" title={tr(view === "products" ? "shProdBannerTitle" : "shAdmTitle")} subtitle={tr(view === "products" ? "shProdBannerSub" : "phAdmShopSub")} />
+        : view === "products"
         ? <FeatureBanner icon={ShoppingBag} title={tr("shProdBannerTitle")} subtitle={tr("shProdBannerSub")} />
         : <FeatureBanner icon={ShoppingBag} title={tr("shAdmTitle")} subtitle={tr("shAdmBannerSub")} />}
       {settings && !settings.bankReady && (
         <p className="rounded-xl bg-warning-light px-4 py-3 text-sm text-warning-fg">{tr("shSetupFirst")}</p>
       )}
 
-      {/* Icon tabs, as in the design */}
-      <div role="tablist" aria-label={tr("shTitle")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto">
+      {/* Icon tabs, as in the design (phones: the app's thin underline tabs) */}
+      {isPhone ? (
+        <PhonePillTabs<View> wideIcons value={view} onChange={setView} tabs={tabs.map((t) => ({ key: t.value, label: t.label, icon: t.value === "settings" ? Settings : t.icon, count: t.count }))} />
+      ) : (
+      <div role="tablist" aria-label={tr("shTitle")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto max-sm:rounded-full max-sm:p-1 [scrollbar-width:none]">
         {tabs.map(({ value, label, icon: Icon, count }) => {
           const active = view === value;
           return (
@@ -108,7 +119,7 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
               aria-selected={active}
               onClick={() => setView(value)}
               className={cn(
-                "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold transition-colors sm:flex-none sm:gap-2 sm:px-5 sm:text-[15px]",
+                "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold transition-colors sm:flex-none sm:gap-2 sm:px-5 sm:text-[15px] max-sm:min-h-10 max-sm:min-w-0 max-sm:whitespace-normal max-sm:rounded-full max-sm:px-2 max-sm:text-[13px] max-sm:leading-tight max-[359px]:text-[12px] max-sm:[&>svg]:h-4 max-sm:[&>svg]:w-4 max-[359px]:[&>svg]:hidden",
                 active ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent",
               )}
             >
@@ -118,6 +129,7 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
           );
         })}
       </div>
+      )}
 
       {view === "orders" && <AdminOrders orders={orders} onChanged={() => { loadOrders(); loadProducts(); }} />}
       {view === "products" && <AdminProducts products={products} onChanged={loadProducts} />}
@@ -179,9 +191,12 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
   // Keep an open details dialog in step with fresh data after an action.
   useEffect(() => { setViewing((v) => (v ? (orders ?? []).find((o) => o.id === v.id) ?? null : v)); }, [orders]);
 
-  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const isPhone = useIsPhone();
+  // Phones, "All": orders grouped by what they need (newest first within each group).
+  const listed = isPhone && filter === "all" ? [...shown].sort((a, b) => orderGroup(a) - orderGroup(b)) : shown;
+  const pages = Math.max(1, Math.ceil(listed.length / PAGE_SIZE));
   const current = Math.min(page, pages);
-  const rows = shown.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const rows = listed.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
   const filtered = query.trim() !== "" || filter !== "all" || pay !== "all" || from !== "" || to !== "";
   const onSort = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "date" || key === "total" ? "desc" : "asc" }));
   const head = (key: SortKey, labelKey: string) => <SortHeader column={key} label={tr(labelKey)} sort={sort} onSort={onSort} ariaLabel={fill(tr("sortByCol"), { col: tr(labelKey) })} />;
@@ -222,10 +237,44 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
   const PayIcon = ({ o }: { o: ShopOrder }) => o.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} /> : <Landmark className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} />;
   const payLabel = (o: ShopOrder) => tr(o.paymentMethod === "card" ? "shAdmPayCard" : "shAdmPayBank");
   const grid = "lg:grid lg:grid-cols-[150px_minmax(0,1.25fr)_minmax(0,1.2fr)_110px_minmax(0,1fr)_170px_110px_120px] lg:items-center lg:gap-3";
+  // Export: the orders matching the current filters, as a CSV file.
+  const exportCsv = () => {
+    const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const lines = [
+      [tr("shColOrder"), tr("shColDate"), tr("shColCustomer"), tr("phone"), tr("shColItems"), tr("shColTotal"), tr("shColPayment"), tr("shColStatus")].map(cell).join(","),
+      ...shown.map((o) => [
+        o.orderNumber, new Date(o.createdAt).toISOString().slice(0, 16).replace("T", " "), o.ownerName || o.delivery.name, o.delivery.phone,
+        o.items.map((i) => `${i.qty} x ${i.name}`).join("; "), o.total, payLabel(o), tr(`shAdmSt_${o.status}`),
+      ].map(cell).join(",")),
+    ];
+    const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sathsuwa-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   return (
-    <section className="rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4">
+    <section className={isPhone ? undefined /* phones: no outer panel — cards sit on the page, as in the design */ : "rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4"}>
       {/* Filters */}
+      {isPhone ? (
+        <div className="space-y-2.5">
+          <PhoneSearch value={query} onChange={setQuery} placeholder={tr("shSearchOrdersPh")}>
+            <button type="button" aria-label={tr("shExport")} title={tr("shExport")} disabled={!shown.length} onClick={exportCsv} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e3ece9] bg-surface text-[#0d2a4a] shadow-[0_2px_8px_rgba(14,59,67,0.05)] disabled:text-accent-faint dark:border-border dark:text-accent"><Download className="h-5 w-5" /></button>
+          </PhoneSearch>
+          <PhoneChips<OrderFilter>
+            value={filter}
+            onChange={setFilter}
+            label={tr("shAllStatuses")}
+            options={[
+              { key: "all", label: tr("filterAll"), count: (orders ?? []).length },
+              { key: "attention", label: tr("shNeedsAction"), count: (orders ?? []).filter((o) => match(o, "attention")).length },
+              ...(["awaiting_payment", "shipped", "delivered", "cancelled"] as const).map((st) => ({ key: st, label: tr(`shAdmSt_${st}`), count: (orders ?? []).filter((o) => o.status === st).length })),
+            ]}
+          />
+        </div>
+      ) : (
       <div className="flex flex-wrap gap-2.5">
         <label className="relative min-w-[240px] flex-[2]">
           <span className="sr-only">{tr("shSearchOrdersPh")}</span>
@@ -256,6 +305,7 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
           labels={{ placeholder: tr("selectDateRange"), from: tr("dateFrom"), to: tr("dateTo"), clear: tr("clearDates") }}
         />
       </div>
+      )}
 
       {orders === null ? (
         <div className="mt-4 space-y-2.5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
@@ -272,11 +322,52 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
             {head("order", "shColOrder")}{head("customer", "shColCustomer")}<span className="font-semibold">{tr("shColItems")}</span>{head("total", "shColTotal")}
             {head("payment", "shColPayment")}{head("status", "shColStatus")}{head("date", "shColDate")}<span className="font-semibold">{tr("shColActions")}</span>
           </div>
-          <ul className="mt-2.5 space-y-2.5">
-            {rows.map((o) => {
+          <ul className="mt-2.5 space-y-2.5 max-sm:mt-3 max-sm:space-y-2">
+            {rows.map((o, oi) => {
               const placed = when(o.createdAt);
               const name = o.ownerName || o.delivery.name;
               const step = nextStep(o.status);
+              if (isPhone) {
+                const first = o.items[0];
+                const groupStart = filter === "all" && (oi === 0 || orderGroup(rows[oi - 1]) !== orderGroup(o));
+                return (
+                  <Fragment key={o.id}>
+                  {groupStart && (
+                    <li className={cn(oi > 0 && "pt-1.5")}>
+                      <PhoneListHeading title={tr(ORDER_GROUP_LABEL[orderGroup(o)])} count={listed.filter((x) => orderGroup(x) === orderGroup(o)).length} />
+                    </li>
+                  )}
+                  {/* Order card (design): number + status; date and customer; the first item | Total; View Order Details */}
+                  <li className="rounded-[18px] border border-[#e8f0ed] bg-surface p-3 shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border">
+                    <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                      <span className="whitespace-nowrap text-[15px] font-bold text-[#0d2a4a] dark:text-accent">#{o.orderNumber}</span>
+                      <AdminStatus status={o.status} small phone />
+                    </div>
+                    <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-[#2d3b55] dark:text-accent-subtle">
+                      <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{placed.date}</span>
+                      <span className="inline-flex min-w-0 items-center gap-1"><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{name}</span></span>
+                    </p>
+                    <div className="mt-2 flex items-center gap-2.5">
+                      <span className="h-14 w-16 shrink-0 overflow-hidden rounded-[12px] bg-[#eaf6f0] p-1 dark:bg-surface-secondary"><ProductImage src={first?.thumbnail} category="accessories" alt="" className="h-full w-full object-contain" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="line-clamp-2 text-[13.5px] font-medium leading-snug text-[#0d2a4a] dark:text-accent">{first?.name}{o.items.length > 1 ? <span className="font-normal text-accent-subtle"> {fill(tr("shMoreItems"), { n: String(o.items.length - 1) })}</span> : null}</span>
+                        {first ? <span className="mt-0.5 block text-[12.5px] text-[#2d3b55] dark:text-accent-subtle">{fill(tr("shQtyPrice"), { n: String(first.qty), price: formatLKR(first.price, language) })}</span> : null}
+                      </span>
+                      <span className="shrink-0 border-l border-[#e6ecea] pl-2.5 text-right dark:border-border">
+                        <span className="block text-xs text-[#2d3b55] dark:text-accent-subtle">{tr("shTotal")}</span>
+                        <span className="block text-[15px] font-bold tabular-nums text-[#17806a] dark:text-primary">{formatLKR(o.total, language)}</span>
+                      </span>
+                    </div>
+                    <div className="mt-2.5 flex gap-2">
+                      <button type="button" onClick={() => setViewing(o)} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#8fcfb4] px-2 py-1 text-center text-[13px] font-medium leading-tight text-[#1b6f5e] dark:border-primary dark:text-primary"><Eye className="h-4 w-4 shrink-0" /><span className="min-w-0">{tr("shViewOrderDetails")}</span></button>
+                      {o.status === "payment_submitted" && (
+                        <button type="button" onClick={() => setChecking(o)} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#1b6f5e] px-2 py-1 text-center text-[13px] font-medium leading-tight text-white dark:bg-primary"><Check className="h-4 w-4 shrink-0" /><span className="min-w-0">{tr("shCheckPayment")}</span></button>
+                      )}
+                    </div>
+                  </li>
+                  </Fragment>
+                );
+              }
               return (
                 <li key={o.id} className={cn("grid grid-cols-2 gap-3 rounded-xl border border-[#e3efea] bg-surface px-4 py-3.5 dark:border-border", grid)}>
                   {/* Order */}
@@ -384,6 +475,13 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
   );
 }
 
+/** Phone grouping: what needs doing first, finished and cancelled last. */
+const ORDER_GROUP_LABEL = ["shNeedsAction", "shAdmSt_awaiting_payment", "shAdmSt_shipped", "shAdmSt_delivered", "shAdmSt_cancelled"];
+function orderGroup(o: ShopOrder): number {
+  if (["payment_submitted", "paid", "packed"].includes(o.status)) return 0;
+  return o.status === "awaiting_payment" ? 1 : o.status === "shipped" ? 2 : o.status === "delivered" ? 3 : 4;
+}
+
 function match(o: ShopOrder, f: OrderFilter) {
   if (f === "all") return true;
   if (f === "attention") return ["payment_submitted", "paid", "packed"].includes(o.status);
@@ -401,70 +499,226 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
 }) {
   const { tr, language, locale } = useShopTr();
   const step = order ? nextStep(order.status) : null;
-  return (
-    <Dialog open={Boolean(order)} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-2xl">
+  const isPhone = useIsPhone();
+  if (isPhone) {
+    // Phones: the order as its own page (back arrow, details, the next step fixed at the bottom).
+    const hasStep = order && (step || order.status === "payment_submitted" || CANCELLABLE.includes(order.status));
+    return (
+      <PhoneDetailPage
+        open={Boolean(order)}
+        title={order ? `#${order.orderNumber}` : ""}
+        backLabel={tr("close")}
+        onClose={onClose}
+        footer={order && hasStep ? (
+                <div className="grid grid-cols-2 gap-2 [&>*:only-child]:col-span-2">
+                  {CANCELLABLE.includes(order.status) && <Button variant="dangerOutline" className="h-auto min-h-11 whitespace-normal rounded-full px-3 py-2 leading-tight" disabled={busy} onClick={onCancel}><X />{tr("shCancelOrder")}</Button>}
+                  {order.status === "payment_submitted" && <Button variant="success" className="h-auto min-h-11 whitespace-normal rounded-full px-3 py-2 leading-tight" disabled={busy} onClick={onCheck}><Eye />{tr("shCheckPayment")}</Button>}
+                  {step && <Button variant={step.to === "delivered" || step.to === "paid" ? "success" : "default"} className="h-auto min-h-11 whitespace-normal rounded-full px-3 py-2 leading-tight" disabled={busy} onClick={() => onAdvance(step.to)}>{busy ? <Loader2 className="animate-spin" /> : <step.icon />}{tr(step.labelKey)}</Button>}
+                </div>
+        ) : null}
+      >
         {order && (
           <>
-            <DialogHeader>
-              <DialogTitle className="flex flex-wrap items-center gap-2">#{order.orderNumber}<AdminStatus status={order.status} /></DialogTitle>
-              <DialogDescription>{tr("shOrderDetails")} · {new Date(order.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</DialogDescription>
-            </DialogHeader>
-            <div className="mt-4 max-h-[62vh] space-y-4 overflow-y-auto pr-1">
-              <ul className="divide-y divide-border rounded-xl border border-border">
+            <section className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#eef8f4] to-[#e1f2ea] p-3.5 dark:from-surface-secondary dark:to-surface">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface text-[#1b6f5e] shadow-xs dark:text-primary"><ShoppingCart className="h-5 w-5" /></span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shOrderDetails")}</p>
+                <p className="flex items-center gap-1.5 text-xs text-[#4b6475] dark:text-accent-muted"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{new Date(order.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+              </div>
+              <AdminStatus status={order.status} small />
+            </section>
+              {/* Items */}
+              <ul className="space-y-2">
                 {order.items.map((item) => (
-                  <li key={item.productId} className="flex items-center gap-3 p-3">
-                    <span className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-secondary"><ProductImage src={item.thumbnail} category="accessories" alt={item.name} className="h-full w-full" /></span>
-                    <span className="min-w-0 flex-1 text-sm text-accent">{item.name}<span className="block text-xs text-accent-subtle">{item.qty} × {formatLKR(item.price, language)}</span></span>
-                    <span className="text-sm font-semibold tabular-nums text-accent">{formatLKR(item.price * item.qty, language)}</span>
+                  <li key={item.productId} className="flex items-center gap-3 rounded-2xl border border-[#e3efea] bg-surface p-2.5 dark:border-border">
+                    <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-surface-secondary">
+                      <ProductImage src={item.thumbnail} category="accessories" alt={item.name} className="h-full w-full" />
+                      <span className="absolute left-1 top-1 rounded-md bg-white/95 px-1 text-xs font-bold text-[#0e3b43] shadow-xs">{item.qty}×</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#0e3b43] dark:text-accent">{item.name}</span>
+                      <span className="block text-xs text-accent-subtle">{item.qty} × {formatLKR(item.price, language)}</span>
+                    </span>
+                    <span className="shrink-0 text-[14px] font-bold tabular-nums text-[#1b6f5e] dark:text-primary">{formatLKR(item.price * item.qty, language)}</span>
                   </li>
                 ))}
               </ul>
-              <dl className="space-y-1 text-sm">
-                <div className="flex justify-between"><dt className="text-accent-subtle">{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
-                <div className="flex justify-between"><dt className="text-accent-subtle">{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
-                <div className="flex justify-between border-t border-border pt-1 font-bold"><dt className="text-accent">{tr("shTotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.total, language)}</dd></div>
-              </dl>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="rounded-xl bg-surface-secondary p-3 text-sm">
-                  <p className="mb-1 text-xs font-semibold text-accent-subtle">{tr("shDeliveryDetails")}</p>
-                  <p className="font-medium text-accent">{order.delivery.name}</p>
-                  <p className="flex items-center gap-1.5 text-accent-muted"><Phone className="h-3.5 w-3.5" />{order.delivery.phone}</p>
-                  <p className="flex items-start gap-1.5 text-accent-muted"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{order.delivery.address}, {order.delivery.city}</p>
-                  {order.delivery.notes ? <p className="mt-1 italic text-accent-subtle">“{order.delivery.notes}”</p> : null}
+
+              {/* Totals */}
+              <dl className="rounded-2xl bg-[#f1f8f5] px-3.5 py-3 text-[14px] dark:bg-surface-secondary">
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
+                <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#dcebe5] pt-2 dark:border-border">
+                  <dt className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shTotal")}</dt>
+                  <dd className="rounded-full bg-[#d5efe4] px-3 py-1 text-[16px] font-bold tabular-nums text-[#17734f] dark:bg-primary/15 dark:text-primary">{formatLKR(order.total, language)}</dd>
                 </div>
-                <div className="rounded-xl bg-surface-secondary p-3 text-sm">
-                  <p className="mb-1 text-xs font-semibold text-accent-subtle">{tr("shPayment")}</p>
-                  <p className="flex items-center gap-2 font-medium text-accent">
-                    {order.paymentMethod === "card"
-                      ? <><CardBrandLogo brand={order.cardBrand} className="h-4 w-7" /> •••• {order.cardLast4} <span className="text-xs font-normal text-accent-subtle">({tr("shTestModeShort")})</span></>
-                      : <><Landmark className="h-4 w-4" />{tr("shBankTransfer")}</>}
-                  </p>
-                  {order.paymentReference ? <p className="text-accent-muted">{tr("shPaymentRef")}: {order.paymentReference}</p> : null}
-                  {order.adminNote ? <p className="mt-1 text-warning-fg">{order.adminNote}</p> : null}
+              </dl>
+
+              {/* Delivery and payment */}
+              <div className="grid gap-2.5 min-[420px]:grid-cols-2">
+                <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Truck className="h-[18px] w-[18px]" /></span>
+                  <div className="min-w-0">
+                    <p className="font-bold text-[#0e3b43] dark:text-accent">{tr("shDeliveryDetails")}</p>
+                    <p className="mt-0.5 text-accent">{order.delivery.name}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-accent-muted"><Phone className="h-3.5 w-3.5 shrink-0" />{order.delivery.phone}</p>
+                    <p className="mt-0.5 flex items-start gap-1.5 text-accent-muted"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{order.delivery.address}, {order.delivery.city}</span></p>
+                    {order.delivery.notes ? <p className="mt-1 italic text-accent-subtle">“{order.delivery.notes}”</p> : null}
+                  </div>
+                </div>
+                <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{order.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-[#0e3b43] dark:text-accent">
+                      {tr("shPayment")}
+                      {order.paymentMethod === "card" ? <span className="rounded-full bg-info-light px-2 py-0.5 text-xs font-semibold text-info-fg">{tr("shTestModeShort")}</span> : null}
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-2 text-accent">
+                      {order.paymentMethod === "card"
+                        ? <><CardBrandLogo brand={order.cardBrand} className="h-4 w-7" /> •••• {order.cardLast4}</>
+                        : tr("shBankTransfer")}
+                    </p>
+                    {order.paymentReference ? <p className="mt-0.5 text-accent-muted">{tr("shPaymentRef")}: {order.paymentReference}</p> : null}
+                    {order.adminNote ? <p className="mt-1 text-warning-fg">{order.adminNote}</p> : null}
+                  </div>
                 </div>
               </div>
+
+              {/* History as a timeline */}
               {order.history.length > 0 && (
-                <div>
-                  <p className="mb-1.5 text-xs font-semibold text-accent-subtle">{tr("shOrderHistory")}</p>
-                  <ol className="space-y-1.5 border-l-2 border-[#dcefe7] pl-4 text-sm dark:border-border">
+                <div className="rounded-2xl border border-[#e3efea] p-3 dark:border-border">
+                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#0e3b43] dark:text-accent"><History className="h-[18px] w-[18px] text-[#1b6f5e] dark:text-primary" />{tr("shOrderHistory")}</p>
+                  <ol className="mt-2.5">
                     {order.history.map((h, i) => (
-                      <li key={i}>
-                        <span className="font-medium text-accent">{tr(`shSt_${h.status}`)}</span>
-                        <span className="text-accent-subtle"> · {new Date(h.at).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {tr(h.by === "owner" ? "shByOwner" : h.by === "admin" ? "shByAdmin" : "shBySystem")}</span>
-                        {h.note ? <span className="block text-xs text-accent-muted">{h.note}</span> : null}
+                      <li key={i} className="relative flex gap-3 pb-3 last:pb-0">
+                        {i < order.history.length - 1 && <span aria-hidden="true" className="absolute left-[9px] top-5 h-[calc(100%-12px)] border-l-2 border-dashed border-[#cfe3dc] dark:border-border" />}
+                        <span className={cn("relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white", h.status === "cancelled" ? "bg-[#d92d20]" : "bg-[#22a06b]")}>{h.status === "cancelled" ? <X className="h-3 w-3" strokeWidth={3} /> : <Check className="h-3 w-3" strokeWidth={3} />}</span>
+                        <span className="min-w-0 text-[13px]">
+                          <span className="block font-semibold text-[#0e3b43] dark:text-accent">{tr(`shSt_${h.status}`)}</span>
+                          <span className="block text-xs text-accent-subtle">{new Date(h.at).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {tr(h.by === "owner" ? "shByOwner" : h.by === "admin" ? "shByAdmin" : "shBySystem")}</span>
+                          {h.note ? <span className="mt-0.5 block text-xs text-accent-muted">{h.note}</span> : null}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+          </>
+        )}
+      </PhoneDetailPage>
+    );
+  }
+  return (
+    <Dialog open={Boolean(order)} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-2xl overflow-hidden rounded-3xl p-0 max-sm:max-h-[calc(100dvh-1.5rem)] max-sm:w-[calc(100%-1.5rem)]">
+        {order && (
+          <div className="flex max-h-[inherit] flex-col">
+            {/* Header: icon, title, order number and date, status */}
+            <DialogHeader className="relative shrink-0 space-y-0 overflow-hidden bg-gradient-to-r from-[#eef8f4] to-[#e1f2ea] px-4 pb-4 pt-5 text-left dark:from-surface-secondary dark:to-surface sm:px-6">
+              <div className="flex items-start gap-3 pr-8">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-[#1b6f5e] shadow-xs dark:text-primary"><ShoppingCart className="h-6 w-6" /></span>
+                <div className="min-w-0 flex-1">
+                  <DialogTitle className="text-[18px]/[1.25]">{tr("shOrderDetails")}</DialogTitle>
+                  <DialogDescription className="mt-0.5 text-[13px] text-[#4b6475] dark:text-accent-muted">
+                    <span className="block font-medium">{fill(tr("shOrderNo"), { order: `#${order.orderNumber}` })}</span>
+                    <span className="mt-0.5 flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{new Date(order.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+                  </DialogDescription>
+                </div>
+              </div>
+              <div className="mt-3"><AdminStatus status={order.status} small /></div>
+            </DialogHeader>
+
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-6">
+              {/* Items */}
+              <ul className="space-y-2">
+                {order.items.map((item) => (
+                  <li key={item.productId} className="flex items-center gap-3 rounded-2xl border border-[#e3efea] bg-surface p-2.5 dark:border-border">
+                    <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-surface-secondary">
+                      <ProductImage src={item.thumbnail} category="accessories" alt={item.name} className="h-full w-full" />
+                      <span className="absolute left-1 top-1 rounded-md bg-white/95 px-1 text-xs font-bold text-[#0e3b43] shadow-xs">{item.qty}×</span>
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#0e3b43] dark:text-accent">{item.name}</span>
+                      <span className="block text-xs text-accent-subtle">{item.qty} × {formatLKR(item.price, language)}</span>
+                    </span>
+                    <span className="shrink-0 text-[14px] font-bold tabular-nums text-[#1b6f5e] dark:text-primary">{formatLKR(item.price * item.qty, language)}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Totals */}
+              <dl className="rounded-2xl bg-[#f1f8f5] px-3.5 py-3 text-[14px] dark:bg-surface-secondary">
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
+                <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#dcebe5] pt-2 dark:border-border">
+                  <dt className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shTotal")}</dt>
+                  <dd className="rounded-full bg-[#d5efe4] px-3 py-1 text-[16px] font-bold tabular-nums text-[#17734f] dark:bg-primary/15 dark:text-primary">{formatLKR(order.total, language)}</dd>
+                </div>
+              </dl>
+
+              {/* Delivery and payment */}
+              <div className="grid gap-2.5 min-[420px]:grid-cols-2">
+                <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Truck className="h-[18px] w-[18px]" /></span>
+                  <div className="min-w-0">
+                    <p className="font-bold text-[#0e3b43] dark:text-accent">{tr("shDeliveryDetails")}</p>
+                    <p className="mt-0.5 text-accent">{order.delivery.name}</p>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-accent-muted"><Phone className="h-3.5 w-3.5 shrink-0" />{order.delivery.phone}</p>
+                    <p className="mt-0.5 flex items-start gap-1.5 text-accent-muted"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{order.delivery.address}, {order.delivery.city}</span></p>
+                    {order.delivery.notes ? <p className="mt-1 italic text-accent-subtle">“{order.delivery.notes}”</p> : null}
+                  </div>
+                </div>
+                <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{order.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-[#0e3b43] dark:text-accent">
+                      {tr("shPayment")}
+                      {order.paymentMethod === "card" ? <span className="rounded-full bg-info-light px-2 py-0.5 text-xs font-semibold text-info-fg">{tr("shTestModeShort")}</span> : null}
+                    </p>
+                    <p className="mt-0.5 flex items-center gap-2 text-accent">
+                      {order.paymentMethod === "card"
+                        ? <><CardBrandLogo brand={order.cardBrand} className="h-4 w-7" /> •••• {order.cardLast4}</>
+                        : tr("shBankTransfer")}
+                    </p>
+                    {order.paymentReference ? <p className="mt-0.5 text-accent-muted">{tr("shPaymentRef")}: {order.paymentReference}</p> : null}
+                    {order.adminNote ? <p className="mt-1 text-warning-fg">{order.adminNote}</p> : null}
+                  </div>
+                </div>
+              </div>
+
+              {/* History as a timeline */}
+              {order.history.length > 0 && (
+                <div className="rounded-2xl border border-[#e3efea] p-3 dark:border-border">
+                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#0e3b43] dark:text-accent"><History className="h-[18px] w-[18px] text-[#1b6f5e] dark:text-primary" />{tr("shOrderHistory")}</p>
+                  <ol className="mt-2.5">
+                    {order.history.map((h, i) => (
+                      <li key={i} className="relative flex gap-3 pb-3 last:pb-0">
+                        {i < order.history.length - 1 && <span aria-hidden="true" className="absolute left-[9px] top-5 h-[calc(100%-12px)] border-l-2 border-dashed border-[#cfe3dc] dark:border-border" />}
+                        <span className={cn("relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white", h.status === "cancelled" ? "bg-[#d92d20]" : "bg-[#22a06b]")}>{h.status === "cancelled" ? <X className="h-3 w-3" strokeWidth={3} /> : <Check className="h-3 w-3" strokeWidth={3} />}</span>
+                        <span className="min-w-0 text-[13px]">
+                          <span className="block font-semibold text-[#0e3b43] dark:text-accent">{tr(`shSt_${h.status}`)}</span>
+                          <span className="block text-xs text-accent-subtle">{new Date(h.at).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {tr(h.by === "owner" ? "shByOwner" : h.by === "admin" ? "shByAdmin" : "shBySystem")}</span>
+                          {h.note ? <span className="mt-0.5 block text-xs text-accent-muted">{h.note}</span> : null}
+                        </span>
                       </li>
                     ))}
                   </ol>
                 </div>
               )}
             </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              {CANCELLABLE.includes(order.status) && <Button variant="dangerOutline" disabled={busy} onClick={onCancel}><X />{tr("shCancelOrder")}</Button>}
-              {order.status === "payment_submitted" && <Button variant="success" disabled={busy} onClick={onCheck}><Eye />{tr("shCheckPayment")}</Button>}
-              {step && <Button variant={step.to === "delivered" || step.to === "paid" ? "success" : "default"} disabled={busy} onClick={() => onAdvance(step.to)}>{busy ? <Loader2 className="animate-spin" /> : <step.icon />}{tr(step.labelKey)}</Button>}
+
+            {/* The next step (if any), then Close */}
+            <div className="shrink-0 space-y-2 border-t border-[#eef3f1] px-4 py-3 dark:border-border sm:px-6">
+              {(step || order.status === "payment_submitted" || CANCELLABLE.includes(order.status)) && (
+                <div className="grid grid-cols-2 gap-2 [&>*:only-child]:col-span-2">
+                  {CANCELLABLE.includes(order.status) && <Button variant="dangerOutline" className="h-auto min-h-11 whitespace-normal rounded-full px-3 py-2 leading-tight" disabled={busy} onClick={onCancel}><X />{tr("shCancelOrder")}</Button>}
+                  {order.status === "payment_submitted" && <Button variant="success" className="h-auto min-h-11 whitespace-normal rounded-full px-3 py-2 leading-tight" disabled={busy} onClick={onCheck}><Eye />{tr("shCheckPayment")}</Button>}
+                  {step && <Button variant={step.to === "delivered" || step.to === "paid" ? "success" : "default"} className="h-auto min-h-11 whitespace-normal rounded-full px-3 py-2 leading-tight" disabled={busy} onClick={() => onAdvance(step.to)}>{busy ? <Loader2 className="animate-spin" /> : <step.icon />}{tr(step.labelKey)}</Button>}
+                </div>
+              )}
+              <Button variant="secondary" className="h-11 w-full rounded-full" onClick={onClose}><ArrowLeft />{tr("close")}</Button>
             </div>
-          </>
+          </div>
         )}
       </DialogContent>
     </Dialog>
@@ -601,9 +855,12 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
   }, [products, query, category, status, sort, tr]);
   useEffect(() => { setPage(1); }, [query, category, status, sort]);
 
-  const pages = Math.max(1, Math.ceil(shown.length / PRODUCT_PAGE));
+  const isPhone = useIsPhone();
+  // Phones, all categories: products grouped by category, in the shop's category order.
+  const listed = isPhone && category === "all" ? [...shown].sort((a, b) => SHOP_CATEGORIES.indexOf(a.category) - SHOP_CATEGORIES.indexOf(b.category)) : shown;
+  const pages = Math.max(1, Math.ceil(listed.length / PRODUCT_PAGE));
   const current = Math.min(page, pages);
-  const rows = shown.slice((current - 1) * PRODUCT_PAGE, current * PRODUCT_PAGE);
+  const rows = listed.slice((current - 1) * PRODUCT_PAGE, current * PRODUCT_PAGE);
   const species = (p: ShopProduct) => tr(p.species === "dog" ? "shSpDogs" : p.species === "cat" ? "shSpCats" : "shSpBoth");
 
   async function remove(p: ShopProduct) {
@@ -632,7 +889,26 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
 
   return (
     <>
-      {/* Toolbar */}
+      {/* Toolbar (phones: search + sort + add, then status chips) */}
+      {isPhone ? (
+        <div className="space-y-2.5">
+          <PhoneSearch value={query} onChange={setQuery} placeholder={tr("shProdSearchPh")}>
+            <Button aria-label={tr("shAddProductBtn")} title={tr("shAddProductBtn")} className="h-10 w-10 shrink-0 rounded-full px-0" onClick={() => setEditing("new")}><Plus /></Button>
+          </PhoneSearch>
+          <PhoneChips<StockFilter>
+            value={status}
+            onChange={setStatus}
+            label={tr("shAllStatuses")}
+            options={[
+              { key: "all", label: tr("filterAll") },
+              { key: "active", label: tr("shPStActive") },
+              { key: "hidden", label: tr("shPStHidden") },
+              { key: "low", label: tr("shLowStock") },
+              { key: "out", label: tr("shOutStock") },
+            ]}
+          />
+        </div>
+      ) : (
       <div className="flex flex-wrap gap-2.5">
         <label className="relative min-w-[240px] flex-[2]">
           <span className="sr-only">{tr("shProdSearchPh")}</span>
@@ -664,6 +940,7 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
         ]} />
         <Button className="h-11 rounded-xl px-6" onClick={() => setEditing("new")}><Plus />{tr("shAddProductBtn")}</Button>
       </div>
+      )}
 
       {products === null ? (
         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skeleton key={i} className="h-60 rounded-2xl" />)}</div>
@@ -672,9 +949,9 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
           <EmptyState icon={ShoppingBag} title={tr("shNoProductsAdmin")} description={tr("shNoProductsAdminDesc")} action={<Button onClick={() => setEditing("new")}><Plus />{tr("shAddProductBtn")}</Button>} />
         </section>
       ) : (
-        <div className="mt-5 grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)]">
-          {/* Category panel */}
-          <aside className="flex flex-col rounded-2xl border border-[#e3efea] bg-surface p-2.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border">
+        <div className="mt-5 grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)] max-sm:mt-2.5 max-sm:gap-2.5">
+          {/* Category panel (phones: a swipe row of small chips) */}
+          <aside className="flex flex-col rounded-2xl border border-[#e3efea] bg-surface p-2.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border max-sm:-mx-4 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-4 max-sm:py-0 max-sm:shadow-none">
             <nav aria-label={tr("shAdmAllCategories")} className="flex gap-1 overflow-x-auto lg:flex-col">
               {catItems.map(({ value, label, icon: Icon }) => {
                 const active = category === value;
@@ -685,7 +962,7 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
                     aria-pressed={active}
                     onClick={() => setCategory(value)}
                     className={cn(
-                      "flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors",
+                      "flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors max-sm:min-h-8 max-sm:gap-1.5 max-sm:rounded-full max-sm:border max-sm:border-[#dfece7] max-sm:px-3 max-sm:text-[13px] max-sm:dark:border-border",
                       active ? "bg-[#e6f4ee] font-semibold text-[#0e3b43] dark:bg-primary/15 dark:text-accent" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent-muted",
                     )}
                   >
@@ -705,10 +982,49 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
                 <EmptyState icon={Search} title={tr("shNoProductMatch")} description={tr("shNoOrderMatchDesc")} />
               </section>
             ) : (
-              <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                {rows.map((p) => {
+              <ul className="grid gap-4 max-sm:gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                {rows.map((p, pi) => {
                   const level = stockLevel(p);
                   const badge = STOCK_BADGE[level];
+                  if (isPhone) {
+                    // Compact row: photo, name, category · pets, price and stock; actions in ⋮.
+                    const groupStart = category === "all" && (pi === 0 || rows[pi - 1].category !== p.category);
+                    return (
+                      <Fragment key={p.id}>
+                      {groupStart && (
+                        <li className={cn("flex items-center gap-2 px-1 text-[13px] font-bold text-[#0e3b43] dark:text-accent", pi > 0 && "pt-2")}>
+                          {tr(`shCat_${p.category}`)}
+                          <span className="rounded-full bg-surface-secondary px-2 text-xs font-semibold tabular-nums text-accent-subtle">{listed.filter((x) => x.category === p.category).length}</span>
+                        </li>
+                      )}
+                      <li className="flex items-center gap-3 rounded-2xl border border-[#e3efea] bg-surface p-2.5 pr-1 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border">
+                        <button type="button" onClick={() => setEditing(p)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                          <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#eef3f1] bg-white dark:border-border"><ProductImage src={p.thumbnail} category={p.category} alt="" className="h-full w-full object-contain" /></span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex min-w-0 items-center gap-1">
+                              <span className="truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{p.name}</span>
+                              {p.featured ? <Heart aria-label={tr("shFeatured")} className="h-3.5 w-3.5 shrink-0 fill-danger text-danger" /> : null}
+                            </span>
+                            <span className="block truncate text-xs text-accent-subtle">{tr(`shCat_${p.category}`)} · {species(p)}</span>
+                            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                              <span className="whitespace-nowrap text-[14px] font-bold text-[#1b6f5e] dark:text-primary">{formatLKR(p.price, language)}</span>
+                              <span className={cn("whitespace-nowrap rounded-full border px-1.5 text-xs font-semibold", badge.cls)}>{level === "in" ? fill(tr("shNInStock"), { n: String(p.stock) }) : tr(badge.key)}</span>
+                              {!p.active && <span className="rounded-full border border-border bg-surface-secondary px-1.5 text-xs font-semibold text-accent-subtle">{tr("shPStHidden")}</span>}
+                            </span>
+                          </span>
+                        </button>
+                        <MoreMenu
+                          label={tr("moreActions")}
+                          actions={[
+                            { icon: Pencil, label: tr("edit"), onSelect: () => setEditing(p) },
+                            { icon: Heart, label: tr(p.featured ? "shFeatureOff" : "shFeatureOn"), onSelect: () => void toggleFeatured(p) },
+                            { icon: Trash2, label: tr("delete"), onSelect: () => void remove(p), danger: true },
+                          ]}
+                        />
+                      </li>
+                      </Fragment>
+                    );
+                  }
                   return (
                     <li key={p.id} className="flex flex-col rounded-2xl border border-[#e3efea] bg-surface p-3.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border">
                       <div className="flex items-start justify-between gap-2">
@@ -941,12 +1257,12 @@ const FIELD = "h-11 w-full rounded-xl border border-[#dfece7] bg-surface pl-11 p
 
 function CardHead({ icon: Icon, title, desc, size = "md" }: { icon: typeof Landmark; title: string; desc: string; size?: "md" | "lg" }) {
   return (
-    <div className="flex items-start gap-4">
-      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary", size === "lg" ? "h-14 w-14" : "h-11 w-11")}>
+    <div className="flex items-start gap-4 max-sm:gap-3">
+      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary max-sm:h-10 max-sm:w-10", size === "lg" ? "h-14 w-14" : "h-11 w-11")}>
         <Icon className={size === "lg" ? "h-6 w-6" : "h-5 w-5"} strokeWidth={1.7} />
       </span>
       <div className="min-w-0 pt-0.5">
-        <h3 className={cn("font-semibold text-[#0e3b43] dark:text-accent", size === "lg" ? "text-lg sm:text-xl" : "text-[15px]")}>{title}</h3>
+        <h3 className={cn("font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] max-sm:font-bold", size === "lg" ? "text-lg sm:text-xl" : "text-[15px]")}>{title}</h3>
         <p className="mt-0.5 text-[13px] text-accent-subtle">{desc}</p>
       </div>
     </div>
@@ -989,8 +1305,9 @@ function AdminSettings({ settings, onSaved }: { settings: ShopSettings | null; o
   }
 
   return (
-    <section className="space-y-4 rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4">
-      <div className="px-1 pt-1"><CardHead size="lg" icon={Settings} title={tr("shSetTitle")} desc={tr("shSetDesc")} /></div>
+    <section className="space-y-4 rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4 max-sm:space-y-3 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
+      <div className="px-1 pt-1 max-sm:hidden"><CardHead size="lg" icon={Settings} title={tr("shSetTitle")} desc={tr("shSetDesc")} /></div>
+      <p className="px-1 text-[13px] text-accent-subtle sm:hidden">{tr("shSetDesc")}</p>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* Bank account */}
@@ -1035,7 +1352,7 @@ function AdminSettings({ settings, onSaved }: { settings: ShopSettings | null; o
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Eye className="h-5 w-5" strokeWidth={1.7} /></span>
             {tr("shPreviewTitle")}
           </p>
-          <div className="mt-3 rounded-xl border border-[#e3efea] bg-surface p-4 dark:border-border">
+          <div className="mt-3 rounded-xl border border-[#e3efea] bg-surface p-4 dark:border-border max-sm:p-3">
             <div className="flex gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Landmark className="h-4 w-4" strokeWidth={1.8} /></span>
               <div className="min-w-0 text-[13px]">
@@ -1068,9 +1385,9 @@ function AdminSettings({ settings, onSaved }: { settings: ShopSettings | null; o
         </div>
       </div>
 
-      <div className="flex justify-end gap-3 px-1 pb-1">
-        <Button variant="secondary" className="h-11 rounded-full px-8" disabled={busy} onClick={reset}>{tr("cancel")}</Button>
-        <Button className="h-11 rounded-full px-6" disabled={busy} onClick={() => void save()}>
+      <div className="flex justify-end gap-3 px-1 pb-1 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2 max-sm:px-0">
+        <Button variant="secondary" className="h-11 rounded-full px-8 max-sm:px-3" disabled={busy} onClick={reset}>{tr("cancel")}</Button>
+        <Button className="h-11 rounded-full px-6 max-sm:h-auto max-sm:min-h-11 max-sm:whitespace-normal max-sm:px-3 max-sm:py-1.5 max-sm:leading-tight" disabled={busy} onClick={() => void save()}>
           {busy ? <Loader2 className="animate-spin" /> : <Save />}{tr("shSaveChanges")}
         </Button>
       </div>

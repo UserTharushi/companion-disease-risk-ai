@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useIsPhone } from "../../lib/use-phone";
 import { useNavigate } from "react-router-dom";
 import {
-  ArrowLeft, ArrowRight, BicepsFlexed, Bone, CheckCircle2, ChevronLeft, ChevronRight, ClipboardList, Droplet, Heart, Leaf, Loader2, Minus,
-  PackageCheck, PawPrint, Plus, RotateCcw, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Star, Truck, Utensils, Wheat, Zap, ZoomIn, type LucideIcon,
+  ArrowLeft, ArrowRight, BicepsFlexed, Bone, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Expand, ClipboardList, Droplet, FileText, Heart, Leaf, Loader2, Minus,
+  PackageCheck, PawPrint, Plus, RotateCcw, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Sparkles, Star, Truck, Utensils, Wheat, Zap, ZoomIn, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { MAX_PER_ITEM, useCart } from "../../lib/cart";
@@ -58,6 +59,9 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
   const toggleSaved = useWishlist((s) => s.toggle);
   const similarRow = useRef<HTMLUListElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
+  const isPhone = useIsPhone();
+  const [openPanel, setOpenPanel] = useState<string | null>(null);
+  const [fullText, setFullText] = useState(false);
 
   const loadReviews = useCallback(() => {
     listReviews(productId).then(setReviews).catch(() => setReviews({ reviews: [], breakdown: [], canReview: false }));
@@ -167,6 +171,215 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
         : <p className="mt-3 text-[14px] text-accent-faint">{empty}</p>}
     </div>
   );
+
+  const addedDialog = (
+    <>
+      {/* Added: carry on shopping, or go to the cart. */}
+      <Dialog open={added !== null} onOpenChange={(o) => { if (!o) setAdded(null); }}>
+        <DialogContent className="max-w-md rounded-3xl max-sm:p-5">
+          <DialogHeader>
+            <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-success text-white"><CheckCircle2 className="h-6 w-6" /></div>
+            <DialogTitle>{tr("shAddedTitle")}</DialogTitle>
+            <DialogDescription>{tr("shCartNow").replace("{n}", String(cartCount)).replace("{amount}", formatLKR(cartTotal, language))}</DialogDescription>
+          </DialogHeader>
+          <div className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f4faf8] p-2.5 dark:bg-surface-secondary">
+            <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white"><ProductImage src={product.thumbnail || photos[0]} category={product.category} alt="" className="h-full w-full" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 text-sm font-semibold text-accent">{name}</p>
+              <p className="text-xs text-accent-subtle">{added} × {formatLKR(product.price, language)}</p>
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-2.5">
+            <Button variant="outline" className="h-auto min-h-12 whitespace-normal rounded-full border-2 border-[#1b6f5e] px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#1b6f5e] hover:bg-primary/5 dark:border-primary dark:text-primary" onClick={() => { setAdded(null); navigate("/pets?tab=shop"); }}><ShoppingBag />{tr("shContinueShopping")}</Button>
+            <Button className="h-auto min-h-12 whitespace-normal rounded-full bg-[#1b6f5e] px-3 py-2 text-center text-[14px] font-semibold leading-tight hover:bg-[#165d4f] dark:bg-primary" onClick={() => { setAdded(null); navigate("/pets/shop/checkout"); }}><ShoppingCart />{tr("shViewCart")}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+
+  if (isPhone) {
+    const specs = [
+      [tr("shBrand"), product.brand],
+      [tr("phSize"), product.size],
+      [tr("phSuitableFor"), speciesLabel],
+      [tr("phCategory"), null],
+    ] as const;
+    const accordion = (key: string, icon: LucideIcon, title: string, body: ReactNode) => (
+      <div className="overflow-hidden rounded-2xl bg-[#f1f8f5] dark:bg-surface-secondary">
+        <button type="button" aria-expanded={openPanel === key} onClick={() => setOpenPanel(openPanel === key ? null : key)} className="flex min-h-12 w-full items-center gap-3 px-3.5 text-left">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#dceee6] text-[#1d8a76] dark:bg-primary/15 dark:text-primary">{(() => { const I = icon; return <I className="h-4 w-4" />; })()}</span>
+          <span className="flex-1 text-[14px] font-medium text-[#0e3b43] dark:text-accent">{title}</span>
+          <ChevronDown className={cn("h-5 w-5 text-accent-subtle transition-transform", openPanel === key && "rotate-180")} />
+        </button>
+        {openPanel === key && <div className="px-3.5 pb-3.5 text-[13.5px] leading-relaxed text-[#4b6475] dark:text-accent-muted">{body}</div>}
+      </div>
+    );
+    const phoneTabs: Array<{ key: Tab; label: string; icon: LucideIcon }> = [
+      { key: "details", label: tr("phDescription"), icon: FileText },
+      ...(product.feedingGuide ? [{ key: "feeding" as const, label: tr("shFeedingGuide"), icon: Utensils }] : []),
+      { key: "ingredients", label: tr("phSpecifications"), icon: Settings },
+      { key: "reviews", label: tr("shReviews"), icon: Star },
+    ];
+    const perOrder = settings ? (settings.deliveryFee === 0 ? tr("ppFreeDelivery") : tr("ppPerOrder").replace("{fee}", formatLKR(settings.deliveryFee, language))) : null;
+    // "SathSuwā Dog Food Product Page.png": photo | thumbnail rail | name, rating, price, highlights; quantity + Add to cart;
+    // the delivery / secure-checkout strip; pill tabs over one content card; the "Happy Pets" banner.
+    return (
+      <div className="animate-in -mx-4 -mt-20 space-y-3 bg-gradient-to-b from-[#f3fcf8] to-transparent bg-[length:100%_320px] bg-no-repeat px-4 pt-20 dark:from-surface">
+        {/* One product card in reading order: the photo (stock, heart, zoom), thumbnails, then name, rating,
+            price and highlights, and a full-width quantity + Add to cart row. */}
+        <section className="overflow-hidden rounded-[22px] border border-[#e8f0ed] bg-surface shadow-[0_4px_16px_rgba(14,59,67,0.06)] dark:border-border">
+          <div className="relative bg-white dark:bg-surface-secondary">
+            <button type="button" onClick={() => photos.length && setZoomOpen(true)} className="block h-[240px] w-full" aria-label={tr("shZoomOpen")}>
+              {photos[photo]
+                ? <img src={photos[photo]} alt={name} className="h-full w-full object-contain p-3" />
+                : <ProductImage category={product.category} alt={name} className="h-full w-full" />}
+            </button>
+            <span className={cn("absolute left-3 top-3 inline-flex max-w-[60%] items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2.5 text-xs font-medium text-white", out ? "bg-danger" : product.stock <= 5 ? "bg-warning" : "bg-[#22a35a]")}>
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/25"><Check className="h-3 w-3" strokeWidth={3} /></span><span className="truncate">{stockText}</span>
+            </span>
+            <button type="button" aria-pressed={saved} aria-label={tr(saved ? "shUnsave" : "shSave")} onClick={() => toggleSaved(product.id)} className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#1b6f5e] shadow-[0_2px_8px_rgba(14,59,67,0.12)] dark:bg-surface dark:text-primary">
+              <Heart className={cn("h-5 w-5", saved && "fill-current")} />
+            </button>
+            {photos.length > 0 && (
+              <button type="button" onClick={() => setZoomOpen(true)} aria-label={tr("shZoomOpen")} className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#0e3b43] shadow-sm dark:bg-surface dark:text-accent"><Expand className="h-4 w-4" /></button>
+            )}
+          </div>
+          {photos.length > 1 && (
+            <div className="flex gap-2 overflow-x-auto px-3.5 pt-3 [scrollbar-width:none]">
+              {photos.map((src, i) => (
+                <button key={i} type="button" onClick={() => setPhoto(i)} aria-label={`${tr("shPhoto")} ${i + 1}`} aria-pressed={i === photo} className={cn("h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 bg-white", i === photo ? "border-[#1b6f5e] dark:border-primary" : "border-[#e3ece9] dark:border-border")}>
+                  <img src={src} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="p-3.5">
+            <h1 className="text-[17px]/[1.3] font-bold text-[#0d2a4a] [overflow-wrap:anywhere] dark:text-accent">{name}</h1>
+            {product.brand || product.size ? <p className="mt-0.5 text-[13px] text-[#5a6678] dark:text-accent-subtle">{[product.brand, product.size].filter(Boolean).join(" · ")}</p> : null}
+            {product.ratingCount ? (
+              <button type="button" onClick={openReviews} className="mt-1 inline-flex min-h-7 items-center gap-1 text-[13px] text-[#2d3b55] dark:text-accent-muted">
+                <Star className="h-4 w-4 text-[#f5a524]" fill="currentColor" strokeWidth={0} />
+                <span className="font-medium">{product.ratingAvg?.toFixed(1)}</span>
+                <span className="text-[#5a6678] dark:text-accent-subtle">{product.ratingCount === 1 ? tr("ppReview1") : tr("ppReviews").replace("{n}", String(product.ratingCount))}</span>
+              </button>
+            ) : null}
+            <p className="mt-1.5 text-[22px] font-bold leading-tight text-[#17806a] dark:text-primary">{formatLKR(product.price, language)}</p>
+            <ul className="mt-2.5 flex flex-wrap gap-1.5">
+              {highlights.slice(0, 4).map((h) => {
+                const Icon = HIGHLIGHT_ICON[h.icon] ?? PawPrint;
+                return (
+                  <li key={h.title} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#e6f5ee] py-1 pl-2 pr-2.5 text-xs text-[#1f2f45] dark:bg-primary/10 dark:text-accent">
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#1b7a5c] dark:text-primary" strokeWidth={2.2} />
+                    <span className="min-w-0 truncate">{h.title}{h.detail && !product.highlights?.length ? `: ${h.detail}` : ""}</span>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="mt-3.5 flex items-center gap-2.5 border-t border-[#eef3f1] pt-3.5 dark:border-border">
+              {!out && (
+                <span className="inline-flex h-12 shrink-0 items-center rounded-full border border-[#dbe5e1] bg-surface dark:border-border">
+                  <button type="button" aria-label={tr("shLess")} disabled={qty <= 1} onClick={() => setQty(qty - 1)} className="flex h-12 w-10 items-center justify-center text-[#1b6f5e] disabled:opacity-40 dark:text-primary"><Minus className="h-4 w-4" /></button>
+                  <span className="min-w-[2ch] text-center text-[15px] font-semibold tabular-nums text-[#0e3b43] dark:text-accent" aria-live="polite">{Math.min(qty, Math.max(1, room))}</span>
+                  <button type="button" aria-label={tr("shMore")} disabled={qty >= Math.max(1, room)} onClick={() => setQty(qty + 1)} className="flex h-12 w-10 items-center justify-center text-[#1b6f5e] disabled:opacity-40 dark:text-primary"><Plus className="h-4 w-4" /></button>
+                </span>
+              )}
+              <button type="button" disabled={out || room < 1} onClick={addToCart} className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#1b6f5e] px-3 py-2 text-center text-[15px] font-semibold leading-tight text-white shadow-[0_6px_14px_rgba(27,111,94,0.25)] disabled:bg-surface-tertiary disabled:text-accent-faint disabled:shadow-none dark:bg-primary">
+                <ShoppingCart className="h-5 w-5 shrink-0" /><span>{out ? tr("shOutOfStock") : room < 1 ? tr("shMaxInCart") : tr("shAddToCart")}</span>
+              </button>
+            </div>
+            {inCart > 0 && (
+              <button type="button" onClick={() => navigate("/pets/shop/checkout")} className="mt-1.5 flex min-h-8 items-center gap-1.5 text-[13px] font-semibold text-primary">
+                <ShoppingCart className="h-4 w-4" />{tr("shInYourCart").replace("{n}", String(inCart))} · {tr("shViewCart")}
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Delivery | Secure checkout */}
+        <section className="grid grid-cols-2 items-center rounded-[22px] bg-[#e6f5ee] px-2.5 py-2.5 dark:bg-surface">
+          <div className="flex min-w-0 items-center gap-2 border-r border-[#c9e3d8] pr-2 dark:border-border">
+            <Truck className="h-6 w-6 shrink-0 text-[#1b6f5e] dark:text-primary" strokeWidth={1.7} />
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold text-[#14532d] dark:text-accent">{tr("ppDelivery")}</span>
+              <span className="block text-xs leading-snug text-[#2d3b55] dark:text-accent-subtle">{perOrder ?? "—"}</span>
+            </span>
+          </div>
+          <div className="flex min-w-0 items-center gap-2 pl-2.5">
+            <ShieldCheck className="h-6 w-6 shrink-0 text-[#1b6f5e] dark:text-primary" strokeWidth={1.7} />
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold text-[#14532d] dark:text-accent">{tr("ppSecure")}</span>
+              <span className="block text-xs leading-snug text-[#2d3b55] dark:text-accent-subtle">{tr("ppSecureSub")}</span>
+            </span>
+          </div>
+        </section>
+
+        {/* Pill tabs over one content card */}
+        <div ref={tabsRef} className="scroll-mt-20 space-y-2">
+          <div role="tablist" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]">
+            {phoneTabs.map((t) => {
+              const on = tab === t.key;
+              const Icon = t.icon;
+              return (
+                <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} className={cn("inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-medium transition-colors", on ? "border-transparent bg-[#1b6f5e] font-semibold text-white shadow-sm dark:bg-primary" : "border-[#e3ece9] bg-surface text-[#1f2f45] dark:border-border dark:text-accent")}>
+                  <Icon className={cn("h-[15px] w-[15px] shrink-0", on ? "text-white" : "text-[#1f2f45] dark:text-accent")} />{t.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="rounded-[22px] border border-[#e8f0ed] bg-surface p-4 shadow-[0_2px_12px_rgba(14,59,67,0.04)] dark:border-border">
+            {tab === "details" && (
+              <div className="space-y-2.5">
+                <div>
+                  <p className={cn("whitespace-pre-line text-[13.5px] leading-[1.6] text-[#1f2f45] dark:text-accent-muted", !fullText && "line-clamp-6")}>{product.description || tr("shNoDescription")}</p>
+                  {(product.description?.length ?? 0) > 260 && (
+                    <button type="button" onClick={() => setFullText((v) => !v)} className="mt-0.5 inline-flex min-h-8 items-center gap-0.5 text-[13px] font-semibold text-[#1b6f5e] dark:text-primary">{tr(fullText ? "phReadLess" : "phReadMore")}<ChevronDown className={cn("h-4 w-4 transition-transform", fullText && "rotate-180")} /></button>
+                  )}
+                </div>
+                {product.benefits?.length ? accordion("benefits", Sparkles, tr("phKeyBenefits"), (
+                  <ul className="space-y-2">
+                    {product.benefits.map((b) => { const Icon = HIGHLIGHT_ICON[b.icon] ?? PawPrint; return <li key={b.label} className="flex items-center gap-2.5"><Icon className="h-4 w-4 shrink-0 text-[#1d8a76] dark:text-primary" />{b.label}</li>; })}
+                  </ul>
+                )) : null}
+                {product.ingredients ? accordion("ingredients", Leaf, tr("shIngredients"), <p className="whitespace-pre-line">{product.ingredients}</p>) : null}
+              </div>
+            )}
+            {tab === "feeding" && <p className="whitespace-pre-line text-[14px] leading-[1.6] text-[#1f2f45] dark:text-accent-muted">{product.feedingGuide || tr("shNoFeedingGuide")}</p>}
+            {tab === "ingredients" && (
+              <dl className="divide-y divide-border overflow-hidden rounded-2xl border border-[#e3efea] text-[13.5px] dark:border-border">
+                {specs.map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <dt className="text-accent-subtle">{label}</dt>
+                    <dd className="min-w-0 text-right font-medium text-accent">{value ?? <CategoryBadge product={product} className="pr-0" />}</dd>
+                  </div>
+                )).filter((_, i) => specs[i][1] !== undefined && specs[i][1] !== "")}
+                {product.ingredients ? <div className="px-3.5 py-2.5"><dt className="text-accent-subtle">{tr("shIngredients")}</dt><dd className="mt-1 whitespace-pre-line text-accent">{product.ingredients}</dd></div> : null}
+              </dl>
+            )}
+            {tab === "reviews" && <ReviewsPanel productId={product.id} reviews={reviews} avg={product.ratingAvg} count={product.ratingCount ?? 0} onPosted={() => { loadReviews(); getProduct(product.id).then(setProduct).catch(() => undefined); }} />}
+          </div>
+        </div>
+
+        {similar && similar.length > 0 && (
+          <section>
+            <div className="mb-2.5 flex items-center justify-between gap-3">
+              <h2 className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("phYouMayLike")}</h2>
+              <button type="button" onClick={onBack} className="inline-flex min-h-9 items-center gap-0.5 text-[13.5px] font-medium text-[#1b6f5e] dark:text-primary">{tr("phSeeAll")}<ChevronRight className="h-4 w-4" /></button>
+            </div>
+            <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&>li]:w-[150px] [&>li]:shrink-0 [&>li]:snap-start">
+              {similar.map((p) => <ProductCard key={p.id} compact product={p} onOpen={() => navigate(`/pets/shop/product/${p.id}`)} onAdd={quickAdd(p)} />)}
+            </ul>
+          </section>
+        )}
+
+        <FloatingCartButton count={cartCount} onClick={() => navigate("/pets/shop/checkout")} />
+        {addedDialog}
+        <ZoomViewer open={zoomOpen} photos={photos} start={photo} name={name} onClose={(i) => { setZoomOpen(false); setPhoto(i); }} />
+      </div>
+    );
+  }
 
   return (
     <div className="animate-in">
@@ -344,27 +557,7 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
 
       <FloatingCartButton count={cartCount} onClick={() => navigate("/pets/shop/checkout")} />
 
-      {/* Added: carry on shopping, or go to the cart. */}
-      <Dialog open={added !== null} onOpenChange={(o) => { if (!o) setAdded(null); }}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg"><CheckCircle2 className="h-6 w-6" /></div>
-            <DialogTitle>{tr("shAddedTitle")}</DialogTitle>
-            <DialogDescription>{tr("shCartNow").replace("{n}", String(cartCount)).replace("{amount}", formatLKR(cartTotal, language))}</DialogDescription>
-          </DialogHeader>
-          <div className="mt-4 flex items-center gap-3 rounded-xl border border-border p-3">
-            <span className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-surface-secondary"><ProductImage src={product.thumbnail || photos[0]} category={product.category} alt="" className="h-full w-full" /></span>
-            <div className="min-w-0 flex-1">
-              <p className="line-clamp-2 text-sm font-semibold text-accent">{name}</p>
-              <p className="text-xs text-accent-subtle">{added} × {formatLKR(product.price, language)}</p>
-            </div>
-          </div>
-          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="secondary" className="h-11 flex-1 rounded-full" onClick={() => { setAdded(null); navigate("/pets?tab=shop"); }}><ShoppingBag />{tr("shContinueShopping")}</Button>
-            <Button className="h-11 flex-1 rounded-full" onClick={() => { setAdded(null); navigate("/pets/shop/checkout"); }}><ShoppingCart />{tr("shViewCart")}</Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {addedDialog}
 
       <ZoomViewer open={zoomOpen} photos={photos} start={photo} name={name} onClose={(i) => { setZoomOpen(false); setPhoto(i); }} />
     </div>

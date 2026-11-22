@@ -17,7 +17,11 @@ export default defineConfig({
       shared: ["react", "react-dom", "react-router-dom", "zustand"],
     }),
       VitePWA({
-        registerType: "autoUpdate",
+        // "prompt": src/lib/app-update.ts decides when the new version takes over
+        // (at once on start-up or in the background, otherwise after asking), so
+        // a phone never keeps the copy it first stored, and a half-filled form is
+        // never reloaded away.
+        registerType: "prompt",
         includeAssets: ["favicon.ico", "apple-touch-icon.png", "pwa-192.png", "pwa-512.png"],
         manifest: {
           name: "SathSuwā",

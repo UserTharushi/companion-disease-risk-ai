@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft, BadgeCheck, CalendarDays, Check, Clock, Eye, EyeOff, Flag, HouseHeart, Loader2, Luggage, MapPin, PawPrint, Pencil,
-  Phone, Plus, RotateCcw, Search, Star, Trash2, User, X,
+  ArrowLeft, BadgeCheck, CalendarDays, Cat, Check, CheckCircle2, Clock, Dog, Eye, EyeOff, Flag, HouseHeart, Loader2, Luggage, MapPin, PawPrint, Pencil,
+  Phone, Plus, RotateCcw, Search, Star, Trash2, User, Wallet, X,
 } from "lucide-react";
 import { toast } from "../../lib/use-toast";
 import { cn } from "../../lib/utils";
@@ -10,6 +10,11 @@ import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { EmptyState, FeatureBanner, Panel, Skeleton } from "../ui/page";
 import { AdminStatCard } from "../admin/AdminOverview";
+import { PhoneDetailPage, PhoneListHeading, PhonePillTabs, PhoneSearch, VetPageCard } from "../ui/role-phone";
+import { SolidPaw } from "../ui/solid-paw";
+import boardingCardArt from "../../assets/images/boarding-card-art.webp";
+import { SortMenu } from "../ui/sort-menu";
+import { useIsPhone } from "../../lib/use-phone";
 import { DateRangeFilter, FilterBar, FilterSelect, InfoBar, MoreMenu, StatusChip, inDateRange } from "../admin/AdminUI";
 import { nextOpenDay } from "../../lib/opening-hours";
 import { OpeningHoursSummary } from "../OpeningHours";
@@ -43,6 +48,8 @@ const TAG_TINTS = [
   "bg-[#e6f4ee] text-[#17734f]",
   "bg-[#e1ecfb] text-[#2f62b8]",
 ];
+
+const STATUS_ORDER: Record<BoardingPlace["status"], number> = { pending: 0, approved: 1, rejected: 2 };
 
 function kindOf(place: BoardingPlace): Exclude<Kind, "all"> {
   const dog = place.species.includes("dog");
@@ -83,6 +90,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
   const [rejectNote, setRejectNote] = useState("");
   const [deleting, setDeleting] = useState<{ kind: "place"; item: BoardingPlace } | { kind: "review"; item: BoardingReview } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const isPhone = useIsPhone();
 
   const reload = () => {
     listManagedPlaces().then(setPlaces).catch(() => setPlaces([]));
@@ -111,8 +119,8 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
         const typeWords = p.species.map((s) => tr(s === "dog" ? "bdDogs" : "bdCats")).join(" ");
         return [p.name, p.address, p.clinicName ?? "", typeWords, ...p.features.map((f) => tr(`bf_${f}`))].join(" ").toLowerCase().includes(q);
       })
-      // Requests needing a decision first, then the rest by name.
-      .sort((a, b) => Number(b.status === "pending") - Number(a.status === "pending") || a.name.localeCompare(b.name));
+      // Requests needing a decision first, then live listings, then not approved; by name within each.
+      .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));
   }, [all, status, kind, from, to, query, tr]);
   const filtered = status !== "all" || kind !== "all" || from !== "" || to !== "" || query.trim() !== "";
 
@@ -182,8 +190,41 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
   const runBy = (place: BoardingPlace) =>
     place.clinicName ? fill(tr("bdRunBy"), { name: place.clinicName }) : place.createdByRole === "vet" ? tr("bdSubmittedByVet") : tr("bdAddedByAdmin");
 
+  // Phones: the pet-type menu (beside the search in English, on its own row in Sinhala / Tamil).
+  const kindMenu = (className: string) => (
+    <SortMenu<Kind>
+      label={tr("bdAllTypes")}
+      value={kind}
+      onChange={setKind}
+      className={className}
+      options={[
+        { key: "all", icon: HouseHeart, label: tr("bdAllTypes") },
+        { key: "dog", icon: Dog, label: tr("bdDogsOnly") },
+        { key: "cat", icon: Cat, label: tr("bdCatsOnly") },
+        { key: "both", icon: PawPrint, label: tr("bdDogsCats") },
+      ]}
+    />
+  );
+
   return (
-    <div className="animate-in space-y-5">
+    <div className="animate-in space-y-5 max-sm:space-y-3">
+      {isPhone ? (
+        <>
+          {/* Phone (Mint Pet Boarding admin design) */}
+          {/* "SathSuwā Pet Boarding Listings.png" */}
+          <VetPageCard art={boardingCardArt} clear={0.583} overflow={0.0552} ratio={0.1738} from="#dff5ee" to="#ddf5ed" icon={HouseHeart} iconStyle="solid" title={tr("bdAdmTitle")} subtitle={tr("phBoardingSub")} />
+          <PhonePillTabs<Status>
+            value={status}
+            onChange={(v) => { setView("listings"); setStatus(v); }}
+            tabs={[
+              { key: "all", icon: HouseHeart, label: tr("filterAll"), count: places ? all.length : undefined },
+              { key: "pending", icon: Clock, label: tr("phPendingShort"), count: places ? pendingCount : undefined },
+              { key: "approved", icon: BadgeCheck, label: tr("phApprovedShort"), count: places ? all.filter((p) => p.status === "approved").length : undefined },
+              { key: "rejected", icon: X, label: tr("phRejectedShort"), count: places ? all.filter((p) => p.status === "rejected").length : undefined },
+            ]} />
+        </>
+      ) : (
+      <>
       <FeatureBanner icon={HouseHeart} title={tr("bdAdmTitle")} subtitle={tr("bdAdmSubtitle")} tagline={[tr("bdAdmTag1"), tr("bdAdmTag2")]} />
 
       <div className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4">
@@ -192,9 +233,20 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
         <AdminStatCard tint="sun" icon={Clock} value={places ? pendingCount : "–"} label={tr("bdStatPending")} hint={tr("bdStatPendingHint")} />
         <AdminStatCard tint="lavender" icon={Star} value={places ? reviewCount : "–"} label={tr("bdStatReviews")} hint={tr("bdStatReviewsHint")} />
       </div>
+      </>
+      )}
 
       {view === "listings" ? (
         <>
+          {isPhone ? (
+            <>
+            <PhoneSearch value={query} onChange={setQuery} placeholder={tr("bdSearchPh")}>
+              {language === "en" ? kindMenu("[&_button]:h-11 [&_button]:min-w-0 [&_button]:rounded-full [&_button]:border-[#e3ece9] [&_button]:px-3 [&_button]:text-[13px] [&>span:first-child]:sr-only min-w-0 max-w-[38%] [&_button]:max-w-full dark:[&_button]:border-border") : null}
+              <Button aria-label={tr("bdAdmAdd")} className="h-11 w-11 shrink-0 rounded-full px-0" onClick={() => setForm({})}><Plus /></Button>
+            </PhoneSearch>
+            {language !== "en" ? <div>{kindMenu("[&_button]:h-11 [&_button]:min-w-0 [&_button]:rounded-full [&_button]:border-[#e3ece9] [&_button]:px-3 [&_button]:text-[13px] [&>span:first-child]:sr-only w-full [&_button]:w-full [&_button]:justify-between dark:[&_button]:border-border")}</div> : null}
+            </>
+          ) : (
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <FilterBar className="flex-1 border-0 bg-transparent p-0 shadow-none">
               <label className="relative min-w-[220px] flex-[2]">
@@ -230,6 +282,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
             </FilterBar>
             <Button className="h-11 shrink-0 rounded-full px-5" onClick={() => setForm({})}><Plus />{tr("bdAdmAdd")}</Button>
           </div>
+          )}
 
           {places === null ? (
             <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[136px] w-full rounded-2xl" />)}</div>
@@ -243,10 +296,87 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
               />
             </Panel>
           ) : (
-            <ul className="space-y-3">
-              {shown.map((place) => {
+            <ul className="space-y-3 max-sm:space-y-2">
+              {shown.map((place, pi) => {
                 const price = formatPrice(place, tr("bdPerDay"));
                 const busy = busyId === place.id;
+                if (isPhone) {
+                  // Compact row: photo, name, area, rating · pets, status when not live; ⋮ for the rest.
+                  // The "All" tab groups the rows by status under small headings.
+                  const groupStart = status === "all" && (pi === 0 || shown[pi - 1].status !== place.status);
+                  return (
+                    <Fragment key={place.id}>
+                    {groupStart && (
+                      <li className={cn(pi > 0 && "pt-1.5")}>
+                        <PhoneListHeading
+                          title={place.status === "pending" ? tr("phPendingShort") : place.status === "approved" ? tr("phApprovedShort") : tr("phRejectedShort")}
+                          count={shown.filter((x) => x.status === place.status).length}
+                        />
+                      </li>
+                    )}
+                    {/* Card (design): photo with a paw badge, name + verified, address, pets chip + rating; status pill; ⋮ */}
+                    <li className="rounded-[18px] border border-[#e8f0ed] bg-surface shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border">
+                      <div className="flex items-start gap-1.5 p-2.5 pr-1">
+                        <button type="button" onClick={() => setDetails(place)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                          <span className="relative h-[60px] w-[76px] shrink-0 overflow-hidden rounded-[12px] bg-surface-tertiary">
+                            <PlaceCover src={place.thumbnail} alt="" />
+                            <span aria-hidden="true" className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-[#1b6f5e]"><SolidPaw className="h-3.5 w-3.5" /></span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            {/* the verified tick follows the name's last word, as in the design */}
+                            <span className="line-clamp-2 text-[14px] font-bold leading-snug text-[#0d2a4a] dark:text-accent">
+                              {place.status === "approved" ? (
+                                <>
+                                  {place.name.split(" ").slice(0, -1).join(" ")}{" "}
+                                  {/* last word + tick never split, so the tick can't sit on a line of its own */}
+                                  <span className="whitespace-nowrap">{place.name.split(" ").slice(-1)[0]}<BadgeCheck aria-label={tr("bdVerified")} className="-mt-0.5 ml-1 inline h-4 w-4 fill-[#22a06b] align-middle text-white dark:fill-primary" /></span>
+                                </>
+                              ) : place.name}
+                            </span>
+                            <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[12.5px] text-[#2d3b55] dark:text-accent-subtle"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{place.address}</span></span>
+                            <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#e3f5ec] px-2 py-0.5 text-xs font-medium text-[#14532d] dark:bg-primary/15 dark:text-primary">
+                                {kindOf(place) === "cat" ? <Cat className="h-3.5 w-3.5" /> : <SolidPaw className="h-3.5 w-3.5" />}{place.species.map((sp) => tr(sp === "dog" ? "bdDogs" : "bdCats")).join(" & ")}
+                              </span>
+                              {place.rating.count && place.rating.overall !== null
+                                ? <span className="inline-flex min-w-0 items-center gap-0.5"><Star className="h-3.5 w-3.5 shrink-0 fill-star text-star" /><span className="font-semibold text-[#0d2a4a] dark:text-accent">{place.rating.overall.toFixed(1)}</span><span className="text-[#5a6678] dark:text-accent-subtle">{place.rating.count === 1 ? tr("ppReview1") : tr("ppReviews").replace("{n}", String(place.rating.count))}</span></span>
+                                : <span className="text-[#5a6678] dark:text-accent-subtle">{tr("bdNew")}</span>}
+                            </span>
+                          </span>
+                        </button>
+                        {/* Status pill top right (design), ⋮ under it — the name keeps the width beside them */}
+                        <span className="flex shrink-0 flex-col items-end gap-0.5 self-stretch pr-1.5">
+                          <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium",
+                            place.status === "approved" ? "bg-[#e3f5ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg"
+                              : place.status === "pending" ? "bg-[#fdebd0] text-[#c2410c] dark:bg-warning/15 dark:text-warning-fg" : "bg-danger-light text-danger-fg")}>
+                            {place.status === "approved" ? <CheckCircle2 className="h-3.5 w-3.5 fill-current text-[#17734f] [&>path]:stroke-white" /> : place.status === "pending" ? <Clock className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                            <span className={language === "en" ? "max-[359px]:hidden" : "sr-only"}>{place.status === "approved" ? tr("phApprovedShort") : place.status === "pending" ? tr("bdStatPending") : tr("bdNotApproved")}</span>
+                          </span>
+                          <MoreMenu
+                            label={tr("moreActions")}
+                            actions={[
+                              { icon: Eye, label: place.status === "pending" ? tr("bdReviewAction") : tr("bdViewDetails"), onSelect: () => setDetails(place) },
+                              { icon: Pencil, label: tr("edit"), onSelect: () => setForm({ place }) },
+                              place.status === "pending" ? { icon: X, label: tr("reject"), onSelect: () => { setRejecting(place); setRejectNote(""); }, danger: true } : null,
+                              place.status === "rejected" ? { icon: Check, label: tr("bdApproveListing"), onSelect: () => void decide(place, "approved") } : null,
+                              { icon: Trash2, label: tr("bdRemoveListing"), onSelect: () => setDeleting({ kind: "place", item: place }), danger: true },
+                            ]}
+                          />
+                        </span>
+                      </div>
+                      {place.status === "pending" && (
+                        <div className="flex gap-2 border-t border-[#eef3f1] px-2.5 py-2.5 dark:border-border">
+                          <Button variant="dangerOutline" className="h-auto min-h-10 min-w-0 flex-1 whitespace-normal rounded-full px-2 py-1.5 text-[14px] leading-tight max-[360px]:[&>svg]:hidden" disabled={busy} onClick={() => { setRejecting(place); setRejectNote(""); }}><X />{tr("reject")}</Button>
+                          <Button variant="success" className="h-auto min-h-10 min-w-0 flex-1 whitespace-normal rounded-full px-2 py-1.5 text-[14px] leading-tight max-[360px]:[&>svg]:hidden" disabled={busy} onClick={() => void decide(place, "approved")}><Check />{tr("approve")}</Button>
+                        </div>
+                      )}
+                      {place.status === "rejected" && place.reviewNote && (
+                        <p className="mx-2.5 mb-2.5 rounded-lg bg-danger-light px-3 py-2 text-[13px] text-danger-fg">{place.reviewNote}</p>
+                      )}
+                    </li>
+                    </Fragment>
+                  );
+                }
                 return (
                   <li key={place.id} className="rounded-2xl border border-[#e3efea] bg-surface p-3.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border">
                     <div className="grid gap-4 lg:grid-cols-[150px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.9fr)_auto] lg:items-center">
@@ -338,7 +468,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
             <InfoBar linkLabel={tr("bdOpenReports")} onLink={() => setView("reports")}>
               {openReports === 1 ? tr("bdReportsWaiting1") : fill(tr("bdReportsWaiting"), { n: String(openReports) })}
             </InfoBar>
-          ) : (
+          ) : isPhone ? null : (
             <InfoBar linkLabel={tr("bdReportedReviews")} onLink={() => setView("reports")}>{tr("bdAdmInfo")}</InfoBar>
           )}
         </>
@@ -393,57 +523,183 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
 
       <PlaceFormDialog open={Boolean(form)} onOpenChange={(o) => !o && setForm(null)} role="admin" clinics={clinics} place={form?.place} onSaved={reload} />
 
-      {/* Details, also the place to approve a pending listing after reading it. */}
-      <Dialog open={Boolean(details)} onOpenChange={(o) => !o && setDetails(null)}>
-        <DialogContent className="max-w-2xl">
-          {details && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{details.name}</DialogTitle>
-                <DialogDescription>{tr("bdPlaceDetails")}</DialogDescription>
-              </DialogHeader>
-              <div className="mt-4 max-h-[65vh] space-y-4 overflow-y-auto pr-1">
-                <div className="h-48 overflow-hidden rounded-xl"><PlaceCover src={details.thumbnail} alt={details.name} /></div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <PlaceStatus status={details.status} />
-                  <RatingInline rating={details.rating} />
-                  <span className="text-[13px] text-accent-subtle">{runBy(details)}</span>
+      {/* Phones: the listing as its own page (back arrow, content, actions fixed at the bottom) */}
+      <PhoneDetailPage
+        open={isPhone && Boolean(details)}
+        title={details?.name ?? ""}
+        backLabel={tr("back")}
+        onClose={() => setDetails(null)}
+        footer={details ? (
+          <div className="grid grid-cols-2 gap-2">
+            {details.status === "pending" ? (
+              <>
+                <Button variant="dangerOutline" className="h-11 rounded-full" disabled={busyId === details.id} onClick={() => { setRejecting(details); setRejectNote(""); setDetails(null); }}><X />{tr("reject")}</Button>
+                <Button variant="success" className="h-11 rounded-full" disabled={busyId === details.id} onClick={() => void decide(details, "approved")}><Check />{tr("approve")}</Button>
+                <Button variant="secondary" className="col-span-2 h-10 rounded-full" onClick={() => { const p = details; setDetails(null); setForm({ place: p }); }}><Pencil />{tr("edit")}</Button>
+              </>
+            ) : (
+              <>
+                <Button variant="dangerOutline" className="h-11 rounded-full" onClick={() => { const p = details; setDetails(null); setDeleting({ kind: "place", item: p }); }}><Trash2 />{tr("bdRemoveListing")}</Button>
+                <Button className="h-11 rounded-full" onClick={() => { const p = details; setDetails(null); setForm({ place: p }); }}><Pencil />{tr("edit")}</Button>
+              </>
+            )}
+          </div>
+        ) : null}
+      >
+        {details && (
+          <>
+                {/* Photo with the listing status */}
+                <div className="relative h-44 overflow-hidden rounded-2xl bg-surface-tertiary">
+                  <PlaceCover src={details.thumbnail} alt={details.name} />
+                  <span className="absolute bottom-2.5 left-2.5 rounded-full bg-white/95 shadow-sm dark:bg-surface"><PlaceStatus status={details.status} /></span>
                 </div>
-                <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                  <div><dt className="text-xs text-accent-subtle">{tr("bdTakes")}</dt><dd className="text-accent">{tr(kindOf(details) === "both" ? "bdDogsCats" : kindOf(details) === "cat" ? "bdCatsOnly" : "bdDogsOnly")}</dd></div>
-                  <div><dt className="text-xs text-accent-subtle">{tr("bdPrice")}</dt><dd className="text-accent">{formatPrice(details, tr("bdPerNight")) ?? tr("bdNoPrice")}</dd></div>
-                  <div><dt className="text-xs text-accent-subtle">{tr("bdContactLabel")}</dt><dd className="text-accent">{[details.phone, details.email].filter(Boolean).join(" · ") || "-"}</dd></div>
-                  <div className="sm:col-span-2"><dt className="text-xs text-accent-subtle">{tr("oaAddress")}</dt><dd className="text-accent">{details.address}</dd></div>
-                </dl>
-                {details.description && (
-                  <div><p className="text-xs text-accent-subtle">{tr("bdDescription")}</p><p className="mt-1 whitespace-pre-line text-sm text-accent-muted">{details.description}</p></div>
-                )}
-                {details.features.length > 0 && (
-                  <div>
-                    <p className="text-xs text-accent-subtle">{tr("bdFeatures")}</p>
-                    <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                      {details.features.map((f) => {
-                        const Icon = FEATURE_ICONS[f];
-                        return <li key={f} className="inline-flex items-center gap-1 rounded-full bg-surface-tertiary px-2.5 py-1 text-xs font-medium text-accent-muted"><Icon className="h-3.5 w-3.5 text-primary" />{tr(`bf_${f}`)}</li>;
-                      })}
-                    </ul>
+                <div className="space-y-3 pt-1">
+                  <div className="space-y-0.5">
+                    <h2 className="text-[18px]/[1.3] font-bold text-[#0e3b43] dark:text-accent">{details.name}</h2>
+                    <p className="flex items-start gap-1.5 text-[13px] text-accent-subtle"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{details.address}</p>
                   </div>
-                )}
-                {details.vaccinesRequired.length > 0 && (
-                  <div><p className="text-xs text-accent-subtle">{tr("bdVaccinesRequired")}</p><p className="mt-1 text-sm text-accent">{details.vaccinesRequired.map((v) => tr(`bv_${v}`)).join(", ")}</p></div>
-                )}
-                {details.openingHours && <OpeningHoursSummary hours={details.openingHours} />}
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-accent-subtle">
+                    <RatingInline rating={details.rating} /><span aria-hidden="true">·</span><span>{runBy(details)}</span>
+                  </p>
+
+                  {/* Facts as rows of one card */}
+                  <dl className="divide-y divide-[#eef3f1] rounded-2xl border border-[#e3efea] bg-surface px-3 text-[14px] dark:divide-border dark:border-border">
+                    {([
+                      [PawPrint, tr("bdTakes"), tr(kindOf(details) === "both" ? "bdDogsCats" : kindOf(details) === "cat" ? "bdCatsOnly" : "bdDogsOnly")],
+                      [Wallet, tr("bdPrice"), formatPrice(details, tr("bdPerNight")) ?? tr("bdNoPrice")],
+                      [User, tr("bdCapacity"), capacityText(details)],
+                      [Phone, tr("bdContactLabel"), [details.phone, details.email].filter(Boolean).join(" · ") || "-"],
+                    ] as const).map(([Icon, label, value]) => (
+                      <div key={label} className="flex items-center gap-3 py-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
+                        <dt className="w-20 shrink-0 text-xs text-accent-subtle">{label}</dt>
+                        <dd className="min-w-0 flex-1 text-right font-medium text-accent [overflow-wrap:anywhere]">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+
+                  {details.description && (
+                    <section className="rounded-2xl border border-[#e3efea] bg-surface p-3.5 dark:border-border">
+                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdDescription")}</h4>
+                      <p className="mt-1 line-clamp-5 whitespace-pre-line text-[13px] leading-relaxed text-accent-muted">{details.description}</p>
+                    </section>
+                  )}
+                  {details.features.length > 0 && (
+                    <section className="rounded-2xl border border-[#e3efea] bg-surface p-3.5 dark:border-border">
+                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdFeatures")}</h4>
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                        {details.features.map((f) => {
+                          const Icon = FEATURE_ICONS[f];
+                          return <li key={f} className="inline-flex items-center gap-1 rounded-full bg-[#f1f8f5] px-2.5 py-1 text-xs font-medium text-[#0e4c5f] dark:bg-surface-secondary dark:text-accent-muted"><Icon className="h-3.5 w-3.5 text-[#1b6f5e] dark:text-primary" />{tr(`bf_${f}`)}</li>;
+                        })}
+                      </ul>
+                    </section>
+                  )}
+                  {details.vaccinesRequired.length > 0 && (
+                    <section className="rounded-2xl border border-[#e3efea] bg-surface p-3.5 dark:border-border">
+                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdVaccinesRequired")}</h4>
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                        {details.vaccinesRequired.map((v) => <li key={v} className="rounded-full bg-[#eef5fc] px-2.5 py-1 text-xs font-medium text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg">{tr(`bv_${v}`)}</li>)}
+                      </ul>
+                    </section>
+                  )}
+                  {details.openingHours && (
+                    <section className="rounded-2xl border border-[#e3efea] bg-surface p-3.5 dark:border-border">
+                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("dropOffHours")}</h4>
+                      <OpeningHoursSummary hours={details.openingHours} className="mt-1 !bg-transparent px-0 py-0" />
+                    </section>
+                  )}
+                </div>
+          </>
+        )}
+      </PhoneDetailPage>
+
+      {/* Details, also the place to approve a pending listing after reading it. */}
+      <Dialog open={Boolean(details) && !isPhone} onOpenChange={(o) => !o && setDetails(null)}>
+        <DialogContent className="max-w-xl overflow-hidden rounded-3xl p-0 max-sm:max-h-[calc(100dvh-1.5rem)] max-sm:w-[calc(100%-1.5rem)]">
+          {details && (
+            <div className="flex max-h-[inherit] flex-col">
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {/* Photo with the listing status */}
+                <div className="relative h-40 bg-surface-tertiary sm:h-48">
+                  <PlaceCover src={details.thumbnail} alt={details.name} />
+                  <span className="absolute bottom-2.5 left-2.5 rounded-full bg-white/95 shadow-sm dark:bg-surface"><PlaceStatus status={details.status} /></span>
+                </div>
+                <div className="space-y-3 px-4 pb-4 pt-3.5 sm:px-6">
+                  <DialogHeader className="space-y-0.5 text-left">
+                    <DialogTitle className="text-[18px]/[1.3]">{details.name}</DialogTitle>
+                    <DialogDescription className="flex items-start gap-1.5 text-[13px]"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{details.address}</DialogDescription>
+                  </DialogHeader>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-accent-subtle">
+                    <RatingInline rating={details.rating} /><span aria-hidden="true">·</span><span>{runBy(details)}</span>
+                  </p>
+
+                  {/* Facts as rows of one card */}
+                  <dl className="divide-y divide-[#eef3f1] rounded-2xl border border-[#e3efea] px-3 text-[14px] dark:divide-border dark:border-border">
+                    {([
+                      [PawPrint, tr("bdTakes"), tr(kindOf(details) === "both" ? "bdDogsCats" : kindOf(details) === "cat" ? "bdCatsOnly" : "bdDogsOnly")],
+                      [Wallet, tr("bdPrice"), formatPrice(details, tr("bdPerNight")) ?? tr("bdNoPrice")],
+                      [User, tr("bdCapacity"), capacityText(details)],
+                      [Phone, tr("bdContactLabel"), [details.phone, details.email].filter(Boolean).join(" · ") || "-"],
+                    ] as const).map(([Icon, label, value]) => (
+                      <div key={label} className="flex items-center gap-3 py-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
+                        <dt className="w-20 shrink-0 text-xs text-accent-subtle">{label}</dt>
+                        <dd className="min-w-0 flex-1 text-right font-medium text-accent [overflow-wrap:anywhere]">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+
+                  {details.description && (
+                    <section>
+                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdDescription")}</h4>
+                      <p className="mt-1 line-clamp-5 whitespace-pre-line text-[13px] leading-relaxed text-accent-muted">{details.description}</p>
+                    </section>
+                  )}
+                  {details.features.length > 0 && (
+                    <section>
+                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdFeatures")}</h4>
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                        {details.features.map((f) => {
+                          const Icon = FEATURE_ICONS[f];
+                          return <li key={f} className="inline-flex items-center gap-1 rounded-full bg-[#f1f8f5] px-2.5 py-1 text-xs font-medium text-[#0e4c5f] dark:bg-surface-secondary dark:text-accent-muted"><Icon className="h-3.5 w-3.5 text-[#1b6f5e] dark:text-primary" />{tr(`bf_${f}`)}</li>;
+                        })}
+                      </ul>
+                    </section>
+                  )}
+                  {details.vaccinesRequired.length > 0 && (
+                    <section>
+                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdVaccinesRequired")}</h4>
+                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
+                        {details.vaccinesRequired.map((v) => <li key={v} className="rounded-full bg-[#eef5fc] px-2.5 py-1 text-xs font-medium text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg">{tr(`bv_${v}`)}</li>)}
+                      </ul>
+                    </section>
+                  )}
+                  {details.openingHours && (
+                    <section>
+                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("dropOffHours")}</h4>
+                      <OpeningHoursSummary hours={details.openingHours} className="mt-1 !bg-transparent px-0 py-0" />
+                    </section>
+                  )}
+                </div>
               </div>
-              <div className="mt-5 flex flex-wrap justify-end gap-2">
-                <Button variant="secondary" onClick={() => { const p = details; setDetails(null); setForm({ place: p }); }}><Pencil />{tr("edit")}</Button>
-                {details.status === "pending" && (
+
+              {/* Actions: the decision while pending, otherwise edit and close */}
+              <div className="grid shrink-0 grid-cols-2 gap-2 border-t border-[#eef3f1] px-4 py-3 dark:border-border sm:px-6">
+                {details.status === "pending" ? (
                   <>
-                    <Button variant="dangerOutline" disabled={busyId === details.id} onClick={() => { setRejecting(details); setRejectNote(""); setDetails(null); }}><X />{tr("reject")}</Button>
-                    <Button variant="success" disabled={busyId === details.id} onClick={() => void decide(details, "approved")}><Check />{tr("approve")}</Button>
+                    <Button variant="dangerOutline" className="h-11 rounded-full" disabled={busyId === details.id} onClick={() => { setRejecting(details); setRejectNote(""); setDetails(null); }}><X />{tr("reject")}</Button>
+                    <Button variant="success" className="h-11 rounded-full" disabled={busyId === details.id} onClick={() => void decide(details, "approved")}><Check />{tr("approve")}</Button>
+                    <Button variant="secondary" className="col-span-2 h-10 rounded-full" onClick={() => { const p = details; setDetails(null); setForm({ place: p }); }}><Pencil />{tr("edit")}</Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="secondary" className="h-11 rounded-full" onClick={() => setDetails(null)}>{tr("close")}</Button>
+                    <Button className="h-11 rounded-full" onClick={() => { const p = details; setDetails(null); setForm({ place: p }); }}><Pencil />{tr("edit")}</Button>
                   </>
                 )}
               </div>
-            </>
+            </div>
           )}
         </DialogContent>
       </Dialog>

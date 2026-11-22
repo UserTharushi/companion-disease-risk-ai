@@ -10,7 +10,7 @@ export type SortOption<K extends string> = { key: K; icon: LucideIcon; label: st
  * explanation, the current choice ticked. Labels arrive already translated.
  */
 export function SortMenu<K extends string>({
-  label, menuLabel, value, options, onChange, className,
+  label, menuLabel, value, options, onChange, className, triggerIcon: TriggerIcon,
 }: {
   label: string;
   menuLabel?: string;
@@ -18,6 +18,8 @@ export function SortMenu<K extends string>({
   options: Array<SortOption<K>>;
   onChange: (key: K) => void;
   className?: string;
+  /** Optional icon in front of the current choice (e.g. a funnel on phones). */
+  triggerIcon?: LucideIcon;
 }) {
   const current = options.find((o) => o.key === value) ?? options[0];
   return (
@@ -25,8 +27,9 @@ export function SortMenu<K extends string>({
       <span>{label}:</span>
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger className="group inline-flex h-9 min-w-[9.5rem] items-center justify-between gap-2 rounded-lg border border-border bg-surface pl-3 pr-2.5 text-[13px] font-medium text-accent shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary data-[state=open]:ring-2 data-[state=open]:ring-primary/20">
-          {current.label}
-          <ChevronDown className="h-4 w-4 text-accent-faint transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
+          {TriggerIcon && <TriggerIcon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+          <span className="min-w-0 truncate">{current.label}</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-accent-faint transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content align="end" sideOffset={6} className="z-50 w-64 rounded-xl border border-border bg-surface p-1.5 shadow-lg">

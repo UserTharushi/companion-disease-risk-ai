@@ -8,8 +8,10 @@ import { TooltipProvider } from "./components/ui/tooltip";
 import "./index.css";
 import "./lib/theme"; // initialize theme on load
 import { installSessionGuard } from "./lib/session-guard";
+import { installAppUpdates } from "./lib/app-update";
 
 installSessionGuard();
+if (!import.meta.env.DEV) installAppUpdates();
 
 const isLocalHost = ["localhost", "127.0.0.1", "::1"].includes(window.location.hostname);
 
