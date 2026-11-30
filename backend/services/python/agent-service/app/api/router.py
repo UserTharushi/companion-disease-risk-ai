@@ -1,9 +1,10 @@
 import logging
+from typing import Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
-from app.agents import fallback
+from app.agents import fallback, tools
 from app.agents.graph import get_graph
 from app.core import cache
 from app.core.llm import invoke_text
@@ -24,6 +25,20 @@ router = APIRouter()
 @router.get("/health")
 def health():
     return {"status": "ok", "service": "agent-service"}
+
+
+def _pet_owner(uid: Optional[str], role: Optional[str], pet_id: str) -> Optional[str]:
+    """The pet's owner when the signed-in caller may use this pet, else 403/503.
+
+    Identity headers are stamped by the api-gateway from a verified JWT; without
+    them the call comes from another service and nothing is checked.
+    """
+    if not uid:
+        return None
+    status, owner_id = tools.pet_owner(uid, (role or "").lower(), pet_id)
+    if status != 200:
+        raise HTTPException(status_code=status, detail="You don't have access to this pet" if status == 403 else "Could not check access to this pet")
+    return owner_id
 
 
 def _response_from_state(state: dict, include_prediction: bool) -> AgentResponse:
@@ -54,10 +69,17 @@ def _fallback_response(risk_level: str, confidence: float, diseases: list[dict],
 
 
 @router.post("/analyze", response_model=AgentResponse)
-def analyze(payload: AnalyzeRequest):
+def analyze(
+    payload: AnalyzeRequest,
+    x_user_id: Optional[str] = Header(default=None),
+    x_user_role: Optional[str] = Header(default=None),
+):
     """Full three-agent pipeline: Disease Risk Prediction Agent (calls the ML
     service) -> Explainable Care Recommendation Agent -> Veterinary Discovery
     & Booking Agent."""
+    owner_id = _pet_owner(x_user_id, x_user_role, payload.pet_id)
+    if owner_id:
+        payload.owner_id = owner_id
     symptom_payload = payload.model_dump(exclude={"owner_location", "image_data_url"})
     try:
         state = get_graph().invoke({
@@ -78,10 +100,15 @@ def analyze(payload: AnalyzeRequest):
 
 
 @router.post("/recommend", response_model=AgentResponse)
-def recommend(payload: AgentRequest):
-    """Legacy path: caller already has a prediction; Agent 1 passes it through."""
+def recommend(
+    payload: AgentRequest,
+    x_user_id: Optional[str] = Header(default=None),
+    x_user_role: Optional[str] = Header(default=None),
+):
+    """A saved assessment reopened: the caller already has a prediction; Agent 1 passes it through."""
+    _pet_owner(x_user_id, x_user_role, payload.pet_id)
     diseases = ",".join(sorted(d.disease for d in payload.predicted_diseases))
-    key = f"{payload.pet_id}|{payload.risk_level}|{diseases}|{bool(payload.owner_location)}|{payload.language}"
+    key = f"{payload.pet_id}|{payload.risk_level}|{diseases}|{bool(payload.owner_location)}|{payload.language}|{payload.triage}|{','.join(payload.red_flags)}"
     cached = cache.get(key)
     if cached is not None:
         return cached
@@ -92,6 +119,8 @@ def recommend(payload: AgentRequest):
             "risk_level": payload.risk_level,
             "confidence_score": payload.confidence_score,
             "predicted_diseases": [d.model_dump() for d in payload.predicted_diseases],
+            "red_flags": payload.red_flags,
+            "triage": payload.triage,
             "symptoms": payload.symptoms,
             "notes": payload.notes,
             "owner_location": payload.owner_location.model_dump() if payload.owner_location else None,
@@ -166,8 +195,10 @@ async def chat(payload: ChatRequest):
 
 
 @router.post("/monitor/run")
-async def monitor_run():
-    """Manual trigger for the autonomous monitoring cycle (demo/viva use)."""
+async def monitor_run(x_user_id: Optional[str] = Header(default=None), x_user_role: Optional[str] = Header(default=None)):
+    """Manual trigger for the autonomous monitoring cycle (demo/viva use); admins only."""
+    if x_user_id and (x_user_role or "").lower() != "admin":
+        raise HTTPException(status_code=403, detail="Admin role required")
     summary = await run_in_threadpool(run_monitoring_cycle)
     return {"success": True, "data": summary}
 

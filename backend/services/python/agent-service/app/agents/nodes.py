@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 
 from app.agents import fallback, tools
@@ -107,6 +108,8 @@ def disease_risk_prediction_agent(state: AgentState) -> AgentState:
                 "risk_level": state.get("risk_level"),
                 "confidence_score": state.get("confidence_score"),
                 "predicted_diseases": state.get("predicted_diseases", []),
+                "red_flags": state.get("red_flags") or [],
+                "triage": state.get("triage"),
                 "model_version": "precomputed",
             },
         }
@@ -160,6 +163,38 @@ def _rule_urgency(state: AgentState) -> dict:
         "personalized_summary": "",
         "_degraded": True,
     }
+
+
+# A stated length of time, with the number on either side of the unit:
+# "48 hours", "24-48 hours", "පැය 24", "48 மணிநேரம்".
+_HOUR_WORDS = r"hours?|hrs?|පැය|மணி"
+_DAY_WORDS = r"days?|දින|දවස්|நாள|நாட்"
+_TIME_STATED = re.compile(
+    rf"\d+(?:\s*(?:-|–|to)\s*\d+)?[\s-]*(?:{_HOUR_WORDS}|{_DAY_WORDS})|(?:{_HOUR_WORDS}|{_DAY_WORDS})\s*\d+(?:\s*(?:-|–|to)\s*\d+)?",
+    re.IGNORECASE,
+)
+
+
+def _same_timing(text: str, urgency: int | None, duration_days: int | None) -> str:
+    """`text` without the sentences that give a time of their own.
+
+    The time to see a vet is fixed after the model has answered (red flags,
+    routine pattern, high-risk floor), so its sentence can name another one and
+    the page then shows two. The length the owner reported is left in.
+    """
+    allowed = {("h", urgency), ("d", duration_days)}
+    if urgency and urgency % 24 == 0:
+        allowed.add(("d", urgency // 24))
+    kept = []
+    for sentence in re.split(r"(?<=[.!?])\s+", text.strip()):
+        times = {
+            ("d" if re.search(_DAY_WORDS, found, re.IGNORECASE) else "h", int(n))
+            for found in _TIME_STATED.findall(sentence)
+            for n in re.findall(r"\d+", found)
+        }
+        if times <= allowed:
+            kept.append(sentence)
+    return " ".join(kept)
 
 
 def _confidence_interpretation(language: str, confidence: float) -> str:
@@ -264,6 +299,12 @@ def explainable_care_recommendation_agent(state: AgentState) -> AgentState:
     prediction = state.get("prediction") or {}
 
     # ── LLM reasoning (urgency + personalized explanation), rule fallback ──
+    if prediction.get("red_flags"):
+        timing = "The timing is already decided: the owner must contact a vet today."
+    elif prediction.get("triage") == "routine":
+        timing = "The timing is already decided: a routine visit within the next few days, sooner if it gets worse. It is not urgent."
+    else:
+        timing = ""
     prompt = f"""You are a veterinary triage assistant inside a decision support app for pet owners.
 This is guidance, NOT a diagnosis. Analyse the case and reply with ONLY a JSON object.
 
@@ -278,6 +319,7 @@ Case:
 - Vaccination records on file: {len(state.get('vaccinations', []))}
 
 IMPORTANT: write "rationale", "personalized_summary" and "image_findings" in {LANGUAGE_NAMES.get(normalize(state.get("language")), "English")} — the owner's preferred language. Keys and structure stay in English.
+IMPORTANT: "urgency_hours" is the only place for a time. In "rationale" and "personalized_summary" never write a number of hours or days for seeing a vet or for watching the pet; the app shows the time itself. {timing}
 
 Reply JSON schema:
 {{"urgency_hours": <int hours within which a vet should be seen, or null if home monitoring suffices>,
@@ -305,6 +347,9 @@ Reply JSON schema:
             urgency = max(1, min(int(urgency), 24 * 14))
         except (TypeError, ValueError):
             urgency = None
+    # A moderate risk is never left without a visit.
+    if state.get("risk_level") == "medium" and urgency is None:
+        urgency = 48
     # Safety floor: never let the LLM relax a high-risk case below rule urgency
     if state.get("risk_level") == "high" and (urgency is None or urgency > 24):
         urgency = 24
@@ -351,7 +396,9 @@ Reply JSON schema:
         })
 
     # ── Explainability: confidence interpretation + most influential signals ──
-    rationale = str(result.get("rationale", ""))
+    duration_days = (state.get("symptom_payload") or {}).get("symptom_duration_days")
+    rationale = _same_timing(str(result.get("rationale") or ""), urgency, duration_days)
+    summary = _same_timing(str(result.get("personalized_summary") or ""), urgency, duration_days)
     explanation_extras = _confidence_interpretation(lang, state.get("confidence_score", 0.5))
     explanation_extras += _top_feature_sentence(state)
 
@@ -373,7 +420,7 @@ Reply JSON schema:
     return {
         "urgency_hours": urgency,
         "urgency_rationale": (rationale + " " + explanation_extras).strip(),
-        "personalized_summary": str(result.get("personalized_summary", "")),
+        "personalized_summary": summary,
         "image_findings": image_findings,
         "vaccination_findings": findings,
         "degraded": state.get("degraded", False) or degraded,
@@ -516,7 +563,7 @@ def response_composer(state: AgentState) -> AgentState:
             "message": state.get("personalized_summary") or msg(lang, "routine_message"),
             "urgency_hours": urgency,
         })
-    elif risk in {"medium", "high"}:
+    elif risk in {"medium", "high"} or urgency is not None:
         default_message = msg(lang, "composer_vet_message", risk=risk_localized)
         default_message += msg(lang, "composer_within_hours", hours=urgency) if urgency else "."
         recommendations.append({

@@ -1,5 +1,6 @@
 import { Router, type Request } from "express";
 import { PetAccessGrantModel, toGrant } from "../models/clinic.models";
+import { petFor } from "../services/pet-access";
 
 export const accessRouter = Router();
 
@@ -67,7 +68,10 @@ accessRouter.post("/", async (req, res, next) => {
     if (!petId || !vetUserId) {
       return res.status(400).json({ success: false, message: "petId and vetUserId are required" });
     }
-    const ownerId = user.role === "admin" && req.body.ownerId ? String(req.body.ownerId) : user.uid;
+    // Only a pet they own can be shared; its owner is the pet's, not the request's.
+    const access = await petFor(user, petId);
+    if ("status" in access) return res.status(access.status).json({ success: false, message: access.message, code: "pet_not_allowed" });
+    const ownerId = access.pet.ownerId;
 
     const doc = await PetAccessGrantModel.findOneAndUpdate(
       { petId: String(petId), vetUserId: String(vetUserId), source: "owner_consent" },

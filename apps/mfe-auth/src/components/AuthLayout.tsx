@@ -36,9 +36,22 @@ type AuthLayoutProps = {
   phoneLanguageOnly?: boolean;
   /** Phones: no language / theme controls in the top bar (sign-in design); they stay on the welcome page. */
   phoneNoControls?: boolean;
+  /** Phones: the "MUI" designs of the welcome, role and sign-up pages — the larger logo without a tagline, white
+   *  pills with the short language code, the page's own background, and a footer wave drawn by the page itself. */
+  phoneMui?: "welcome" | "role" | "signup" | "signin";
   /** Phones: less space under the content, so a page sized to one screen doesn't scroll for padding alone. */
   snugPhone?: boolean;
 };
+
+const MUI_PHONE_BG = {
+  welcome: "max-lg:bg-[#f7f9f9]",
+  role: "max-lg:bg-gradient-to-b max-lg:from-[#fafcfc] max-lg:via-[#f6fbf9] max-lg:to-[#eef9f2] max-lg:dark:bg-none",
+  signup: "max-lg:bg-[#f7fbfb]",
+  signin: "max-lg:bg-[#f7fbfa]",
+};
+
+// White, borderless, dark ink; 36px as drawn, with a larger tap area around it.
+const MUI_PILL = "max-lg:relative max-lg:!border-transparent max-lg:!bg-white max-lg:!text-[#16222c] max-lg:shadow-[0_2px_10px_rgba(14,59,67,0.10)] max-lg:after:absolute max-lg:after:-inset-1 max-lg:after:content-[''] max-lg:dark:!bg-surface max-lg:dark:!text-accent";
 
 /** The bottom of the photo panel (welcome design): a green band, then pale mint, rising to the right. */
 function HeroWave() {
@@ -88,8 +101,8 @@ function FeatureGlyph({ base: Base, detail, className }: { base: LucideIcon; det
     <span className={cn("relative inline-flex", className)}>
       <Base className="h-full w-full fill-current" strokeWidth={1.5} />
       {detail === "paw"
-        ? <SolidPaw className="absolute left-1/2 top-[44%] h-[42%] w-[42%] -translate-x-1/2 -translate-y-1/2 text-[#14614f]" />
-        : <Plus className="absolute left-1/2 top-[56%] h-[46%] w-[46%] -translate-x-1/2 -translate-y-1/2 text-[#14614f]" strokeWidth={3.5} />}
+        ? <SolidPaw className="absolute left-1/2 top-[44%] h-[42%] w-[42%] -translate-x-1/2 -translate-y-1/2 text-[#156b55]" />
+        : <Plus className="absolute left-1/2 top-[56%] h-[46%] w-[46%] -translate-x-1/2 -translate-y-1/2 text-[#156b55]" strokeWidth={3.5} />}
     </span>
   );
 }
@@ -192,7 +205,7 @@ export function AuthHero({ className, subtitleKey }: { className?: string; subti
  * page's content on a near-white background on the right, with the language
  * menu and the light/dark toggle above it and paw prints in the corner.
  */
-export function AuthLayout({ children, minimal, wide, heroSubtitleKey, back, heroOnMobile, mobileFooter, fillMobile, phoneArt, roundBack, phoneLanguageOnly, snugPhone, phoneNoControls }: AuthLayoutProps) {
+export function AuthLayout({ children, minimal, wide, heroSubtitleKey, back, heroOnMobile, mobileFooter, fillMobile, phoneArt, roundBack, phoneLanguageOnly, snugPhone, phoneNoControls, phoneMui }: AuthLayoutProps) {
   const language = useLanguageStore((state) => state.language);
   const { goBack } = useHistoryBack(back);
   if (minimal) {
@@ -200,7 +213,7 @@ export function AuthLayout({ children, minimal, wide, heroSubtitleKey, back, her
   }
 
   return (
-    <div className={cn("flex min-h-screen w-full flex-col bg-[#f8fbfb] font-display dark:bg-surface-secondary lg:flex-row", phoneArt && "max-lg:bg-[#f5faf9]")}>
+    <div className={cn("flex min-h-screen w-full flex-col bg-[#f8fbfb] font-display dark:bg-surface-secondary lg:flex-row", phoneArt && "max-lg:bg-[#f5faf9]", phoneMui && cn(MUI_PHONE_BG[phoneMui], "max-lg:min-h-dvh max-lg:dark:!bg-surface-secondary"))}>
       {/* Pinned at screen height: on a long form (vet sign-up) the panel used
           to stretch with the page, zooming the photo and scrolling it away. */}
       <AuthHero subtitleKey={heroSubtitleKey} className="hidden shrink-0 px-[clamp(28px,3.4vw,60px)] pt-[clamp(18px,1.6vw,28px)] lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[62%] lg:self-start" />
@@ -210,8 +223,8 @@ export function AuthLayout({ children, minimal, wide, heroSubtitleKey, back, her
         <PanelArt soft={!heroOnMobile} />
         {phoneArt ? (
           <>
-            <img src={phoneArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 w-full select-none dark:hidden lg:hidden" />
-            <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute right-0 top-16 -z-10 hidden w-[46%] max-w-[220px] select-none dark:block lg:!hidden" />
+            <img src={phoneArt} alt="" aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 -z-10 w-full select-none dark:hidden lg:hidden", phoneMui ? "top-[calc(max(14px,env(safe-area-inset-top))-14px)]" : "top-0")} />
+            <img src={petsCutout} alt="" aria-hidden="true" className={cn("pointer-events-none absolute right-0 top-16 -z-10 hidden w-[46%] max-w-[220px] select-none dark:block lg:!hidden", phoneMui === "role" && "top-24 w-[50%]")} />
           </>
         ) : null}
         {/* Tablets: paw prints in the corner. */}
@@ -220,19 +233,19 @@ export function AuthLayout({ children, minimal, wide, heroSubtitleKey, back, her
           <PawPrint className="-ml-12 mt-2 h-[clamp(30px,2.3vw,42px)] w-[clamp(30px,2.3vw,42px)] -rotate-12 fill-current" />
         </div>
         {/* Phones (mobile designs): a soft mint wave along the bottom with a paw in each corner. */}
-        <svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none" className={cn("pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-24 w-full text-[#dcefe7] dark:text-primary/10 lg:hidden", heroOnMobile && "hidden")}>
+        <svg aria-hidden="true" viewBox="0 0 400 100" preserveAspectRatio="none" className={cn("pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-24 w-full text-[#dcefe7] dark:text-primary/10 lg:hidden", (heroOnMobile || phoneMui) && "hidden")}>
           <path d="M0 40 C90 10 170 70 260 50 C320 36 370 18 400 26 L400 100 L0 100 Z" fill="currentColor" opacity="0.6" />
           <path d="M0 64 C110 40 200 92 300 70 C350 60 380 52 400 56 L400 100 L0 100 Z" fill="currentColor" />
         </svg>
-        <PawPrint aria-hidden="true" className={cn("pointer-events-none absolute bottom-4 left-4 -z-10 h-8 w-8 -rotate-12 fill-current text-[#bfe0d4] dark:text-primary/25 lg:hidden", heroOnMobile && "hidden")} />
-        <PawPrint aria-hidden="true" className={cn("pointer-events-none absolute bottom-6 right-5 -z-10 h-8 w-8 rotate-12 fill-current text-[#bfe0d4] dark:text-primary/25 lg:hidden", heroOnMobile && "hidden")} />
+        <PawPrint aria-hidden="true" className={cn("pointer-events-none absolute bottom-4 left-4 -z-10 h-8 w-8 -rotate-12 fill-current text-[#bfe0d4] dark:text-primary/25 lg:hidden", (heroOnMobile || phoneMui) && "hidden")} />
+        <PawPrint aria-hidden="true" className={cn("pointer-events-none absolute bottom-6 right-5 -z-10 h-8 w-8 rotate-12 fill-current text-[#bfe0d4] dark:text-primary/25 lg:hidden", (heroOnMobile || phoneMui) && "hidden")} />
 
-        <div className={cn("flex items-center justify-between gap-2 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] sm:gap-3 sm:px-8 sm:py-7 lg:pb-3 lg:pl-[5vw] lg:pr-[clamp(24px,2.2vw,44px)] lg:pt-[clamp(18px,1.7vw,30px)]")}>
-          <div className="flex min-w-0 items-center gap-1.5 sm:gap-2 lg:invisible">
+        <div className={cn("flex items-center justify-between gap-2 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] sm:gap-3 sm:px-8 sm:py-7 lg:pb-3 lg:pl-[5vw] lg:pr-[clamp(24px,2.2vw,44px)] lg:pt-[clamp(18px,1.7vw,30px)]", phoneMui && "max-lg:!px-5 max-lg:!pb-0 max-lg:!pt-[max(14px,env(safe-area-inset-top))]")}>
+          <div className={cn("flex min-w-0 items-center gap-1.5 sm:gap-2 lg:invisible", phoneMui && "max-lg:gap-2", (phoneMui === "signup" || phoneMui === "signin") && "max-lg:gap-1")}>
             {back ? (
               roundBack ? (
-                <button type="button" onClick={goBack} aria-label={t(language, "back")} className="-ml-1 mr-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#163a6b] shadow-[0_4px_14px_rgba(14,59,67,0.10)] dark:bg-surface dark:text-accent lg:hidden">
-                  <ChevronLeft className="h-6 w-6" />
+                <button type="button" onClick={goBack} aria-label={t(language, "back")} className={cn("-ml-1 mr-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#163a6b] shadow-[0_4px_14px_rgba(14,59,67,0.10)] dark:bg-surface dark:text-accent lg:hidden", phoneMui && "mr-[min(20px,4vw)] h-10 w-10 text-[#33384a] max-[359px]:mr-1")}>
+                  {phoneMui === "signin" ? <ArrowLeft className="h-[22px] w-[22px]" strokeWidth={2.2} /> : <ChevronLeft className="h-6 w-6" />}
                 </button>
               ) : (
                 <button type="button" onClick={goBack} aria-label={t(language, "back")} className="-ml-1 flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-[#0e3b43] hover:bg-surface-tertiary dark:text-accent lg:hidden">
@@ -240,20 +253,20 @@ export function AuthLayout({ children, minimal, wide, heroSubtitleKey, back, her
                 </button>
               )
             ) : null}
-            <BrandMark className={cn("shrink-0", back ? "h-10 w-10" : "h-11 w-11 sm:h-10 sm:w-10")} />
+            <BrandMark className={cn("shrink-0", back ? "h-10 w-10" : "h-11 w-11 sm:h-10 sm:w-10", phoneMui === "signup" && "max-[359px]:h-9 max-[359px]:w-9", phoneMui === "signin" && "max-lg:h-10 max-lg:w-10 max-[359px]:h-9 max-[359px]:w-9", phoneMui && phoneMui !== "signup" && phoneMui !== "signin" && "max-lg:h-[49px] max-lg:w-[49px] max-[359px]:h-10 max-[359px]:w-10")} />
             <span className="min-w-0">
-              <BrandName className="block text-[20px] leading-none sm:text-[19px]" />
+              <BrandName className={cn("block text-[20px] leading-none sm:text-[19px]", phoneMui && (phoneMui === "signin" ? "max-lg:text-[19px] max-[359px]:text-[17px]" : phoneMui === "signup" ? "max-lg:text-[18px] max-[359px]:text-[17px]" : "max-lg:text-[21px] max-[359px]:text-[18px]"))} />
               {/* The tagline under the name, as in the phone designs. */}
-              <span className="mt-1 block truncate whitespace-nowrap text-[11px] font-medium leading-none tracking-wide text-[#6b8394] dark:text-accent-subtle max-[379px]:hidden lg:hidden">{t(language, "brandTaglineShort")}</span>
+              <span className={cn("mt-1 block truncate whitespace-nowrap text-[11px] font-medium leading-none tracking-wide text-[#6b8394] dark:text-accent-subtle max-[379px]:hidden lg:hidden", phoneMui && "hidden")}>{t(language, "brandTaglineShort")}</span>
             </span>
           </div>
           <div className={cn("flex shrink-0 items-center gap-2 sm:gap-3", phoneNoControls && "max-lg:hidden")}>
-            <LanguageMenu className={cn("max-sm:gap-1.5 max-sm:pl-2.5 max-sm:pr-2 max-sm:text-[13px] lg:h-[clamp(40px,2.9vw,50px)] lg:border-transparent lg:px-[clamp(14px,1.1vw,18px)] lg:text-[clamp(14px,1.05vw,18px)] lg:shadow-[0_3px_12px_rgba(14,59,67,0.12)]", phoneLanguageOnly && "max-lg:!border-transparent max-lg:!bg-white max-lg:shadow-[0_4px_14px_rgba(14,59,67,0.08)] max-lg:dark:!bg-surface max-sm:pl-3 max-sm:pr-2.5")} />
-            <span className={cn("contents", phoneLanguageOnly && "max-lg:hidden")}><ThemeToggle className="lg:h-[clamp(40px,2.9vw,50px)] lg:w-[clamp(40px,2.9vw,50px)] lg:border-transparent lg:shadow-[0_3px_12px_rgba(14,59,67,0.12)]" /></span>
+            <LanguageMenu short={Boolean(phoneMui)} className={cn("max-sm:gap-1.5 max-sm:pl-2.5 max-sm:pr-2 max-sm:text-[13px] lg:h-[clamp(40px,2.9vw,50px)] lg:border-transparent lg:px-[clamp(14px,1.1vw,18px)] lg:text-[clamp(14px,1.05vw,18px)] lg:shadow-[0_3px_12px_rgba(14,59,67,0.12)]", phoneLanguageOnly && "max-lg:!border-transparent max-lg:!bg-white max-lg:shadow-[0_4px_14px_rgba(14,59,67,0.08)] max-lg:dark:!bg-surface max-sm:pl-3 max-sm:pr-2.5", phoneMui && MUI_PILL, phoneMui && "max-lg:h-9 max-lg:gap-1.5 max-lg:pl-3 max-lg:pr-2.5 max-lg:text-[13px] max-lg:[&_svg]:text-current")} />
+            <span className={cn("contents", phoneLanguageOnly && "max-lg:hidden")}><ThemeToggle className={cn("lg:h-[clamp(40px,2.9vw,50px)] lg:w-[clamp(40px,2.9vw,50px)] lg:border-transparent lg:shadow-[0_3px_12px_rgba(14,59,67,0.12)]", phoneMui && MUI_PILL, phoneMui && "max-lg:h-9 max-lg:w-9")} /></span>
           </div>
         </div>
 
-        <div className={cn("flex flex-1 items-start justify-center px-5 pb-[calc(3rem+env(safe-area-inset-bottom))] sm:px-10 lg:items-center lg:pb-10 lg:pl-[5vw] lg:pr-[3vw]", heroOnMobile && "lg:pb-[9vh] lg:pl-[7vw] lg:pr-[3.5vw]", mobileFooter && "max-lg:pb-[100px]", fillMobile && "max-lg:items-stretch", fillMobile && !mobileFooter && "max-lg:pb-16", snugPhone && "max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))]")}>
+        <div className={cn("flex flex-1 items-start justify-center px-5 pb-[calc(3rem+env(safe-area-inset-bottom))] sm:px-10 lg:items-center lg:pb-10 lg:pl-[5vw] lg:pr-[3vw]", heroOnMobile && "lg:pb-[9vh] lg:pl-[7vw] lg:pr-[3.5vw]", mobileFooter && "max-lg:pb-[100px]", fillMobile && "max-lg:items-stretch", fillMobile && !mobileFooter && "max-lg:pb-16", snugPhone && "max-lg:pb-[calc(0.75rem+env(safe-area-inset-bottom))]", phoneMui && "max-lg:!pb-0")}>
           <div className={cn("w-full animate-in", wide ? "max-w-[620px]" : "max-w-[460px]", heroOnMobile && "lg:max-w-[640px]", fillMobile && "max-lg:flex max-lg:flex-col")}>
             {children}
           </div>

@@ -74,6 +74,16 @@ def test_a_reply_sent_as_parts_is_joined(models):
     assert llm.invoke_json("hi") == {"a": 1}
 
 
+@pytest.mark.parametrize("reply", [
+    '{"a": "line one\nline two"}',
+    'Here it is: {"a": "line one\nline two"} I hope this helps.',
+    '```json\n{"a": "line one\nline two"}\n```',
+])
+def test_untidy_json_is_still_read(models, reply):
+    models(FakeLlm(reply), None)
+    assert llm.invoke_json("hi") == {"a": "line one\nline two"}
+
+
 def test_a_used_up_daily_allowance_pauses_the_main_model_longer(models):
     models(FakeLlm(error=RuntimeError("429 requests per day limit exceeded")), FakeLlm("backup"))
     assert llm.invoke_text("hi") == "backup"

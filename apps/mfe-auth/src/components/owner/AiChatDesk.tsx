@@ -36,7 +36,7 @@ export function AiChatBanner({ tr, latin }: { tr: Tr; latin: boolean }) {
       <img src={bannerArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-right dark:brightness-[0.5]" />
       <div className="absolute bottom-[12%] left-[4.9%] top-[30%] flex w-[45%] flex-col justify-center">
         <div className="flex items-center gap-[clamp(14px,1.8vw,30px)]">
-          <span className="flex h-[clamp(58px,5.5vw,92px)] w-[clamp(58px,5.5vw,92px)] shrink-0 items-center justify-center rounded-[26%] bg-gradient-to-br from-[#0b5560] via-[#0c5f5f] to-[#0f7a66] text-white shadow-[0_8px_20px_rgba(11,85,96,0.28)]">
+          <span className="flex h-[clamp(58px,5.5vw,92px)] w-[clamp(58px,5.5vw,92px)] shrink-0 items-center justify-center rounded-[26%] bg-gradient-to-br from-[#0b5560] via-[#0c5f5f] to-[#156b55] text-white shadow-[0_8px_20px_rgba(11,85,96,0.28)]">
             <MessageCircleMore className="h-[58%] w-[58%]" strokeWidth={1.7} />
           </span>
           <div className="min-w-0">
@@ -53,17 +53,17 @@ export function AiChatBanner({ tr, latin }: { tr: Tr; latin: boolean }) {
 export function ChatSectionTitle({ icon: Icon, children, action }: { icon: LucideIcon; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h3 className={cn("flex items-center gap-3.5 text-[20px]/[1.25] font-bold", NAVY)}><Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-[#0f7a66] dark:text-primary" />{children}</h3>
+      <h3 className={cn("flex items-center gap-3.5 text-[20px]/[1.25] font-bold", NAVY)}><Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" />{children}</h3>
       {action}
     </div>
   );
 }
 
 const TOPIC_LOOK: Record<string, { icon: typeof HousePlus | LucideIcon; tone: string }> = {
-  symptoms: { icon: Stethoscope, tone: "bg-[#dbf5e9] text-[#0f7a66]" },
-  care: { icon: HousePlus, tone: "bg-[#dbf5e9] text-[#0f7a66]" },
+  symptoms: { icon: Stethoscope, tone: "bg-[#dbf5e9] text-[#156b55]" },
+  care: { icon: HousePlus, tone: "bg-[#dbf5e9] text-[#156b55]" },
   vaccines: { icon: Syringe, tone: "bg-[#d3ebfb] text-[#1283c4]" },
-  general: { icon: CircleHelp, tone: "bg-[#dbf5e9] text-[#0f7a66]" },
+  general: { icon: CircleHelp, tone: "bg-[#dbf5e9] text-[#156b55]" },
 };
 
 export function ChatTopicCards({ topics, active, onPick, latin }: { latin: boolean; topics: Array<{ key: string; title: string; example: string }>; active: string | null; onPick: (key: string) => void }) {
@@ -76,7 +76,7 @@ export function ChatTopicCards({ topics, active, onPick, latin }: { latin: boole
             key={t.key}
             type="button"
             onClick={() => onPick(t.key)}
-            className={cn(CARD, "group relative flex min-h-[150px] flex-col items-start rounded-[26px] px-4 pb-4 pt-3.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_26px_rgba(14,59,67,0.09)] 2xl:min-h-[188px]", active === t.key && "!border-[#0f7a66]/60 ring-2 ring-[#0f7a66]/15")}
+            className={cn(CARD, "group relative flex min-h-[150px] flex-col items-start rounded-[26px] px-4 pb-4 pt-3.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-[0_10px_26px_rgba(14,59,67,0.09)] 2xl:min-h-[188px]", active === t.key && "!border-[#156b55]/60 ring-2 ring-[#156b55]/15")}
           >
             <span className={cn("flex h-[60px] w-[60px] items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", look.tone)}><look.icon className="h-[30px] w-[30px]" /></span>
             <span className={cn("mt-3 block w-full pr-7 font-bold [overflow-wrap:break-word]", latin ? "text-[17px]/[1.3] min-[1400px]:pr-[30%]" : "text-[16px]/[1.35]", NAVY)}>{t.title}</span>
@@ -93,10 +93,10 @@ export function ChatTopicCards({ topics, active, onPick, latin }: { latin: boole
 export function ChatQuestionBox({ tr, field, canSend, onSubmit, count }: { tr: Tr; field: ReactNode; canSend: boolean; onSubmit: () => void; count: string }) {
   return (
     <div>
-      <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }} className="flex items-center gap-3 rounded-[35px] border border-[#d8ece6] bg-white py-[7px] pl-4 pr-2 shadow-[0_4px_16px_rgba(14,59,67,0.06)] transition focus-within:border-[#0f7a66] focus-within:ring-2 focus-within:ring-[#0f7a66]/15 dark:border-border dark:bg-surface">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f1f6fb] text-[#0f7a66] dark:bg-primary/15 dark:text-primary"><Sparkles className="h-5 w-5" /></span>
+      <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }} className="flex items-center gap-3 rounded-[35px] border border-[#d8ece6] bg-white py-[7px] pl-4 pr-2 shadow-[0_4px_16px_rgba(14,59,67,0.06)] transition focus-within:border-[#156b55] focus-within:ring-2 focus-within:ring-[#156b55]/15 dark:border-border dark:bg-surface">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f1f6fb] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Sparkles className="h-5 w-5" /></span>
         {field}
-        <button type="submit" disabled={!canSend} aria-label={tr("send")} className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#12806a] to-[#0b5d50] text-white shadow-[0_6px_14px_rgba(11,93,80,0.28)] transition hover:brightness-110 disabled:cursor-not-allowed dark:from-primary dark:to-primary">
+        <button type="submit" disabled={!canSend} aria-label={tr("send")} className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#12806a] to-[#0f5545] text-white shadow-[0_6px_14px_rgba(11,93,80,0.28)] transition hover:brightness-110 disabled:cursor-not-allowed dark:from-primary dark:to-primary">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[26px] w-[26px]"><path fill="currentColor" d="M21.6 2.7a.8.8 0 0 0-.85-.17L2.9 9.5a.8.8 0 0 0 .03 1.5l6.1 2.1 8.2-7-6.6 8 2 6.3a.8.8 0 0 0 1.5.06l7.67-16.9a.8.8 0 0 0-.2-.86z" /><path fill="currentColor" d="m9 14.6 1.2 4.6-2.9 2c-.5.3-1-.1-.9-.6z" opacity=".8" /></svg>
         </button>
       </form>
@@ -116,7 +116,7 @@ function speciesIn(text: string): "cat" | "dog" | null {
 }
 
 /** "2 hours ago", in the reader's language. */
-function timeAgo(iso: string, locale: string) {
+export function timeAgo(iso: string, locale: string) {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: mins < 1 ? "auto" : "always" });
   if (mins < 1) return rtf.format(0, "second");
@@ -135,20 +135,20 @@ export function ChatRecent({ tr, locale, items, total, showAll, onToggleAll, onO
       <ChatSectionTitle
         icon={Clock}
         action={total > 2 ? (
-          <button type="button" onClick={onToggleAll} className="inline-flex items-center gap-2 py-1 text-[15px] font-bold text-[#0b5d50] hover:underline dark:text-primary">{showAll ? tr("showFewer") : tr("viewAll")}<ArrowRight className="h-4 w-4" /></button>
+          <button type="button" onClick={onToggleAll} className="inline-flex items-center gap-2 py-1 text-[15px] font-bold text-[#0f5545] hover:underline dark:text-primary">{showAll ? tr("showFewer") : tr("viewAll")}<ArrowRight className="h-4 w-4" /></button>
         ) : null}
       >{tr("recentConversations")}</ChatSectionTitle>
       {items.length === 0 ? (
-        <p className={cn("mt-3 flex items-center gap-3 rounded-full border border-[#e0eeea] px-5 py-3.5 text-[14px] dark:border-border", BODY)}><MessageSquareDashed className="h-5 w-5 shrink-0 text-[#0f7a66] dark:text-primary" />{tr("noConversationsYet")}</p>
+        <p className={cn("mt-3 flex items-center gap-3 rounded-full border border-[#e0eeea] px-5 py-3.5 text-[14px] dark:border-border", BODY)}><MessageSquareDashed className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />{tr("noConversationsYet")}</p>
       ) : (
         <ul className="mt-3 grid gap-4 2xl:grid-cols-2">
           {items.map((c) => {
             const pet = speciesIn(c.text);
             return (
-              <li key={c.id} className="group relative rounded-full border border-[#e0eeea] bg-white transition hover:border-[#0f7a66]/40 hover:shadow-[0_4px_14px_rgba(14,59,67,0.07)] dark:border-border dark:bg-surface">
+              <li key={c.id} className="group relative rounded-full border border-[#e0eeea] bg-white transition hover:border-[#156b55]/40 hover:shadow-[0_4px_14px_rgba(14,59,67,0.07)] dark:border-border dark:bg-surface">
                 <button type="button" onClick={() => onOpen(c.id)} className="flex w-full items-center gap-3 rounded-full py-2 pl-3 pr-4 text-left">
                   {pet ? <img src={pet === "cat" ? chatCat : chatDog} alt="" className="h-[58px] w-[58px] shrink-0 rounded-full object-cover" /> : (
-                    <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full bg-[#dbf5e9] text-[#0f7a66] dark:bg-primary/15 dark:text-primary"><c.icon className="h-7 w-7" /></span>
+                    <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full bg-[#dbf5e9] text-[#156b55] dark:bg-primary/15 dark:text-primary"><c.icon className="h-7 w-7" /></span>
                   )}
                   <span className="min-w-0 flex-1 group-focus-within:pr-8 group-hover:pr-8">
                     <span className={cn("block truncate text-[14px] font-medium", NAVY)}>{c.title}</span>
@@ -175,11 +175,11 @@ export function AiChatAside({ tr, onFindClinic }: { tr: Tr; onFindClinic: () => 
   return (
     <aside className="relative space-y-6 xl:pt-3.5">
       <section className={cn(CARD, "px-5 pb-2 pt-5")}>
-        <h3 className={cn("flex items-center gap-3.5 text-[19px] font-bold", NAVY)}><ShieldCheck className="h-7 w-7 shrink-0 text-[#0f7a66] dark:text-primary" />{tr("dkChatGuidelines")}</h3>
+        <h3 className={cn("flex items-center gap-3.5 text-[19px] font-bold", NAVY)}><ShieldCheck className="h-7 w-7 shrink-0 text-[#156b55] dark:text-primary" />{tr("dkChatGuidelines")}</h3>
         <ul className="mt-2">
           {rows.map(([Icon, title, desc]) => (
             <li key={title} className="flex items-stretch gap-5">
-              <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center self-center rounded-[18px] bg-[#e2f6ed] text-[#0f6b5c] shadow-[0_4px_10px_rgba(14,59,67,0.05)] dark:bg-primary/15 dark:text-primary"><Icon className="h-[26px] w-[26px]" /></span>
+              <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center self-center rounded-[18px] bg-[#e2f6ed] text-[#156b55] shadow-[0_4px_10px_rgba(14,59,67,0.05)] dark:bg-primary/15 dark:text-primary"><Icon className="h-[26px] w-[26px]" /></span>
               <span className="min-w-0 flex-1 border-t border-[#dcefe9] py-4 dark:border-border">
                 <span className={cn("block text-[15px]/[1.35] font-bold", NAVY)}>{tr(title)}</span>
                 <span className={cn("mt-0.5 block text-[14px]/[1.45]", BODY)}>{tr(desc)}</span>
@@ -204,7 +204,7 @@ export function AiChatAside({ tr, onFindClinic }: { tr: Tr; onFindClinic: () => 
       <section className="relative isolate overflow-hidden rounded-[22px] border border-[#c9ebdd] bg-gradient-to-br from-[#e4f8f0] to-[#c8ecdd] px-5 py-5 shadow-[0_6px_20px_rgba(14,59,67,0.05)] dark:border-border dark:from-surface-tertiary dark:to-surface-tertiary">
         <SolidPaw className="absolute bottom-3 right-5 -z-10 h-14 w-14 rotate-12 text-[#57cfa0] dark:text-primary/30" />
         <div className="flex gap-4">
-          <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full bg-[#bfe9d8] dark:bg-primary/15"><Heart className="h-9 w-9 fill-[#0f8a6a] text-[#0f8a6a] dark:fill-primary dark:text-primary" /></span>
+          <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full bg-[#bfe9d8] dark:bg-primary/15"><Heart className="h-9 w-9 fill-[#156b55] text-[#156b55] dark:fill-primary dark:text-primary" /></span>
           <div className="min-w-0 pr-14">
             <h3 className="text-[16px]/[1.35] font-bold text-[#0c3f4a] dark:text-accent">{tr("healthyPetsHappierLine")}</h3>
             <p className="mt-1 text-[14px]/[1.5] text-[#2f5566] dark:text-accent-muted">{tr("hereToHelpCare")}</p>

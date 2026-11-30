@@ -63,3 +63,14 @@ export function useTabRoute<T extends string>(params: {
 
   return { selectTab, canGoBack, goBack };
 }
+
+/**
+ * The section to start on, read from `?tab=` before the first render. Starting on the default and switching in
+ * the effect above drew the Overview ("Good morning, …") for a moment after every reload — e.g. a phone's
+ * drag-down refresh on the Shop page.
+ */
+export function initialTab<T extends string>(tabs: readonly T[], defaultTab: T): T {
+  if (typeof window === "undefined") return defaultTab;
+  const requested = new URLSearchParams(window.location.search).get("tab");
+  return tabs.includes(requested as T) ? (requested as T) : defaultTab;
+}

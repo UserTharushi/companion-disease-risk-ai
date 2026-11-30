@@ -69,7 +69,7 @@ const TYPE_LOOK: Record<ActionType, { icon: LucideIcon; cls: string }> = {
   update: { icon: Pencil, cls: "bg-[#eeeafd] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary" },
   remove: { icon: Trash2, cls: "bg-[#fdeee3] text-[#e0661b] dark:bg-warning/15 dark:text-warning-fg" },
   approve: { icon: Check, cls: "bg-[#e3f5ec] text-[#1f9254] dark:bg-success/15 dark:text-success-fg" },
-  other: { icon: History, cls: "bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary" },
+  other: { icon: History, cls: "bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary" },
 };
 
 type Tab = "perf" | "actions" | "log";
@@ -129,7 +129,7 @@ export function AdminAiAudit({ modelInfo, feedback, audit }: { modelInfo: ModelI
         {tabs.map(({ value, label, icon: Icon }) => (
           <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
             className={cn("flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-[14px] font-medium transition-colors sm:flex-none sm:px-5 max-sm:min-h-10 max-sm:flex-none max-sm:rounded-none max-sm:border-b-2 max-sm:border-transparent max-sm:px-0.5 max-sm:text-[14px] max-sm:[&>svg]:hidden",
-              tab === value ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary max-sm:border-[#1b6f5e] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#1b6f5e] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle")}>
+              tab === value ? "bg-[#156b55] text-white shadow-sm dark:bg-primary max-sm:border-[#156b55] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#156b55] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle")}>
             <Icon className="h-5 w-5" strokeWidth={1.75} />{label}
           </button>
         ))}
@@ -158,7 +158,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
   const macroF1 = (cm?.classification_report?.["macro avg"] as ClassReport | undefined)?.["f1-score"] ?? cm?.macro_f1;
 
   const cards = [
-    { key: "cond" as const, title: tr("aiCondTitle"), metric: tr("aiAccuracy"), value: cm?.accuracy, icon: Target, tile: "bg-[#e3f5ec] text-[#1b6f5e]", ring: "#1b6f5e", bar: "from-[#1b6f5e] to-[#7fd1b0]", wrap: "", wave: "text-[#e9f7f0] dark:text-primary/5" },
+    { key: "cond" as const, title: tr("aiCondTitle"), metric: tr("aiAccuracy"), value: cm?.accuracy, icon: Target, tile: "bg-[#e3f5ec] text-[#156b55]", ring: "#156b55", bar: "from-[#156b55] to-[#7fd1b0]", wrap: "", wave: "text-[#e9f7f0] dark:text-primary/5" },
     { key: "risk" as const, title: tr("aiRiskTitle"), metric: tr("aiRocAuc"), value: rm?.roc_auc, icon: ShieldCheck, tile: "bg-[#e3eefc] text-[#2f62b8]", ring: "#2f73c9", bar: "from-[#2f73c9] to-[#9cc4f0]", wrap: "", wave: "text-[#ebf2fc] dark:text-info/5" },
     { key: "overall" as const, title: tr("aiOverallTitle"), metric: tr("aiAvgF1"), value: macroF1, icon: Brain, tile: "bg-[#eeeafd] text-[#6c4fd6]", ring: "#7c5ce0", bar: "from-[#7c5ce0] to-[#c9b8f5]", wrap: "bg-gradient-to-br from-surface to-[#f6f2ff] dark:to-surface-secondary", wave: "text-[#f3effd] dark:text-primary/5" },
   ];
@@ -188,7 +188,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
                   <path d="M0 38 C 30 10, 60 54, 120 18 L120 0 L0 0 Z" fill="currentColor" />
                 </svg>
               );
-              const arrow = <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><ArrowUpRight className="h-4 w-4" /></span>;
+              const arrow = <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><ArrowUpRight className="h-4 w-4" /></span>;
               return language === "en" ? (
                 <button key={c.key} type="button" onClick={() => setDetails(c.key)} aria-label={`${c.title} · ${tr("aiViewDetails")}`} className={cn(card, "relative isolate flex min-w-0 flex-col items-start overflow-hidden rounded-[18px] px-2.5 pb-2.5 pt-3 text-left")}>
                   {wave}
@@ -233,7 +233,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-tertiary">
                 <div className={cn("h-full rounded-full bg-gradient-to-r", c.bar)} style={{ width: `${Math.round((c.value ?? 0) * 100)}%` }} />
               </div>
-              <button type="button" onClick={() => setDetails(c.key)} className="mt-3 inline-flex min-h-[40px] w-fit items-center gap-1.5 text-[13px] font-medium text-[#1b6f5e] hover:underline dark:text-primary">
+              <button type="button" onClick={() => setDetails(c.key)} className="mt-3 inline-flex min-h-[40px] w-fit items-center gap-1.5 text-[13px] font-medium text-[#156b55] hover:underline dark:text-primary">
                 {tr("aiViewDetails")}<ArrowRight className="h-3.5 w-3.5" />
               </button>
             </section>
@@ -252,7 +252,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
             <div className={cn("inline-flex rounded-full border border-[#e3efea] p-1 dark:border-border", isPhone && "w-full")} role="tablist">
               {(["real", "synthetic"] as const).map((k) => (
                 <button key={k} type="button" role="tab" aria-selected={set === k} onClick={() => setSet(k)}
-                  className={cn("rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors", isPhone && "min-h-9 flex-1 px-2", set === k ? "bg-[#1b6f5e] text-white dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent")}>
+                  className={cn("rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors", isPhone && "min-h-9 flex-1 px-2", set === k ? "bg-[#156b55] text-white dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent")}>
                   {fill(tr(k === "real" ? "aiReal" : "aiSynthetic"), { n: String(k === "real" ? REAL_CLASSES.length : SYNTH_CLASSES.length) })}
                 </button>
               ))}
@@ -293,7 +293,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef4f1] pt-2.5 dark:border-border">
                 <p className="flex items-center gap-1.5 text-xs text-accent-subtle"><Info className="h-3.5 w-3.5 shrink-0" />{fill(tr("aiShowingClasses"), { from: "1", to: String(allRows ? rows.length : Math.min(3, rows.length)), n: String(rows.length) })}</p>
                 {rows.length > 3 && (
-                  <button type="button" onClick={() => setAllRows((v) => !v)} className="inline-flex h-9 items-center gap-1 rounded-full border border-[#1b6f5e] px-3 text-[13px] font-semibold text-[#1b6f5e] dark:border-primary dark:text-primary">
+                  <button type="button" onClick={() => setAllRows((v) => !v)} className="inline-flex h-9 items-center gap-1 rounded-full border border-[#156b55] px-3 text-[13px] font-semibold text-[#156b55] dark:border-primary dark:text-primary">
                     {tr(allRows ? "aiShowFewer" : "aiViewAllResults")}<ArrowRight className={cn("h-3.5 w-3.5", allRows && "-rotate-90")} />
                   </button>
                 )}

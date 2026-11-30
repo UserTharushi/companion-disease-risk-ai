@@ -45,7 +45,7 @@ export function VetAvatar({ name, photoUrl, className }: { name: string; photoUr
   return photoUrl ? (
     <img src={photoUrl} alt={name} className={cn("h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-surface shadow-sm", className)} />
   ) : (
-    <span aria-hidden="true" className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#3aa892] to-[#117365] text-sm font-bold text-white shadow-sm", className)}>
+    <span aria-hidden="true" className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#25a882] to-[#156b55] text-sm font-bold text-white shadow-sm", className)}>
       {initials}
     </span>
   );

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowRight, Building2, Calendar, CalendarClock, CalendarDays, CheckCircle2, CircleX, Clock, History, Info, MapPin, Mars, PawPrint, Star, Venus, XCircle } from "lucide-react";
+import { ArrowRight, Building2, Calendar, CalendarClock, CalendarDays, CircleX, History, Info, MapPin, Mars, PawPrint, Star, Venus } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { PetAvatar } from "../PetAvatar";
 import { EmptyState } from "../ui/page";
@@ -7,6 +7,7 @@ import { SolidPaw } from "../ui/solid-paw";
 import art from "../../assets/images/appts-desk-art.webp";
 import artPlain from "../../assets/images/appts-desk-art-plain.webp";
 import type { OwnerAppt } from "./OwnerAppointments";
+import { sectionStatus } from "./appt-status";
 
 /**
  * Desktop My Appointments ("Mint Pet Care Appointments Dashboard.png"): banner, Upcoming / Past / Cancelled pills with
@@ -20,7 +21,7 @@ type Clinic = { name: string; address: string };
 
 const NAVY = "text-[#0f2a4d] dark:text-accent";
 const BODY = "text-[#3f5a92] dark:text-accent-muted";
-const GREEN = "text-[#0f7a66] dark:text-primary";
+const GREEN = "text-[#156b55] dark:text-primary";
 const CTA = "bg-gradient-to-br from-[#0c8a74] to-[#087865] text-white dark:from-primary dark:to-primary";
 
 function Banner({ tr, latin }: { tr: Tr; latin: boolean }) {
@@ -55,14 +56,6 @@ function Banner({ tr, latin }: { tr: Tr; latin: boolean }) {
 }
 
 const TAB_ICON = { upcoming: CalendarDays, past: History, cancelled: CircleX } as const;
-
-/** Visits still to come read "Upcoming" once confirmed; a request the clinic has not answered yet says so. */
-function pill(a: OwnerAppt, group: Group) {
-  if (group === "cancelled") return { key: "oaSt_cancelled", icon: XCircle, cls: "bg-[#fde8e8] text-[#b42318] dark:bg-danger-light dark:text-danger-fg", ico: "" };
-  if (group === "past") return { key: a.status === "completed" ? "oaSt_completed" : "phSt_past", icon: CheckCircle2, cls: "bg-[#eaeef0] text-[#1b365d] dark:bg-surface-tertiary dark:text-accent-muted", ico: "text-[#9aa8b8]" };
-  if (a.status === "pending") return { key: "oaSt_pending", icon: Clock, cls: "bg-[#fdf0dc] text-[#a8540a] dark:bg-warning/15 dark:text-warning-fg", ico: "" };
-  return { key: "oaF_upcoming", icon: Clock, cls: "bg-[#dff5ee] text-[#0f7a66] dark:bg-success/15 dark:text-success-fg", ico: "" };
-}
 
 export function OwnerAppointmentsDesk({ tr, locale, appointments, groupOf, sorted, petOf, clinicOf, when, menu, onOpen, onRate, onBook, dialogs }: {
   tr: Tr;
@@ -117,7 +110,8 @@ export function OwnerAppointmentsDesk({ tr, locale, appointments, groupOf, sorte
           {shown.map((a) => {
             const pet = petOf(a);
             const clinic = clinicOf(a);
-            const p = pill(a, tab);
+            // Each section shows its own status: Upcoming, Reviewed / Visited, Cancelled.
+            const p = sectionStatus(a, tab);
             const name = pet?.name ?? a.petName;
             return (
               <li key={a.id} className="grid min-h-[145px] items-center gap-x-5 rounded-[24px] bg-white px-6 py-3.5 shadow-[0_5px_18px_rgba(14,59,67,0.06)] dark:bg-surface lg:grid-cols-[236px_minmax(0,1fr)_auto] xl:grid-cols-[300px_minmax(0,1fr)_auto] min-[1400px]:grid-cols-[318px_minmax(0,1fr)_auto] min-[1600px]:gap-x-8 min-[1600px]:grid-cols-[413px_minmax(0,1fr)_auto]">
@@ -144,10 +138,11 @@ export function OwnerAppointmentsDesk({ tr, locale, appointments, groupOf, sorte
                 <div className="flex items-center gap-4 max-[1399px]:gap-2">
                   <div className={cn("flex flex-col items-end gap-2.5", latin && "min-[1500px]:flex-row min-[1500px]:items-center min-[1500px]:gap-[22px]")}>
                     <span className={cn("flex flex-col items-center gap-1.5", latin && "min-[1500px]:-mt-[22px] min-[1500px]:min-w-[134px] min-[1500px]:self-start")}>
-                      <span className={cn("inline-flex min-h-[42px] items-center gap-3 rounded-full px-[14px] py-1 text-[16px]/[1.25] font-medium max-[1399px]:min-h-9 max-[1399px]:gap-2 max-[1399px]:text-[14px]", latin ? "whitespace-nowrap" : "max-w-[250px] !text-[13.5px]", p.cls)}><p.icon className={cn("h-[22px] w-[22px] shrink-0 max-[1399px]:h-[18px] max-[1399px]:w-[18px]", p.ico)} strokeWidth={1.9} />{tr(p.key)}</span>
-                      {/* Not in the design: rating a visit that happened. */}
+                      <span className={cn("inline-flex min-h-[42px] items-center gap-3 rounded-full px-[14px] py-1 text-[16px]/[1.25] font-medium max-[1399px]:min-h-9 max-[1399px]:gap-2 max-[1399px]:text-[14px]", latin ? "whitespace-nowrap" : "max-w-[250px] !text-[13.5px]", p.cls)}><p.icon className="h-[22px] w-[22px] shrink-0 max-[1399px]:h-[18px] max-[1399px]:w-[18px]" strokeWidth={1.9} />{tr(p.key)}</span>
+                      {p.waiting ? <span className="max-w-[200px] text-center text-[13px]/[1.3] font-medium text-[#a8540a] dark:text-warning-fg">{tr("naWaiting")}</span> : null}
+                      {/* Not in the design: rating a visit that happened (once rated, the pill itself says Reviewed). */}
                       {a.canReview ? <button type="button" onClick={() => onRate(a)} className={cn("inline-flex min-h-8 items-center gap-1.5 text-[14px] font-semibold hover:underline", GREEN)}><Star className="h-4 w-4 fill-star text-star" />{tr("crRateVisit")}</button>
-                        : a.reviewId ? <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success-fg"><Star className="h-4 w-4 fill-star text-star" />{tr("crReviewed")}</span> : null}
+                        : null}
                     </span>
                     <button type="button" onClick={() => onOpen(a)} className={cn("inline-flex min-h-[54px] items-center gap-2.5 rounded-full border-[1.5px] border-[#3c9a86] bg-white px-[30px] py-1 text-[16.5px] font-medium shadow-[0_2px_6px_rgba(14,59,67,0.05)] transition hover:bg-[#effaf6] dark:border-primary/60 dark:bg-transparent dark:hover:bg-surface-tertiary max-[1399px]:min-h-11 max-[1399px]:px-4 max-[1399px]:text-[14.5px]", NAVY)}>{tr("dkViewDetails")}<ArrowRight className={cn("h-5 w-5 shrink-0", GREEN)} /></button>
                   </div>

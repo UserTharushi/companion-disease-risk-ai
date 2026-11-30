@@ -28,12 +28,13 @@ declare global {
 }
 
 let configPromise: Promise<string | null> | null = null;
-/** The OAuth client ID, or null when Google sign-in isn't set up (asked once per page load). */
+/** The OAuth client ID, or null when Google sign-in isn't set up. A null answer isn't kept, so it can be asked again. */
 export function googleClientId(): Promise<string | null> {
   configPromise ??= fetch(`${API_BASE_URL}/api/auth/google/config`)
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => (d?.data?.clientId as string | null) ?? null)
-    .catch(() => null);
+    .catch(() => null)
+    .then((id) => { if (!id) configPromise = null; return id; });
   return configPromise;
 }
 

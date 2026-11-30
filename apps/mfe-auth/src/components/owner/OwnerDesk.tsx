@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { ArrowRight, Heart, Moon, Sunset } from "lucide-react";
+import { ArrowRight, Heart } from "lucide-react";
+import { SkyIcon } from "../ui/sky-icon";
 import { cn } from "../../lib/utils";
 import { SolidPaw } from "../ui/solid-paw";
 import greetingArt from "../../assets/images/owner-greeting-art.webp";
@@ -13,23 +14,6 @@ import myPetsArt from "../../assets/images/mypets-banner-art.webp";
  * profile's "Need help?" card. The artwork is cut from those PNGs; every word on them is live text.
  */
 
-/** The design's sun: a filled yellow disc with short orange rays (morning and afternoon). */
-function DesignSun({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true" className={className}>
-      <defs>
-        <radialGradient id="dkSun" cx="38%" cy="35%" r="70%"><stop offset="0" stopColor="#ffe066" /><stop offset="1" stopColor="#f7b71d" /></radialGradient>
-      </defs>
-      <g stroke="#f5a91f" strokeWidth="4" strokeLinecap="round">
-        {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-          <line key={a} x1="32" y1="5" x2="32" y2="12" transform={`rotate(${a} 32 32)`} />
-        ))}
-      </g>
-      <circle cx="32" cy="32" r="14" fill="url(#dkSun)" />
-    </svg>
-  );
-}
-
 /**
  * Overview greeting (desktop PNG): a 136px mint card — sun, "Good morning, Name!", one line — with the
  * design's photo on the right; the dog's head rises over the card's top edge (a second, unclipped copy of the
@@ -37,8 +21,6 @@ function DesignSun({ className }: { className?: string }) {
  * under the floating language / theme / bell / account controls, which sit on the page, not on the card.
  */
 export function OwnerGreetingBanner({ greeting, name, subtitle }: { greeting: string; name: string; subtitle: ReactNode }) {
-  const hour = new Date().getHours();
-  const Icon = hour < 5 ? Moon : hour < 17 ? null : Sunset;
   // Art is 1373x207 at 1x, the card part 136 high: the picture is 152% of the card's height.
   const art = "pointer-events-none absolute bottom-0 right-0 h-[152.2%] w-full select-none object-cover object-right-bottom";
   return (
@@ -47,10 +29,34 @@ export function OwnerGreetingBanner({ greeting, name, subtitle }: { greeting: st
         <img src={greetingArt} alt="" aria-hidden="true" className={cn(art, "-z-10 dark:opacity-60")} />
         <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 hidden w-[60%] bg-gradient-to-r from-surface via-surface/85 to-transparent dark:block" />
         <div className="flex min-h-[136px] max-w-[46%] items-center 2xl:max-w-[52%] gap-5 py-5 pl-6 pr-4 2xl:min-h-[148px]">
-          {Icon ? <Icon aria-hidden="true" className="h-14 w-14 shrink-0 text-[#f5b52e]" strokeWidth={1.6} /> : <DesignSun className="h-[72px] w-[72px] shrink-0" />}
+          <SkyIcon className="h-[72px] w-[72px] shrink-0" />
           <div className="min-w-0">
             <h2 className="text-[clamp(24px,1.95vw,32px)]/[1.2] font-bold tracking-tight text-[#11344a] [overflow-wrap:anywhere] dark:text-accent">{greeting}, {name}!</h2>
             <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.45] text-[#1f3f4d] dark:text-accent-muted">{subtitle}</p>
+          </div>
+        </div>
+      </div>
+      <img src={greetingArt} alt="" aria-hidden="true" className={cn(art, "[mask-image:linear-gradient(to_bottom,#000_34.2%,transparent_34.4%)] dark:opacity-60")} />
+    </section>
+  );
+}
+
+/**
+ * The Overview greeting's own picture (leaves, blurred greenery, dog and cat — the dog's head over the card's top
+ * edge) for other owner pages, with the page's icon disc, title and line on the left (Shop, Pet Boarding).
+ */
+export function LeafBanner({ icon, title, subtitle, titleClass }: { icon: ReactNode; title: ReactNode; subtitle?: ReactNode; titleClass?: string }) {
+  const art = "pointer-events-none absolute bottom-0 right-0 h-[152.2%] w-full select-none object-cover object-right-bottom";
+  return (
+    <section className="relative isolate mt-2">
+      <div className="relative isolate overflow-hidden rounded-[20px] bg-gradient-to-r from-[#fbfefc] via-[#eff9f5] to-[#e3f5ec] shadow-[0_4px_18px_rgba(14,59,67,0.06)] dark:from-surface dark:via-surface dark:to-surface-secondary">
+        <img src={greetingArt} alt="" aria-hidden="true" className={cn(art, "-z-10 dark:opacity-60")} />
+        <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 hidden w-[60%] bg-gradient-to-r from-surface via-surface/85 to-transparent dark:block" />
+        <div className="flex min-h-[136px] max-w-[46%] items-center gap-5 py-5 pl-6 pr-4 2xl:min-h-[148px] 2xl:max-w-[52%]">
+          <span aria-hidden="true" className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full bg-white/85 text-[#156b55] shadow-[0_6px_18px_rgba(21,107,85,0.14)] dark:bg-primary/15 dark:text-primary">{icon}</span>
+          <div className="min-w-0">
+            <h2 className={cn("text-[clamp(24px,1.95vw,32px)]/[1.2] font-bold tracking-tight text-[#11344a] [overflow-wrap:anywhere] dark:text-accent", titleClass)}>{title}</h2>
+            {subtitle ? <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.45] text-[#1f3f4d] dark:text-accent-muted">{subtitle}</p> : null}
           </div>
         </div>
       </div>
@@ -87,7 +93,7 @@ export function MyPetsBanner({ title, subtitle }: { title: string; subtitle: str
 export function OwnerSidebarCard({ text }: { text: string }) {
   return (
     <div aria-hidden="true" className="relative overflow-hidden rounded-[20px] bg-gradient-to-b from-[#eefaf4] to-[#e4f6ec] text-center dark:from-surface-tertiary dark:to-surface-tertiary">
-      <SolidPaw className="absolute left-4 top-3 h-7 w-7 -rotate-12 text-[#1b6f5e]/15 dark:text-primary/20" />
+      <SolidPaw className="absolute left-4 top-3 h-7 w-7 -rotate-12 text-[#156b55]/15 dark:text-primary/20" />
       <p className="relative px-4 pt-9 text-[15px]/[1.35] font-semibold text-[#0e3b43] [text-wrap:balance] dark:text-accent">
         {text} <Heart className="mb-0.5 inline h-4 w-4 fill-[#1b8f6c] text-[#1b8f6c] dark:fill-primary dark:text-primary" />
       </p>
@@ -102,14 +108,14 @@ export function NeedHelpCard({ title, body, action, onAction }: { title: string;
     <section className="relative isolate overflow-hidden rounded-[22px] bg-gradient-to-br from-[#eefaf4] via-[#e2f5eb] to-[#d3efe1] p-5 shadow-[0_6px_22px_rgba(14,59,67,0.07)] dark:border dark:border-border dark:from-surface-tertiary dark:to-surface-tertiary">
       <img src={helpCat} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-[158px] w-auto select-none dark:opacity-80" />
       <div className="max-w-[62%]">
-        <h3 className="flex items-center gap-2.5 text-[20px] font-extrabold text-[#14614f] dark:text-primary">
+        <h3 className="flex items-center gap-2.5 text-[20px] font-extrabold text-[#156b55] dark:text-primary">
           <SolidPaw className="h-7 w-7 shrink-0 text-[#1b8f6c] dark:text-primary" />{title}
         </h3>
         <p className="mt-1.5 text-[14.5px]/[1.45] text-[#13304a] dark:text-accent-muted">{body}</p>
         <button
           type="button"
           onClick={onAction}
-          className={cn("mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0f5c4c] px-6 py-2 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgba(27,111,94,0.25)] transition-colors hover:bg-[#155a4c] dark:bg-primary")}
+          className={cn("mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0f5c4c] px-6 py-2 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgba(27,111,94,0.25)] transition-colors hover:bg-[#0f5545] dark:bg-primary")}
         >
           {action}<ArrowRight className="h-4 w-4" />
         </button>

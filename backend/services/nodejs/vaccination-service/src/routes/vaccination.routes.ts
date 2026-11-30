@@ -1,6 +1,7 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { isValidObjectId } from "mongoose";
 import { VaccinationModel, toRecord } from "../models/vaccination.model";
+import { petFor, type Caller } from "../pet-access";
 
 export const vaccinationRouter = Router();
 
@@ -10,20 +11,28 @@ function isServiceCall(headerValue: unknown): boolean {
   return typeof headerValue === "string" && headerValue === SERVICE_KEY;
 }
 
-/**
- * An owner may only touch vaccination records for their own animals.
- *
- * The list route already scoped by ownerId, but fetch-by-id, update and delete
- * did not, so any authenticated owner could read or destroy another owner's
- * records by guessing an id. Vets and admins are unrestricted here; their access
- * to a pet is governed by the access-grant model in clinic-service.
- */
-function ownerMayNotTouch(req: { headers: Record<string, unknown> }, recordOwnerId?: string): boolean {
+// Identity headers stamped by the api-gateway from a verified JWT. A call
+// without them comes from another service (the monitoring and context agents).
+function identity(req: Request): Caller | null {
   const uid = req.headers["x-user-id"];
   const role = req.headers["x-user-role"];
-  if (role !== "owner") return false;
-  if (typeof uid !== "string" || !uid) return false;
-  return recordOwnerId !== uid;
+  return typeof uid === "string" && uid ? { uid, role: typeof role === "string" ? role : "owner" } : null;
+}
+
+/**
+ * Vaccination records follow the pet: whoever may open the pet (its owner, a vet
+ * holding an active grant, an admin) may use its records, nobody else.
+ *
+ * Returns the pet's owner id ("" for a service call), or null once a refusal has
+ * been sent.
+ */
+async function petOwnerOrRefuse(req: Request, res: Response, petId: unknown): Promise<string | null> {
+  const user = identity(req);
+  if (!user) return "";
+  const access = await petFor(user, petId);
+  if ("pet" in access) return access.pet.ownerId;
+  res.status(access.status).json({ success: false, message: access.message, code: "pet_not_allowed" });
+  return null;
 }
 
 // GET /api/vaccinations?petId=
@@ -31,11 +40,12 @@ vaccinationRouter.get("/", async (req, res, next) => {
   try {
     const petId = req.query.petId ? String(req.query.petId) : "";
     const query: Record<string, string> = petId ? { petId } : {};
-    // Owners without a petId filter only see their own records
-    const uid = req.headers["x-user-id"];
-    const role = req.headers["x-user-role"];
-    if (!petId && typeof uid === "string" && uid && role === "owner") {
-      query.ownerId = uid;
+    const user = identity(req);
+    if (petId) {
+      if ((await petOwnerOrRefuse(req, res, petId)) === null) return;
+    } else if (user && user.role !== "admin") {
+      // Without a petId everyone but an admin only gets their own records
+      query.ownerId = user.uid;
     }
     const docs = await VaccinationModel.find(query).sort({ administeredAt: -1 });
     res.json({ success: true, data: docs.map(toRecord) });
@@ -77,6 +87,7 @@ vaccinationRouter.get("/due", async (req, res, next) => {
 // GET /api/vaccinations/overdue/:petId
 vaccinationRouter.get("/overdue/:petId", async (req, res, next) => {
   try {
+    if ((await petOwnerOrRefuse(req, res, req.params.petId)) === null) return;
     const now = new Date().toISOString();
     const docs = await VaccinationModel.find({ petId: req.params.petId, nextDueAt: { $lt: now } }).sort({ nextDueAt: 1 });
     res.json({ success: true, data: docs.map(toRecord) });
@@ -88,6 +99,7 @@ vaccinationRouter.get("/overdue/:petId", async (req, res, next) => {
 // GET /api/vaccinations/upcoming/:petId
 vaccinationRouter.get("/upcoming/:petId", async (req, res, next) => {
   try {
+    if ((await petOwnerOrRefuse(req, res, req.params.petId)) === null) return;
     const now = new Date().toISOString();
     const docs = await VaccinationModel.find({ petId: req.params.petId, nextDueAt: { $gte: now } }).sort({ nextDueAt: 1 });
     res.json({ success: true, data: docs.map(toRecord) });
@@ -107,9 +119,7 @@ vaccinationRouter.get("/:vaccinationId", async (req, res, next) => {
     if (!doc) {
       return res.status(404).json({ success: false, message: "Vaccination record not found" });
     }
-    if (ownerMayNotTouch(req, doc.ownerId)) {
-      return res.status(403).json({ success: false, message: "You can only view your own records" });
-    }
+    if ((await petOwnerOrRefuse(req, res, doc.petId)) === null) return;
     res.json({ success: true, data: toRecord(doc) });
   } catch (err) {
     next(err);
@@ -148,9 +158,11 @@ vaccinationRouter.post("/", async (req, res, next) => {
         message: "petId, vaccineName, administeredAt, and nextDueAt are required",
       });
     }
+    const ownerId = await petOwnerOrRefuse(req, res, petId);
+    if (ownerId === null) return;
     const doc = await VaccinationModel.create({
       petId: String(petId),
-      ownerId: req.body.ownerId ? String(req.body.ownerId) : undefined,
+      ownerId: ownerId || (req.body.ownerId ? String(req.body.ownerId) : undefined),
       vaccineName: String(vaccineName),
       administeredAt: String(administeredAt),
       nextDueAt: String(nextDueAt),
@@ -171,7 +183,7 @@ vaccinationRouter.patch("/:vaccinationId", async (req, res, next) => {
     if (!isValidObjectId(vaccinationId)) {
       return res.status(404).json({ success: false, message: "Vaccination record not found" });
     }
-    const updatable = ["petId", "vaccineName", "administeredAt", "nextDueAt", "administeredBy", "batchNumber", "notes"] as const;
+    const updatable = ["vaccineName", "administeredAt", "nextDueAt", "administeredBy", "batchNumber", "notes"] as const;
     const updates: Record<string, string | undefined> = {};
     for (const field of updatable) {
       if (req.body?.[field] !== undefined) {
@@ -182,9 +194,7 @@ vaccinationRouter.patch("/:vaccinationId", async (req, res, next) => {
     if (!existing) {
       return res.status(404).json({ success: false, message: "Vaccination record not found" });
     }
-    if (ownerMayNotTouch(req, existing.ownerId)) {
-      return res.status(403).json({ success: false, message: "You can only modify your own records" });
-    }
+    if ((await petOwnerOrRefuse(req, res, existing.petId)) === null) return;
     const doc = await VaccinationModel.findByIdAndUpdate(vaccinationId, updates, { new: true });
     if (!doc) {
       return res.status(404).json({ success: false, message: "Vaccination record not found" });
@@ -206,9 +216,7 @@ vaccinationRouter.delete("/:vaccinationId", async (req, res, next) => {
     if (!existing) {
       return res.status(404).json({ success: false, message: "Vaccination record not found" });
     }
-    if (ownerMayNotTouch(req, existing.ownerId)) {
-      return res.status(403).json({ success: false, message: "You can only delete your own records" });
-    }
+    if ((await petOwnerOrRefuse(req, res, existing.petId)) === null) return;
     await VaccinationModel.findByIdAndDelete(vaccinationId);
     res.json({ success: true, message: "Vaccination record deleted" });
   } catch (err) {

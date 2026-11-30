@@ -30,7 +30,7 @@ const TAB_ICON: Record<Status, LucideIcon> = { open: LifeBuoy, "in-progress": Cl
 
 /** Category chips (design): tinted with an icon. Older platform categories fall back to grey. */
 const CATEGORY_STYLE: Partial<Record<TicketCategory, { icon: LucideIcon; cls: string }>> = {
-  order_delivery: { icon: ShoppingCart, cls: "bg-[#e3f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary" },
+  order_delivery: { icon: ShoppingCart, cls: "bg-[#e3f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary" },
   product: { icon: Package, cls: "bg-[#e3eefc] text-[#2f62b8] dark:bg-info/15 dark:text-info-fg" },
   payment: { icon: CreditCard, cls: "bg-[#eeeafd] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary" },
 };
@@ -213,7 +213,7 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
             <button key={st} type="button" role="tab" aria-selected={active} onClick={() => setTab(st)}
               className={cn(
                 "flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-[14px] font-medium transition-colors sm:flex-none sm:px-6 max-sm:min-h-10 max-sm:flex-none max-sm:rounded-none max-sm:border-b-2 max-sm:border-transparent max-sm:px-0.5 max-sm:text-[14px] max-sm:[&>svg]:hidden",
-                active ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary max-sm:border-[#1b6f5e] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#1b6f5e] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle",
+                active ? "bg-[#156b55] text-white shadow-sm dark:bg-primary max-sm:border-[#156b55] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#156b55] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle",
               )}>
               <Icon className="h-5 w-5" strokeWidth={1.75} />{tr(TAB_KEY[st])}<span className="ml-1 tabular-nums">({n})</span>
             </button>
@@ -269,13 +269,13 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
                     <li key={tk.id} className="flex items-start gap-1 rounded-2xl border border-[#e3efea] bg-surface p-3 pr-1 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border">
                       <button type="button" onClick={() => setViewing(tk)} className="min-w-0 flex-1 text-left">
                         <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                          <span className="text-[14px] font-bold text-[#1b6f5e] dark:text-primary">#{tk.number}<span className="ml-1.5 text-xs font-normal text-accent-subtle">{created.date}</span></span>
+                          <span className="text-[14px] font-bold text-[#156b55] dark:text-primary">#{tk.number}<span className="ml-1.5 text-xs font-normal text-accent-subtle">{created.date}</span></span>
                           <PriorityChip priority={tk.priority} />
                         </span>
                         <span className="mt-1 block truncate text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{tk.subject}</span>
                         {tk.body ? <span className="block truncate text-[13px] text-accent-subtle">{tk.body}</span> : null}
                         <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-accent-subtle">
-                          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-xs font-bold text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{tk.raisedBy.trim().charAt(0).toUpperCase() || "?"}</span><span className="truncate font-medium text-accent">{tk.raisedBy}</span></span>
+                          <span className="inline-flex min-w-0 max-w-full items-center gap-1.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-xs font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{tk.raisedBy.trim().charAt(0).toUpperCase() || "?"}</span><span className="truncate font-medium text-accent">{tk.raisedBy}</span></span>
                           <CategoryChip category={tk.category} />
                         </span>
                       </button>
@@ -288,7 +288,7 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
                     <p className="col-span-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent lg:col-span-1">#{tk.number}</p>
                     {/* Customer */}
                     <div className="col-span-2 flex min-w-0 items-center gap-2.5 lg:col-span-1">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{tk.raisedBy.trim().charAt(0).toUpperCase() || "?"}</span>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{tk.raisedBy.trim().charAt(0).toUpperCase() || "?"}</span>
                       <span className="min-w-0 text-xs text-accent-subtle">
                         <span className="block truncate text-[14px] font-medium text-[#0e3b43] dark:text-accent">{tk.raisedBy}</span>
                         {tk.contactPhone && <span className="flex items-center gap-1"><Phone className="h-3 w-3 shrink-0" /><span className="truncate">{tk.contactPhone}</span></span>}
@@ -327,7 +327,7 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
               <button type="button" aria-label={tr("shPrevPage")} disabled={current === 1} onClick={() => setPage(current - 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-accent disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
               {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
                 <button key={n} type="button" aria-label={fill(tr("shPageN"), { n: String(n) })} aria-current={n === current ? "page" : undefined} onClick={() => setPage(n)}
-                  className={cn("h-10 w-10 rounded-full text-sm font-semibold", n === current ? "bg-[#1b6f5e] text-white dark:bg-primary" : "text-accent hover:bg-surface-secondary")}>{n}</button>
+                  className={cn("h-10 w-10 rounded-full text-sm font-semibold", n === current ? "bg-[#156b55] text-white dark:bg-primary" : "text-accent hover:bg-surface-secondary")}>{n}</button>
               ))}
               <button type="button" aria-label={tr("shNextPage")} disabled={current === pages} onClick={() => setPage(current + 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-accent disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
             </nav>

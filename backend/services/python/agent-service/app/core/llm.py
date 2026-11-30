@@ -123,9 +123,11 @@ def _extract_json(text: str) -> Optional[dict]:
             return None
         candidate = candidate[brace:]
     try:
-        return json.loads(candidate)
+        # strict=False: a raw line break inside a string; raw_decode: text after the object.
+        parsed, _ = json.JSONDecoder(strict=False).raw_decode(candidate)
     except json.JSONDecodeError:
         return None
+    return parsed if isinstance(parsed, dict) else None
 
 
 def invoke_json(prompt: str, fallback: Callable[[], Optional[dict]] = lambda: None) -> Optional[dict]:

@@ -45,7 +45,7 @@ const OUTLINE_BTN = "inline-flex h-10 items-center justify-center gap-2 rounded-
 // Tag colours from the design: species first, then what the place offers.
 const TAG_TINTS = [
   "bg-[#ece8fe] text-[#6c4fd6]",
-  "bg-[#e6f4ee] text-[#17734f]",
+  "bg-[#e6f4ee] text-[#156b55]",
   "bg-[#e1ecfb] text-[#2f62b8]",
 ];
 
@@ -320,7 +320,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                         <button type="button" onClick={() => setDetails(place)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                           <span className="relative h-[60px] w-[76px] shrink-0 overflow-hidden rounded-[12px] bg-surface-tertiary">
                             <PlaceCover src={place.thumbnail} alt="" />
-                            <span aria-hidden="true" className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-[#1b6f5e]"><SolidPaw className="h-3.5 w-3.5" /></span>
+                            <span aria-hidden="true" className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-[#156b55]"><SolidPaw className="h-3.5 w-3.5" /></span>
                           </span>
                           <span className="min-w-0 flex-1">
                             {/* the verified tick follows the name's last word, as in the design */}
@@ -347,9 +347,9 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                         {/* Status pill top right (design), ⋮ under it — the name keeps the width beside them */}
                         <span className="flex shrink-0 flex-col items-end gap-0.5 self-stretch pr-1.5">
                           <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium",
-                            place.status === "approved" ? "bg-[#e3f5ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg"
+                            place.status === "approved" ? "bg-[#e3f5ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg"
                               : place.status === "pending" ? "bg-[#fdebd0] text-[#c2410c] dark:bg-warning/15 dark:text-warning-fg" : "bg-danger-light text-danger-fg")}>
-                            {place.status === "approved" ? <CheckCircle2 className="h-3.5 w-3.5 fill-current text-[#17734f] [&>path]:stroke-white" /> : place.status === "pending" ? <Clock className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                            {place.status === "approved" ? <CheckCircle2 className="h-3.5 w-3.5 fill-current text-[#156b55] [&>path]:stroke-white" /> : place.status === "pending" ? <Clock className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
                             <span className={language === "en" ? "max-[359px]:hidden" : "sr-only"}>{place.status === "approved" ? tr("phApprovedShort") : place.status === "pending" ? tr("bdStatPending") : tr("bdNotApproved")}</span>
                           </span>
                           <MoreMenu
@@ -384,7 +384,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                       <div className="relative h-40 overflow-hidden rounded-xl bg-surface-tertiary lg:h-[104px]">
                         <PlaceCover src={place.thumbnail} alt={place.name} />
                         {place.status === "approved" && (
-                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold text-[#17734f] shadow-sm dark:bg-surface">
+                          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-xs font-semibold text-[#156b55] shadow-sm dark:bg-surface">
                             <BadgeCheck className="h-3.5 w-3.5" />{tr("bdVerified")}
                           </span>
                         )}
@@ -393,7 +393,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                       {/* Name, place, tags, who runs it */}
                       <div className="min-w-0">
                         <p className="flex items-center gap-2 text-[16px] font-bold text-[#0e3b43] dark:text-accent">
-                          <PawPrint className="h-4 w-4 shrink-0 text-[#1d8a76] dark:text-primary" /><span className="truncate">{place.name}</span>
+                          <PawPrint className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{place.name}</span>
                         </p>
                         <p className="mt-1 flex items-center gap-2 text-[13px] text-[#4b6475] dark:text-accent-muted"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{place.address}</span></p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -440,8 +440,8 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                             </>
                           ) : (
                             <>
-                              <button type="button" className={cn(OUTLINE_BTN, "border-[#d6e6e0] text-[#0e3b43] hover:bg-[#f3f9f7] dark:border-border dark:text-accent")} onClick={() => setDetails(place)}><Eye className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("bdViewDetails")}</button>
-                              <button type="button" className={cn(OUTLINE_BTN, "border-[#d6e6e0] text-[#0e3b43] hover:bg-[#f3f9f7] dark:border-border dark:text-accent")} onClick={() => setForm({ place })}><Pencil className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("edit")}</button>
+                              <button type="button" className={cn(OUTLINE_BTN, "border-[#d6e6e0] text-[#0e3b43] hover:bg-[#f3f9f7] dark:border-border dark:text-accent")} onClick={() => setDetails(place)}><Eye className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("bdViewDetails")}</button>
+                              <button type="button" className={cn(OUTLINE_BTN, "border-[#d6e6e0] text-[#0e3b43] hover:bg-[#f3f9f7] dark:border-border dark:text-accent")} onClick={() => setForm({ place })}><Pencil className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("edit")}</button>
                             </>
                           )}
                         </div>
@@ -571,7 +571,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                       [Phone, tr("bdContactLabel"), [details.phone, details.email].filter(Boolean).join(" · ") || "-"],
                     ] as const).map(([Icon, label, value]) => (
                       <div key={label} className="flex items-center gap-3 py-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
                         <dt className="w-20 shrink-0 text-xs text-accent-subtle">{label}</dt>
                         <dd className="min-w-0 flex-1 text-right font-medium text-accent [overflow-wrap:anywhere]">{value}</dd>
                       </div>
@@ -590,7 +590,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                       <ul className="mt-1.5 flex flex-wrap gap-1.5">
                         {details.features.map((f) => {
                           const Icon = FEATURE_ICONS[f];
-                          return <li key={f} className="inline-flex items-center gap-1 rounded-full bg-[#f1f8f5] px-2.5 py-1 text-xs font-medium text-[#0e4c5f] dark:bg-surface-secondary dark:text-accent-muted"><Icon className="h-3.5 w-3.5 text-[#1b6f5e] dark:text-primary" />{tr(`bf_${f}`)}</li>;
+                          return <li key={f} className="inline-flex items-center gap-1 rounded-full bg-[#f1f8f5] px-2.5 py-1 text-xs font-medium text-[#0e4c5f] dark:bg-surface-secondary dark:text-accent-muted"><Icon className="h-3.5 w-3.5 text-[#156b55] dark:text-primary" />{tr(`bf_${f}`)}</li>;
                         })}
                       </ul>
                     </section>
@@ -643,7 +643,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                       [Phone, tr("bdContactLabel"), [details.phone, details.email].filter(Boolean).join(" · ") || "-"],
                     ] as const).map(([Icon, label, value]) => (
                       <div key={label} className="flex items-center gap-3 py-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
                         <dt className="w-20 shrink-0 text-xs text-accent-subtle">{label}</dt>
                         <dd className="min-w-0 flex-1 text-right font-medium text-accent [overflow-wrap:anywhere]">{value}</dd>
                       </div>
@@ -662,7 +662,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                       <ul className="mt-1.5 flex flex-wrap gap-1.5">
                         {details.features.map((f) => {
                           const Icon = FEATURE_ICONS[f];
-                          return <li key={f} className="inline-flex items-center gap-1 rounded-full bg-[#f1f8f5] px-2.5 py-1 text-xs font-medium text-[#0e4c5f] dark:bg-surface-secondary dark:text-accent-muted"><Icon className="h-3.5 w-3.5 text-[#1b6f5e] dark:text-primary" />{tr(`bf_${f}`)}</li>;
+                          return <li key={f} className="inline-flex items-center gap-1 rounded-full bg-[#f1f8f5] px-2.5 py-1 text-xs font-medium text-[#0e4c5f] dark:bg-surface-secondary dark:text-accent-muted"><Icon className="h-3.5 w-3.5 text-[#156b55] dark:text-primary" />{tr(`bf_${f}`)}</li>;
                         })}
                       </ul>
                     </section>

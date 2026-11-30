@@ -49,7 +49,7 @@ export function fill(text: string, vars: Record<string, string>): string {
 
 const TONE: Record<ConfirmTone, { icon: LucideIcon; ring: string; button: "danger" | "success" | "default" }> = {
   danger: { icon: AlertTriangle, ring: "bg-danger-light text-danger-fg", button: "danger" },
-  success: { icon: CircleCheck, ring: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg", button: "success" },
+  success: { icon: CircleCheck, ring: "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg", button: "success" },
   primary: { icon: HelpCircle, ring: "bg-primary/10 text-primary", button: "default" },
 };
 

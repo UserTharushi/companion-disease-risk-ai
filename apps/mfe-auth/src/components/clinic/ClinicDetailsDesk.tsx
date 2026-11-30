@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, BadgeCheck, BriefcaseMedical, CalendarDays, Camera, ChevronDown, Clock, Heart, Home, Hospital, Mail, MapPin, PawPrint, Phone, Star, Stethoscope, Syringe, type LucideIcon,
+  ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseMedical, CalendarDays, Camera, ChevronDown, Clock, Heart, Home, Hospital, Mail, MapPin, PawPrint, Phone, Star, Stethoscope, Syringe, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { t, useLanguageStore } from "../../lib/language";
@@ -23,9 +23,9 @@ import type { PhoneClinic } from "./PhoneClinicDetails";
 type Tab = "overview" | "services" | "reviews" | "location" | "contact" | "book";
 const NAVY = "text-[#0b2a4c] dark:text-accent";
 const BODY = "text-[#24456b] dark:text-accent-muted";
-const GREEN = "text-[#0f7f69] dark:text-primary";
+const GREEN = "text-[#156b55] dark:text-primary";
 const CARD = "rounded-[24px] bg-white shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:bg-surface";
-const DISC = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#dff5ec] text-[#0f7f69] dark:bg-primary/15 dark:text-primary";
+const DISC = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#dff5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary";
 const CTA = "bg-[#0b7864] text-white shadow-[0_6px_14px_rgba(11,120,100,0.18)] hover:brightness-110 dark:bg-primary";
 
 function PinSolid({ className }: { className?: string }) {
@@ -126,21 +126,21 @@ export function ClinicDetailsDesk({ clinic, photos, onOpenPhoto, vetPhoto, booki
   return (
     <div className="relative">
       {/* Full-width header, up to the top of the page */}
-      <header className="relative isolate -mx-8 -mt-[76px] min-h-[231px] overflow-hidden bg-[#f7fcfb] px-8 pb-5 pt-[18px] dark:bg-surface min-[1700px]:rounded-b-[28px]">
+      <header className="desk-banner-bg relative isolate -mx-8 -mt-[76px] min-h-[231px] overflow-hidden bg-[#f7fcfb] px-8 pb-5 pt-[18px] dark:bg-surface min-[1700px]:rounded-b-[28px]">
         <img src={headerArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 -right-[220px] -z-10 h-full w-[1392px] max-w-none select-none object-cover object-right-bottom [mask-image:linear-gradient(to_right,transparent_44%,#000_50%)] dark:opacity-40 xl:-right-[160px] min-[1400px]:-right-[60px] min-[1600px]:right-0 min-[1600px]:w-full min-[1600px]:min-w-[1392px] min-[1600px]:[mask-image:none]" />
         <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 hidden w-[60%] bg-gradient-to-r from-surface via-surface/85 to-transparent dark:block" />
-        <button type="button" onClick={onBack} className={cn("-ml-1 inline-flex min-h-10 items-center gap-4 rounded-full pr-3 text-[16.5px] font-medium hover:text-[#0f7f69]", NAVY)}><ArrowLeft className="h-[22px] w-[22px]" />{tr("dkBackClinics")}</button>
+        <button type="button" onClick={onBack} className={cn("-ml-1 inline-flex min-h-10 items-center gap-4 rounded-full pr-3 text-[16.5px] font-medium hover:text-[#156b55]", NAVY)}><ArrowLeft className="h-[22px] w-[22px]" />{tr("dkBackClinics")}</button>
         <div className="mt-2.5 flex items-start gap-[22px] pl-1">
           <span className="hidden h-[clamp(68px,5.9vw,98px)] w-[clamp(68px,5.9vw,98px)] shrink-0 items-center justify-center rounded-full bg-[#d7f4e9] text-[#0d4a58] dark:bg-primary/15 dark:text-primary xl:flex"><Hospital className="h-[54%] w-[54%]" strokeWidth={1.8} /></span>
           <div className="min-w-0 max-w-[270px] pt-3 xl:max-w-[330px] min-[1400px]:max-w-[360px] min-[1600px]:max-w-[450px]">
             <h2 className={cn("font-bold tracking-[-0.005em] [overflow-wrap:anywhere]", latin ? "text-[clamp(20px,1.79vw,30px)]/[1.14]" : "text-[clamp(18px,1.6vw,27px)]/[1.2]", NAVY)}>{clinic.name}</h2>
             <p className={cn("mt-2", latin ? "text-[clamp(15px,1.14vw,19px)]/[1.35] min-[1600px]:whitespace-nowrap" : "text-[14px]/[1.4]", "text-[#4a6480] dark:text-accent-muted")}>{tr("dkTrustedCare")}{" "}<Heart aria-hidden="true" className="inline h-5 w-5 align-[-0.2em] text-[#0d3f5c] dark:text-primary" /></p>
-            {(clinic.ratingCount || services.length) ? (
+            {/* Rating only: the services are listed once, on the Services tab */}
+            {clinic.ratingCount ? (
               <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5">
                 {clinic.ratingCount && clinic.ratingAvg !== undefined ? (
                   <button type="button" onClick={() => setTab("reviews")} className="inline-flex items-center gap-2 text-[17px]"><Star className="h-[21px] w-[21px] fill-star text-star" /><span className={cn("font-semibold", NAVY)}>{clinic.ratingAvg.toFixed(1)}</span><span className="text-[#4a6480] dark:text-accent-muted">{tr(clinic.ratingCount === 1 ? "dkReview1" : "dkReviewN").replace("{n}", String(clinic.ratingCount))}</span></button>
                 ) : null}
-                {services.slice(0, 2).map((s) => <span key={s} className="inline-flex items-center gap-1.5 rounded-full bg-[#d7f4e9] px-2.5 py-0.5 text-[14.5px] font-semibold text-[#0f7a66] dark:bg-success/15 dark:text-success-fg"><BadgeCheck className="h-[18px] w-[18px] fill-[#0f8a6e] text-[#d7f4e9] dark:fill-success dark:text-surface" />{s}</span>)}
               </div>
             ) : null}
           </div>
@@ -176,10 +176,6 @@ export function ClinicDetailsDesk({ clinic, photos, onOpenPhoto, vetPhoto, booki
                       {vets === 0 ? <><b className={cn("font-semibold", NAVY)}>{clinic.name}</b>: {tr("phNoVetsYet")}</> : about.map((part, i) => <span key={i}>{i > 0 && <b className={cn("font-semibold", NAVY)}>{clinic.name}</b>}{part}</span>)}
                     </p>
                   </div>
-                </div>
-                <div className="mt-2 border-t border-[#dfeeea] pt-5 dark:border-border">
-                  {heading(Star, tr("dkKeyServices"))}
-                  {services.length ? serviceTiles : <p className={cn("mt-3 text-[15px]", BODY)}>{tr("phNoServicesListed")}</p>}
                 </div>
               </section>
             )}

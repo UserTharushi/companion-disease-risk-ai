@@ -693,7 +693,38 @@ boardingRouter.get("/stays", requireRole("owner"), async (req, res, next) => {
     const stays = await PetStayModel.find({ ownerId: user.uid }).sort({ checkIn: -1 }).lean();
     const reviews = await BoardingReviewModel.find({ stayId: { $in: stays.map((s) => String(s._id)) } }).select("stayId").lean();
     const reviewByStay = new Map(reviews.map((r) => [r.stayId, String(r._id)]));
-    res.json({ success: true, data: stays.map((s) => mapStay(s, reviewByStay.get(String(s._id)))) });
+    // A short summary of each place for the stay cards (photo, address, rating, facilities, price per night).
+    // A removed listing gives none; the stay still reads from its own snapshot.
+    const placeIds = [...new Set(stays.map((s) => s.placeId))];
+    const [places, ratings] = await Promise.all([
+      BoardingPlaceModel.find({ _id: { $in: placeIds.filter((id) => /^[a-f0-9]{24}$/i.test(id)) } })
+        .select("address thumbnail photos features priceMin priceMax")
+        .slice("photos", 1)
+        .lean(),
+      summariesFor(placeIds),
+    ]);
+    const placeById = new Map(places.map((p) => [String(p._id), p]));
+    res.json({
+      success: true,
+      data: stays.map((s) => {
+        const place = placeById.get(s.placeId);
+        const rating = ratings.get(s.placeId);
+        return {
+          ...mapStay(s, reviewByStay.get(String(s._id))),
+          place: place
+            ? {
+                address: place.address,
+                thumbnail: place.thumbnail || place.photos?.[0] || undefined,
+                features: place.features ?? [],
+                priceMin: place.priceMin,
+                priceMax: place.priceMax,
+                rating: rating?.overall ?? null,
+                reviewCount: rating?.count ?? 0,
+              }
+            : undefined,
+        };
+      }),
+    });
   } catch (err) {
     next(err);
   }

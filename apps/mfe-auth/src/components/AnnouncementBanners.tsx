@@ -54,12 +54,12 @@ export function AnnouncementBanners({ className }: { className?: string }) {
           <div
             key={a.id}
             role="status"
-            className={cn("flex items-start gap-3 rounded-2xl border p-4", warning ? "border-warning/30 bg-warning-light" : "border-info/25 bg-info-light")}
+            className={cn("flex items-start gap-3 rounded-2xl border p-4 max-sm:gap-2.5 max-sm:rounded-[20px] max-sm:p-3", warning ? "border-warning/30 bg-warning-light" : "border-info/25 bg-info-light")}
           >
             {a.photo ? (
-              <img src={a.photo} alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20" />
+              <img src={a.photo} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20" />
             ) : (
-              <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", warning ? "bg-warning/15 text-warning-fg" : "bg-info/15 text-info-fg")}>
+              <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl max-sm:h-9 max-sm:w-9", warning ? "bg-warning/15 text-warning-fg" : "bg-info/15 text-info-fg")}>
                 <Megaphone className="h-5 w-5" />
               </span>
             )}
@@ -69,17 +69,17 @@ export function AnnouncementBanners({ className }: { className?: string }) {
               {a.title && a.title !== "Announcement" ? (
                 <>
                   <p className={cn("text-xs font-semibold", warning ? "text-warning-fg" : "text-info-fg")}>{tr("announcementLabel")}</p>
-                  <p className="font-semibold text-accent">{a.title}</p>
+                  <p className="font-semibold text-accent max-sm:text-[14px]/[1.3]">{a.title}</p>
                 </>
               ) : (
                 <p className={cn("font-semibold", warning ? "text-warning-fg" : "text-info-fg")}>{tr("announcementLabel")}</p>
               )}
-              <p className="mt-0.5 break-words text-sm text-accent-muted">{a.body}</p>
+              <p className="mt-0.5 break-words text-sm text-accent-muted max-sm:line-clamp-2 max-sm:text-[12.5px]/[1.3]">{a.body}</p>
             </div>
             <button
               type="button"
               onClick={() => dismiss(a.id)}
-              className="shrink-0 rounded-lg p-1.5 text-accent-subtle transition hover:bg-surface/60 hover:text-accent"
+              className="-mr-1 -mt-1 shrink-0 rounded-lg p-2 text-accent-subtle transition hover:bg-surface/60 hover:text-accent"
               aria-label={tr("dismissLabel")}
             >
               <X className="h-4 w-4" />

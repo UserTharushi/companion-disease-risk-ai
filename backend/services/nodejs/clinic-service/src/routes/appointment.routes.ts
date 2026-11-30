@@ -4,6 +4,7 @@ import { visitHappened } from "./clinic-review.routes";
 import { AppointmentModel, ClinicModel, PetAccessGrantModel, SurgeonModel, TimeSlotModel, grantAccessForAppointment } from "../models/clinic.models";
 import { sendSms } from "../services/sms";
 import { petName } from "../services/reminders";
+import { petFor } from "../services/pet-access";
 import { notifyCopy, reasonLine, recipientLanguage } from "../services/notify-i18n";
 
 const SERVICE_KEY = process.env.SERVICE_KEY || "internal-dev-key";
@@ -328,6 +329,28 @@ appointmentRouter.get("/", async (req, res, next) => {
 
 appointmentRouter.post("/", async (req, res, next) => {
   try {
+    const user = identity(req);
+    // Booking gives the vet access to the pet, so it is the owner's to do: a vet
+    // booking with their own listing would be granting themselves access.
+    if (user?.role === "vet") {
+      return res.status(403).json({ success: false, message: "Only the pet's owner can book a visit" });
+    }
+    let ownerId = String(req.body.ownerId ?? "");
+    if (user) {
+      const access = await petFor(user, req.body.petId);
+      if ("status" in access) return res.status(access.status).json({ success: false, message: access.message, code: "pet_not_allowed" });
+      ownerId = access.pet.ownerId;
+    }
+
+    // The slot decides the vet and the clinic; a request naming others is refused
+    // (it would put the visit, its access grant and its review on the wrong ones).
+    const slot = await TimeSlotModel.findById(String(req.body.slotId)).select("surgeonId").lean().catch(() => null);
+    if (!slot) return res.status(404).json({ success: false, message: "Time slot not found" });
+    const surgeon = await SurgeonModel.findById(slot.surgeonId).select("clinicId").lean().catch(() => null);
+    if (String(slot.surgeonId) !== String(req.body.surgeonId) || !surgeon || String(surgeon.clinicId) !== String(req.body.clinicId)) {
+      return res.status(400).json({ success: false, message: "This time doesn't belong to that vet and clinic" });
+    }
+
     try {
       await bookSlot(String(req.body.slotId));
     } catch (error) {
@@ -335,14 +358,14 @@ appointmentRouter.post("/", async (req, res, next) => {
       return res.status(message === "Time slot not found" ? 404 : 400).json({ success: false, message });
     }
 
-    const user = identity(req);
     const appointment = await AppointmentModel.create({
-      ownerId: user?.role === "owner" ? user.uid : req.body.ownerId,
+      ownerId,
       petId: req.body.petId,
       clinicId: req.body.clinicId,
       surgeonId: req.body.surgeonId,
       slotId: req.body.slotId,
-      status: req.body.status || "pending",
+      // The clinic confirms; an owner's booking always starts as a request.
+      status: user?.role === "owner" ? "pending" : req.body.status || "pending",
       notes: req.body.notes || "",
     });
 
@@ -476,8 +499,27 @@ appointmentRouter.patch("/:appointmentId", async (req, res, next) => {
 
     const previousStatus = appointment.status;
     const nextSlotId = req.body.slotId ? String(req.body.slotId) : appointment.slotId;
-    const nextStatus = req.body.status || appointment.status;
     const slotChanged = nextSlotId !== appointment.slotId;
+    let nextStatus = req.body.status || appointment.status;
+
+    // Confirming and completing are the clinic's decisions: an owner may move a
+    // visit (which makes it a request again) or cancel it, nothing more. Reviews
+    // rest on this, since they are only open to visits that happened.
+    if (user?.role === "owner") {
+      if (previousStatus === "completed") {
+        return res.status(403).json({ success: false, message: "A completed visit can't be changed" });
+      }
+      if (nextStatus !== previousStatus && nextStatus !== "cancelled" && nextStatus !== "pending") {
+        return res.status(403).json({ success: false, message: "Only the clinic can confirm or complete a visit" });
+      }
+      if (slotChanged && nextStatus !== "cancelled") nextStatus = "pending";
+    }
+    if (slotChanged) {
+      const target = await TimeSlotModel.findById(nextSlotId).select("surgeonId").lean().catch(() => null);
+      if (target && String(target.surgeonId) !== String(appointment.surgeonId)) {
+        return res.status(400).json({ success: false, message: "Choose a time with the same vet" });
+      }
+    }
 
     // A request whose time has already passed can only be declined, not
     // confirmed: confirming it would promise a visit that can't happen.
@@ -513,10 +555,7 @@ appointmentRouter.patch("/:appointmentId", async (req, res, next) => {
       }
     }
 
-    if (req.body.ownerId !== undefined) appointment.ownerId = String(req.body.ownerId);
-    if (req.body.petId !== undefined) appointment.petId = String(req.body.petId);
-    if (req.body.clinicId !== undefined) appointment.clinicId = String(req.body.clinicId);
-    if (req.body.surgeonId !== undefined) appointment.surgeonId = String(req.body.surgeonId);
+    // The pet, owner, vet and clinic of a booking never change.
     appointment.slotId = nextSlotId;
     appointment.status = nextStatus;
     if (req.body.notes !== undefined) appointment.notes = String(req.body.notes);

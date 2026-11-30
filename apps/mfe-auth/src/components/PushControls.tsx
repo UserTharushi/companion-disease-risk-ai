@@ -43,7 +43,7 @@ export function PushToggle({ className }: { className?: string }) {
   return (
     <div className={cn("rounded-2xl border border-[#e3efea] p-3.5 dark:border-border", className)}>
       <div className="flex items-center gap-3">
-        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", on ? "bg-success-light text-success-fg" : "bg-[#f3f9f7] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary")}>
+        <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", on ? "bg-success-light text-success-fg" : "bg-[#f3f9f7] text-[#156b55] dark:bg-primary/15 dark:text-primary")}>
           <BellRing className="h-[18px] w-[18px]" />
         </span>
         <div className="min-w-0 flex-1">
@@ -60,7 +60,7 @@ export function PushToggle({ className }: { className?: string }) {
             aria-label={tr("pushTitle")}
             disabled={busy}
             onClick={() => void toggle()}
-            className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60", on ? "bg-[#1b6f5e] dark:bg-primary" : "bg-border-strong")}
+            className={cn("relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60", on ? "bg-[#156b55] dark:bg-primary" : "bg-border-strong")}
           >
             <span className={cn("absolute top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow transition-all", on ? "left-[1.375rem]" : "left-0.5")}>
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin text-accent-subtle" /> : null}
@@ -83,7 +83,13 @@ export function PushPrompt({ kind, className }: { kind: "booking" | "order"; cla
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(DISMISS_KEY) === "1"; } catch { return false; }
   });
-  if (state !== "off" || dismissed) return null;
+  // Asked once per device: as soon as the card has been shown it is never shown again, whatever the
+  // answer. Turned on = every notice is pushed; anyone can still switch it on or off on their profile.
+  const show = state === "off" && !dismissed;
+  useEffect(() => {
+    if (show) { try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* private mode */ } }
+  }, [show]);
+  if (!show) return null;
 
   function notNow() {
     try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* private mode */ }

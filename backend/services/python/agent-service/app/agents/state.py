@@ -24,6 +24,8 @@ class AgentState(TypedDict, total=False):
     ontology: dict  # {indicating: [{symptom, disease, weight}], preventing_vaccines: [{vaccine, disease}]}
 
     # ── reasoning products ──
+    red_flags: list[str]  # /recommend: the saved triage
+    triage: Optional[str]
     urgency_hours: Optional[int]
     urgency_rationale: str
     personalized_summary: str

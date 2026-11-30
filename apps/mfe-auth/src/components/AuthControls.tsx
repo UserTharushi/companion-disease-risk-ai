@@ -11,7 +11,7 @@ const LANGUAGES: Array<{ value: AppLanguage; label: string; short: string }> = [
 ];
 
 /** Language picker as a single pill with a menu (welcome-screen design). */
-export function LanguageMenu({ className }: { className?: string }) {
+export function LanguageMenu({ className, short }: { className?: string; /** Phones: the short code ("EN") whatever the width. */ short?: boolean }) {
   const { language, setLanguage } = useLanguageStore();
   const current = LANGUAGES.find((l) => l.value === language) ?? LANGUAGES[0];
   return (
@@ -25,8 +25,8 @@ export function LanguageMenu({ className }: { className?: string }) {
       >
         <Globe className="h-4 w-4 text-accent-subtle" />
         {/* Phones under 380px wide (e.g. 360px Androids) get the short code. */}
-        <span className="max-[379px]:hidden">{current.label}</span>
-        <span className="hidden max-[379px]:inline">{current.short}</span>
+        <span className={cn("max-[379px]:hidden", short && "max-lg:hidden")}>{current.label}</span>
+        <span className={cn("hidden max-[379px]:inline", short && "max-lg:inline")}>{current.short}</span>
         <ChevronDown className="h-4 w-4 text-accent-faint" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

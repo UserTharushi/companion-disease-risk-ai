@@ -19,6 +19,7 @@ import urllib.request
 logger = logging.getLogger("ai-service.access")
 
 CLINIC_SERVICE_URL = os.getenv("CLINIC_SERVICE_URL", "http://localhost:4003")
+PET_SERVICE_URL = os.getenv("PET_SERVICE_URL", "http://localhost:4002")
 SERVICE_KEY = os.getenv("SERVICE_KEY", "internal-dev-key")
 _TIMEOUT_SECONDS = 4
 
@@ -45,6 +46,25 @@ def granted_pet_ids(vet_user_id: str) -> list[str]:
         for grant in (body.get("data") or [])
         if grant.get("active") and grant.get("petId")
     ]
+
+
+def pet_owner(uid: str, role: str, pet_id: str | None) -> str | None:
+    """Owner id of a pet this caller may open, or None.
+
+    pet-service decides (owner, vet with an active grant, admin), asked under the
+    caller's own identity. Fails closed, like the grant lookup above.
+    """
+    if not pet_id:
+        return None
+    url = f"{PET_SERVICE_URL}/api/pets/{urllib.parse.quote(str(pet_id), safe='')}"
+    request = urllib.request.Request(url, headers={"x-user-id": uid, "x-user-role": role or "owner"})
+    try:
+        with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, ValueError) as ex:
+        logger.warning("Pet check failed; denying: %s", ex)
+        return None
+    return (body.get("data") or {}).get("ownerId") or None
 
 
 def vet_may_access(vet_user_id: str, pet_id: str | None) -> bool:

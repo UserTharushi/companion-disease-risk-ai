@@ -180,7 +180,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
           {AUDIENCES.map(({ value, key, icon: Icon }) => (
             <button key={value} type="button" role="radio" aria-checked={audience === value} onClick={() => setAudience(value)}
               className={cn("flex min-h-10 min-w-0 items-center gap-1.5 px-1.5 py-1 text-[13px] font-semibold leading-tight transition-colors", language === "en" ? "justify-center rounded-full max-[380px]:[&>svg]:hidden" : "justify-start rounded-xl px-3 sm:justify-center",
-                audience === value ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface dark:text-accent")}>
+                audience === value ? "bg-[#156b55] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface dark:text-accent")}>
               <Icon className="h-4 w-4 shrink-0" />{tr(key)}
             </button>
           ))}
@@ -218,7 +218,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
         ) : (
           <button type="button" disabled={photoBusy} onClick={() => photoInput.current?.click()}
             className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-[#bfdcd2] bg-[#f6fbf9] px-3 py-3 text-left transition-colors hover:border-primary disabled:opacity-60 dark:border-border dark:bg-surface-secondary">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{photoBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}</span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary">{photoBusy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImagePlus className="h-5 w-5" />}</span>
             <span className="min-w-0">
               <span className="block text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tr("anPhotoAdd")}</span>
               <span className="block text-xs text-accent-subtle">{tr("anPhotoHint")}</span>
@@ -241,7 +241,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
           <span className="block text-xs text-accent-subtle">{tr("anImportantHint")}</span>
         </span>
         <input type="checkbox" role="switch" className="peer sr-only" checked={important} onChange={(e) => setImportant(e.target.checked)} />
-        <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-[#d5e3de] transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-[#1b6f5e] peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-primary dark:bg-border dark:peer-checked:bg-primary" />
+        <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-[#d5e3de] transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:bg-[#156b55] peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-primary dark:bg-border dark:peer-checked:bg-primary" />
       </label>
     </div>
   );
@@ -258,7 +258,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
         {!isPhone && (
         <section className={cn(card, "h-fit p-5 sm:p-6")}>
           <div className="flex items-start gap-3.5">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4aa891] to-[#2a8c77] text-white dark:from-primary/30 dark:to-primary/20 dark:text-primary"><Megaphone className="h-6 w-6" /></span>
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#25a882] to-[#156b55] text-white dark:from-primary/30 dark:to-primary/20 dark:text-primary"><Megaphone className="h-6 w-6" /></span>
             <div>
               <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{tr("anCreate")}</h3>
               <p className="text-[13px] text-accent-subtle">{tr("anCreateSub")}</p>
@@ -305,7 +305,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
                   { key: "expired", label: tr("anExpired"), icon: Clock, count: counts.expired },
                 ]}
               />
-              <PhoneListHeading title={tr("anPublished")} action={<Button className="h-9 shrink-0 rounded-full bg-gradient-to-r from-[#17684f] to-[#22a06b] px-3.5 text-[13px] dark:from-primary dark:to-primary" onClick={startNew}><Plus />{tr("addShort")}</Button>} />
+              <PhoneListHeading title={tr("anPublished")} action={<Button className="h-9 shrink-0 rounded-full bg-[#156b55] px-3.5 text-[13px] dark:from-primary dark:to-primary" onClick={startNew}><Plus />{tr("addShort")}</Button>} />
             </>
           ) : (
           <>
@@ -321,7 +321,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
             {(["all", "active", "expired"] as const).map((k) => (
               <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
                 className={cn("inline-flex h-10 min-w-[92px] items-center justify-center gap-2 rounded-xl border px-4 text-[14px] font-medium transition-colors max-sm:h-8 max-sm:min-w-0 max-sm:flex-1 max-sm:rounded-full max-sm:px-2 max-sm:text-[13px]",
-                  tab === k ? "border-transparent bg-[#1b6f5e] text-white dark:bg-primary" : "border-[#dfece7] bg-surface text-[#0e3b43] hover:bg-surface-secondary dark:border-border dark:text-accent")}>
+                  tab === k ? "border-transparent bg-[#156b55] text-white dark:bg-primary" : "border-[#dfece7] bg-surface text-[#0e3b43] hover:bg-surface-secondary dark:border-border dark:text-accent")}>
                 {tr(k === "all" ? "anAll" : k === "active" ? "anActive" : "anExpired")}
                 {k !== "all" ? <span className={cn("rounded-md px-1.5 text-xs tabular-nums", tab === k ? "bg-white/20" : "bg-surface-secondary")}>{counts[k]}</span> : null}
               </button>
@@ -360,7 +360,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
                     <li key={a.id} className={cn("flex gap-2.5 rounded-[18px] border border-[#e8f0ed] border-l-4 bg-surface p-2.5 pr-1 shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border", status === "active" ? "border-l-[#3ccf7f]" : "border-l-[#cfd6de] dark:border-l-border")}>
                       {a.photo
                         ? <img src={a.photo} alt="" className="h-14 w-14 shrink-0 rounded-[14px] object-cover" />
-                        : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[14px] bg-[#eaf6f0] text-[#2563a8] dark:bg-surface-secondary dark:text-primary"><look.icon className={cn("h-7 w-7", status === "active" ? "text-[#2563a8]" : "text-[#1b6f5e]")} strokeWidth={1.7} /></span>}
+                        : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[14px] bg-[#eaf6f0] text-[#2563a8] dark:bg-surface-secondary dark:text-primary"><look.icon className={cn("h-7 w-7", status === "active" ? "text-[#2563a8]" : "text-[#156b55]")} strokeWidth={1.7} /></span>}
                       <div className="min-w-0 flex-1">
                         <span className="mb-0.5 flex flex-wrap items-center gap-1">{pill("!px-2 !py-0.5")}{a.severity === "warning" ? <span className="inline-flex items-center gap-1 rounded-full bg-[#efe9fd] px-2 py-0.5 text-xs font-semibold text-[#6c4fd6] dark:bg-primary/15 dark:text-primary">{tr("anImportantShort")}</span> : null}</span>
                         <p className="truncate text-[14.5px] font-bold text-[#0d2a4a] dark:text-accent">{a.title && a.title !== "Announcement" ? a.title : a.body.slice(0, 60)}</p>
@@ -400,7 +400,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
 
           {announcements && shown.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 max-sm:mt-0 max-sm:rounded-2xl max-sm:bg-[#e8f4ef] max-sm:px-3 max-sm:py-2.5 max-sm:dark:bg-surface-secondary">
-              <p className="flex items-center gap-2 text-[13px] text-accent-subtle"><Info className="h-4 w-4 shrink-0 text-[#1b6f5e] sm:hidden dark:text-primary" />{fill(tr("anShowing"), { from: String((current - 1) * PAGE_SIZE + 1), to: String((current - 1) * PAGE_SIZE + rows.length), n: String(shown.length) })}</p>
+              <p className="flex items-center gap-2 text-[13px] text-accent-subtle"><Info className="h-4 w-4 shrink-0 text-[#156b55] sm:hidden dark:text-primary" />{fill(tr("anShowing"), { from: String((current - 1) * PAGE_SIZE + 1), to: String((current - 1) * PAGE_SIZE + rows.length), n: String(shown.length) })}</p>
               {pages > 1 && (
                 <nav className="flex items-center gap-1.5" aria-label={tr("anPublished")}>
                   <button type="button" aria-label={tr("shPrevPage")} disabled={current === 1} onClick={() => setPage(current - 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-accent disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>

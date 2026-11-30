@@ -19,24 +19,24 @@ function useTr() {
  * "Open 24 hours". Renders nothing when no hours were given, so a list never
  * claims a place is closed just because it hasn't filled them in.
  */
-export function OpenStatusPill({ hours, className }: { hours: OpeningHours | null | undefined; className?: string }) {
+export function OpenStatusPill({ hours, className, short }: { hours: OpeningHours | null | undefined; className?: string; /** Only "Open now" / "Closed now" / "Open 24 hours", no times. */ short?: boolean }) {
   const { tr, locale } = useTr();
   const status = openStatus(hours);
   if (status.state === "unknown") return null;
 
-  let tone = "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg";
+  let tone = "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg";
   let label: string;
   if (status.state === "always") {
     label = tr("open24h");
   } else if (status.state === "open") {
     if (status.soon) tone = "bg-[#fde9c8] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg";
-    label = `${status.soon ? tr("closesSoon") : tr("openNow")} · ${tr("closesAt").replace("{time}", formatTime(status.closesAt, locale))}`;
+    label = short ? (status.soon ? tr("closesSoon") : tr("openNow")) : `${status.soon ? tr("closesSoon") : tr("openNow")} · ${tr("closesAt").replace("{time}", formatTime(status.closesAt, locale))}`;
   } else {
     tone = "bg-danger-light text-danger-fg";
     const when = status.opensDay === null
       ? formatTime(status.opensAt, locale)
       : `${dayName(status.opensDay, locale, "short")} ${formatTime(status.opensAt, locale)}`;
-    label = `${tr("closedNow")} · ${tr("opensAt").replace("{when}", when)}`;
+    label = short ? tr("closedNow") : `${tr("closedNow")} · ${tr("opensAt").replace("{when}", when)}`;
   }
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold", tone, className)}>

@@ -7,8 +7,8 @@ import { PushSubscriptionModel } from "../models/push.model";
  * message even when SathSuwā is closed. Free, no third-party account: we sign
  * each message with our VAPID key pair (VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY).
  *
- * Every notification still lands in the in-app bell; only the types below are
- * also pushed, so people don't learn to ignore them.
+ * Every notification lands in the in-app bell and, once the user has turned push
+ * on for a device, is also pushed to it.
  */
 
 const PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY?.trim() || "";
@@ -19,7 +19,7 @@ export const pushEnabled = Boolean(PUBLIC_KEY && PRIVATE_KEY);
 export const vapidPublicKey = PUBLIC_KEY;
 if (pushEnabled) webpush.setVapidDetails(SUBJECT, PUBLIC_KEY, PRIVATE_KEY);
 
-/** Type → the page the push opens. Types not listed stay in the bell only. */
+/** Type → the page the push opens. Other types open /pets, which sends vets and admins to their own dashboard. */
 const PUSH_TARGETS: Record<string, (n: PushInput) => string> = {
   // Owners: visits
   appointment_confirmed: () => "/pets?tab=clinics",
@@ -45,17 +45,17 @@ const PUSH_TARGETS: Record<string, (n: PushInput) => string> = {
 
 export type PushInput = { id: string; userId: string; type: string; title: string; body: string; petId?: string; data?: Record<string, string> };
 
-export const isPushType = (type: string) => type in PUSH_TARGETS;
+const pushUrl = (n: PushInput) => n.data?.url || (PUSH_TARGETS[n.type]?.(n) ?? "/pets");
 
 /** Send one notification to every device the user turned push on for. Never throws. */
 export async function pushNotification(n: PushInput): Promise<number> {
-  if (!pushEnabled || !isPushType(n.type)) return 0;
+  if (!pushEnabled) return 0;
   const subs = await PushSubscriptionModel.find({ userId: n.userId }).lean().catch(() => []);
   if (!subs.length) return 0;
   const payload = JSON.stringify({
     title: n.title,
     body: n.body,
-    url: n.data?.url || PUSH_TARGETS[n.type](n),
+    url: pushUrl(n),
     tag: n.id,
   });
   let sent = 0;

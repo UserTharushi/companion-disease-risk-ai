@@ -46,7 +46,19 @@ def health():
 
 
 @router.post("/predict", response_model=PredictionResponse)
-def predict(payload: SymptomPayload):
+def predict(
+    payload: SymptomPayload,
+    x_user_id: Optional[str] = Header(default=None),
+    x_user_role: Optional[str] = Header(default=None),
+):
+    uid, role = _caller(x_user_id, x_user_role)
+    # A check is filed under the pet's owner, so nobody can put one on somebody
+    # else's pet. Without an identity this is agent-service, which has asked already.
+    if uid:
+        owner_id = access.pet_owner(uid, role, payload.pet_id)
+        if owner_id is None:
+            raise HTTPException(status_code=403, detail="You don't have access to this pet")
+        payload.owner_id = owner_id
     response = predictor.predict(payload)
     # The disclaimer defaults to English on the schema; NFR1 wants it readable,
     # so render it in the language the assessment was requested in.
@@ -86,7 +98,10 @@ def prediction_history(
 # NOTE: registered before /predictions/{prediction_id} so the literal
 # "feedback/summary" path is not captured by the {prediction_id} param.
 @router.get("/predictions/feedback/summary")
-def prediction_feedback_summary():
+def prediction_feedback_summary(x_user_id: Optional[str] = Header(default=None), x_user_role: Optional[str] = Header(default=None)):
+    uid, role = _caller(x_user_id, x_user_role)
+    if uid and role != "admin":
+        raise HTTPException(status_code=403, detail="Admin role required")
     return {"success": True, "data": prediction_repo.feedback_summary()}
 
 
@@ -135,9 +150,22 @@ def prediction_delete(
 
 
 @router.post("/predictions/{prediction_id}/feedback")
-def prediction_feedback(prediction_id: str, body: FeedbackRequest, ownerId: Optional[str] = Query(default=None)):
+def prediction_feedback(
+    prediction_id: str,
+    body: FeedbackRequest,
+    ownerId: Optional[str] = Query(default=None),
+    x_user_id: Optional[str] = Header(default=None),
+    x_user_role: Optional[str] = Header(default=None),
+):
+    uid, _ = _caller(x_user_id, x_user_role)
+    doc = prediction_repo.get(prediction_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="Prediction not found")
+    # Owner feedback feeds the evaluation figures: only the pet's owner gives it.
+    if uid and str(doc.get("owner_id")) != uid:
+        raise HTTPException(status_code=403, detail="You can only rate your own assessments")
     ok = prediction_repo.set_feedback(
-        prediction_id, body.rating, body.matched_diagnosis, body.comment, ownerId
+        prediction_id, body.rating, body.matched_diagnosis, body.comment, uid or ownerId
     )
     if not ok:
         raise HTTPException(status_code=404, detail="Prediction not found")
@@ -156,9 +184,11 @@ def prediction_diagnosis(
     doc = prediction_repo.get(prediction_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Prediction not found")
-    # Recording a diagnosis is care delivery: it requires the same relationship
-    # as reading the case, not merely a vet role.
-    if role == "vet" and not access.vet_may_access(uid, doc.get("pet_id")):
+    # Recording a diagnosis is care delivery: it takes a vet, and the same
+    # relationship as reading the case, not merely the role.
+    if uid and role != "vet":
+        raise HTTPException(status_code=403, detail="Only a veterinarian can record a diagnosis")
+    if uid and not access.vet_may_access(uid, doc.get("pet_id")):
         raise HTTPException(status_code=403, detail="No active access grant for this pet")
     # Attribute to the verified caller, not a spoofable query parameter.
     ok = prediction_repo.set_diagnosis(prediction_id, body.diagnosis, body.notes, uid or vetId)

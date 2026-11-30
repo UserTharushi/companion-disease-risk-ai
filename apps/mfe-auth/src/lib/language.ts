@@ -143,10 +143,11 @@ const TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
 
 import { DASHBOARD_TRANSLATIONS } from "./i18n-dashboard";
 import { PHONE_TRANSLATIONS } from "./i18n-phone";
+import { MN_TRANSLATIONS } from "./i18n-mn";
 
 // Merge dashboard and phone-design translations into the base dictionary
 (Object.keys(TRANSLATIONS) as AppLanguage[]).forEach((lang) => {
-  Object.assign(TRANSLATIONS[lang], DASHBOARD_TRANSLATIONS[lang], PHONE_TRANSLATIONS[lang]);
+  Object.assign(TRANSLATIONS[lang], DASHBOARD_TRANSLATIONS[lang], PHONE_TRANSLATIONS[lang], MN_TRANSLATIONS[lang]);
 });
 
 function getStoredLanguage(): AppLanguage {

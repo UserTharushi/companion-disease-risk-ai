@@ -250,7 +250,7 @@ export function ClinicReviewDialog({ open, clinicName, clinicAddress, clinicPhot
   const score = (v: number) => (v ? `${v.toFixed(1)} / 5` : "– / 5");
   const choice = (on: boolean) => cn(
     "inline-flex h-11 min-w-[110px] flex-1 items-center justify-center gap-2 rounded-full border-[1.5px] px-5 text-[14px] font-semibold transition-colors sm:flex-none",
-    on ? "border-transparent bg-[#1b6f5e] text-white dark:bg-primary" : "border-[#1b6f5e]/70 bg-surface text-[#1b6f5e] hover:bg-primary/5 dark:border-primary dark:text-primary",
+    on ? "border-transparent bg-[#156b55] text-white dark:bg-primary" : "border-[#156b55]/70 bg-surface text-[#156b55] hover:bg-primary/5 dark:border-primary dark:text-primary",
   );
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !saving) onClose(); }}>
@@ -284,7 +284,7 @@ export function ClinicReviewDialog({ open, clinicName, clinicAddress, clinicPhot
               const Icon = ASPECT_ICON[a];
               return (
                 <li key={a} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 first:pt-0">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Icon className="h-5 w-5" /></span>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Icon className="h-5 w-5" /></span>
                   <span className="min-w-[9rem] flex-1">
                     <span className="block text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tr(`crAspect_${a}`)}</span>
                     <span className="block text-xs leading-snug text-accent-subtle">{tr(`crAspectHint_${a}`)}</span>
@@ -299,7 +299,7 @@ export function ClinicReviewDialog({ open, clinicName, clinicAddress, clinicPhot
           </ul>
 
           <div className="flex gap-3 border-t border-border pt-4">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><ThumbsUp className="h-5 w-5" /></span>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><ThumbsUp className="h-5 w-5" /></span>
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tr("crRecommendQ")}</p>
               <div className="mt-2 flex flex-wrap gap-2.5" role="radiogroup" aria-label={tr("crRecommendQ")}>
@@ -320,7 +320,7 @@ export function ClinicReviewDialog({ open, clinicName, clinicAddress, clinicPhot
           <FieldError>{error}</FieldError>
           <div className="flex justify-end gap-2.5 border-t border-border pt-4">
             <Button variant="secondary" className="h-auto min-h-12 flex-1 whitespace-normal rounded-full py-2 leading-tight sm:flex-none sm:px-8" onClick={onClose} disabled={saving}>{tr("cancel")}</Button>
-            <Button className="h-auto min-h-12 flex-[1.4] whitespace-normal rounded-full py-2 leading-tight bg-[#1b6f5e] hover:bg-[#165d4f] dark:bg-primary sm:flex-none sm:px-7" onClick={() => void save()} disabled={saving}>
+            <Button className="h-auto min-h-12 flex-[1.4] whitespace-normal rounded-full py-2 leading-tight bg-[#156b55] hover:bg-[#0f5545] dark:bg-primary sm:flex-none sm:px-7" onClick={() => void save()} disabled={saving}>
               {saving ? <Loader2 className="animate-spin" /> : <Send />}{review ? tr("bdSaveChanges") : tr("crSubmitReview")}
             </Button>
           </div>

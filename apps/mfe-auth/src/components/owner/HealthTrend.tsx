@@ -113,7 +113,7 @@ export function HealthTrend({ history, language, locale, petName, onOpen, onChec
 
   const header = (
     <div className="flex items-start gap-3">
-      <TrendingUp className="mt-0.5 h-6 w-6 text-[#1b6f5e] dark:text-primary" strokeWidth={1.8} />
+      <TrendingUp className="mt-0.5 h-6 w-6 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
       <div>
         <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{L(["Health trend", "සෞඛ්‍ය ප්‍රවණතාව", "சுகாதாரப் போக்கு"])}</h3>
         <p className="mt-0.5 text-[13px] text-accent-subtle">{L(["How the risk score and your answers changed across health checks", "සෞඛ්‍ය පරීක්ෂා අතර අවදානම් ලකුණු සහ ඔබේ පිළිතුරු වෙනස් වූ ආකාරය", "சுகாதாரச் சோதனைகளுக்கு இடையே அபாய மதிப்பும் உங்கள் பதில்களும் மாறிய விதம்"])}</p>

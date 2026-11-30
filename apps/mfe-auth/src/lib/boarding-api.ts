@@ -130,6 +130,8 @@ export type PetStay = {
   reviewId?: string;
   canReview: boolean;
   createdAt: string;
+  /** The listing as owners see it (absent for a removed place). */
+  place?: { address: string; thumbnail?: string; features: string[]; priceMin?: number; priceMax?: number; rating: number | null; reviewCount: number };
 };
 
 export type PlaceWritePayload = {

@@ -50,6 +50,8 @@ export type RecommendationInput = {
   symptoms: string[];
   notes?: string;
   predictionId?: string;
+  redFlags?: string[];
+  triage?: string | null;
   ownerLocation?: { lat: number; lng: number } | null;
 };
 
@@ -124,6 +126,8 @@ export async function getRecommendations(input: RecommendationInput): Promise<Ag
       symptoms: input.symptoms,
       notes: input.notes ?? "",
       prediction_id: input.predictionId ?? null,
+      red_flags: input.redFlags ?? [],
+      triage: input.triage ?? null,
       owner_location: input.ownerLocation ?? null,
       language: getAppLanguage(),
     }),

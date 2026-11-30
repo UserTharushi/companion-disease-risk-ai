@@ -6,6 +6,7 @@ from __future__ import annotations
 import logging
 import os
 from typing import Optional
+from urllib.parse import quote
 
 import httpx
 
@@ -48,6 +49,29 @@ def predict_via_ml(symptom_payload: dict) -> Optional[dict]:
     except Exception as ex:
         logger.warning("ML predict failed: %s", ex)
         return None
+
+
+def pet_owner(uid: str, role: str, pet_id: str) -> tuple[int, str]:
+    """(200, owner id) for a pet this caller may open, else (403 or 503, "").
+
+    pet-service decides (owner, vet with an active grant, admin), asked under the
+    caller's own identity. No answer means no access.
+    """
+    try:
+        response = httpx.get(
+            f"{_base('PET_SERVICE_URL', 4002)}/api/pets/{quote(pet_id, safe='')}",
+            headers={"x-user-id": uid, "x-user-role": role or "owner"},
+            timeout=HTTP_TIMEOUT,
+        )
+        if response.status_code == 200:
+            owner = (response.json().get("data") or {}).get("ownerId")
+            if owner:
+                return 200, str(owner)
+        # An id that isn't one makes pet-service's lookup fail with a 500.
+        return 403, ""
+    except Exception as ex:
+        logger.warning("Pet check failed; denying: %s", ex)
+        return 503, ""
 
 
 def get_pet(pet_id: str) -> dict:

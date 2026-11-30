@@ -1,6 +1,6 @@
 import { type DragEvent, type ChangeEvent, useRef, useState, useCallback } from "react";
 import Cropper, { type Area } from "react-easy-crop";
-import { Upload, X, Image as ImageIcon, Pencil } from "lucide-react";
+import { Upload, X, Image as ImageIcon, Pencil, Camera, Plus } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Button } from "./button";
 import { t, useLanguageStore } from "../../lib/language";
@@ -24,6 +24,8 @@ interface DropzoneProps {
   disabled?: boolean;
   avatar?: boolean;
   cropShape?: "rect" | "round";
+  /** A round photo button instead of the drop area. */
+  circle?: boolean;
 }
 
 function createImage(url: string): Promise<HTMLImageElement> {
@@ -91,6 +93,7 @@ export function Dropzone({
   disabled = false,
   avatar = false,
   cropShape,
+  circle = false,
 }: DropzoneProps) {
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
@@ -174,6 +177,91 @@ export function Dropzone({
     if (inputRef.current) inputRef.current.value = "";
   }
 
+  const cropDialog = (
+    <Dialog open={cropOpen} onOpenChange={(open) => { if (!open) closeCropper(); }}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{tr("cropPhoto")}</DialogTitle>
+          <DialogDescription>
+            {tr("cropPhotoDesc")}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="relative mt-2 h-[360px] w-full overflow-hidden rounded-xl bg-black">
+          {cropSource ? (
+            <Cropper
+              image={cropSource}
+              crop={crop}
+              zoom={zoom}
+              aspect={1}
+              cropShape={effectiveCropShape === "round" ? "round" : "rect"}
+              showGrid
+              onCropChange={setCrop}
+              onZoomChange={setZoom}
+              onCropComplete={(_, croppedPixels) => setCroppedAreaPixels(croppedPixels)}
+            />
+          ) : null}
+        </div>
+
+        <div className="mt-4 space-y-2">
+          <label className="block text-xs text-accent-subtle">
+            {tr("zoomLabel")}
+            <input
+              type="range"
+              min={1}
+              max={3}
+              step={0.01}
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+              className="mt-1 w-full"
+            />
+          </label>
+        </div>
+
+        <div className="mt-4 flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={closeCropper}>
+            {tr("cancel")}
+          </Button>
+          <Button type="button" disabled={!croppedAreaPixels || cropApplying} onClick={applyCrop}>
+            {cropApplying ? tr("applyingAction") : tr("applyCrop")}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+
+  // Round photo button (phone Add a pet design): dashed circle with a camera and a green plus, or the photo
+  // with a camera badge. Tapping it picks a photo, which then goes through the same cropper.
+  if (circle) {
+    return (
+      <div className={cn("relative shrink-0", className)}>
+        <button
+          type="button"
+          onClick={() => { if (!disabled) inputRef.current?.click(); }}
+          onDrop={handleDrop}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          disabled={disabled}
+          aria-label={resolvedLabel}
+          className={cn(
+            "relative flex h-full w-full items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+            value ? "" : "border-[1.5px] border-dashed",
+            !value && (isDragging ? "border-primary bg-primary/10" : "border-[#c4cfcb] bg-white hover:border-primary/60 dark:border-border-strong dark:bg-surface"),
+          )}
+        >
+          {value
+            ? <img src={value} alt={tr("uploadPreview")} className="h-full w-full rounded-full object-cover" />
+            : <Camera className="h-[34%] w-[34%] text-[#156b55] dark:text-primary" strokeWidth={2.2} />}
+          <span aria-hidden="true" className="absolute bottom-[4%] right-[2%] flex h-[26%] w-[26%] items-center justify-center rounded-full bg-[#1d8a60] text-white ring-2 ring-white dark:bg-primary dark:ring-surface">
+            {value ? <Camera className="h-[60%] w-[60%]" /> : <Plus className="h-[70%] w-[70%]" strokeWidth={3} />}
+          </span>
+        </button>
+        <input ref={inputRef} type="file" accept={accept} onChange={handleFileChange} disabled={disabled} className="hidden" />
+        {cropDialog}
+      </div>
+    );
+  }
+
   // ── Preview state ──
   if (value) {
     const previewContainerClass = avatar
@@ -225,6 +313,7 @@ export function Dropzone({
         <p className={cn("text-center text-accent-faint", compact || avatar ? "text-xs" : "mt-2 text-xs text-accent-subtle")}>
           {avatar ? tr("dzAvatarHint") : compact ? tr("dzDropReplace") : tr("dzDropReplaceLong")}
         </p>
+        {cropDialog}
       </div>
     );
   }
@@ -285,56 +374,7 @@ export function Dropzone({
         className="hidden"
       />
 
-      <Dialog open={cropOpen} onOpenChange={(open) => { if (!open) closeCropper(); }}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{tr("cropPhoto")}</DialogTitle>
-            <DialogDescription>
-              {tr("cropPhotoDesc")}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="relative mt-2 h-[360px] w-full overflow-hidden rounded-xl bg-black">
-            {cropSource ? (
-              <Cropper
-                image={cropSource}
-                crop={crop}
-                zoom={zoom}
-                aspect={1}
-                cropShape={effectiveCropShape === "round" ? "round" : "rect"}
-                showGrid
-                onCropChange={setCrop}
-                onZoomChange={setZoom}
-                onCropComplete={(_, croppedPixels) => setCroppedAreaPixels(croppedPixels)}
-              />
-            ) : null}
-          </div>
-
-          <div className="mt-4 space-y-2">
-            <label className="block text-xs text-accent-subtle">
-              {tr("zoomLabel")}
-              <input
-                type="range"
-                min={1}
-                max={3}
-                step={0.01}
-                value={zoom}
-                onChange={(e) => setZoom(Number(e.target.value))}
-                className="mt-1 w-full"
-              />
-            </label>
-          </div>
-
-          <div className="mt-4 flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={closeCropper}>
-              {tr("cancel")}
-            </Button>
-            <Button type="button" disabled={!croppedAreaPixels || cropApplying} onClick={applyCrop}>
-              {cropApplying ? tr("applyingAction") : tr("applyCrop")}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {cropDialog}
     </div>
   );
 }

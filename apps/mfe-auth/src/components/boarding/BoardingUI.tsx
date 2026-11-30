@@ -1,7 +1,5 @@
 import { useRef, useState } from "react";
 import { OpeningHoursSummary } from "../OpeningHours";
-import { openStatus, todayHours } from "../../lib/opening-hours";
-import { Button } from "../ui/button";
 import {
   ArrowRight, BadgeCheck, Camera, Car, Cat, Cctv, Clock, Dog, ImagePlus, MapPin, MessageCircle, PawPrint, Phone, Pill,
   Scissors, ShieldCheck, Snowflake, Star, Stethoscope, Trees, Utensils, X, type LucideIcon,
@@ -234,88 +232,59 @@ export function PlaceCard({ place, onOpen }: { place: BoardingPlace; onOpen: () 
 }
 
 /**
- * Horizontal result row (Pet Boarding design): photo with the approval badge,
- * name, rating, address, features and today's hours, species and price on the
- * right, then "View details" and a way to book. Bookings are arranged with the
- * place itself, so the main button opens WhatsApp (or a call), not a form.
+ * Desktop result card ("SathSuwā Pet Boarding Dashboard.png"): photo with the photo count and the approval badge,
+ * name, rating | distance, two lines of the place's own description, up to three of its facilities, and on the
+ * right an "Open now" pill (only when its hours say so), the price per night, View details and a save heart.
+ * Booking is arranged with the place itself (WhatsApp / call on its page), so the card has no booking button.
  */
 export function PlaceRow({ place, onOpen }: { place: BoardingPlace; onOpen: () => void }) {
-  const { tr, language } = useTr();
-  const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
-  const price = formatPrice(place, tr("bdPerNight"));
-  const today = todayHours(place.openingHours, locale, tr("closedNow"));
-  const status = openStatus(place.openingHours);
-  const both = place.species.includes("dog") && place.species.includes("cat");
-  const SpeciesIcon = both ? PawPrint : place.species.includes("cat") ? Cat : Dog;
-  const speciesLabel = both ? tr("bdDogCatFriendly") : place.species.includes("cat") ? tr("bdCatFriendly") : tr("bdDogFriendly");
-  const message = `${tr("bdWhatsappHello")} ${place.name}`;
-  const speciesPill = (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dff4ec] px-3 py-1 text-xs font-semibold text-[#17734f] dark:bg-success/15 dark:text-success-fg">
-      <SpeciesIcon className="h-3.5 w-3.5" />{speciesLabel}
-    </span>
-  );
-  const actions = (
-    <div className="flex flex-wrap gap-2">
-      <Button variant="outline" onClick={onOpen} className="h-9 rounded-full border-border-strong px-4 text-[#0e3b43] hover:bg-surface-secondary dark:text-accent">{tr("viewDetails")}<ArrowRight /></Button>
-      <Button asChild className="h-9 rounded-full px-5">
-        {place.whatsapp ? (
-          <a href={whatsappLink(place.whatsapp, message)} target="_blank" rel="noreferrer"><MessageCircle />{tr("bdBookWhatsapp")}</a>
-        ) : (
-          <a href={`tel:${place.phone.replace(/\s/g, "")}`}><Phone />{tr("bdCallToBook")}</a>
-        )}
-      </Button>
-    </div>
-  );
+  const { tr } = useTr();
+  const fmt = (n: number) => n.toLocaleString("en-LK");
+  const { priceMin: min, priceMax: max } = place;
+  const price = min === undefined && max === undefined ? null : min !== undefined && max !== undefined && min !== max ? `LKR ${fmt(min)} – ${fmt(max)}` : `LKR ${fmt((min ?? max)!)}`;
+  // Name, address, reviews, up to three facilities, price and View details; description, hours and saving are
+  // on the place's page.
   return (
-    <article className="group flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4 shadow-xs transition-shadow hover:shadow-md sm:flex-row">
-      <button type="button" onClick={onOpen} className="relative h-44 w-full shrink-0 overflow-hidden rounded-xl bg-surface-tertiary sm:h-[132px] sm:w-[170px]" aria-label={place.name}>
+    <article className="group flex items-stretch gap-5 rounded-[20px] bg-surface p-3 shadow-[0_6px_22px_rgba(14,59,67,0.07)] transition-shadow hover:shadow-[0_8px_28px_rgba(14,59,67,0.11)]">
+      <button type="button" onClick={onOpen} className="relative h-[128px] w-[30%] max-w-[230px] shrink-0 overflow-hidden rounded-[14px] bg-surface-tertiary" aria-label={place.name}>
         <PlaceCover src={place.thumbnail} alt="" className="transition-transform duration-300 group-hover:scale-[1.04]" />
         {place.status === "approved" && (
-          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#17734f]/90 px-2.5 py-0.5 text-xs font-semibold text-white shadow-sm">
-            <BadgeCheck className="h-3.5 w-3.5" />{tr("bdVerified")}
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[12.5px] font-semibold text-[#13304a] shadow-sm">
+            <BadgeCheck className="h-4 w-4 fill-[#156b55] text-white" />{tr("bdVerified")}
           </span>
         )}
-        {place.photoCount > 1 && (
-          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-slate-900/60 px-2 py-0.5 text-xs font-medium text-white"><Camera className="h-3 w-3" />{place.photoCount}</span>
-        )}
       </button>
-
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <button type="button" onClick={onOpen} className="text-left text-[16px] font-bold text-[#0e3b43] hover:text-primary dark:text-accent">{place.name}</button>
-          <span className="2xl:hidden">{speciesPill}</span>
-        </div>
-        <div className="mt-0.5"><RatingInline rating={place.rating} /></div>
-        <p className="mt-1.5 flex items-start gap-1.5 text-[13px] text-accent-subtle">
-          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-faint" />
-          <span>{typeof place.distanceKm === "number" ? `${place.distanceKm.toFixed(1)} ${tr("kmAway")} · ` : ""}{place.address}</span>
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
+        <button type="button" onClick={onOpen} className="text-left text-[19px]/[1.25] font-bold text-[#102c44] [overflow-wrap:anywhere] hover:text-[#156b55] dark:text-accent dark:hover:text-primary" title={place.name}>{place.name}</button>
+        <p className="flex min-w-0 items-center gap-1.5 text-[14px] text-[#3a5468] dark:text-accent-muted">
+          <MapPin className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />
+          <span className="truncate">{[typeof place.distanceKm === "number" ? `${place.distanceKm.toFixed(1)} ${tr("kmAway")}` : "", place.address].filter(Boolean).join(" · ")}</span>
         </p>
-        {today && (
-          <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-accent-muted">
-            <Clock className="h-3.5 w-3.5 shrink-0 text-accent-faint" /><span className="whitespace-nowrap">{tr("todayHours").replace("{hours}", today)}</span>
-            {status.state === "open" || status.state === "always" ? <span className="font-medium text-[#17734f] dark:text-success-fg">· {tr("openNow")}</span> : status.state === "closed" ? <span className="font-medium text-danger-fg">· {tr("closedNow")}</span> : null}
-          </p>
-        )}
+        <p className="flex items-center gap-1 text-[14px] text-[#3a5468] dark:text-accent-muted">
+          {place.rating.count && place.rating.overall !== null ? (
+            <><Star className="h-[18px] w-[18px] fill-star text-star" /><span className="font-semibold text-[#13304a] dark:text-accent">{place.rating.overall.toFixed(1)}</span> ({tr("bdNReviews").replace("{n}", String(place.rating.count))})</>
+          ) : <RatingInline rating={place.rating} />}
+        </p>
+        {/* Up to three of the place's own facilities (owner: the card looked empty without them). */}
         {place.features.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {place.features.slice(0, 4).map((f) => {
+          <div className="mt-0.5 flex min-w-0 flex-wrap gap-1.5 overflow-hidden [max-height:30px]">
+            {place.features.slice(0, 3).map((f) => {
               const Icon = FEATURE_ICONS[f];
-              return <span key={f} className="inline-flex items-center gap-1 rounded-md bg-[#f1f7f5] px-2 py-1 text-xs text-[#0e4c5f] dark:bg-surface-tertiary dark:text-accent-muted"><Icon className="h-3.5 w-3.5 text-primary" />{tr(`bf_${f}`)}</span>;
+              return <span key={f} className="inline-flex items-center gap-1.5 rounded-full bg-[#e6f4ee] px-2.5 py-1 text-[12.5px] font-medium text-[#13304a] dark:bg-primary/10 dark:text-accent-muted"><Icon className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" />{tr(`bfs_${f}`)}</span>;
             })}
-            {place.features.length > 4 && <span className="self-center px-1 text-xs text-accent-faint">+{place.features.length - 4}</span>}
           </div>
         )}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 2xl:hidden">
-          {price ? <p className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{price}</p> : <span />}
-          {actions}
-        </div>
       </div>
-
-      {/* Wide screens: species, price and buttons in their own column, as in the design */}
-      <div className="hidden shrink-0 flex-col items-end justify-between gap-3 2xl:flex">
-        {speciesPill}
-        {price && <p className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{price}</p>}
-        {actions}
+      <div className="flex w-[clamp(170px,15vw,220px)] shrink-0 flex-col justify-center gap-2.5">
+        {price ? (
+          <p className="rounded-[14px] bg-[#eef7f3] px-3 py-2 text-center dark:bg-surface-tertiary">
+            <span className="block text-[16px] font-bold text-[#102c44] dark:text-accent">{price}</span>
+            <span className="block text-[13px] text-[#3a5468] dark:text-accent-muted">{tr("bdPerNightWord")}</span>
+          </p>
+        ) : null}
+        <button type="button" onClick={onOpen} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#156b55] px-4 py-1.5 text-center text-[14.5px] font-semibold leading-tight text-white shadow-[0_4px_12px_rgba(17,115,95,0.25)] hover:bg-[#0f5545] dark:bg-primary dark:text-[#04211c]">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{tr("viewDetails")}</span><ArrowRight className="h-4 w-4 shrink-0" />
+        </button>
       </div>
     </article>
   );
@@ -388,7 +357,12 @@ export function PhotoViewer({ photos, index, onClose }: { photos: string[]; inde
   const shown = Math.min(current, photos.length - 1);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-3xl bg-slate-950 p-3 sm:p-4" onOpenAutoFocus={() => setCurrent(index)}>
+      <DialogContent
+        // The close X is a white 40px circle above the photo (it used to be a small grey X lost on the dark photo).
+        className="max-w-3xl border-0 bg-slate-950 p-3 pt-[60px] sm:p-4 sm:pt-[64px] [&>button:last-child]:right-3 [&>button:last-child]:top-3 [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center [&>button:last-child]:rounded-full [&>button:last-child]:bg-white [&>button:last-child]:text-slate-900 [&>button:last-child]:shadow-lg [&>button:last-child:hover]:bg-white/90 [&>button:last-child_svg]:h-5 [&>button:last-child_svg]:w-5"
+        onOpenAutoFocus={() => setCurrent(index)}
+      >
+        {photos.length > 1 && <p className="absolute left-4 top-5 text-[13px] font-semibold text-white/85">{shown + 1} / {photos.length}</p>}
         <DialogTitle className="sr-only">{tr("bdPhotos")}</DialogTitle>
         <img src={photos[shown]} alt="" className="max-h-[70dvh] w-full rounded-lg object-contain" />
         {photos.length > 1 && (
@@ -402,5 +376,27 @@ export function PhotoViewer({ photos, index, onClose }: { photos: string[]; inde
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The design's house with a paw inside (Pet Boarding phone hero and place page tile). */
+/** The desktop boarding headers' icon (designs): a solid house with a white paw inside. */
+export function SolidHousePaw({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true" className={className}>
+      <path d="M24 5.5a3 3 0 0 1 1.95.72l16.6 14.2a2.4 2.4 0 0 1-1.56 4.22H39v15.6a3.8 3.8 0 0 1-3.8 3.8H12.8A3.8 3.8 0 0 1 9 40.24v-15.6H7a2.4 2.4 0 0 1-1.56-4.22l16.6-14.2A3 3 0 0 1 24 5.5Z" fill="currentColor" />
+      <g fill="#fff"><ellipse cx="24" cy="33" rx="5.4" ry="4.5" /><ellipse cx="17.3" cy="27.2" rx="2.2" ry="2.7" /><ellipse cx="21.5" cy="23.3" rx="2.2" ry="2.8" /><ellipse cx="26.5" cy="23.3" rx="2.2" ry="2.8" /><ellipse cx="30.7" cy="27.2" rx="2.2" ry="2.7" /></g>
+    </svg>
+  );
+}
+
+export function HousePaw({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true" className={className}>
+      <path d="M6 22.5 24 7l18 15.5" fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M34 8.5h4.5v8" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M11 20v19.5a2.5 2.5 0 0 0 2.5 2.5h21a2.5 2.5 0 0 0 2.5-2.5V20" fill="none" stroke="currentColor" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />
+      <g fill="currentColor"><ellipse cx="24" cy="32" rx="5.2" ry="4.4" /><ellipse cx="17.6" cy="26.4" rx="2.1" ry="2.6" /><ellipse cx="21.6" cy="22.6" rx="2.1" ry="2.7" /><ellipse cx="26.4" cy="22.6" rx="2.1" ry="2.7" /><ellipse cx="30.4" cy="26.4" rx="2.1" ry="2.6" /></g>
+    </svg>
   );
 }

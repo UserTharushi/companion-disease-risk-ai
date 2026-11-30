@@ -7,8 +7,18 @@ import { fetchOsmPois, haversineKm, locateAddress, nominatimSearch } from "../se
 
 export const clinicRouter = Router();
 
-// Clinic/surgeon/slot writes are for vets and admins only (identity headers
-// are stamped by the api-gateway from a verified JWT)
+// Clinic, surgeon and slot writes are for admins only (identity headers are
+// stamped by the api-gateway from a verified JWT). Linking a surgeon to a vet
+// account hands over that surgeon's patients, so a vet must not be able to do it.
+function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  const role = req.headers["x-user-role"];
+  if (typeof role === "string" && role !== "admin") {
+    return res.status(403).json({ success: false, message: "Admin role required" });
+  }
+  next();
+}
+
+// Looking an address up is for vets too (a vet adds a boarding place).
 function requireStaff(req: Request, res: Response, next: NextFunction) {
   const role = req.headers["x-user-role"];
   if (typeof role === "string" && role === "owner") {
@@ -125,7 +135,7 @@ clinicRouter.get("/surgeons/:surgeonId/slots", async (req, res, next) => {
   }
 });
 
-clinicRouter.post("/surgeons/:surgeonId/slots", requireStaff, async (req, res, next) => {
+clinicRouter.post("/surgeons/:surgeonId/slots", requireAdmin, async (req, res, next) => {
   try {
     // Reject the mistake at the source rather than creating availability that
     // the listing then has to hide.
@@ -185,7 +195,7 @@ async function geocodeBest(name: string, address: string): Promise<{ lat: number
   return located ? { lat: located.matches[0].latitude, lng: located.matches[0].longitude } : null;
 }
 
-clinicRouter.post("/", requireStaff, async (req, res, next) => {
+clinicRouter.post("/", requireAdmin, async (req, res, next) => {
   try {
     const body = { ...req.body };
     const photoError = checkClinicPhotos(body);
@@ -319,7 +329,7 @@ clinicRouter.get("/:clinicId", async (req, res, next) => {
   }
 });
 
-clinicRouter.patch("/:clinicId", requireStaff, async (req, res, next) => {
+clinicRouter.patch("/:clinicId", requireAdmin, async (req, res, next) => {
   try {
     const body = { ...req.body };
     const photoError = checkClinicPhotos(body);
@@ -352,7 +362,7 @@ clinicRouter.patch("/:clinicId", requireStaff, async (req, res, next) => {
 });
 
 // DELETE /api/clinics/:clinicId — removes the clinic with its surgeons and slots
-clinicRouter.delete("/:clinicId", requireStaff, async (req, res, next) => {
+clinicRouter.delete("/:clinicId", requireAdmin, async (req, res, next) => {
   try {
     const clinic = await ClinicModel.findByIdAndDelete(req.params.clinicId);
     if (!clinic) return res.status(404).json({ success: false, message: "Clinic not found" });
@@ -366,7 +376,7 @@ clinicRouter.delete("/:clinicId", requireStaff, async (req, res, next) => {
 });
 
 // POST /api/clinics/:clinicId/surgeons — add a surgeon to a clinic
-clinicRouter.post("/:clinicId/surgeons", requireStaff, async (req, res, next) => {
+clinicRouter.post("/:clinicId/surgeons", requireAdmin, async (req, res, next) => {
   try {
     const clinic = await ClinicModel.findById(req.params.clinicId).lean();
     if (!clinic) return res.status(404).json({ success: false, message: "Clinic not found" });
@@ -394,7 +404,7 @@ clinicRouter.post("/:clinicId/surgeons", requireStaff, async (req, res, next) =>
  * PUT /api/clinics/surgeons/:surgeonId/schedule — save a doctor's availability
  * rules, then regenerate that clinic's slots straight away so the change shows.
  */
-clinicRouter.put("/surgeons/:surgeonId/schedule", requireStaff, async (req, res, next) => {
+clinicRouter.put("/surgeons/:surgeonId/schedule", requireAdmin, async (req, res, next) => {
   try {
     const today = new Date(Date.now() + Number(process.env.CLINIC_TZ_OFFSET_MINUTES ?? 330) * 60_000).toISOString().slice(0, 10);
     const parsed = cleanSchedule(req.body, today);
@@ -409,7 +419,7 @@ clinicRouter.put("/surgeons/:surgeonId/schedule", requireStaff, async (req, res,
   }
 });
 
-clinicRouter.patch("/surgeons/:surgeonId", requireStaff, async (req, res, next) => {
+clinicRouter.patch("/surgeons/:surgeonId", requireAdmin, async (req, res, next) => {
   try {
     const set: Record<string, unknown> = {};
     const unset: Record<string, unknown> = {};
@@ -465,7 +475,7 @@ clinicRouter.patch("/surgeons/:surgeonId", requireStaff, async (req, res, next) 
 });
 
 // DELETE /api/clinics/surgeons/:surgeonId — remove a surgeon and their slots
-clinicRouter.delete("/surgeons/:surgeonId", requireStaff, async (req, res, next) => {
+clinicRouter.delete("/surgeons/:surgeonId", requireAdmin, async (req, res, next) => {
   try {
     const surgeon = await SurgeonModel.findByIdAndDelete(req.params.surgeonId);
     if (!surgeon) return res.status(404).json({ success: false, message: "Surgeon not found" });

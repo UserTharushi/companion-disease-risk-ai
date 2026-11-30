@@ -12,7 +12,7 @@ import { useLanguageStore } from "../../lib/language";
  */
 
 const TONES = {
-  mint: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg",
+  mint: "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg",
   blue: "bg-[#dcebfa] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg",
   amber: "bg-[#fde9c8] text-[#c2700c] dark:bg-warning/15 dark:text-warning-fg",
   violet: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary",
@@ -45,11 +45,11 @@ export function GreetingHero({ photoUrl, initial, icon: Icon, greeting, name, su
       <PawPrint aria-hidden="true" className="pointer-events-none absolute -bottom-3 -right-2 -z-10 h-20 w-20 -rotate-12 fill-current text-primary/[0.07]" />
       <div className="flex items-center gap-3">
         {Icon ? (
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2f957f] to-[#1b6f5e] text-white shadow-sm"><Icon className="h-6 w-6" /></span>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#25a882] to-[#156b55] text-white shadow-sm"><Icon className="h-6 w-6" /></span>
         ) : photoUrl ? (
           <img src={photoUrl} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover ring-2 ring-white dark:ring-surface" />
         ) : (
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#d5efe4] text-xl font-bold text-[#1b6f5e] ring-2 ring-white dark:bg-primary/15 dark:text-primary dark:ring-surface">{initial || "?"}</span>
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#d5efe4] text-xl font-bold text-[#156b55] ring-2 ring-white dark:bg-primary/15 dark:text-primary dark:ring-surface">{initial || "?"}</span>
         )}
         <div className="min-w-0 flex-1">
           {greeting ? <p className="text-xs text-[#3d5868] dark:text-accent-muted">{greeting}</p> : null}
@@ -58,7 +58,7 @@ export function GreetingHero({ photoUrl, initial, icon: Icon, greeting, name, su
           {roleLabel || meta ? (
             <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#3d5868] dark:text-accent-muted">
               {roleLabel ? (
-                <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 font-semibold text-[#1b6f5e] ring-1 ring-[#cfe8de] dark:bg-primary/15 dark:text-primary dark:ring-transparent">
+                <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 font-semibold text-[#156b55] ring-1 ring-[#cfe8de] dark:bg-primary/15 dark:text-primary dark:ring-transparent">
                   {RoleIcon ? <RoleIcon className="h-3.5 w-3.5 shrink-0" /> : null}<span className="truncate">{roleLabel}</span>
                 </span>
               ) : null}
@@ -74,7 +74,7 @@ export function GreetingHero({ photoUrl, initial, icon: Icon, greeting, name, su
 export type PhoneStat = { tone: PhoneTone; icon: LucideIcon; value: ReactNode; label: string; onClick?: () => void; active?: boolean };
 
 const TONE_TEXT = {
-  mint: "text-[#17734f] dark:text-success-fg",
+  mint: "text-[#156b55] dark:text-success-fg",
   blue: "text-[#1d6fb0] dark:text-info-fg",
   amber: "text-[#c2700c] dark:text-warning-fg",
   violet: "text-[#6c4fd6] dark:text-primary",
@@ -108,7 +108,7 @@ export function PhoneStats({ items, cols = 4 }: { items: PhoneStat[]; cols?: 2 |
         >
           <span className={cn("text-[18px] font-bold leading-tight tabular-nums", TONE_TEXT[s.tone])}>{s.value}</span>
           <span className="mt-0.5 text-xs leading-tight text-accent-subtle [overflow-wrap:break-word]">{s.label}</span>
-          {s.active ? <span aria-hidden="true" className="absolute inset-x-4 bottom-0 h-[2.5px] rounded-full bg-[#1b6f5e] dark:bg-primary" /> : null}
+          {s.active ? <span aria-hidden="true" className="absolute inset-x-4 bottom-0 h-[2.5px] rounded-full bg-[#156b55] dark:bg-primary" /> : null}
         </button>
       ))}
     </div>
@@ -133,10 +133,10 @@ export function PhoneChips<K extends string>({ value, onChange, options, label }
             onClick={() => onChange(o.key)}
             className={cn(
               "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3.5 py-1 text-left text-[13px] leading-tight transition-colors",
-              on ? "border-[#1b6f5e] bg-[#eaf7f0] font-medium text-[#14532d] dark:border-primary dark:bg-primary/15 dark:text-primary" : "border-[#e3ece9] bg-surface text-[#1f2f45] shadow-[0_2px_6px_rgba(14,59,67,0.04)] dark:border-border dark:text-accent",
+              on ? "border-[#156b55] bg-[#eaf7f0] font-medium text-[#14532d] dark:border-primary dark:bg-primary/15 dark:text-primary" : "border-[#e3ece9] bg-surface text-[#1f2f45] shadow-[0_2px_6px_rgba(14,59,67,0.04)] dark:border-border dark:text-accent",
             )}
           >
-            {o.dot ? <span className="h-2 w-2 rounded-full bg-[#1b6f5e] dark:bg-primary" /> : null}
+            {o.dot ? <span className="h-2 w-2 rounded-full bg-[#156b55] dark:bg-primary" /> : null}
             {o.icon ? <o.icon className="h-3.5 w-3.5" /> : null}
             <span className="min-w-0">{o.label}{o.count !== undefined ? <span className="whitespace-nowrap tabular-nums"> ({o.count})</span> : null}</span>
           </button>
@@ -175,17 +175,17 @@ export function PhoneTabs<K extends string>({ tabs, value, onChange, label, fill
             className={cn(
               "relative flex min-h-10 items-center justify-center gap-1.5 pb-2 pt-1.5 text-[13.5px] leading-tight transition-colors",
               fill ? "min-w-0 flex-1 px-0.5 text-center text-[13px] max-[360px]:text-[12.5px]" : "shrink-0 whitespace-nowrap",
-              on ? "font-semibold text-[#1b6f5e] dark:text-primary" : "font-medium text-accent-subtle hover:text-accent",
+              on ? "font-semibold text-[#156b55] dark:text-primary" : "font-medium text-accent-subtle hover:text-accent",
             )}
           >
             {/* The count rides on the label's last word, so it never drops onto a line of its own. */}
             <span className={cn("min-w-0", fill && "[overflow-wrap:break-word]")}>
               {tab.label}
               {tab.count !== undefined ? (
-                <span className={cn("ml-1 whitespace-nowrap text-xs font-semibold tabular-nums", on ? "text-[#1b6f5e] dark:text-primary" : tab.warn ? "text-warning-fg" : "text-accent-faint")}>{tab.count}</span>
+                <span className={cn("ml-1 whitespace-nowrap text-xs font-semibold tabular-nums", on ? "text-[#156b55] dark:text-primary" : tab.warn ? "text-warning-fg" : "text-accent-faint")}>{tab.count}</span>
               ) : null}
             </span>
-            <span aria-hidden="true" className={cn("absolute -bottom-px left-1/2 h-[2.5px] -translate-x-1/2 rounded-full bg-[#1b6f5e] transition-all dark:bg-primary", on ? "w-full max-w-[72px]" : "w-0")} />
+            <span aria-hidden="true" className={cn("absolute -bottom-px left-1/2 h-[2.5px] -translate-x-1/2 rounded-full bg-[#156b55] transition-all dark:bg-primary", on ? "w-full max-w-[72px]" : "w-0")} />
           </button>
         );
       })}
@@ -242,9 +242,9 @@ export function VetPageCard({ art, overflow, ratio, clear, from, to, icon: Icon,
             : Icon ? (
               // Sinhala / Tamil titles are long single words: below 400px the icon gives its room to the text.
               <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center", !latin && "max-[399px]:hidden",
-                iconStyle === "solid" ? "rounded-[14px] bg-gradient-to-br from-[#2a8f6e] to-[#17684f] text-white shadow-[0_4px_10px_rgba(23,104,79,0.25)]"
-                  : iconStyle === "tile" ? "rounded-[14px] bg-[#d2efe2] text-[#1b6f5e]"
-                    : "rounded-full bg-[#d2efe2] text-[#1b6f5e]")}><Icon className="h-[22px] w-[22px]" /></span>
+                iconStyle === "solid" ? "rounded-[14px] bg-gradient-to-br from-[#25a882] to-[#156b55] text-white shadow-[0_4px_10px_rgba(23,104,79,0.25)]"
+                  : iconStyle === "tile" ? "rounded-[14px] bg-[#d2efe2] text-[#156b55]"
+                    : "rounded-full bg-[#d2efe2] text-[#156b55]")}><Icon className="h-[22px] w-[22px]" /></span>
             ) : null}
           <div className="min-w-0">
             <h2 className={cn("font-bold tracking-tight text-[#0d2a4a] [overflow-wrap:anywhere]", latin ? "line-clamp-2 text-[16px]/[1.2] max-[359px]:text-[14px]" : "text-[15px]/[1.25]")}>{title}</h2>
@@ -261,8 +261,8 @@ export function PhoneListHeading({ title, count, action }: { title: string; coun
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1 pt-0.5">
       <h3 className="relative flex min-w-0 items-baseline pb-1.5 text-[15px] font-bold text-[#0d2a4a] dark:text-accent">
-        <span className="min-w-0">{title}</span>{count !== undefined ? <span className="ml-2 shrink-0 font-medium tabular-nums text-[#1b6f5e] dark:text-primary">{count}</span> : null}
-        <span aria-hidden="true" className="absolute bottom-0 left-0 h-[3px] w-9 rounded-full bg-[#1b6f5e] dark:bg-primary" />
+        <span className="min-w-0">{title}</span>{count !== undefined ? <span className="ml-2 shrink-0 font-medium tabular-nums text-[#156b55] dark:text-primary">{count}</span> : null}
+        <span aria-hidden="true" className="absolute bottom-0 left-0 h-[3px] w-9 rounded-full bg-[#156b55] dark:bg-primary" />
       </h3>
       {action}
     </div>
@@ -304,7 +304,7 @@ export function PhoneCard({ icon: Icon, title, action, className, children }: { 
       {title ? (
         <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-2">
           <h3 className="flex min-w-[55%] flex-1 items-center gap-2 text-[15px] font-bold text-[#0e3b43] dark:text-accent">
-            {Icon ? <Icon className="h-5 w-5 shrink-0 text-[#1b6f5e] dark:text-primary" /> : null}<span className="min-w-0 truncate">{title}</span>
+            {Icon ? <Icon className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" /> : null}<span className="min-w-0 truncate">{title}</span>
           </h3>
           {action}
         </div>
@@ -317,7 +317,7 @@ export function PhoneCard({ icon: Icon, title, action, className, children }: { 
 /** "View all >" text link used in card headers. */
 export function ViewAll({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="inline-flex shrink-0 items-center gap-0.5 py-2 text-[12.5px] font-semibold text-[#1b6f5e] dark:text-primary">
+    <button type="button" onClick={onClick} className="inline-flex shrink-0 items-center gap-0.5 py-2 text-[12.5px] font-semibold text-[#156b55] dark:text-primary">
       {children}<ChevronRight className="h-4 w-4" />
     </button>
   );
@@ -328,7 +328,7 @@ export function ViewAll({ onClick, children }: { onClick: () => void; children: 
  * phone designs): the active pill is solid brand green, the others white.
  * Long Sinhala/Tamil labels wrap inside equal pills instead of running off the screen.
  */
-export function PhonePillTabs<K extends string>({ tabs, value, onChange, label, plainCount = false }: {
+export function PhonePillTabs<K extends string>({ tabs, value, onChange, label, plainCount = false, solid = false }: {
   tabs: Array<{ key: K; label: string; icon?: LucideIcon; count?: number }>;
   value: K;
   onChange: (k: K) => void;
@@ -337,6 +337,8 @@ export function PhonePillTabs<K extends string>({ tabs, value, onChange, label, 
   wideIcons?: boolean;
   /** Count shown as "Requests 0" rather than "Requests (0)". */
   plainCount?: boolean;
+  /** Owner pages: the active pill is the same solid green as the page's buttons (admin designs keep the gradient). */
+  solid?: boolean;
 }) {
   // As in the designs, the pills carry icons — but only while the row fits: when it would overflow the icons
   // go first (step 1), then the padding tightens (step 2), and then (long SI/TA labels) the pills wrap onto a
@@ -381,10 +383,10 @@ export function PhonePillTabs<K extends string>({ tabs, value, onChange, label, 
               "inline-flex min-w-0 items-center justify-center rounded-full border font-medium transition-colors",
               wraps ? "min-h-10 max-w-full flex-1 basis-auto px-3 py-1 text-center text-[13px] leading-tight"
                 : cn("h-10 flex-1 shrink-0 basis-auto whitespace-nowrap", fit === 2 ? "gap-1 px-2.5 text-[12.5px]" : "gap-1.5 px-3 text-[13px]"),
-              on ? "border-transparent bg-gradient-to-r from-[#17684f] to-[#22a06b] text-white shadow-[0_4px_10px_rgba(23,104,79,0.22)] dark:from-primary dark:to-primary" : "border-[#e6eeeb] bg-surface text-[#1f2f45] shadow-[0_2px_8px_rgba(14,59,67,0.05)] dark:border-border dark:text-accent",
+              on ? cn("border-transparent text-white shadow-[0_4px_10px_rgba(23,104,79,0.22)]", solid ? "bg-[#156b55] dark:bg-primary" : "bg-[#156b55] dark:from-primary dark:to-primary") : "border-[#e6eeeb] bg-surface text-[#1f2f45] shadow-[0_2px_8px_rgba(14,59,67,0.05)] dark:border-border dark:text-accent",
             )}
           >
-            {Icon && fit === 0 ? <Icon className={cn("h-4 w-4 shrink-0", on ? "text-white" : "text-[#1b6f5e] dark:text-primary")} /> : null}
+            {Icon && fit === 0 ? <Icon className={cn("h-4 w-4 shrink-0", on ? "text-white" : "text-[#156b55] dark:text-primary")} /> : null}
             {t.label}{count}
           </button>
         );

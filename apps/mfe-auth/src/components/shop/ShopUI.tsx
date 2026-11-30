@@ -35,10 +35,10 @@ export const CATEGORY_ICONS: Record<ShopCategory, LucideIcon> = {
 export const STATUS_TONE: Record<OrderStatus, string> = {
   awaiting_payment: "bg-[#fde9c8] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg",
   payment_submitted: "bg-[#dcebfa] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg",
-  paid: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg",
+  paid: "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg",
   packed: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary",
   shipped: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary",
-  delivered: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg",
+  delivered: "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg",
   cancelled: "bg-danger-light text-danger-fg",
 };
 
@@ -327,7 +327,7 @@ export function WishlistButton({ productId, className }: { productId: string; cl
       aria-pressed={saved}
       aria-label={tr(saved ? "shUnsave" : "shSave")}
       onClick={(e) => { e.stopPropagation(); toggle(productId); }}
-      className={cn("flex h-9 w-9 items-center justify-center rounded-full text-[#1d8a76] transition-colors hover:bg-primary/10 dark:text-primary", className)}
+      className={cn("flex h-9 w-9 items-center justify-center rounded-full text-[#156b55] transition-colors hover:bg-primary/10 dark:text-primary", className)}
     >
       <Heart className={cn("h-5 w-5", saved && "fill-current")} strokeWidth={1.9} />
     </button>
@@ -401,12 +401,12 @@ export function CartAddedPanel({ cartCount }: { cartCount: number }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-[14px] font-semibold leading-snug text-accent">{productName(p, language)}</p>
-          <p className="mt-0.5 text-[13px] text-accent-subtle">{tr("shQtyInCart").replace("{n}", String(flash.qty))} · <span className="font-semibold text-[#17806a] dark:text-primary">{formatLKR(p.price * flash.qty, language)}</span></p>
+          <p className="mt-0.5 text-[13px] text-accent-subtle">{tr("shQtyInCart").replace("{n}", String(flash.qty))} · <span className="font-semibold text-[#156b55] dark:text-primary">{formatLKR(p.price * flash.qty, language)}</span></p>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <Button variant="outline" className="h-auto min-h-12 whitespace-normal rounded-full border-2 border-[#1b6f5e] px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#1b6f5e] hover:bg-primary/5 dark:border-primary dark:text-primary" onClick={hide}>{tr("shContinueShopping")}</Button>
-        <Button className="h-auto min-h-12 whitespace-normal rounded-full bg-[#1b6f5e] px-3 py-2 text-center text-[14px] font-semibold leading-tight hover:bg-[#165d4f] dark:bg-primary" onClick={() => { hide(); navigate("/pets/shop/checkout"); }}>
+        <Button variant="outline" className="h-auto min-h-12 whitespace-normal rounded-full border-2 border-[#156b55] px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#156b55] hover:bg-primary/5 dark:border-primary dark:text-primary" onClick={hide}>{tr("shContinueShopping")}</Button>
+        <Button className="h-auto min-h-12 whitespace-normal rounded-full bg-[#156b55] px-3 py-2 text-center text-[14px] font-semibold leading-tight hover:bg-[#0f5545] dark:bg-primary" onClick={() => { hide(); navigate("/pets/shop/checkout"); }}>
           <ShoppingCart className="h-[18px] w-[18px] shrink-0" />{tr("shViewCart")}
           <span className="rounded-full bg-white/25 px-1.5 text-xs tabular-nums">{cartCount}</span>
         </Button>
@@ -432,9 +432,9 @@ export function PhoneProductCard({ product: p, onOpen, onAdd }: { product: ShopP
   const qty = lines.find((l) => l.productId === p.id)?.qty ?? 0;
   const isNew = p.createdAt ? Date.now() - new Date(p.createdAt).getTime() < NEW_DAYS * 86_400_000 : false;
   const badge = out ? null
-    : p.featured ? { cls: "bg-[#1b6f5e] text-white dark:bg-primary", icon: true, label: tr("shFeatured") }
+    : p.featured ? { cls: "bg-[#156b55] text-white dark:bg-primary", icon: true, label: tr("shFeatured") }
     : p.stock <= 5 ? { cls: "bg-warning-light text-warning-fg", icon: false, label: tr("shOnlyLeft").replace("{n}", String(p.stock)) }
-    : isNew ? { cls: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg", icon: false, label: tr("phNew") }
+    : isNew ? { cls: "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg", icon: false, label: tr("phNew") }
     : null;
   const sub = [p.brand, p.size].filter(Boolean).join(" · ");
   return (
@@ -455,7 +455,7 @@ export function PhoneProductCard({ product: p, onOpen, onAdd }: { product: ShopP
         <span className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0e3b43] [overflow-wrap:anywhere] dark:text-accent">{name}</span>
         {sub ? <span className="mt-0.5 truncate text-xs text-accent-subtle">{sub}</span> : null}
         <span className="mt-auto flex flex-wrap items-center justify-between gap-x-1.5 pt-1">
-          <span className="text-[14px] font-bold text-[#17806a] dark:text-primary">{formatLKR(p.price, language)}</span>
+          <span className="text-[14px] font-bold text-[#156b55] dark:text-primary">{formatLKR(p.price, language)}</span>
           {p.ratingCount && p.ratingAvg !== undefined ? (
             <span className="inline-flex items-center gap-0.5 text-xs text-accent-subtle"><Star className="h-3.5 w-3.5 text-[#f5a524]" fill="currentColor" strokeWidth={0} />{p.ratingAvg.toFixed(1)}</span>
           ) : null}
@@ -477,8 +477,9 @@ export function PhoneProductCard({ product: p, onOpen, onAdd }: { product: ShopP
 }
 
 /** A product in a grid (shop design card): category and heart, photo, name, size, price, rating, Add to cart. */
-export function ProductCard({ product: p, onOpen, onAdd, compact }: {
+export function ProductCard({ product: p, onOpen, onAdd, compact, className }: {
   product: ShopProduct;
+  className?: string;
   onOpen: () => void;
   /** Adds one to the cart; null when it can't (out of stock or the cart already holds the most allowed). */
   onAdd: (() => void) | null;
@@ -492,10 +493,10 @@ export function ProductCard({ product: p, onOpen, onAdd, compact }: {
   const { lines, setQty } = useCart();
   const qty = lines.find((l) => l.productId === p.id)?.qty ?? 0;
   return (
-    <li className={cn("group relative flex h-full flex-col rounded-[18px] border border-[#e3efea] bg-surface shadow-[0_2px_10px_rgba(14,59,67,0.05)] transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-border", compact ? "p-3" : "p-3 sm:p-3.5")}>
-      <div className={cn("flex items-center justify-between gap-1", compact ? "absolute right-2 top-2 z-10" : "min-h-9")}>
-        {compact ? null : <CategoryBadge product={p} className="min-w-0" />}
-        <WishlistButton productId={p.id} className="-mr-1.5 shrink-0" />
+    <li className={cn("group relative flex h-full flex-col rounded-[18px] border border-[#edf2f0] bg-white shadow-[0_4px_16px_rgba(14,59,67,0.06)] transition-all hover:-translate-y-0.5 hover:shadow-md dark:border-border dark:bg-surface", compact ? "p-3" : "p-3.5", className)}>
+      {/* "SathSuwā Pet Shop Dashboard DUI.png": heart over the photo, name, rating, price, round Add to Cart. */}
+      <div className="absolute right-2 top-2 z-10">
+        <WishlistButton productId={p.id} className="shrink-0" />
       </div>
       {/* The upper part opens the product. */}
       <button type="button" onClick={onOpen} className="flex flex-1 flex-col rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -503,14 +504,14 @@ export function ProductCard({ product: p, onOpen, onAdd, compact }: {
           <ProductImage src={p.thumbnail} category={p.category} alt={name} className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105" />
           {out && <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40 text-sm font-semibold text-white">{tr("shOutOfStock")}</span>}
         </span>
-        <span className={cn("line-clamp-2 font-semibold leading-snug text-[#0e3b43] group-hover:text-primary dark:text-accent", compact ? "mt-2 text-[12.5px]" : "mt-3 text-[14px]")}>{name}</span>
-        {p.size && !compact ? <span className="mt-1 text-[13px] text-accent-subtle">{p.size}</span> : null}
-        <span className={cn("mt-auto pt-2 font-bold text-[#17806a] dark:text-primary", compact ? "text-[14px]" : "text-[16px]")}>{formatLKR(p.price, language)}</span>
+        <span className={cn("line-clamp-2 leading-snug text-[#13304a] group-hover:text-primary dark:text-accent", compact ? "mt-2 text-[12.5px] font-semibold" : "mt-3 text-[14px] font-medium")}>{name}</span>
         {!compact && <RatingLine product={p} className="mt-1.5" />}
-        {!out && p.stock <= 5 ? <span className="mt-1 text-xs font-medium text-[#b45309] dark:text-warning-fg">{tr("shOnlyLeft").replace("{n}", String(p.stock))}</span> : null}
+        <span className={cn("mt-auto pt-2 font-bold text-[#156b55] dark:text-primary", compact ? "text-[14px]" : "text-[17px]")}>{formatLKR(p.price, language)}</span>
+        {/* The stock line keeps its space on every card, so cards in a row stay identical. */}
+        <span aria-hidden={out || p.stock > 5} className={cn("mt-1 text-xs font-medium text-[#b45309] dark:text-warning-fg", (out || p.stock > 5) && "invisible")}>{tr("shOnlyLeft").replace("{n}", String(Math.max(p.stock, 0)))}</span>
       </button>
       {qty > 0 && !out ? (
-        <div className={cn("flex w-full items-center justify-between gap-1 rounded-[10px] border-2 border-success/40 bg-success-light", compact ? "mt-2 h-8" : "mt-3 h-10")}>
+        <div className={cn("flex w-full items-center justify-between gap-1 border-2 border-success/40 bg-success-light", compact ? "mt-2 h-8 rounded-[10px]" : "mt-3 h-10 rounded-full")}>
           <button type="button" aria-label={tr("shLess")} onClick={() => setQty(p.id, qty - 1)} className={cn("flex items-center justify-center rounded-[8px] text-success-fg hover:bg-success/15", compact ? "h-7 w-7" : "h-9 w-9")}><Minus className="h-4 w-4" /></button>
           <span className={cn("flex items-center gap-1 font-semibold text-success-fg", compact ? "text-xs" : "text-[13px]")}>
             <Check className="h-4 w-4" strokeWidth={3} /><span className="tabular-nums sm:hidden">{qty}</span><span className="hidden sm:inline">{tr("shInCartN").replace("{n}", String(qty))}</span>
@@ -518,7 +519,7 @@ export function ProductCard({ product: p, onOpen, onAdd, compact }: {
           <button type="button" aria-label={tr("shMore")} disabled={!onAdd} onClick={onAdd ?? undefined} className={cn("flex items-center justify-center rounded-[8px] text-success-fg hover:bg-success/15 disabled:opacity-40", compact ? "h-7 w-7" : "h-9 w-9")}><Plus className="h-4 w-4" /></button>
         </div>
       ) : (
-        <Button className={cn("w-full rounded-[10px] bg-[#1b6f5e] font-semibold hover:bg-[#165d4f] dark:bg-primary", compact ? "mt-2 h-auto min-h-8 whitespace-normal py-1 text-center text-xs leading-tight" : "mt-3 h-10 text-[14px]")} disabled={!onAdd} onClick={onAdd ?? undefined}>
+        <Button className={cn("w-full bg-[#156b55] font-semibold hover:bg-[#0f5545] dark:bg-primary", compact ? "mt-2 h-auto min-h-8 whitespace-normal rounded-[10px] py-1 text-center text-xs leading-tight" : "mt-3 h-10 rounded-full text-[14px]")} disabled={!onAdd} onClick={onAdd ?? undefined}>
           <ShoppingCart className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />{out ? tr("shOutOfStock") : onAdd ? tr("shAddToCart") : tr("shMaxInCart")}
         </Button>
       )}

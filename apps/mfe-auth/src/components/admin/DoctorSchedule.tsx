@@ -74,7 +74,7 @@ export function DoctorAvailability({ surgeon, clinic, appointments, onSaved }: {
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-accent">
           <span className="font-semibold">{tr("dsNext7")}</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#9fd8c3]" />{tr("dsOpenN").replace("{n}", String(summary.open))}</span>
-          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#1b6f5e] dark:bg-primary" />{tr("dsBookedN").replace("{n}", String(summary.booked))}</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#156b55] dark:bg-primary" />{tr("dsBookedN").replace("{n}", String(summary.booked))}</span>
           <span className="text-accent-subtle">
             {summary.next
               ? tr("dsNextFree").replace("{when}", summary.next.toLocaleString(locale, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }))
@@ -134,7 +134,7 @@ function WeekCalendarDialog({ open, onClose, surgeon, appointments }: { open: bo
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-4 text-xs text-accent-subtle">
             <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-[#e3f4ec] ring-1 ring-[#bfe3d4] dark:bg-primary/15 dark:ring-primary/30" />{tr("dsFree")}</span>
-            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-[#1b6f5e] dark:bg-primary" />{tr("dsBookedCell")}</span>
+            <span className="inline-flex items-center gap-1.5"><span className="h-3 w-3 rounded bg-[#156b55] dark:bg-primary" />{tr("dsBookedCell")}</span>
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" disabled={page === 0} onClick={() => setPage(0)}><ChevronLeft />{tr("dsThisWeek")}</Button>
@@ -168,7 +168,7 @@ function WeekCalendarDialog({ open, onClose, surgeon, appointments }: { open: bo
                       return (
                         <td key={dayKey(d)} className="border-b border-border/60 px-1 py-1">
                           {slot.isBooked ? (
-                            <button type="button" onClick={() => setPicked(slot.id)} className={cn("block h-7 w-full rounded-md bg-[#1b6f5e] text-xs font-semibold text-white dark:bg-primary", picked === slot.id && "ring-2 ring-offset-1 ring-[#1b6f5e]")}>
+                            <button type="button" onClick={() => setPicked(slot.id)} className={cn("block h-7 w-full rounded-md bg-[#156b55] text-xs font-semibold text-white dark:bg-primary", picked === slot.id && "ring-2 ring-offset-1 ring-[#156b55]")}>
                               {tr("dsBookedCell")}
                             </button>
                           ) : (

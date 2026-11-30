@@ -1,9 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  Activity, ArrowDownAZ, ArrowRight, BriefcaseMedical, CalendarClock, CalendarDays, Cat, ChevronRight, CircleCheck, Clock, Dog, Heart,
-  Filter, Lightbulb, Mars, MessageCircleMore, MoreVertical, PawPrint, Pencil, Plus, Search, ShieldCheck, Trash2,
-  Stethoscope, TriangleAlert, Venus, Zap,
+  Activity, ArrowDownAZ, ArrowRight, Check, Filter, BriefcaseMedical, CalendarClock, CalendarDays, Cat, ChevronRight, CircleCheck, Clock, Dog, Heart,
+  Lightbulb, MoreHorizontal, Mars, MessageCircleMore, MoreVertical, PawPrint, Pencil, Plus, Search, ShieldCheck, Trash2,
+  TriangleAlert, Venus, Zap,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
@@ -11,7 +11,8 @@ import { EmptyState, Skeleton } from "../ui/page";
 import { SortMenu } from "../ui/sort-menu";
 import { relativeDay, type OverviewCheck } from "./OwnerOverview";
 import { useIsPhone } from "../../lib/use-phone";
-import myPetsArt from "../../assets/images/mypets-hero-design.webp";
+import mypetsHeroArt from "../../assets/images/mypets-hero-kk.webp";
+import { PhoneArtHero } from "../ui/phone-art-hero";
 import { SolidPaw } from "../ui/solid-paw";
 import { MyPetsBanner } from "./OwnerDesk";
 
@@ -32,6 +33,7 @@ type Props = {
   locale: string;
   pets: GridPet[];
   loading: boolean;
+  checksLoading: boolean;
   checks: OverviewCheck[];
   deletingPetId: string | null;
   onAdd: () => void;
@@ -47,13 +49,13 @@ type Props = {
 
 /** Desktop pill tones from the Nov 20 PNGs (moderate amber, high soft red). */
 const DESK_RISK = {
-  low: "bg-[#d9f3e7] text-[#17734f] dark:bg-success/15 dark:text-success-fg",
+  low: "bg-[#d9f3e7] text-[#156b55] dark:bg-success/15 dark:text-success-fg",
   moderate: "bg-[#fde3b0] text-[#b4530a] dark:bg-warning/15 dark:text-warning-fg",
   high: "bg-[#fcd9d9] text-[#c42b2b] dark:bg-danger/15 dark:text-danger-fg",
 } as const;
 
 export const RISK = {
-  low: { cls: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg", key: "riskLowPill", icon: CircleCheck, rank: 0 },
+  low: { cls: "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg", key: "riskLowPill", icon: CircleCheck, rank: 0 },
   moderate: { cls: "bg-[#fde9c8] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg", key: "riskModeratePill", icon: TriangleAlert, rank: 1 },
   high: { cls: "bg-danger-light text-danger-fg", key: "riskHighPill", icon: TriangleAlert, rank: 2 },
 } as const;
@@ -67,7 +69,7 @@ export const TIPS = ["petTip1", "petTip2", "petTip3", "petTip4"];
  * condition, actions) with sort and search, a "Not sure what's wrong?" banner,
  * and a right column of quick actions, a health tip and "add a new pet".
  */
-export function PetsGrid({ tr, locale, pets, loading, checks, deletingPetId, onAdd, onEdit, onDelete, onOpen, onCheck, onOpenReport, onOpenAiChat, onBook }: Props) {
+export function PetsGrid({ tr, locale, pets, loading, checksLoading, checks, deletingPetId, onAdd, onEdit, onDelete, onOpen, onCheck, onOpenAiChat }: Props) {
   const [sort, setSort] = useState<SortKey>("name");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "attention" | "healthy">("all");
@@ -113,42 +115,31 @@ export function PetsGrid({ tr, locale, pets, loading, checks, deletingPetId, onA
   const sexLabel = (sex?: string) => (sex === "male" ? tr("male") : sex === "female" ? tr("female") : "");
   const isPhone = useIsPhone();
   const latin = locale.startsWith("en");
-  const deskAction = "h-auto min-h-10 min-w-0 whitespace-normal rounded-full bg-gradient-to-r from-[#1c8a7c] to-[#136c62] px-3 py-1.5 text-center text-[15px] font-semibold leading-tight shadow-[0_6px_16px_rgba(19,108,98,0.25)] hover:brightness-105 dark:from-primary dark:to-primary";
+  const deskAction = "h-auto min-h-10 min-w-0 whitespace-normal rounded-full bg-[#156b55] px-3 py-1.5 text-center text-[15px] font-semibold leading-tight shadow-[0_6px_16px_rgba(19,108,98,0.25)] hover:brightness-105 dark:from-primary dark:to-primary";
 
   if (isPhone) {
-    // Phones: "SathSuwā Pet Health Dashboard.png" — header with the dog and cat, search + sort,
-    // three pill filters, and one card per pet (photo, name + sex, breed · age · sex, risk | last
-    // check, a round health-check button and a chevron). Edit / delete live on the pet's edit page.
-    const filters = [
-      { key: "all" as const, label: tr("filterAll"), n: pets.length, icon: <PawPrint className="h-4 w-4 fill-current" /> },
-      { key: "attention" as const, label: tr("needAttention"), n: attention, icon: <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#f59e0b] text-xs font-bold leading-none text-white">!</span> },
-      { key: "healthy" as const, label: tr("healthyLabel"), n: healthy, icon: <CircleCheck className="h-4 w-4 fill-[#1b6f5e] text-white dark:fill-primary" /> },
-    ];
+    // Phones: "SathSuwā Pet Health Dashboard (2).png" — the design's art under the floating header with "Add Pet +" in it,
+    // search + Filter (sort), All / Need Attention / Healthy pills with counts, then one card per pet: photo, name + sex,
+    // breed • age • sex, the real risk pill, when it was last checked, and View Details; ⋮ holds health check / edit / delete.
+    const chip = (on: boolean) => cn("inline-flex h-9 min-w-0 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[min(3.2vw,13px)] font-semibold active:scale-[0.98]", on ? "bg-[#156b55] text-white shadow-[0_6px_14px_rgba(21,107,85,0.25)] dark:bg-primary dark:text-[#04211c]" : "bg-surface text-[#123a48] shadow-[0_2px_10px_rgba(14,59,67,0.07)] dark:text-accent");
     return (
-      <div className="space-y-2.5">
-        <div className="relative -mx-4 -mt-4 overflow-hidden bg-gradient-to-b from-[#f4faf7] to-transparent dark:from-transparent">
-          <img src={myPetsArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 w-[56%] max-w-[260px] select-none" />
-          <div className={cn("relative flex min-h-[118px] flex-col justify-center px-4 pb-3 pt-3", latin && "pr-[47%]")}>
-            <h2 className={cn("flex items-center gap-2 font-bold tracking-tight text-[#163a6b] dark:text-accent", latin ? "text-[22px]/[1.15]" : "text-[19px]/[1.25]")}>
-              <PawPrint aria-hidden="true" className="h-6 w-6 shrink-0 text-[#1b6f5e] dark:text-primary" strokeWidth={2.4} /><span className="min-w-0 [overflow-wrap:anywhere]">{tr("petsPageTitle")}</span>
-            </h2>
-            <p className={cn("mt-1.5 text-[13px]/[1.4] text-[#24485a] dark:text-accent-muted", !latin && "line-clamp-4 pr-[50%] text-xs/[1.4]")}>{tr("petsPageSubtitle")}</p>
-          </div>
-        </div>
+      <div className="space-y-3.5">
+        <PhoneArtHero
+          art={mypetsHeroArt} icon={null} height={51.06} clear={52} stroke={false}
+          title={tr("petsPageTitle")} subtitle={tr("petsPageSubtitle")}
+          titleClass="text-[min(6vw,24px)]/[1.12]"
+          footer={<button type="button" onClick={onAdd} className="mt-2.5 inline-flex h-9 items-center gap-2 rounded-full bg-[#156b55] px-4 text-[13px] font-semibold text-white shadow-[0_6px_14px_rgba(21,107,85,0.28)] active:scale-[0.98] dark:bg-primary dark:text-[#04211c]">{tr(latin ? "dkAddPet" : "phAddPet")}<Plus className="h-[18px] w-[18px]" strokeWidth={2.4} /></button>}
+        />
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <div className="relative min-w-0 flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0e3b43] dark:text-accent-muted" />
-            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("searchPets")} aria-label={tr("searchPets")}
-              className="h-10 w-full rounded-full border border-[#dfe8e5] bg-surface pl-10 pr-3 text-[13px] text-accent shadow-xs placeholder:text-accent-subtle focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-border" />
+            <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#123a48] dark:text-accent-muted" />
+            <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("mpSearch")} aria-label={tr("searchPets")}
+              className="h-11 w-full rounded-full border border-[#e6eeeb] bg-surface pl-11 pr-3 text-[13px] text-accent shadow-[0_4px_14px_rgba(14,59,67,0.06)] placeholder:text-[#7b8b96] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-border" />
           </div>
           <SortMenu<SortKey>
-            className="shrink-0 [&>span:first-child]:sr-only [&_button]:h-10 [&_button]:min-w-0 [&_button]:gap-1.5 [&_button]:rounded-full [&_button]:border-[#dfe8e5] [&_button]:px-3 [&_button]:text-[13px] [&_button]:text-[#0e3b43] dark:[&_button]:text-accent"
-            triggerIcon={Filter}
-            label={tr("sortBy")}
-            menuLabel={tr("sortPetsBy")}
-            value={sort}
-            onChange={setSort}
+            className="[&>span:first-child]:sr-only [&_button]:h-11 [&_button]:rounded-full [&_button]:border-[#e6eeeb] [&_button]:bg-surface [&_button]:px-3.5 [&_button]:text-[13px] [&_button]:shadow-[0_4px_14px_rgba(14,59,67,0.06)] dark:[&_button]:border-border"
+            label={tr("kkFilter")} menuLabel={tr("sortPetsBy")} value={sort} onChange={setSort} triggerIcon={Filter}
             options={[
               { key: "name", icon: ArrowDownAZ, label: tr("sortName"), hint: tr("sortNameHint") },
               { key: "recent", icon: CalendarClock, label: tr("sortRecent"), hint: tr("sortRecentHint") },
@@ -157,71 +148,65 @@ export function PetsGrid({ tr, locale, pets, loading, checks, deletingPetId, onA
           />
         </div>
 
-        {pets.length > 0 && (
-          <div role="radiogroup" aria-label={tr("filterAll")} className={cn("py-0.5", latin ? "-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]" : "grid grid-cols-3 gap-1.5")}>
-            {filters.map((f) => {
-              const on = filter === f.key;
-              return (
-                <button key={f.key} type="button" role="radio" aria-checked={on} onClick={() => setFilter(f.key)}
-                  className={cn("inline-flex items-center justify-center gap-1 border font-medium transition-colors", latin ? "h-9 shrink-0 grow basis-auto whitespace-nowrap rounded-full px-2.5 text-[13px] max-[379px]:px-2 max-[379px]:text-xs" : "min-h-10 rounded-2xl px-1.5 py-1 text-center text-xs leading-tight",
-                    on ? "border-transparent bg-[#1b6f5e] text-white shadow-sm dark:bg-primary" : "border-[#e3efea] bg-surface text-[#0e3b43] shadow-xs dark:border-border dark:text-accent")}>
-                  {latin ? <span className={cn("shrink-0 max-[379px]:hidden", on && "[&_svg]:fill-white")}>{f.icon}</span> : null}{f.label} ({f.n})
-                </button>
-              );
-            })}
-          </div>
-        )}
+        <div role="radiogroup" aria-label={tr("filterAll")} className={cn("flex gap-2", latin ? "overflow-x-auto [scrollbar-width:none]" : "flex-wrap")}>
+          <button type="button" role="radio" aria-checked={filter === "all"} onClick={() => setFilter("all")} className={chip(filter === "all")}>{tr("filterAll")} ({pets.length})</button>
+          <button type="button" role="radio" aria-checked={filter === "attention"} onClick={() => setFilter("attention")} className={chip(filter === "attention")}>
+            <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#f5a524] text-[12px] font-extrabold text-white">!</span>{tr("needAttention")} ({attention})
+          </button>
+          <button type="button" role="radio" aria-checked={filter === "healthy"} onClick={() => setFilter("healthy")} className={chip(filter === "healthy")}>
+            <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1d9a63] text-white"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>{tr("healthyLabel")} ({healthy})
+          </button>
+        </div>
 
         {loading && pets.length === 0 ? (
-          <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[84px] w-full rounded-2xl" />)}</div>
+          <div className="space-y-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-[124px] w-full rounded-[22px]" />)}</div>
         ) : pets.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-surface shadow-xs">
+          <div className="rounded-[22px] border border-border bg-surface shadow-xs">
             <EmptyState icon={PawPrint} title={tr("noPetsYet")} description={tr("addPetCardHint")} action={<Button onClick={onAdd}><Plus />{tr("addPet")}</Button>} />
           </div>
         ) : visible.length === 0 ? (
-          <div className="rounded-2xl border border-border bg-surface shadow-xs"><EmptyState icon={Search} title={tr("noPetsMatch")} /></div>
+          <div className="rounded-[22px] border border-border bg-surface shadow-xs"><EmptyState icon={Search} title={tr("noPetsMatch")} /></div>
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-3">
             {visible.map((pet) => {
               const last = latestByPet.get(pet.id);
               const risk = last ? RISK[last.risk] : null;
               const Species = isCat(pet) ? Cat : Dog;
-              // the sex symbol beside the name already says it; SI/TA drop the word so breed and age fit
-              const facts = [pet.breed || tr(isCat(pet) ? "cat" : "dog"), pet.age ? `${pet.age} ${tr("ageShort")}` : "", latin ? sexLabel(pet.sex) : ""].filter(Boolean);
+              const facts = [pet.breed || tr(isCat(pet) ? "cat" : "dog"), pet.age ? tr(Number(pet.age) === 1 ? "phAge1" : "phAgeN").replace("{n}", String(pet.age)) : "", sexLabel(pet.sex)].filter(Boolean);
               return (
-                <li key={pet.id} className={cn("relative flex items-center gap-2 overflow-hidden rounded-2xl border border-[#e8f0ed] bg-surface p-2 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border", latin ? "pr-0.5" : "pr-2.5")}>
-                  <PawPrint aria-hidden="true" className="pointer-events-none absolute right-[76px] top-2.5 h-4 w-4 fill-current text-[#1b6f5e]/10" />
-                  <PawPrint aria-hidden="true" className="pointer-events-none absolute bottom-2.5 right-[64px] h-4 w-4 fill-current text-[#1b6f5e]/10" />
-                  <button type="button" onClick={() => onOpen(pet.id)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left" aria-label={pet.name}>
-                    <span className={cn("shrink-0 overflow-hidden rounded-xl", latin ? "h-[58px] w-[66px]" : "h-[54px] w-[54px]")}>
+                <li key={pet.id} className="relative rounded-[22px] border border-[#edf3f1] bg-surface p-3 shadow-[0_4px_16px_rgba(14,59,67,0.06)] dark:border-border">
+                  <div className="flex items-stretch gap-3.5">
+                    <button type="button" onClick={() => onOpen(pet.id)} aria-label={pet.name} className="block h-[min(20vw,80px)] w-[min(20vw,80px)] shrink-0 self-center overflow-hidden rounded-[16px]">
                       {pet.photoUrl ? <img src={pet.photoUrl} alt="" className="h-full w-full object-cover" /> : (
-                        <span className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", isCat(pet) ? "from-[#f1edff] to-[#e3dcfd] text-[#6c5ce7]" : "from-[#e9f6f1] to-[#d5ede4] text-primary")}><Species className="h-7 w-7" strokeWidth={1.6} /></span>
+                        <span className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", isCat(pet) ? "from-[#f1edff] to-[#e3dcfd] text-[#6c5ce7]" : "from-[#e9f6f1] to-[#d5ede4] text-primary")}><Species className="h-9 w-9" strokeWidth={1.6} /></span>
                       )}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-center gap-1">
-                        <span className="truncate text-[15px] font-bold text-[#0e3b43] dark:text-accent">{pet.name}</span>
-                        {pet.sex === "female" ? <Venus aria-hidden="true" className="h-4 w-4 shrink-0 text-[#d6457a]" /> : pet.sex === "male" ? <Mars aria-hidden="true" className="h-4 w-4 shrink-0 text-[#1d6fb0]" /> : null}
-                      </span>
-                      <span className="block truncate text-xs text-[#4b6475] dark:text-accent-muted">{facts.join(" • ")}</span>
-                      <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-xs">
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <button type="button" onClick={() => onOpen(pet.id)} className="flex min-w-0 max-w-full items-center gap-1.5 pr-9 text-left">
+                        <span className="truncate text-[min(3.7vw,15px)]/[1.25] font-bold text-[#123a48] dark:text-accent">{pet.name}</span>
+                        {pet.sex === "female" ? <Venus aria-label={tr("female")} className="h-[18px] w-[18px] shrink-0 text-[#d6457a]" strokeWidth={2.4} /> : pet.sex === "male" ? <Mars aria-label={tr("male")} className="h-[18px] w-[18px] shrink-0 text-[#1d6fb0]" strokeWidth={2.4} /> : null}
+                      </button>
+                      <p className="mt-0.5 truncate text-[min(3vw,12.5px)] text-[#3d5668] dark:text-accent-muted">{facts.join(" • ")}</p>
+                      {/* The risk pill gets the whole text column, so the full label always fits inside it */}
+                      <div className="mt-1.5">
                         {risk
-                          ? <span className={cn("inline-flex min-w-0 max-w-full items-center gap-1 rounded-full px-1.5 py-0.5 font-medium", risk.cls)}><TriangleAlert className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{tr(risk.key)}</span></span>
-                          : <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#dff1e9] px-1.5 py-0.5 font-medium text-[#17734f] dark:bg-primary/15 dark:text-primary"><CalendarDays className="h-3.5 w-3.5" />{tr("notCheckedYet")}</span>}
-                        {last ? <><span aria-hidden="true" className={cn("h-3.5 w-px shrink-0 bg-[#c9d6d2] max-[379px]:hidden", !latin && "hidden")} /><span className="inline-flex min-w-0 max-w-full items-center gap-1 text-[#4b6475] dark:text-accent-muted"><Clock className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{relativeDay(last.createdAt, locale)}</span></span></> : null}
-                      </span>
-                    </span>
-                  </button>
-                  <button type="button" onClick={() => onCheck(pet.id)} aria-label={tr("healthCheckShort")} title={tr("healthCheckShort")} className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] active:scale-95 dark:bg-primary/15 dark:text-primary"><Activity className="h-5 w-5" /></button>
-                  <button type="button" onClick={() => onOpen(pet.id)} aria-label={pet.name} className={cn("h-10 w-5 shrink-0 items-center justify-center text-[#0e3b43] dark:text-accent", latin ? "flex" : "hidden")}><ChevronRight className="h-5 w-5" /></button>
+                          ? <span className={cn("inline-flex w-fit max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px]/[1.3] font-semibold", DESK_RISK[last!.risk])}><risk.icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} /><span className="min-w-0">{tr(latin ? risk.key : `riskWord_${last!.risk}`)}</span></span>
+                          : checksLoading ? <Skeleton className="h-6 w-24 rounded-full" />
+                          : <span className="inline-flex w-fit max-w-full items-center gap-1.5 rounded-full bg-[#e8eef5] px-2.5 py-1 text-[11.5px]/[1.3] font-medium text-[#3d5470] dark:bg-surface-secondary dark:text-accent-muted"><CalendarDays className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0">{tr("phNotChecked")}</span></span>}
+                      </div>
+                    </div>
+                  </div>
+                  {/* Foot: when it was last checked | View Details */}
+                  <div className="mt-2.5 flex items-center gap-2 border-t border-[#edf2f0] pt-2 dark:border-border">
+                    <p className="flex min-w-0 flex-1 items-center gap-1.5 text-[11.5px] text-[#3d5668] dark:text-accent-muted"><Clock aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{last ? relativeDay(last.createdAt, locale) : tr("phNotChecked")}</span></p>
+                    <button type="button" onClick={() => onOpen(pet.id)} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#e3f4ec] px-3 text-[12px] font-semibold text-[#156b55] active:scale-[0.98] dark:bg-primary/15 dark:text-primary">
+                      <span>{tr("dkViewDetails")}</span><ArrowRight className="h-4 w-4 shrink-0" />
+                    </button>
+                  </div>
+                  <PetPhoneMore tr={tr} icon className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full text-[#123a48] dark:text-accent" disabled={deletingPetId === pet.id} onCheck={() => onCheck(pet.id)} onEdit={() => onEdit(pet.id)} onDelete={() => onDelete(pet.id)} />
                 </li>
               );
             })}
-            <li>
-              <button type="button" onClick={onAdd} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[#bcdccf] py-3 text-[13px] font-semibold text-[#1b6f5e] active:bg-primary/5 dark:border-border-strong dark:text-primary">
-                <Plus className="h-4 w-4" strokeWidth={2.5} />{tr("addPet")}
-              </button>
-            </li>
           </ul>
         )}
       </div>
@@ -252,11 +237,11 @@ export function PetsGrid({ tr, locale, pets, loading, checks, deletingPetId, onA
     <div className="grid grid-cols-1 gap-5 min-[1400px]:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_370px]">
       <div className="min-w-0 space-y-5">
         <div role="radiogroup" aria-label={tr("filterAll")} className="grid grid-cols-3 gap-3 2xl:grid-cols-4">
-          <StatTile on={filter === "all"} onClick={() => setFilter("all")} icon={<SolidPaw className="h-8 w-8" />} tone="bg-[#c9f0de] text-[#14614f] dark:bg-primary/15 dark:text-primary" value={pets.length} label={tr("totalPets")} />
+          <StatTile on={filter === "all"} onClick={() => setFilter("all")} icon={<SolidPaw className="h-8 w-8" />} tone="bg-[#c9f0de] text-[#156b55] dark:bg-primary/15 dark:text-primary" value={pets.length} label={tr("totalPets")} />
           <StatTile on={filter === "healthy"} onClick={() => setFilter("healthy")} icon={<ShieldCheck className="h-9 w-9 fill-[#1d706a] text-white dark:fill-primary dark:text-surface" strokeWidth={1.8} />} tone="bg-[#c9f0de] dark:bg-primary/15" value={healthy} label={tr("healthyLabel")} />
           <StatTile on={filter === "attention"} onClick={() => setFilter("attention")} icon={<TriangleAlert className="h-8 w-8" strokeWidth={2.2} />} tone="bg-[#fbcb5c] text-[#9a4a05] dark:bg-warning/15 dark:text-warning-fg" value={attention} label={tr("needAttention")} />
           <div aria-hidden="true" className="hidden items-center gap-3 rounded-[20px] bg-gradient-to-br from-[#edf9f3] to-[#dff4ea] px-4 py-2.5 shadow-[0_4px_18px_rgba(14,59,67,0.07)] dark:from-surface-tertiary dark:to-surface-tertiary 2xl:flex">
-            <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-[#d3f0e2] dark:bg-primary/15"><Heart className="h-8 w-8 text-[#14614f] dark:text-primary" strokeWidth={2} /></span>
+            <span className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-[#d3f0e2] dark:bg-primary/15"><Heart className="h-8 w-8 text-[#156b55] dark:text-primary" strokeWidth={2} /></span>
             <span className="whitespace-pre-line text-[15px]/[1.35] font-medium text-[#0e3b43] dark:text-accent">{tr("healthyPetsHappier")}</span>
           </div>
         </div>
@@ -278,7 +263,7 @@ export function PetsGrid({ tr, locale, pets, loading, checks, deletingPetId, onA
               className="h-11 w-full rounded-full border border-[#dfe8e5] bg-surface pl-11 pr-4 text-sm text-accent shadow-xs placeholder:text-accent-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-border"
             />
           </div>
-          <Button onClick={onAdd} className="h-11 rounded-full bg-gradient-to-r from-[#1f8f73] to-[#13705d] px-5 text-[15px] font-semibold shadow-[0_8px_18px_rgba(19,112,93,0.28)] hover:brightness-105 dark:from-primary dark:to-primary"><Plus className="!h-5 !w-5" />{tr("dkAddPet")}</Button>
+          <Button onClick={onAdd} className="h-11 rounded-full bg-[#156b55] px-5 text-[15px] font-semibold shadow-[0_8px_18px_rgba(19,112,93,0.28)] hover:brightness-105 dark:from-primary dark:to-primary"><Plus className="!h-5 !w-5" />{tr("dkAddPet")}</Button>
         </div>
 
         {loading && pets.length === 0 ? (
@@ -313,50 +298,45 @@ export function PetsGrid({ tr, locale, pets, loading, checks, deletingPetId, onA
                           </span>
                         )}
                       </button>
-                      <button type="button" onClick={() => onEdit(pet.id)} aria-label={tr("edit")} title={tr("edit")} className="absolute -bottom-1.5 -right-1.5 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-[#1d8a6e] text-white shadow-sm transition-colors hover:bg-[#14614f] dark:border-surface dark:bg-primary">
+                      <button type="button" onClick={() => onEdit(pet.id)} aria-label={tr("edit")} title={tr("edit")} className="absolute -bottom-1.5 -right-1.5 flex h-9 w-9 items-center justify-center rounded-full border-[3px] border-white bg-[#156b55] text-white shadow-sm transition-colors hover:bg-[#0f5545] dark:border-surface dark:bg-primary">
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                     </div>
 
                     <div className="min-w-0 flex-1 pt-0.5">
                       <div className="flex items-start justify-between gap-2">
-                        <button type="button" onClick={() => onOpen(pet.id)} className="flex min-w-0 items-center gap-1.5 text-left text-[20px] font-bold text-[#0e3b43] hover:text-[#14614f] dark:text-accent">
+                        <button type="button" onClick={() => onOpen(pet.id)} className="flex min-w-0 items-center gap-1.5 text-left text-[20px] font-bold text-[#0e3b43] hover:text-[#156b55] dark:text-accent">
                           <span className="truncate">{pet.name}</span>
                           {pet.sex === "female" ? <Venus aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[#d6457a]" /> : pet.sex === "male" ? <Mars aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[#1d6fb0]" /> : null}
                         </button>
                         <PetMenu tr={tr} disabled={deletingPetId === pet.id} onEdit={() => onEdit(pet.id)} onDelete={() => onDelete(pet.id)} />
                       </div>
-                      <p className="mt-1 line-clamp-2 text-[14.5px]/[1.4] text-[#4b6475] dark:text-accent-subtle">{facts.join(" • ")}</p>
+                      <p title={facts.join(" • ")} className="mt-1 truncate text-[14.5px]/[1.4] text-[#4b6475] dark:text-accent-subtle">{facts.join(" • ")}</p>
                       {risk ? (
                         <span className={cn("mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[14px] font-semibold leading-tight", DESK_RISK[last!.risk])}>
                           <risk.icon className="h-4 w-4" strokeWidth={2.4} />{tr(risk.key)}
                         </span>
-                      ) : (
-                        <span className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-[#bfe7d5] bg-[#dcf4ea] px-3.5 py-1.5 text-[14px] font-semibold leading-tight text-[#14614f] dark:border-border dark:bg-surface-tertiary dark:text-accent-muted">
-                          <Clock className="h-4 w-4" />{tr("notCheckedYet")}
+                      ) : checksLoading ? <Skeleton className="mt-2 h-8 w-36 rounded-full" /> : (
+                        <span className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#dcf4ea] px-3.5 py-1.5 text-[14px] font-semibold leading-tight text-[#156b55] dark:bg-surface-tertiary dark:text-accent-muted">
+                          <Clock className="h-4 w-4 shrink-0" /><span className="truncate">{tr(latin ? "notCheckedYet" : "phNotChecked")}</span>
                         </span>
                       )}
                       {last ? (
                         <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[13px] text-[#4b6475] dark:text-accent-subtle">
-                          <CalendarDays className="h-4 w-4 shrink-0" /><span className="line-clamp-2">{tr("lastChecked").replace("{when}", relativeDay(last.createdAt, locale))}</span>
+                          <CalendarDays className="h-4 w-4 shrink-0" /><span className="truncate">{tr("lastChecked").replace("{when}", relativeDay(last.createdAt, locale))}</span>
                         </p>
                       ) : (
-                        <p className="mt-2 text-[13px] text-[#4b6475] dark:text-accent-subtle">{tr("noHealthDataYet")}</p>
+                        <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[13px] text-[#4b6475] dark:text-accent-subtle">
+                          <CalendarDays className="h-4 w-4 shrink-0" /><span className="truncate" title={tr("noHealthDataYet")}>{tr("dkNoChecksYet")}</span>
+                        </p>
                       )}
                     </div>
                   </div>
 
-                  {/* The PNG's second button follows the pet: high risk → its latest condition (opens that report),
-                      never checked → Book Checkup, otherwise Health Check. */}
-                  <div className="mt-4 grid grid-cols-2 gap-3">
+                  {/* Every card: View Profile + Health Check (owner asked for the same two buttons on all cards). */}
+                  <div className="mt-auto grid grid-cols-2 gap-3 pt-4">
                     <Button variant="outline" onClick={() => onOpen(pet.id)} className="h-auto min-h-10 whitespace-normal rounded-full border-[1.5px] border-[#bfe3d5] !bg-surface px-3 py-1.5 text-center text-[15px] font-semibold leading-tight text-[#0e3b43] hover:!bg-[#f3fbf7] dark:border-border dark:text-accent"><SolidPaw className="h-4 w-4" />{tr("dkViewProfile")}</Button>
-                    {last?.risk === "high" ? (
-                      <Button onClick={() => onOpenReport(last)} title={last.title} className={deskAction}><Stethoscope /><span className="truncate">{last.title}</span></Button>
-                    ) : !last ? (
-                      <Button onClick={onBook} className={deskAction}><CalendarDays />{tr("dkBookCheckup")}</Button>
-                    ) : (
-                      <Button onClick={() => onCheck(pet.id)} className={deskAction}><Activity />{tr("dkHealthCheck")}</Button>
-                    )}
+                    <Button onClick={() => onCheck(pet.id)} className={deskAction}><Activity />{tr("dkHealthCheck")}</Button>
                   </div>
                 </article>
               );
@@ -375,7 +355,7 @@ export function PetsGrid({ tr, locale, pets, loading, checks, deletingPetId, onA
             <QuickAction solid icon={BriefcaseMedical} title={tr("dkAiHealthCheck")} body={tr("aiHealthCheckDesc")} onClick={startCheck} />
             <QuickAction icon={MessageCircleMore} title={tr("navAiChat")} body={tr("aiChatQuickDesc")} onClick={onOpenAiChat} />
           </div>
-          <button type="button" onClick={onOpenAiChat} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-[#1b8f6c] text-[16px] font-semibold text-[#14614f] transition-colors hover:bg-[#f3fbf7] dark:border-primary dark:text-primary dark:hover:bg-primary/10">
+          <button type="button" onClick={onOpenAiChat} className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full border-[1.5px] border-[#1b8f6c] text-[16px] font-semibold text-[#156b55] transition-colors hover:bg-[#f3fbf7] dark:border-primary dark:text-primary dark:hover:bg-primary/10">
             {tr("goToAiChat")}<ArrowRight className="h-4 w-4" />
           </button>
         </section>
@@ -384,7 +364,7 @@ export function PetsGrid({ tr, locale, pets, loading, checks, deletingPetId, onA
           <div className="flex items-center gap-2.5">
             <Lightbulb className="h-7 w-7 text-[#1b8f6c] dark:text-primary" />
             <h3 className="flex-1 text-[21px] font-bold text-[#0e3b43] dark:text-accent">{tr("dkHelpfulTips")}</h3>
-            <button type="button" onClick={() => setTip((i) => (i + 1) % TIPS.length)} aria-label={tr("nextTip")} className="rounded-full p-1.5 text-[#3d5868] transition-colors hover:bg-white hover:text-[#14614f] dark:text-accent-subtle dark:hover:bg-surface">
+            <button type="button" onClick={() => setTip((i) => (i + 1) % TIPS.length)} aria-label={tr("nextTip")} className="rounded-full p-1.5 text-[#3d5868] transition-colors hover:bg-white hover:text-[#156b55] dark:text-accent-subtle dark:hover:bg-surface">
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
@@ -392,7 +372,6 @@ export function PetsGrid({ tr, locale, pets, loading, checks, deletingPetId, onA
             <p className="min-w-0 flex-1 text-[14px]/[1.55] text-[#2a4a58] dark:text-accent-muted" aria-live="polite">{tr(TIPS[tip])}</p>
             <span aria-hidden="true" className="relative shrink-0">
               <SolidPaw className="h-12 w-12 text-[#1b8f6c] dark:text-primary" />
-              <Heart className="absolute -bottom-1 -right-1 h-5 w-5 fill-[#e9f7f0] text-[#1b8f6c] dark:fill-surface dark:text-primary" />
             </span>
           </div>
         </section>
@@ -430,7 +409,7 @@ function StatTile({ on, onClick, icon, tone, value, label }: { on: boolean; onCl
         <span className="block text-[28px] font-bold leading-none text-[#0e3b43] tabular-nums dark:text-accent">{value}</span>
         <span className="mt-1.5 line-clamp-2 block text-[15px]/[1.25] text-[#2f4c5c] [overflow-wrap:anywhere] dark:text-accent-subtle">{label}</span>
       </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-[#0e3b43] group-hover:text-[#14614f] dark:text-accent-subtle" />
+      <ChevronRight className="h-5 w-5 shrink-0 text-[#0e3b43] group-hover:text-[#156b55] dark:text-accent-subtle" />
     </button>
   );
 }
@@ -451,7 +430,7 @@ export function QuickAction({ icon: Icon, title, body, onClick, solid }: { icon:
   return (
     <button type="button" onClick={onClick} className="group flex w-full items-center gap-4 rounded-2xl bg-surface p-3.5 text-left shadow-[0_4px_16px_rgba(14,59,67,0.07)] transition-all hover:-translate-y-px hover:shadow-[0_8px_20px_rgba(14,59,67,0.1)] dark:border dark:border-border">
       <span className="flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full bg-[#d6f1e4] text-[#1b7a62] dark:bg-primary/15 dark:text-primary">
-        {solid ? <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1d8a6e] text-white dark:bg-primary"><Icon className="h-5 w-5" /></span> : <Icon className="h-7 w-7" />}
+        {solid ? <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#156b55] text-white dark:bg-primary"><Icon className="h-5 w-5" /></span> : <Icon className="h-7 w-7" />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[16px] font-bold text-[#0e3b43] dark:text-accent">{title}</span>
@@ -476,6 +455,25 @@ function PetMenu({ tr, disabled, onEdit, onDelete }: { tr: (k: string) => string
           <DropdownMenu.Item disabled={disabled} onSelect={onDelete} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-danger-fg outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-danger-light">
             <Trash2 className="h-4 w-4" />{tr("delete")}
           </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+/** Phones: the pet card's "More" button — health check, edit, delete. */
+function PetPhoneMore({ tr, className, disabled, onCheck, onEdit, onDelete, icon }: { tr: (k: string) => string; className: string; disabled: boolean; onCheck: () => void; onEdit: () => void; onDelete: () => void; icon?: boolean }) {
+  const item = "flex min-h-[40px] cursor-pointer items-center gap-2.5 rounded-lg px-3 text-[13px] outline-none";
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger aria-label={icon ? tr("moreActions") : undefined} className={cn(className, "outline-none focus-visible:ring-2 focus-visible:ring-primary")}>
+        {icon ? <MoreVertical aria-hidden="true" className="h-5 w-5" /> : <><MoreHorizontal aria-hidden="true" className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary max-[379px]:hidden" strokeWidth={2.6} />{tr("moreNav")}</>}
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content align="end" sideOffset={6} className="z-50 min-w-[180px] rounded-xl border border-border bg-surface p-1.5 shadow-lg">
+          <DropdownMenu.Item onSelect={onCheck} className={cn(item, "text-accent data-[highlighted]:bg-surface-secondary")}><Activity className="h-4 w-4 text-primary" />{tr("healthCheckShort")}</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={onEdit} className={cn(item, "text-accent data-[highlighted]:bg-surface-secondary")}><Pencil className="h-4 w-4 text-primary" />{tr("edit")}</DropdownMenu.Item>
+          <DropdownMenu.Item disabled={disabled} onSelect={onDelete} className={cn(item, "text-danger-fg data-[disabled]:opacity-50 data-[highlighted]:bg-danger-light")}><Trash2 className="h-4 w-4" />{tr("delete")}</DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

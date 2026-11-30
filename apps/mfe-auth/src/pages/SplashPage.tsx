@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, ChevronRight, Heart, Info, LogIn, MapPin, MessageCircleMore, PawPrint, ShieldCheck, Stethoscope, UserPlus } from "lucide-react";
-import heroArt from "../assets/images/welcome-hero-design-tall.jpg";
+import { ArrowRight, ChevronRight, Heart, Info, LogIn, ShieldCheck, Stethoscope, UserPlus } from "lucide-react";
+import heroArt from "../assets/images/welcome-hero-mui.webp";
 import { cn } from "../lib/utils";
 import { startSession } from "../lib/session";
 import { Button } from "../components/ui/button";
 import { AuthLayout, AuthPawMark } from "../components/AuthLayout";
+import { PhoneAuthFooter } from "../components/PhoneAuthFooter";
 import { SolidPaw } from "../components/ui/solid-paw";
 import { HeadingStroke } from "./RoleSelectionPage";
 import { useDocumentTitle } from "../components/AppStatus";
@@ -45,17 +46,14 @@ function TermsNote({ text, phrases }: { text: string; phrases: string[] }) {
 }
 
 /**
- * Phone hero (per "Pet Health App Welcome Screen.png"): a light card with the
- * headline on the left and the retriever and cat on the right, blending into
- * the card, over a green wave with the slide dots and a handwritten line. The
- * three dots are real: three short messages that change every few seconds or
- * on a tap (paused for people who ask for reduced motion).
+ * Phone hero ("SathSuwā Pet Care Dashboard MUI.png"): the design's own picture (mint panel, retriever and cat, wave)
+ * with its words removed and set live on it, and real slide dots — three short messages that change every few
+ * seconds or on a tap (paused for people who ask for reduced motion).
  */
-// Three messages over one photo (the design's retriever and cat).
 const HERO_SLIDES = [
-  { title: "mwDHeroTitle", sub: "mwDHeroSub" },
   { title: "mwSlide2Title", sub: "mwSlide2Sub" },
   { title: "mwSlide3Title", sub: "mwSlide3Sub" },
+  { title: "mwDHeroTitle", sub: "mwDHeroSub" },
 ];
 
 function MobileWelcomeHero({ tr, latin, className, onStart }: { tr: (key: string) => string; latin: boolean; className?: string; onStart: () => void }) {
@@ -67,23 +65,19 @@ function MobileWelcomeHero({ tr, latin, className, onStart }: { tr: (key: string
   }, [slide]);
   const current = HERO_SLIDES[slide];
   return (
-    <div className={cn("-mx-5 overflow-hidden", className)}>
-      {/* The design's own hero (mint panel, dog and cat, wave), text removed and set
-          live on the panel. Drawn 111% wide so the text has room; the whole dog and
-          cat and the panel's left edge stay on screen. */}
-      <div className="relative -ml-[3%] aspect-[1024/446] w-[111%]">
-        <img src={heroArt} alt="" className="absolute inset-0 h-full w-full select-none dark:brightness-[0.82]" />
-        <div key={slide} aria-live="polite" className={cn("absolute left-[7.5%] flex w-[37%] animate-in flex-col justify-center", latin ? "top-[22%] h-[64%]" : "top-[17%] h-[72%]")}>
-          <h2 className={cn("font-bold tracking-tight text-[#0e3b43]", latin ? "text-[15px]/[1.15]" : "line-clamp-4 text-xs/[1.22] [overflow-wrap:break-word]")}>
-            {tr(current.title)}
-            {latin && slide === 0 ? <Heart aria-hidden="true" className="ml-1 inline h-[15px] w-[15px] -translate-y-px text-[#1b6f5e]" strokeWidth={2.2} /> : null}
-          </h2>
-          {latin ? <p className="mt-1 line-clamp-2 text-xs leading-[1.25] text-[#24485a]">{tr(current.sub)}</p> : null}
-          <button type="button" onClick={onStart} className="mt-1.5 inline-flex min-h-[26px] w-fit max-w-full items-center gap-1 rounded-full bg-[#1b6f5e] px-3 py-1 text-left text-xs font-semibold leading-tight text-white shadow-[0_3px_8px_rgba(17,115,101,0.3)] active:scale-[0.98]">
-            <span className="min-w-0 [overflow-wrap:break-word]">{tr("mwDHeroCta")}</span>{latin ? <ArrowRight className="h-3.5 w-3.5 shrink-0" /> : null}
-          </button>
+    // Every place and size below is the design's, as a share of the picture (873 × 445).
+    <div className={cn("relative -mx-5 aspect-[873/445]", className)}>
+      <img src={heroArt} alt="" className="absolute inset-0 h-full w-full select-none dark:brightness-[0.85]" />
+      <div className={cn("absolute bottom-[10%] left-[6.4%] flex flex-col justify-center", latin ? "top-[21%] w-[42%]" : "top-[17%] w-[40%]")}>
+        <div key={slide} aria-live="polite" className="animate-in">
+          <h2 className={cn("font-brand font-bold text-[#073b34]", latin ? "text-[clamp(17px,5.3vw,27px)]/[1.13] tracking-[-0.025em]" : "line-clamp-4 text-[clamp(12px,3.4vw,17px)]/[1.28] [overflow-wrap:break-word]")}>{tr(current.title)}</h2>
+          {latin ? <p className="mt-[1.4vw] line-clamp-2 max-w-[39vw] text-[clamp(12px,3.15vw,16px)]/[1.3] font-medium text-[#4b5560] sm:mt-1.5">{tr(current.sub)}</p> : null}
         </div>
-        <div className="absolute bottom-[3%] left-[42%] flex items-center">
+        <button type="button" onClick={onStart} className="relative mt-[min(2.6vw,12px)] inline-flex min-h-[clamp(28px,8.3vw,40px)] w-fit max-w-full items-center gap-2 rounded-full bg-[#156b55] px-[min(3.7vw,18px)] py-1 text-left text-[clamp(12px,3.35vw,16px)] font-semibold leading-tight text-white whitespace-nowrap shadow-[0_4px_10px_rgba(11,104,79,0.22)] transition-transform after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.98]">
+          {tr("mwDHeroCta")}{latin ? <ArrowRight className="h-[1.25em] w-[1.25em] shrink-0" /> : null}
+        </button>
+      </div>
+      <div className="absolute left-1/2 top-[92.2%] flex -translate-x-1/2 -translate-y-1/2 items-center">
         {HERO_SLIDES.map((_, i) => (
           <button
             key={i}
@@ -91,33 +85,62 @@ function MobileWelcomeHero({ tr, latin, className, onStart }: { tr: (key: string
             onClick={() => setSlide(i)}
             aria-label={tr("mwSlideN").replace("{n}", String(i + 1))}
             aria-current={i === slide ? "true" : undefined}
-            className="flex h-6 w-5 items-center justify-center"
+            className="flex h-6 w-[clamp(14px,4vw,22px)] items-center justify-center"
           >
-            <span className={cn("block h-2 w-2 rounded-full border-[1.5px] transition-colors", i === slide ? "border-[#1b6f5e] bg-[#1b6f5e]" : "border-[#6fae98] bg-white/70")} />
+            <span className={cn("block h-2 w-2 rounded-full border-[1.5px] border-[#156b55] transition-colors", i === slide && "bg-[#156b55]")} />
           </button>
         ))}
-        </div>
       </div>
     </div>
+  );
+}
+
+/** The design's feature icons that lucide doesn't have: a solid pin with a ring, a robot's face, a hand holding a paw. */
+function PinGlyph() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[25px] w-[25px]">
+      <path fill="currentColor" fillRule="evenodd" d="M12 1.2c5 0 8.8 3.8 8.8 8.6 0 5-4.6 9.3-8 12.7a1.1 1.1 0 0 1-1.6 0C7.800 19.100 3.200 14.800 3.200 9.800 3.200 5 7 1.200 12 1.200Zm0 2.700a6.100 6.100 0 1 0 0 12.200 6.100 6.100 0 0 0 0-12.200Z" />
+      <circle cx="12" cy="10" r="3.500" fill="currentColor" />
+    </svg>
+  );
+}
+
+function RobotGlyph() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[25px] w-[25px]" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 4.600V1.800M9 4.800h6a6 6 0 0 1 6 6v5.600a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-5.600a6 6 0 0 1 6-6Z" />
+      <path d="M1.500 12.600v2.600M22.500 12.600v2.600M10.600 16.200h2.800" />
+      <circle cx="8.700" cy="12.200" r="1.200" fill="currentColor" stroke="none" /><circle cx="15.300" cy="12.200" r="1.200" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+function CareGlyph() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[26px] w-[26px]" fill="currentColor">
+      <ellipse cx="8.700" cy="5.900" rx="1.350" ry="1.750" transform="rotate(-20 8.700 5.900)" /><ellipse cx="11.800" cy="3.200" rx="1.350" ry="1.850" /><ellipse cx="15.400" cy="3.500" rx="1.350" ry="1.850" transform="rotate(14 15.400 3.500)" /><ellipse cx="18" cy="6.500" rx="1.300" ry="1.700" transform="rotate(32 18 6.500)" />
+      <path d="M13 6.700c-1.700 0-3.600 2-3.600 3.500 0 1.100.800 1.700 1.800 1.600.700 0 1.300-.200 2 .100.700.300 1.200.900 2 .900 1.100 0 1.700-.900 1.500-2-.300-1.700-2-4.100-3.700-4.100Z" />
+      <path d="M2.300 16.700c1.100-1.700 2.700-2.500 4.500-2.500 2 0 2.900 1 4.700 1h2.100c1 0 1.500 1.700.300 2.100l-2.800.700c2.500.400 4.600-.300 6.500-1.900l2-1.700c1.100-.900 2.600.400 1.900 1.700-1.600 2.900-4.700 5.700-8.600 5.700-2.500 0-4-.900-6.100-.900-1.300 0-2.400.700-4.500 1.800-.400-2-.600-4.100 0-6Z" />
+    </svg>
   );
 }
 
 /** The design's row of four features under the welcome card. */
 function MobileFeatureRow({ tr, className, onOpen, latin }: { tr: (key: string) => string; className?: string; onOpen: () => void; latin: boolean }) {
   const items = [
-    { icon: Stethoscope, key: "mwFeatSymptoms", card: "bg-[#eaf6f0] border-[#d5ebe0]", tone: "bg-[#d5efe4] text-[#1b6f5e]", arrow: "bg-[#d5efe4] text-[#1b6f5e]" },
-    { icon: MapPin, key: "mwFeatClinics", card: "bg-[#eaf3fc] border-[#d6e6f6]", tone: "bg-[#d8e9fa] text-[#1d6fb0]", arrow: "bg-[#d8e9fa] text-[#1d6fb0]" },
-    { icon: MessageCircleMore, key: "mwFeatAi", card: "bg-[#f2eefd] border-[#e3dbfa]", tone: "bg-[#e6defc] text-[#6c4fd8]", arrow: "bg-[#e6defc] text-[#6c4fd8]" },
-    { icon: PawPrint, key: "mwFeatCare", card: "bg-[#fdf2e5] border-[#f6e1c8]", tone: "bg-[#fbe3c6] text-[#e07b18]", arrow: "bg-[#fbe3c6] text-[#e07b18]" },
+    { icon: <Stethoscope className="h-6 w-6" strokeWidth={2.2} />, key: "wmFeatSymptoms", card: "bg-[#e4f5eb] border-[#cfeadb]", tone: "bg-[#ccf0dd] text-[#156b55]" },
+    { icon: <PinGlyph />, key: "wmFeatClinics", card: "bg-[#e0f0fd] border-[#c9e2f9]", tone: "bg-[#cbe4fd] text-[#1571a8]" },
+    { icon: <RobotGlyph />, key: "wmFeatAi", card: "bg-[#f0e7fd] border-[#e3d3fa]", tone: "bg-[#e6d5fd] text-[#7b3ff2]" },
+    { icon: <CareGlyph />, key: "wmFeatCare", card: "bg-[#ffebd3] border-[#fbdcb8]", tone: "bg-[#fedcb5] text-[#e8760c]" },
   ];
   return (
-    <ul className={cn("grid gap-2", latin ? "grid-cols-4" : "grid-cols-2", className)}>
+    <ul className={cn("grid gap-[7px]", latin ? "grid-cols-4" : "grid-cols-2", className)}>
       {items.map((item) => (
         <li key={item.key}>
-          <button type="button" onClick={onOpen} className={cn("flex h-full w-full items-center rounded-2xl border active:scale-[0.98] dark:border-border dark:bg-surface", latin ? "min-h-[92px] flex-col gap-1 px-1 pb-2 pt-2 text-center" : "gap-2 px-2.5 py-2 text-left [&>span:last-child]:hidden", item.card)}>
-            <span className={cn("flex shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", latin ? "h-8 w-8" : "h-8 w-8", item.tone)}><item.icon className="h-4 w-4" /></span>
-            <span className={cn("flex items-center text-[12px] font-semibold leading-tight text-[#0e3b43] dark:text-accent", latin ? "min-h-[2.6em]" : "min-w-0 flex-1 [overflow-wrap:anywhere]")}>{tr(item.key)}</span>
-            <span className={cn("mt-auto flex h-5 w-5 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", item.arrow)}><ArrowRight className="h-3 w-3" /></span>
+          <button type="button" onClick={onOpen} className={cn("flex h-full w-full items-center border shadow-[0_2px_5px_rgba(14,59,67,0.06)] transition-transform active:scale-[0.97] dark:border-border dark:bg-surface", latin ? "min-h-[113px] flex-col rounded-[20px] px-0.5 pb-2.5 pt-2 text-center" : "gap-2 rounded-2xl px-2.5 py-2 text-left max-[359px]:flex-col max-[359px]:gap-1 max-[359px]:px-1 max-[359px]:text-center", item.card)}>
+            <span className={cn("flex shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", latin ? "h-[38px] w-[38px]" : "h-9 w-9", item.tone)}>{item.icon}</span>
+            <span className={cn("flex items-center justify-center text-xs font-semibold leading-[1.2] text-[#10262f] dark:text-accent", latin ? "my-1 min-h-[2.4em] flex-1 whitespace-pre-line px-0.5" : "min-w-0 flex-1 !justify-start [overflow-wrap:break-word] max-[359px]:!justify-center")}>{tr(item.key)}</span>
+            {latin && <span className={cn("flex h-[22px] w-[22px] items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", item.tone)}><ArrowRight className="h-3 w-3" strokeWidth={2.4} /></span>}
           </button>
         </li>
       ))}
@@ -135,23 +158,27 @@ export function SplashPage() {
   const language = useLanguageStore((state) => state.language);
   const tr = (key: string) => t(language, key);
   useDocumentTitle(undefined);
+  const start = () => { startSession(); navigate("/auth/role"); };
+  // The decision-support note as the design sets it: its first words bold, its second sentence on a line of its own.
+  const [noteFirst, noteRest = ""] = tr("decisionSupportNote").split(/(?<=\.)\s+/);
+  const noteComma = noteFirst.indexOf(",") + 1;
   const desktopBtn = language === "en" ? "text-[clamp(16px,1.34vw,22px)]" : "text-[clamp(15px,1.1vw,18px)]";
 
   return (
-    <AuthLayout heroOnMobile fillMobile>
-      <MobileWelcomeHero tr={tr} latin={language === "en"} className="-mt-3 mb-1 shrink-0 lg:hidden" onStart={() => { startSession(); navigate("/auth/role"); }} />
+    <AuthLayout heroOnMobile fillMobile phoneMui="welcome">
+      <MobileWelcomeHero tr={tr} latin={language === "en"} className="shrink-0 lg:hidden" onStart={start} />
 
-      <div aria-hidden="true" className="max-h-7 min-h-1 flex-1 lg:hidden" />
-      {/* Phones: the welcome line on its own (no card); the buttons sit at the bottom, in the thumb zone. */}
-      <div className="max-lg:px-1">
-        {/* Phones: paw circle beside the welcome line */}
-        <div className="flex items-center gap-3 lg:hidden">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dff0e8] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><PawPrint className="h-5 w-5 fill-current" /></span>
+      <div aria-hidden="true" className="max-h-8 min-h-2 flex-1 lg:hidden" />
+      <div>
+        {/* Phones: paw circle beside the welcome line, in a mint card */}
+        <div className="flex items-center gap-3.5 rounded-[18px] bg-[#eef6f3] px-3 py-[9px] shadow-[0_2px_8px_rgba(14,59,67,0.06)] dark:bg-surface lg:hidden">
+          <span className="flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-full bg-[#d2f1e1] text-[#156b55] dark:bg-primary/15 dark:text-primary"><SolidPaw className="h-8 w-8" /></span>
+          <span aria-hidden="true" className="h-9 w-px shrink-0 bg-[#9aa9a5] dark:bg-border-strong" />
           <div className="min-w-0">
-            <h1 className="text-[17px]/[1.25] font-bold tracking-tight text-[#0e4c5f] dark:text-accent">
+            <h1 className={cn("font-bold tracking-tight text-[#0a3d33] dark:text-accent", language === "en" ? "text-[17px]/[1.25]" : "text-[15px]/[1.3]")}>
               <WelcomeHeading text={tr("welcomeTitle")} />
             </h1>
-            <p className="mt-0.5 text-xs text-[#5a7389] dark:text-accent-subtle">{tr("mwDWelcomeSub")}</p>
+            <p className="mt-0.5 text-xs text-[#55606a] dark:text-accent-subtle">{tr("mwDWelcomeSub")}</p>
           </div>
         </div>
 
@@ -177,7 +204,7 @@ export function SplashPage() {
           </Button>
           <Button
             variant="outline"
-            className={cn("h-auto min-h-[clamp(50px,min(4.1vw,7.6vh),70px)] w-full gap-[clamp(10px,1.2vw,22px)] whitespace-normal rounded-full !border-0 ring-[1.5px] ring-inset ring-[#2b8f84] !bg-white/85 font-semibold text-[#0d6157] transition hover:!bg-[#effaf6] active:scale-[0.98] dark:ring-primary/50 dark:!bg-surface dark:text-primary", desktopBtn)}
+            className={cn("h-auto min-h-[clamp(50px,min(4.1vw,7.6vh),70px)] w-full gap-[clamp(10px,1.2vw,22px)] whitespace-normal rounded-full !border-0 ring-[1.5px] ring-inset ring-[#2b8f84] !bg-white/85 font-semibold text-[#156b55] transition hover:!bg-[#effaf6] active:scale-[0.98] dark:ring-primary/50 dark:!bg-surface dark:text-primary", desktopBtn)}
             onClick={() => navigate("/auth/login")}
           >
             <LogIn className="!h-[1.6em] !w-[1.6em]" />
@@ -186,58 +213,50 @@ export function SplashPage() {
         </div>
 
         <p className={cn("relative mt-[clamp(18px,4.2vh,40px)] flex items-center gap-[clamp(14px,1.4vw,24px)] overflow-hidden whitespace-pre-line rounded-[20px] bg-[#def4ee] px-[clamp(18px,1.9vw,32px)] py-[clamp(12px,2.3vh,22px)] text-left leading-[1.5] text-[#17525a] dark:bg-surface-tertiary dark:text-accent-muted max-lg:hidden", language === "en" ? "text-[clamp(13px,1.06vw,18px)]" : "text-[clamp(13px,0.9vw,15px)]")}>
-          <Info className="h-[2em] w-[2em] shrink-0 text-[#0d6157] dark:text-primary" />
+          <Info className="h-[2em] w-[2em] shrink-0 text-[#156b55] dark:text-primary" />
           <span className="relative z-10 min-w-0 pr-[2.6vw]">{tr("dkDecisionNote")}</span>
           <SolidPaw className="pointer-events-none absolute right-[3%] top-1/2 h-[clamp(34px,3.1vw,52px)] w-[clamp(34px,3.1vw,52px)] -translate-y-1/2 rotate-6 text-[#bfe9dc] dark:text-primary/20" />
         </p>
       </div>
 
-      <div aria-hidden="true" className="max-h-10 min-h-3 flex-1 lg:hidden" />
-      <MobileFeatureRow tr={tr} latin={language === "en"} className="lg:hidden" onOpen={() => { startSession(); navigate("/auth/role"); }} />
+      <div aria-hidden="true" className="max-h-7 min-h-2 flex-1 lg:hidden" />
+      <MobileFeatureRow tr={tr} latin={language === "en"} className="lg:hidden" onOpen={start} />
 
-      <div aria-hidden="true" className="max-h-10 min-h-3 flex-1 lg:hidden" />
-      <p className="relative flex items-center gap-2.5 overflow-hidden rounded-full bg-gradient-to-r from-[#eaf6f0] to-[#dcefe5] py-2 pl-3 pr-3 text-xs leading-snug text-[#0e4c5f] dark:from-surface-tertiary dark:to-surface-tertiary dark:text-accent-muted lg:hidden">
-        <ShieldCheck aria-hidden="true" className="h-6 w-6 shrink-0 fill-[#1b6f5e] text-white dark:fill-primary" />
-        <span className="relative z-10 min-w-0 flex-1">{tr("decisionSupportNote")}</span>
-        <PawPrint aria-hidden="true" className="pointer-events-none absolute -bottom-2 right-9 h-10 w-10 fill-current text-[#1b6f5e]/10" />
-        <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[#1b6f5e] dark:text-primary" />
-      </p>
+      <div aria-hidden="true" className="max-h-9 min-h-2 flex-1 lg:hidden" />
+      <button type="button" onClick={() => { startSession(); navigate("/auth/info"); }} className="relative flex min-h-[52px] w-full items-center gap-3 overflow-hidden rounded-[18px] bg-[#e4f2eb] py-2 pl-4 pr-3.5 text-left shadow-[0_2px_8px_rgba(14,59,67,0.06)] dark:bg-surface lg:hidden">
+        <ShieldCheck aria-hidden="true" className="h-7 w-7 shrink-0 fill-[#156b55] text-white dark:fill-primary [&>path:first-child]:stroke-[#156b55] dark:[&>path:first-child]:stroke-primary" />
+        <span aria-hidden="true" className="h-7 w-px shrink-0 bg-[#9aa9a5] dark:bg-border-strong" />
+        <span className="relative z-10 min-w-0 flex-1 text-xs leading-[1.4]">
+          <span className="block text-[12.5px] font-medium text-[#0f5545] dark:text-accent"><span className="font-bold text-[#073b34] dark:text-accent">{noteFirst.slice(0, noteComma)}</span>{noteFirst.slice(noteComma)}</span>
+          <span className="block text-[#55606a] dark:text-accent-muted">{noteRest}</span>
+        </span>
+        <SolidPaw className="pointer-events-none absolute -bottom-2.5 right-[9%] h-[52px] w-[52px] -rotate-[8deg] text-[#c6e4d6] dark:text-primary/15" />
+        <ChevronRight aria-hidden="true" className="relative h-5 w-5 shrink-0 text-[#0f5545] dark:text-primary" strokeWidth={2.4} />
+      </button>
 
       {/* Phones: the main actions last, just above the footer — easy to reach with one thumb */}
-      <div aria-hidden="true" className="max-h-10 min-h-3 flex-1 lg:hidden" />
-      <div className="space-y-2 lg:hidden">
-        <Button
-          className="h-auto min-h-12 w-full whitespace-normal rounded-full bg-gradient-to-b from-[#1a8076] to-[#117365] px-4 py-2 text-[15px] font-semibold leading-tight shadow-[0_6px_16px_rgba(17,115,101,0.25)] transition-transform hover:from-[#16766c] hover:to-[#0c5a4f] active:scale-[0.98]"
-          onClick={() => { startSession(); navigate("/auth/role"); }}
-        >
-          <UserPlus className="h-5 w-5" />{tr("createAccount")}<ArrowRight className="h-5 w-5" />
-        </Button>
-        <Button
-          variant="outline"
-          className="h-auto min-h-12 w-full whitespace-normal rounded-full border-[1.5px] border-[#3d9a8a] bg-white px-4 py-2 text-[15px] font-semibold leading-tight text-[#117365] transition-transform hover:bg-[#f2faf7] active:scale-[0.98] dark:border-primary/50 dark:bg-surface dark:text-primary"
-          onClick={() => navigate("/auth/login")}
-        >
-          <LogIn className="h-5 w-5" />{tr("signInExisting")}
-        </Button>
+      <div aria-hidden="true" className="max-h-9 min-h-2 flex-1 lg:hidden" />
+      <div className="space-y-[clamp(8px,1.4vh,12px)] px-0.5 lg:hidden">
+        <button type="button" onClick={start} className="flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-full bg-[#156b55] px-4 py-2 text-[15.5px] font-semibold leading-tight text-white shadow-[0_6px_14px_rgba(11,104,79,0.22)] transition-transform active:scale-[0.98] dark:bg-primary dark:text-[#04211c]">
+          <UserPlus className="h-[22px] w-[22px] shrink-0" />{tr("createAccount")}<ArrowRight className="h-5 w-5 shrink-0" />
+        </button>
+        <button type="button" onClick={() => navigate("/auth/login")} className="flex min-h-[46px] w-full items-center justify-center gap-2.5 rounded-full border-[1.5px] border-[#156b55] bg-white px-4 py-2 text-[15.5px] font-semibold leading-tight text-[#156b55] transition-transform active:scale-[0.98] dark:border-primary/50 dark:bg-surface dark:text-primary">
+          <LogIn className="h-[19px] w-[19px] shrink-0" />{tr("signInExisting")}
+        </button>
       </div>
+      <div aria-hidden="true" className="max-h-9 min-h-2 flex-1 lg:hidden" />
 
       <p className="mt-[clamp(8px,1.6vh,16px)] text-center text-xs leading-relaxed text-[#6b7f8f] dark:text-accent-faint max-lg:hidden">
         <TermsNote text={tr("termsNote")} phrases={TERMS_PHRASES[language] ?? TERMS_PHRASES.en} />
       </p>
 
-      {/* Phones: the footer band with the handwritten line, closing the page (design). */}
-      <div className="relative -mx-5 mb-[calc(-4rem-env(safe-area-inset-bottom))] mt-auto h-[calc(88px+env(safe-area-inset-bottom))] shrink-0 lg:hidden">
-        <svg aria-hidden="true" viewBox="0 0 400 104" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-full w-full">
-          <path d="M0 18 C90 2 170 30 220 30 C290 30 340 6 400 14 L400 104 L0 104 Z" fill="#8fd0b0" opacity="0.55" />
-          <path d="M0 34 C90 16 170 44 220 44 C290 44 340 22 400 30 L400 104 L0 104 Z" fill="#1b6f5e" />
-        </svg>
-        <PawPrint aria-hidden="true" className="absolute bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-6 h-6 w-6 -rotate-12 fill-current text-white/85" />
-        <PawPrint aria-hidden="true" className="absolute bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-6 h-6 w-6 rotate-12 fill-current text-white/85" />
-        <p className={cn("absolute inset-x-12 bottom-[calc(1rem+env(safe-area-inset-bottom))] flex items-center justify-center gap-2 text-center text-white", language === "en" ? "whitespace-nowrap font-hand text-[19px] max-[359px]:text-[16px]" : "truncate text-xs font-medium")}>
-          <span className="min-w-0 truncate">{tr("mwFooter")}</span>
-          <Heart aria-hidden="true" className="h-4 w-4 shrink-0" />
+      {/* Phones: the footer wave with the handwritten line, closing the page (design). */}
+      <PhoneAuthFooter kind="welcome">
+        <p className={cn("absolute inset-x-[60px] bottom-[calc(1.2rem+env(safe-area-inset-bottom))] flex items-center justify-center gap-2 text-center text-white", language === "en" ? "whitespace-nowrap font-hand text-[22px] leading-none max-[359px]:text-[17px]" : "text-xs font-medium leading-snug")}>
+          <span className="min-w-0">{tr("mwFooter")}</span>
+          <Heart aria-hidden="true" className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} />
         </p>
-      </div>
+      </PhoneAuthFooter>
     </AuthLayout>
   );
 }

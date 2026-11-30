@@ -43,6 +43,9 @@ class AgentRequest(BaseModel):
     notes: str = ""
     owner_location: Optional[OwnerLocation] = None
     prediction_id: Optional[str] = None
+    # The saved triage, so a reopened assessment gives the same timing as the first time.
+    red_flags: List[str] = Field(default_factory=list)
+    triage: Optional[str] = None
     language: str = "en"  # en | si | ta — owner-facing text language
 
 

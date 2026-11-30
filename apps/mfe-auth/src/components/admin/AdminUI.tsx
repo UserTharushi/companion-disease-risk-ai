@@ -14,7 +14,7 @@ export function AdminPageHeader({ icon: Icon, title, subtitle, action }: { icon:
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 max-sm:gap-3">
       <div className="flex min-w-0 items-center gap-4 max-sm:gap-3">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#dcefe7] text-[#1d8a76] max-sm:h-11 max-sm:w-11 sm:h-[76px] sm:w-[76px] dark:bg-primary/15 dark:text-primary">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#dcefe7] text-[#156b55] max-sm:h-11 max-sm:w-11 sm:h-[76px] sm:w-[76px] dark:bg-primary/15 dark:text-primary">
           <Icon className="h-8 w-8 max-sm:h-5 max-sm:w-5 sm:h-9 sm:w-9" strokeWidth={1.75} />
         </span>
         <div className="min-w-0">
@@ -48,7 +48,7 @@ export function FilterSelect<T extends string>({ value, options, onChange, label
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger aria-label={label} data-long={language !== "en" && (current?.label.length ?? 0) > 14} className={cn("group inline-flex h-11 min-w-[150px] items-center justify-between gap-3 rounded-full max-sm:h-auto max-sm:min-h-9 max-sm:py-1 max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[calc(50%-4px)] max-[399px]:data-[long=true]:basis-full max-sm:gap-1.5 max-sm:pl-3 max-sm:pr-2.5 max-sm:text-[13px] border border-[#dfece7] bg-surface pl-4 pr-3.5 text-[14px] font-medium text-[#0e3b43] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent", className)}>
-        <span className="flex min-w-0 items-center gap-2">{Icon ? <Icon className={cn("h-4 w-4 shrink-0 text-[#1d8a76] dark:text-primary", language !== "en" && "max-[399px]:hidden")} /> : null}{/* phones: long SI/TA labels wrap instead of being cut */}<span className="truncate max-sm:whitespace-normal max-sm:text-left max-sm:leading-tight">{current?.label}</span></span>
+        <span className="flex min-w-0 items-center gap-2">{Icon ? <Icon className={cn("h-4 w-4 shrink-0 text-[#156b55] dark:text-primary", language !== "en" && "max-[399px]:hidden")} /> : null}{/* phones: long SI/TA labels wrap instead of being cut */}<span className="truncate max-sm:whitespace-normal max-sm:text-left max-sm:leading-tight">{current?.label}</span></span>
         <ChevronDown className="h-4 w-4 shrink-0 text-accent-faint transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -176,10 +176,10 @@ export function SortHeader<K extends string>({ column, label, sort, onSort, aria
       onClick={() => onSort(column)}
       aria-label={ariaLabel}
       aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
-      className={cn("group inline-flex items-center gap-1 rounded py-1 text-left font-semibold outline-none hover:text-[#1b6f5e] focus-visible:ring-2 focus-visible:ring-primary dark:hover:text-primary", className)}
+      className={cn("group inline-flex items-center gap-1 rounded py-1 text-left font-semibold outline-none hover:text-[#156b55] focus-visible:ring-2 focus-visible:ring-primary dark:hover:text-primary", className)}
     >
       {label}
-      <Icon className={cn("h-3.5 w-3.5 shrink-0", active ? "text-[#1b6f5e] dark:text-primary" : "text-accent-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")} />
+      <Icon className={cn("h-3.5 w-3.5 shrink-0", active ? "text-[#156b55] dark:text-primary" : "text-accent-faint opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100")} />
     </button>
   );
 }
@@ -188,10 +188,10 @@ export function SortHeader<K extends string>({ column, label, sort, onSort, aria
 export function InfoBar({ children, linkLabel, onLink }: { children: ReactNode; linkLabel?: string; onLink?: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[16px] border border-[#dcefe7] bg-[#eef8f4] px-4 py-3 dark:border-border dark:bg-surface-secondary">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1b6f5e] text-white dark:bg-primary"><Info className="h-4 w-4" /></span>
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#156b55] text-white dark:bg-primary"><Info className="h-4 w-4" /></span>
       <p className="min-w-[55%] flex-1 text-[13px] text-[#0e4c5f] dark:text-accent-muted">{children}</p>
       {linkLabel && onLink ? (
-        <button type="button" onClick={onLink} className="inline-flex items-center gap-1 py-2 text-[13px] font-semibold text-[#1b6f5e] hover:underline dark:text-primary">{linkLabel}<ArrowRight className="h-4 w-4" /></button>
+        <button type="button" onClick={onLink} className="inline-flex items-center gap-1 py-2 text-[13px] font-semibold text-[#156b55] hover:underline dark:text-primary">{linkLabel}<ArrowRight className="h-4 w-4" /></button>
       ) : null}
     </div>
   );
@@ -200,7 +200,7 @@ export function InfoBar({ children, linkLabel, onLink }: { children: ReactNode; 
 /** Small tinted status pill (Active, Pending approval, Inactive…). */
 export function StatusChip({ tone, children, className }: { tone: "success" | "warning" | "danger" | "neutral"; children: ReactNode; className?: string }) {
   const tones = {
-    success: "bg-[#dff4ec] text-[#17734f] dark:bg-success/15 dark:text-success-fg",
+    success: "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg",
     warning: "bg-[#fdf0d5] text-[#a15c07] dark:bg-warning/15 dark:text-warning-fg",
     danger: "bg-[#fde4e4] text-[#b42318] dark:bg-danger/15 dark:text-danger-fg",
     neutral: "bg-surface-tertiary text-accent-muted",

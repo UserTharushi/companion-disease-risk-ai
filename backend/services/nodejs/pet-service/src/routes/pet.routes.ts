@@ -17,6 +17,13 @@ function isOwnerRole(req: Request): boolean {
   return identity(req)?.role === "owner";
 }
 
+// Only the owner (or an admin) changes or deletes a pet. A vet's grant lets them
+// read it; a call without an identity comes from another service.
+function mayChange(req: Request, pet: { ownerId?: string | null }): boolean {
+  const user = identity(req);
+  return !user || user.role === "admin" || pet.ownerId === user.uid;
+}
+
 const CLINIC_SERVICE_URL = process.env.CLINIC_SERVICE_URL || "http://localhost:4003";
 const SERVICE_KEY = process.env.SERVICE_KEY || "internal-dev-key";
 
@@ -167,7 +174,7 @@ petRouter.get("/:id", async (req, res, next) => {
 petRouter.post("/", async (req, res, next) => {
   try {
     const user = identity(req);
-    const body = user?.role === "owner" ? { ...req.body, ownerId: user.uid } : { ...req.body };
+    const body = user && user.role !== "admin" ? { ...req.body, ownerId: user.uid } : { ...req.body };
     body.ageSetAt = new Date();
     const pet = await PetModel.create(body);
     res.status(201).json({ success: true, data: mapPet(pet) });
@@ -179,11 +186,14 @@ petRouter.patch("/:id", async (req, res, next) => {
   try {
     const existing = await PetModel.findById(req.params.id).lean();
     if (!existing) return res.status(404).json({ success: false, message: "Pet not found" });
-    if (isOwnerRole(req) && existing.ownerId !== identity(req)?.uid) {
+    if (!mayChange(req, existing)) {
       return res.status(403).json({ success: false, message: "You can only modify your own pets" });
     }
     const update = { ...req.body };
     delete update.ageSetAt;
+    // A pet keeps its owner; the access grants and records follow that.
+    delete update.ownerId;
+    delete update._id;
     // The edit form sends back the age it was showing. Only a real change
     // restarts the clock; otherwise saving a photo would freeze the age.
     if (update.ageYears !== undefined) {
@@ -200,7 +210,7 @@ petRouter.delete("/:id", async (req, res, next) => {
   try {
     const existing = await PetModel.findById(req.params.id).lean();
     if (!existing) return res.json({ success: true, message: "Pet deleted" });
-    if (isOwnerRole(req) && existing.ownerId !== identity(req)?.uid) {
+    if (!mayChange(req, existing)) {
       return res.status(403).json({ success: false, message: "You can only delete your own pets" });
     }
     await PetModel.findByIdAndDelete(req.params.id);

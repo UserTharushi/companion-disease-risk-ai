@@ -8,7 +8,7 @@ const badgeVariants = cva(
       variant: {
         default: "bg-surface-tertiary text-accent-muted",
         info: "bg-info-light text-info-fg",
-        success: "bg-[#dff4ec] text-[#17734f] dark:bg-success-light dark:text-success-fg",
+        success: "bg-[#dff4ec] text-[#156b55] dark:bg-success-light dark:text-success-fg",
         warning: "bg-[#fde9c8] text-[#b45309] dark:bg-warning-light dark:text-warning-fg",
         danger: "bg-danger-light text-danger-fg",
         outline: "bg-transparent text-accent-subtle ring-1 ring-inset ring-border",

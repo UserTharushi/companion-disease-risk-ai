@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import { scrollPageTop } from "../../lib/scroll";
 import {
-  ArrowRight, ChevronRight, Clock, HeartPulse, History, Home, Zap, MapPin, MapPinned, MessageCircleMore, MessageSquareDashed, PawPrint, Phone,
-  Plus, Send, ShieldCheck, Sparkles, Stethoscope, Syringe, Heart, CircleHelp, TriangleAlert, Trash2, type LucideIcon,
+  ArrowRight, ChevronRight, Clock, HeartPulse, History, Home, MapPin, MapPinned, MessageCircleMore, MessageSquareDashed, PawPrint, Phone,
+  Plus, Send, ShieldCheck, HousePlus, MessageCircleQuestion, Info, Sparkles, Stethoscope, Syringe, Heart, CircleHelp, TriangleAlert, Trash2, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { sendChatMessage } from "../../lib/agent-api";
@@ -11,9 +12,10 @@ import greetingPets from "../../assets/images/greeting-pets.png";
 import { MobileHero } from "../ui/page";
 import { confirmAction } from "../ConfirmHost";
 import { useIsPhone } from "../../lib/use-phone";
-import { AiChatAside, AiChatBanner, ChatQuestionBox, ChatRecent, ChatSectionTitle, ChatTopicCards } from "./AiChatDesk";
+import { AiChatAside, AiChatBanner, ChatQuestionBox, ChatRecent, ChatSectionTitle, ChatTopicCards, timeAgo } from "./AiChatDesk";
+import aiHeroArt from "../../assets/images/ai-hero-mui.webp";
+import { SolidPaw } from "../ui/solid-paw";
 import aiRobot from "../../assets/images/ai-robot.webp";
-import aiHeroPets from "../../assets/images/ai-hero-pets.webp";
 
 type Sender = "owner" | "assistant";
 type Message = { id: string; sender: Sender; text: string };
@@ -44,8 +46,10 @@ function saveConversations(ownerId: string, list: Conversation[]) {
  * chat" topics and the question box, the current conversation, recent
  * conversations (kept on this device), and guidelines / urgent help on the right.
  */
-export function AiChat({ tr, locale, ownerId, onFindClinic, onOpenVaccinations }: {
+export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVaccinations }: {
   tr: (k: string) => string; locale: string; ownerId: string; onFindClinic: () => void;
+  /** Phones: the greeting in the assistant's speech bubble. */
+  firstName?: string;
   /** Phones: the "About my pet's vaccinations" card (AI Pet Health Chat design). */
   onOpenVaccinations?: () => void;
 }) {
@@ -149,54 +153,86 @@ export function AiChat({ tr, locale, ownerId, onFindClinic, onOpenVaccinations }
   ) : null;
 
   if (isPhone && !current) {
-    // Phones, before a chat starts: "Mint Pet Health AI Chat Interface.png" — the assistant with a
-    // speech bubble beside the dog and cat, Quick Actions 2 × 2, the question box, and Recent
-    // Conversations as cards. The open conversation keeps the layout below.
-    const recent = showAll ? conversations : conversations.slice(0, 2);
+    // Phones, before a chat starts: "SathSuwā AI Pet Health Chat Interface MUI1.png" — the design's robot and
+    // empty speech bubble (the greeting is set live in it), "Try asking about…" 2 × 2, Recent Conversations,
+    // the question box and the guidance strip. The design's paperclip is left out: the chat takes no files.
+    // The urgent-help row is not in the design and stays on purpose. The open conversation keeps the layout below.
+    const recent = showAll ? conversations : conversations.slice(0, 1);
     const latin = locale.startsWith("en");
-    const subs: Record<Topic, string> = { symptoms: "pdTopicSymptomsSub", care: "pdTopicCareSub", vaccines: "pdTopicVaccinesSub", general: "pdTopicGeneralSub" };
-    const titles: Record<Topic, string> = { symptoms: "pdTopicSymptoms", care: "pdTopicCare", vaccines: "pdTopicVaccines", general: "pdTopicGeneral" };
+    const subs: Record<Topic, string> = { symptoms: "aiAskSymptomsSub", care: "aiAskCareSub", vaccines: "aiAskVaccinesSub", general: "aiAskGeneralSub" };
+    const titles: Record<Topic, string> = { symptoms: "aiAskSymptoms", care: "aiAskCare", vaccines: "aiAskVaccines", general: "aiAskGeneral" };
+    const icons: Record<Topic, LucideIcon> = { symptoms: Stethoscope, care: HousePlus, vaccines: Syringe, general: MessageCircleQuestion };
     return (
-      <div className="space-y-4">
-        <section className="relative -mx-4 -mt-20 overflow-hidden rounded-b-[30px] bg-gradient-to-b from-[#f3fcf8] via-[#e2f6ed] to-[#c6eedc] pt-16 dark:from-surface dark:via-surface dark:to-surface-secondary">
-          <img src={aiHeroPets} alt="" aria-hidden="true" className={cn("pointer-events-none absolute bottom-0 right-0 max-w-[210px] select-none dark:brightness-[0.85]", latin ? "w-[44%]" : "w-[38%]")} />
-          <div className={cn("relative flex min-h-[96px] items-end pl-1", latin ? "pr-[42%]" : "pr-[36%]")}>
-            <img src={aiRobot} alt="" aria-hidden="true" className="mb-1 w-[38%] max-w-[100px] shrink-0 select-none" />
-            <div className="relative z-10 mb-4 min-w-0 flex-1 rounded-[20px] bg-white px-2.5 py-2 shadow-[0_6px_18px_rgba(14,59,67,0.10)] dark:bg-surface-tertiary">
-              <span aria-hidden="true" className="absolute -left-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rotate-45 rounded-[3px] bg-white dark:bg-surface-tertiary" />
-              <p className={cn("relative font-bold text-[#163a6b] dark:text-accent", latin ? "text-[13px]/[1.25]" : "text-[12.5px]/[1.3]")}>{tr("pdAiHi")}</p>
-              <p className="relative mt-1 text-xs/[1.3] text-[#24485a] dark:text-accent-muted">{tr("pdAiAsk")}</p>
-            </div>
+      <div className="space-y-4 pb-1">
+        <section className="relative isolate -mx-4 -mt-20 min-h-[57vw]">
+          <img src={aiHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[4vw] -z-10 w-full select-none dark:hidden" />
+          <img src={aiRobot} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-1 left-3 -z-10 hidden w-[30%] max-w-[130px] select-none dark:block" />
+          {/* The bubble's text, placed inside the bubble drawn in the art (dark mode draws its own bubble). */}
+          <div className="absolute left-[36.5%] right-[9.5%] top-[28.4vw] flex h-[21vw] flex-col justify-center px-[3.2%] dark:rounded-[22px] dark:bg-surface-tertiary">
+            <p className={cn("truncate font-extrabold text-[#0f3d30] dark:text-accent", latin ? "text-[clamp(15px,4.4vw,20px)]/[1.15]" : "text-[13px]/[1.25]")}>{tr("aiHello").replace("{name}", firstName || "")}</p>
+            {/* As drawn: "I'm your AI pet health assistant." on the first line, the question under it. */}
+            <p className={cn("mt-1 font-medium text-[#3d4b5c] dark:text-accent-muted", latin ? "text-[min(3.15vw,14px)]/[1.4]" : "line-clamp-3 text-[11.5px]/[1.35]")}>
+              {latin ? tr("aiIntro").split(/(?<=\.)\s+/).map((line, i, all) => <span key={i} className="block whitespace-nowrap">{line}{i === all.length - 1 ? <>{" "}<SolidPaw aria-hidden="true" className="mb-0.5 inline h-[1.1em] w-[1.1em] text-[#156b55] dark:text-primary" /></> : null}</span>) : <>{tr("aiIntro").split(/(?<=\.)\s+/)[0]} <SolidPaw aria-hidden="true" className="mb-0.5 inline h-[1.1em] w-[1.1em] text-[#156b55] dark:text-primary" /></>}
+            </p>
           </div>
         </section>
 
         <section>
-          <div className="relative flex items-start gap-2.5">
-            <Zap aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0 fill-[#1b6f5e] text-[#1b6f5e] dark:fill-primary dark:text-primary" />
-            <div className="min-w-0">
-              <h2 className="text-[18px]/[1.2] font-bold text-[#163a6b] dark:text-accent">{tr("pdQuickActions")}</h2>
-              <p className="mt-0.5 text-[13px] text-[#24485a] dark:text-accent-muted">{tr("pdQuickSub")}</p>
-            </div>
-            <PawPrint aria-hidden="true" className="absolute right-1 top-1 h-7 w-7 rotate-12 fill-current text-[#1b6f5e]/15" />
+          <h2 className="flex items-center gap-2 text-[15px]/[1.2] font-bold text-[#13304a] dark:text-accent">
+            <Sparkles aria-hidden="true" className="h-5 w-5 shrink-0 fill-[#1d9a6c] text-[#1d9a6c] dark:fill-primary dark:text-primary" />{tr("aiTryAsking")}
+          </h2>
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            {TOPICS.map((t) => {
+              const Icon = icons[t.key];
+              return (
+                <button key={t.key} type="button" onClick={() => pickTopic(t)} title={tr(t.example)}
+                  className={cn("flex min-h-[64px] items-center gap-1.5 rounded-[16px] border bg-[#f1f8f5] py-2 pl-2 pr-1 text-left active:scale-[0.99] dark:bg-surface", topic === t.key && input ? "border-[#156b55]/60" : "border-[#e0ece7] dark:border-border")}>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e0f1e9] text-[#156b55] max-[379px]:h-7 max-[379px]:w-7 dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block font-bold leading-tight text-[#13304a] dark:text-accent", latin ? "text-[min(3.2vw,12.5px)] [overflow-wrap:break-word]" : "text-[12px] [overflow-wrap:break-word]")}>{tr(titles[t.key])}</span>
+                    <span className="mt-0.5 line-clamp-2 text-[11px] leading-[1.3] text-[#5b6878] dark:text-accent-subtle">{tr(subs[t.key])}</span>
+                  </span>
+                  {latin ? <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#13304a] max-[399px]:hidden dark:text-accent" strokeWidth={2.4} /> : null}
+                </button>
+              );
+            })}
           </div>
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            {TOPICS.map((t) => (
-              <button key={t.key} type="button" onClick={() => pickTopic(t)} title={tr(t.example)}
-                className={cn("flex items-center gap-1.5 rounded-[18px] border bg-surface py-2 pl-2 pr-0.5 text-left shadow-[0_2px_10px_rgba(14,59,67,0.05)] active:scale-[0.99]", topic === t.key && input ? "border-[#1b6f5e]/50" : "border-[#e3efea] dark:border-border")}>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e4f3ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><t.icon className="h-[18px] w-[18px]" /></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-semibold leading-tight text-[#163a6b] [overflow-wrap:break-word] dark:text-accent">{tr(titles[t.key])}</span>
-                  <span className="mt-0.5 block text-xs leading-tight text-[#1b6f5e] dark:text-primary">{tr(subs[t.key])}</span>
-                </span>
-                {latin ? <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#163a6b] dark:text-accent" /> : null}
+        </section>
+
+        <section>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="flex min-w-0 items-center gap-2 text-[15px]/[1.2] font-bold text-[#13304a] dark:text-accent"><History aria-hidden="true" className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />{tr("pdRecentConvs")}</h2>
+            {conversations.length > 1 && (
+              <button type="button" onClick={() => setShowAll((v) => !v)} className="inline-flex shrink-0 items-center gap-1.5 py-2 text-[12.5px] font-bold text-[#156b55] dark:text-primary">
+                {showAll ? tr("pdShowFewer") : tr("aiSeeAll")}<ArrowRight className="h-4 w-4" />
               </button>
-            ))}
+            )}
           </div>
+          {conversations.length === 0 ? (
+            <p className="mt-2 flex items-center gap-3 rounded-[18px] bg-white px-3.5 py-3.5 text-[13px] text-accent-subtle shadow-[0_4px_16px_rgba(14,59,67,0.06)] dark:border dark:border-border dark:bg-surface">
+              <MessageSquareDashed className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />{tr("noConversationsYet")}
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-2">
+              {recent.map((c) => (
+                <li key={c.id} className="flex items-center gap-1 rounded-[16px] bg-white py-2.5 pl-3 pr-1 shadow-[0_4px_16px_rgba(14,59,67,0.06)] dark:border dark:border-border dark:bg-surface">
+                  <button type="button" onClick={() => { setCurrent(c); setTopic(c.topic); scrollPageTop(); }} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e0f1e9] text-[#156b55] dark:bg-primary/15 dark:text-primary"><MessageCircleMore className="h-[18px] w-[18px]" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-bold text-[#13304a] dark:text-accent">{c.title}</span>
+                      <span className="mt-0.5 block text-[11.5px] text-[#5b6878] dark:text-accent-subtle">{timeAgo(c.updatedAt, locale)}</span>
+                    </span>
+                    <ChevronRight className="h-5 w-5 shrink-0 text-[#13304a] dark:text-accent" />
+                  </button>
+                  <button type="button" onClick={() => void removeConversation(c.id)} aria-label={tr("delete")} className="flex h-10 w-9 shrink-0 items-center justify-center text-danger-fg"><Trash2 className="h-[18px] w-[18px]" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
-        <section>
-          <form className="flex items-center gap-2 rounded-full border border-[#dfeae6] bg-surface py-1.5 pl-3.5 pr-1.5 shadow-[0_4px_14px_rgba(14,59,67,0.06)] focus-within:border-primary dark:border-border" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-            <MessageCircleMore aria-hidden="true" className="h-6 w-6 shrink-0 text-[#163a6b] dark:text-accent" />
+        <section className="space-y-2.5">
+          <form className="flex items-center gap-2 rounded-full border-[1.5px] border-[#cfe5dc] bg-white py-1.5 pl-4 pr-1.5 shadow-[0_4px_14px_rgba(14,59,67,0.06)] focus-within:border-[#156b55] dark:border-border dark:bg-surface" onSubmit={(e) => { e.preventDefault(); void send(); }}>
             <textarea
               ref={inputRef}
               rows={1}
@@ -207,53 +243,17 @@ export function AiChat({ tr, locale, ownerId, onFindClinic, onOpenVaccinations }
               placeholder={tr("typeQuestionHere")}
               aria-label={tr("typeQuestionHere")}
               disabled={loading}
-              className={cn("max-h-24 min-h-[24px] min-w-0 flex-1 resize-none bg-transparent py-1 text-[14px] leading-6 text-accent outline-none placeholder:text-[#6b7f8c]", !input && "h-8 overflow-hidden")}
+              className={cn("max-h-24 min-h-[24px] min-w-0 flex-1 resize-none bg-transparent py-1 text-[13.5px] leading-6 text-accent outline-none placeholder:text-[#6b7785]", !input && "h-8 overflow-hidden")}
             />
-            <button type="submit" disabled={loading || !input.trim()} aria-label={tr("send")} className="flex h-11 w-[52px] shrink-0 items-center justify-center rounded-full bg-[#1b6f5e] text-white shadow-[0_4px_10px_rgba(17,115,101,0.3)] disabled:cursor-not-allowed disabled:opacity-90 dark:bg-primary">
+            <button type="submit" disabled={loading || !input.trim()} aria-label={tr("send")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1b7a55] text-white shadow-[0_4px_10px_rgba(17,115,101,0.3)] disabled:cursor-not-allowed disabled:opacity-90 dark:bg-primary">
               <Send className="h-5 w-5" />
             </button>
           </form>
-          <p className="mt-2 flex items-center gap-2 text-xs text-[#24485a] dark:text-accent-muted">
-            <span aria-hidden="true" className="h-px flex-1 bg-gradient-to-r from-transparent to-[#cfe3dc] dark:to-border" />
-            <Clock className="h-4 w-4 shrink-0 text-[#163a6b] dark:text-accent" /><span className="text-center">{tr("usesLast6")}</span>
+          <p className="flex items-center justify-center gap-1.5 rounded-full bg-[#e4f3eb] px-3 py-2 text-center text-[11px]/[1.35] text-[#24485a] dark:bg-primary/10 dark:text-accent-muted">
+            <Info aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" />
+            <span>{tr("aiGuidanceOnly")}</span>
             {input.length > MAX_CHARS - 100 ? <span className="tabular-nums text-accent-subtle">{input.length}/{MAX_CHARS}</span> : null}
-            <span aria-hidden="true" className="h-px flex-1 bg-gradient-to-l from-transparent to-[#cfe3dc] dark:to-border" />
           </p>
-        </section>
-
-        <section>
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="flex min-w-0 items-center gap-2 text-[17px]/[1.2] font-bold text-[#163a6b] dark:text-accent"><History aria-hidden="true" className="h-6 w-6 shrink-0" />{tr("pdRecentConvs")}</h2>
-            {conversations.length > 2 && (
-              <button type="button" onClick={() => setShowAll((v) => !v)} className="inline-flex shrink-0 items-center gap-1 py-2 text-[13px] font-semibold text-[#1b6f5e] dark:text-primary">
-                {showAll ? tr("pdShowFewer") : tr("pdViewAll")}<ArrowRight className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-          {conversations.length === 0 ? (
-            <p className="mt-2 flex items-center gap-2.5 rounded-[18px] border border-[#e3efea] bg-surface px-3 py-3 text-[13px] text-accent-subtle dark:border-border">
-              <MessageSquareDashed className="h-5 w-5 shrink-0 text-[#1b6f5e] dark:text-primary" />{tr("noConversationsYet")}
-            </p>
-          ) : (
-            <ul className="mt-2 space-y-2">
-              {recent.map((c) => (
-                <li key={c.id} className="flex items-center gap-1 rounded-[18px] border border-[#e8f0ed] bg-surface py-2.5 pl-2.5 pr-1 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border">
-                  <button type="button" onClick={() => { setCurrent(c); setTopic(c.topic); window.scrollTo({ top: 0 }); }} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e4f3ec] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><MessageCircleMore className="h-5 w-5" /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-[13.5px] font-bold text-[#163a6b] dark:text-accent">{c.title}</span>
-                        <span className="shrink-0 text-xs text-[#4b6475] dark:text-accent-muted">{when(c.updatedAt)}</span>
-                      </span>
-                      <span className="mt-0.5 block truncate text-xs text-[#4b6475] dark:text-accent-muted">{c.preview}</span>
-                    </span>
-                    <ChevronRight className="h-5 w-5 shrink-0 text-[#163a6b] dark:text-accent" />
-                  </button>
-                  <button type="button" onClick={() => void removeConversation(c.id)} aria-label={tr("delete")} className="flex h-10 w-9 shrink-0 items-center justify-center text-danger-fg"><Trash2 className="h-5 w-5" /></button>
-                </li>
-              ))}
-            </ul>
-          )}
         </section>
 
         {/* Not in the design, kept on purpose: a one-line pointer for emergencies. */}
@@ -341,7 +341,7 @@ export function AiChat({ tr, locale, ownerId, onFindClinic, onOpenVaccinations }
             <span className="absolute -bottom-10 right-[-8%] h-[150%] w-[80%] rounded-full bg-[#cfe8dd]/70 dark:bg-primary/10" />
           </div>
           <div className="flex items-start gap-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3aa892] to-[#117365] text-white shadow-md sm:h-16 sm:w-16">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#25a882] to-[#156b55] text-white shadow-md sm:h-16 sm:w-16">
               <MessageCircleMore className="h-8 w-8" />
             </span>
             <div className="min-w-0 min-[1440px]:max-w-[calc(100%-400px)]">
@@ -452,7 +452,7 @@ export function AiChat({ tr, locale, ownerId, onFindClinic, onOpenVaccinations }
                 const Icon = topicIcon(c.topic);
                 return (
                   <li key={c.id} className="group flex items-center gap-3 px-3 py-3 sm:px-4">
-                    <button type="button" onClick={() => { setCurrent(c); setTopic(c.topic); window.scrollTo({ top: 0 }); }} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <button type="button" onClick={() => { setCurrent(c); setTopic(c.topic); scrollPageTop(); }} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary max-sm:h-9 max-sm:w-9"><Icon className="h-5 w-5 max-sm:h-4 max-sm:w-4" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-3">

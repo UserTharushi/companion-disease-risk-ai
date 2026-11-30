@@ -34,7 +34,7 @@ const STARTUP_FAILURE_HTML = `
       <img src="/apple-touch-icon.png" alt="" width="56" height="56" style="display:block;margin:0 auto 16px;border-radius:14px" />
       <h1 style="margin:0;font-size:20px;color:#0c2536">SathSuwā couldn't start</h1>
       <p style="margin:8px 0 20px;font-size:14px;color:#283e4e">Something went wrong while loading. Reloading usually fixes it.</p>
-      <button onclick="location.reload()" style="height:40px;padding:0 18px;border:0;border-radius:8px;background:#117365;color:#fff;font-size:14px;font-weight:600;cursor:pointer">Reload</button>
+      <button onclick="location.reload()" style="height:40px;padding:0 18px;border:0;border-radius:8px;background:#156b55;color:#fff;font-size:14px;font-weight:600;cursor:pointer">Reload</button>
     </div>
   </div>`;
 

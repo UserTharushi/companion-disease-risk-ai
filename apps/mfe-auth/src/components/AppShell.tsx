@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { ArrowLeft, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, LogOut, Monitor, Moon, MoreHorizontal, Sun, User, X, type LucideIcon } from "lucide-react";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -62,7 +63,7 @@ type AppShellProps<T extends string> = {
   roundBack?: boolean;
   /** Desktop: a block at the foot of the sidebar, above the account row (owner "Healthy pets" card). */
   sidebarExtra?: ReactNode;
-  /** Desktop owner look from the Nov 20 PNGs: mint page, green-gradient active nav pill, the logo at the top of
+  /** Desktop owner look from the Nov 20 PNGs: mint page, solid green active nav pill on every section, the logo at the top of
    *  the sidebar and no top bar — language / theme / bell / account float at the top right of the page and scroll
    *  with it, so a page's first banner can run up beside them (pull it up with lg:-mt-[60px]). */
   deskTheme?: boolean;
@@ -125,8 +126,30 @@ export function AppShell<T extends string>({
   const tabItems = navItems.length <= MAX_TABS ? navItems : navItems.slice(0, MAX_TABS - 1);
   const overflowItems = navItems.length <= MAX_TABS ? [] : navItems.slice(MAX_TABS - 1);
   const overflowActive = overflowItems.some((item) => item.id === activeId);
+  // Floating bar: one mint pill that slides (with a little spring) to the tapped tab instead of each tab
+  // drawing its own. It fades out while the raised featured tab is active.
+  const barRef = useRef<HTMLDivElement>(null);
+  const tabEls = useRef(new Map<string, HTMLElement>());
+  const [slide, setSlide] = useState<{ x: number; w: number; on: boolean } | null>(null);
+  const slideKey = overflowActive ? "__more" : String(activeId);
+  useLayoutEffect(() => {
+    if (!floating) return;
+    const measure = () => {
+      const bar = barRef.current;
+      const el = tabEls.current.get(slideKey);
+      if (!bar || !el || slideKey === String(featuredId)) { setSlide((p) => (p ? { ...p, on: false } : null)); return; }
+      const b = bar.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      setSlide({ x: r.left - b.left + 4, w: r.width - 8, on: true });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (barRef.current) ro.observe(barRef.current);
+    return () => ro.disconnect();
+  }, [floating, slideKey, featuredId, language, navItems.length]);
   const overflowBadge = overflowItems.reduce((sum, item) => sum + (item.badge ?? 0), 0);
   const mainRef = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     const el = mainRef.current;
@@ -144,10 +167,10 @@ export function AppShell<T extends string>({
     return () => document.documentElement.classList.remove("app-shell");
   }, []);
 
-  // A new section starts at the top, not at the previous section's scroll offset.
+  // A new section or page starts at the top, not at the previous section's scroll offset.
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 });
-  }, [activeId]);
+  }, [activeId, pathname]);
 
   // Close the drawer on Escape, like any other overlay.
   useEffect(() => {
@@ -166,13 +189,14 @@ export function AppShell<T extends string>({
         user={user}
         onOpenProfile={onOpenProfile}
         onSignOut={onSignOut}
+        pill={floating}
       />
     </div>
   );
 
   const nav = (onPick?: () => void) => (
     <nav aria-label={tr("menu")} className="flex-1 space-y-1.5 overflow-y-auto px-4 py-5">
-      {navItems.map((item, index) => {
+      {navItems.map((item) => {
         const active = item.id === activeId;
         return (
           <button
@@ -184,14 +208,11 @@ export function AppShell<T extends string>({
               "flex w-full items-center gap-3.5 rounded-xl px-4 py-2.5 text-[15px] font-medium transition-colors",
               deskTheme && "lg:rounded-2xl lg:py-3.5 lg:text-[17px]",
               active
-                ? deskTheme && index > 0
-                  // The My Pets / profile PNGs draw the other sections' active item as a light mint pill with a
-                  // green bar on the sidebar's edge; only Overview (the first item) is the solid green pill.
-                  ? "bg-primary/10 font-semibold text-primary lg:relative lg:bg-[#d9f2e6] lg:!text-[#0e3b43] lg:before:absolute lg:before:-left-4 lg:before:inset-y-1.5 lg:before:w-1.5 lg:before:rounded-r-full lg:before:bg-[#1b8f6c] lg:dark:bg-primary/15 lg:dark:!text-primary"
-                  : deskTheme
-                  ? "bg-primary/10 font-semibold text-primary lg:bg-gradient-to-r lg:from-[#1f8f73] lg:to-[#13705d] lg:!text-white lg:shadow-[0_8px_18px_rgba(19,112,93,0.28)] lg:dark:from-primary lg:dark:to-primary lg:dark:text-primary-fg"
+                // Every section's active item is the same solid green pill (it used to be solid only on Overview).
+                ? deskTheme
+                  ? "bg-primary/10 font-semibold text-primary lg:!bg-[#156b55] lg:!text-white lg:shadow-[0_8px_18px_rgba(21,107,85,0.28)] lg:dark:!bg-primary lg:dark:!text-primary-fg"
                   : "bg-primary/10 font-semibold text-primary"
-                : deskTheme ? "text-accent hover:bg-surface-tertiary lg:text-[#0e3b43] lg:hover:bg-[#eef8f3] lg:dark:text-accent lg:dark:hover:bg-surface-tertiary" : "text-accent hover:bg-surface-tertiary",
+                : deskTheme ? "text-accent hover:bg-surface-tertiary lg:text-[#0e3b43] lg:hover:bg-[#e3f4ec] lg:hover:text-[#156b55] lg:dark:text-accent lg:dark:hover:bg-surface-tertiary lg:dark:hover:text-primary" : "text-accent hover:bg-surface-tertiary",
             )}
           >
             <item.icon className={cn("h-5 w-5 shrink-0", deskTheme && "lg:h-6 lg:w-6")} strokeWidth={2} />
@@ -199,7 +220,7 @@ export function AppShell<T extends string>({
             {item.badge ? (
               <span className={cn(
                 "flex h-6 min-w-[24px] items-center justify-center rounded-md px-1.5 text-xs font-bold tabular-nums",
-                "bg-[#1b6f5e] text-white dark:bg-primary dark:text-primary-fg",
+                active && deskTheme ? "bg-[#156b55] text-white dark:bg-primary dark:text-primary-fg lg:bg-white lg:text-[#156b55]" : "bg-[#156b55] text-white dark:bg-primary dark:text-primary-fg",
               )}>
                 {item.badge}
               </span>
@@ -324,7 +345,11 @@ export function AppShell<T extends string>({
           ? "px-2.5 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]"
           : "border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur")}
       >
-        <div className={cn("mx-auto flex max-w-lg", floating && "rounded-[26px] border border-[#e3efea] bg-surface/95 px-1 shadow-[0_8px_24px_rgba(14,59,67,0.12)] backdrop-blur dark:border-border")}>
+        <div ref={barRef} className={cn("relative mx-auto flex max-w-lg", floating && "rounded-[26px] border border-[#e3efea] bg-surface/95 px-1 shadow-[0_8px_24px_rgba(14,59,67,0.12)] backdrop-blur dark:border-border")}>
+          {floating && slide ? (
+            <span aria-hidden="true" className="tab-slide pointer-events-none absolute inset-y-1.5 left-0 rounded-[20px] bg-[#e6f4ee] dark:bg-primary/15"
+              style={{ width: slide.w, transform: `translateX(${slide.x}px)`, opacity: slide.on ? 1 : 0 }} />
+          ) : null}
           {tabItems.map((item) => {
             const active = item.id === activeId;
             if (item.id === featuredId) {
@@ -337,9 +362,9 @@ export function AppShell<T extends string>({
                   aria-current={active ? "page" : undefined}
                   className="relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center"
                 >
-                  <span key={active ? "on" : "off"} className={cn(active && "anim-tab-fab", "absolute -top-6 left-1/2 flex h-[64px] w-[64px] -translate-x-1/2 flex-col items-center justify-center gap-0.5 rounded-full bg-gradient-to-br from-[#2f957f] to-[#14614f] text-white shadow-[0_8px_18px_rgba(17,115,101,0.38)] ring-4 ring-[#eef7f3] transition-transform active:scale-95 dark:from-primary dark:to-primary dark:ring-background", active && "from-[#1b7a66] to-[#0e4f41]")}>
+                  <span key={active ? "on" : "off"} className={cn(active && "anim-tab-fab", "absolute -top-6 left-1/2 flex h-[64px] w-[64px] -translate-x-1/2 flex-col items-center justify-center gap-0.5 rounded-full bg-gradient-to-br from-[#25a882] to-[#156b55] text-white shadow-[0_8px_18px_rgba(17,115,101,0.38)] ring-4 ring-[#eef7f3] transition-transform active:scale-95 dark:from-primary dark:to-primary dark:ring-background", active && "from-[#1b7a66] to-[#0e4f41]")}>
                     <item.icon className="h-[22px] w-[22px]" strokeWidth={2} />
-                    <span className="max-w-[56px] truncate text-xs font-semibold leading-none">{item.shortLabel ?? item.label}</span>
+                    <span className="line-clamp-2 max-w-[58px] text-center text-xs font-semibold leading-[1.1]">{item.shortLabel ?? item.label}</span>
                     {item.badge ? <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{item.badge}</span> : null}
                   </span>
                 </button>
@@ -349,12 +374,13 @@ export function AppShell<T extends string>({
               <button
                 key={item.id}
                 type="button"
+                ref={(el) => { if (el) tabEls.current.set(String(item.id), el); else tabEls.current.delete(String(item.id)); }}
                 onClick={() => onNavigate(item.id)}
                 aria-current={active ? "page" : undefined}
-                className={cn("relative flex min-h-[56px] min-w-0 flex-col items-center gap-1 px-0.5 pb-2 pt-2.5 text-xs font-medium leading-tight transition-colors", growTab, active ? "text-primary" : "text-accent-subtle", floating && active && "font-semibold")}
+                className={cn("relative flex min-h-[56px] min-w-0 flex-col items-center gap-1 px-0.5 pb-2 pt-2.5 leading-tight transition-colors duration-300", growTab, active ? "text-primary" : "text-accent-subtle",
+                  floating ? cn("text-[11px]", language === "en" ? "font-bold" : "font-semibold") : "text-xs font-medium")}
               >
                 {active && !floating && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
-                {active && floating && <span aria-hidden="true" className="anim-tab-pill absolute inset-x-1 inset-y-1.5 -z-10 rounded-[20px] bg-[#e6f4ee] dark:bg-primary/15" />}
                 <span key={active ? "on" : "off"} className={cn("relative", active && "anim-tab-pop")}>
                   <item.icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
                   {item.badge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{item.badge}</span> : null}
@@ -366,16 +392,17 @@ export function AppShell<T extends string>({
           {overflowItems.length > 0 && (
             <button
               type="button"
+              ref={(el) => { if (el) tabEls.current.set("__more", el); else tabEls.current.delete("__more"); }}
               onClick={() => setDrawerOpen(true)}
-              className={cn("relative flex min-w-0 flex-col items-center gap-1 px-1 pb-2 pt-2.5 text-xs font-medium", growTab, overflowActive ? "text-primary" : floating ? "text-accent-subtle" : "text-accent-faint")}
+              className={cn("relative flex min-w-0 flex-col items-center gap-1 px-1 pb-2 pt-2.5 transition-colors duration-300", growTab, overflowActive ? "text-primary" : floating ? "text-accent-subtle" : "text-accent-faint",
+                floating ? "text-[11px] font-bold" : "text-xs font-medium")}
             >
               {overflowActive && !floating && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
-              {overflowActive && floating && <span aria-hidden="true" className="anim-tab-pill absolute inset-x-1 inset-y-1.5 -z-10 rounded-[20px] bg-[#e6f4ee] dark:bg-primary/15" />}
               <span className="relative">
                 <MoreHorizontal className="h-[22px] w-[22px]" />
                 {overflowBadge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{overflowBadge}</span> : null}
               </span>
-              <span>{tr("moreNav")}</span>
+              <span key={overflowActive ? "l-on" : "l-off"} className={cn(overflowActive && "anim-tab-label")}>{tr("moreNav")}</span>
             </button>
           )}
         </div>
@@ -385,10 +412,12 @@ export function AppShell<T extends string>({
 }
 
 /** Avatar button → profile, language, appearance, sign out. */
-function AccountMenu({ user, onOpenProfile, onSignOut }: {
+function AccountMenu({ user, onOpenProfile, onSignOut, pill }: {
   user: { name: string; roleLabel: string; photoUrl?: string };
   onOpenProfile?: () => void;
   onSignOut: () => void;
+  /** Phones (owner / admin designs): the photo and chevron sit in a white pill. */
+  pill?: boolean;
 }) {
   const { language, setLanguage } = useLanguageStore();
   const { theme, setTheme } = useThemeStore();
@@ -401,13 +430,13 @@ function AccountMenu({ user, onOpenProfile, onSignOut }: {
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger
         aria-label={tr("accountMenu")}
-        className="flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 outline-none transition-colors hover:bg-surface-tertiary focus-visible:ring-2 focus-visible:ring-primary"
+        className={cn("flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 outline-none transition-colors hover:bg-surface-tertiary focus-visible:ring-2 focus-visible:ring-primary", pill && "max-lg:gap-2 max-lg:bg-white max-lg:p-1 max-lg:pr-2.5 max-lg:shadow-[0_3px_12px_rgba(14,59,67,0.10)] max-lg:dark:bg-surface")}
       >
         <Avatar className="h-9 w-9 lg:h-10 lg:w-10">
           {user.photoUrl ? <AvatarImage src={user.photoUrl} alt="" className="object-cover" /> : null}
           <AvatarFallback>{initialOf(user.name)}</AvatarFallback>
         </Avatar>
-        <ChevronDown className="h-4 w-4 text-accent-faint" />
+        <ChevronDown className={cn("h-4 w-4 text-accent-faint", pill && "max-lg:h-[18px] max-lg:w-[18px] max-lg:text-[#2b3445] max-lg:dark:text-accent-subtle")} />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content

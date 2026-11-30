@@ -7,19 +7,24 @@ import { pushEnabled, pushNotification, vapidPublicKey } from "../services/push"
 export const notificationRouter = Router();
 
 // Identity headers are stamped by the api-gateway from a verified JWT.
-// Owners may only touch their own notifications, regardless of query params.
-function ownerScopedUserId(req: Request, requested: string): string {
+// Everyone, whatever their role, only touches their own notifications,
+// regardless of query params.
+function scopedUserId(req: Request, requested: string): string {
+  return callerUid(req) ?? requested;
+}
+
+// The signed-in user behind a request that came through the gateway; null for a
+// call from another service.
+function callerUid(req: Request): string | null {
   const uid = req.headers["x-user-id"];
-  const role = req.headers["x-user-role"];
-  if (typeof uid === "string" && uid && role === "owner") {
-    return uid;
-  }
-  return requested;
+  return typeof uid === "string" && uid ? uid : null;
 }
 
 // POST /api/notifications — create (idempotent via dedupeKey)
 notificationRouter.post("/", async (req, res, next) => {
   try {
+    // Only the services write notices: a user must not be able to send one to anybody.
+    if (callerUid(req)) return res.status(403).json({ success: false, message: "Not allowed" });
     const { userId, type, title, body } = req.body ?? {};
     if (!userId || !type || !title || !body) {
       return res.status(400).json({
@@ -110,8 +115,7 @@ notificationRouter.delete("/push/subscriptions", async (req, res, next) => {
 // GET /api/notifications?userId=&unreadOnly=&limit=
 notificationRouter.get("/", async (req, res, next) => {
   try {
-    let userId = req.query.userId ? String(req.query.userId) : "";
-    userId = ownerScopedUserId(req, userId);
+    const userId = scopedUserId(req, req.query.userId ? String(req.query.userId) : "");
     if (!userId) {
       return res.status(400).json({ success: false, message: "userId is required" });
     }
@@ -131,8 +135,7 @@ notificationRouter.get("/", async (req, res, next) => {
 // PATCH /api/notifications/read-all  { userId }
 notificationRouter.patch("/read-all", async (req, res, next) => {
   try {
-    let userId = req.body?.userId ? String(req.body.userId) : "";
-    userId = ownerScopedUserId(req, userId);
+    const userId = scopedUserId(req, req.body?.userId ? String(req.body.userId) : "");
     if (!userId) {
       return res.status(400).json({ success: false, message: "userId is required" });
     }
@@ -154,8 +157,8 @@ notificationRouter.patch("/:id/read", async (req, res, next) => {
     if (!existing) {
       return res.status(404).json({ success: false, message: "Notification not found" });
     }
-    const uid = req.headers["x-user-id"];
-    if (typeof uid === "string" && uid && req.headers["x-user-role"] === "owner" && existing.userId !== uid) {
+    const uid = callerUid(req);
+    if (uid && existing.userId !== uid) {
       return res.status(403).json({ success: false, message: "You can only modify your own notifications" });
     }
     const doc = await NotificationModel.findByIdAndUpdate(id, { read: true }, { new: true });
@@ -171,6 +174,10 @@ notificationRouter.patch("/:id/read", async (req, res, next) => {
 // POST /api/notifications/send — legacy alias used by auth-service (password reset).
 // Persists when possible and logs; response shape kept identical.
 notificationRouter.post("/send", async (req, res) => {
+  // An admin hands a new vet their sign-in details this way; other users may not.
+  if (callerUid(req) && req.headers["x-user-role"] !== "admin") {
+    return res.status(403).json({ success: false, message: "Not allowed" });
+  }
   const { type, recipientEmail, subject, message, metadata } = req.body ?? {};
 
   if (!type || !recipientEmail || !subject || !message) {

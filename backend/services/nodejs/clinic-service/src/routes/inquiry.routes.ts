@@ -9,6 +9,7 @@ import {
 } from "../models/clinic.models";
 import { notifyCopy, recipientLanguage } from "../services/notify-i18n";
 import { resolveOwners } from "./appointment.routes";
+import { petFor } from "../services/pet-access";
 
 export const inquiryRouter = Router();
 
@@ -191,6 +192,10 @@ inquiryRouter.post("/", async (req, res, next) => {
     if (!message) return res.status(400).json({ success: false, message: "message is required" });
 
     const user = identity(req);
+    if (user?.role === "owner" && req.body.petId) {
+      const access = await petFor(user, req.body.petId);
+      if ("status" in access) return res.status(access.status).json({ success: false, message: access.message, code: "pet_not_allowed" });
+    }
     const ownerId = user?.role === "owner" ? user.uid : String(req.body.ownerId ?? "");
     const inquiry = await InquiryModel.create({
       ownerId,

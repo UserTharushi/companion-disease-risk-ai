@@ -17,13 +17,13 @@ import { Skeleton } from "../ui/page";
 
 export type CardTint = "mint" | "blue" | "lavender" | "peach" | "sun" | "rose";
 
-const TINT: Record<CardTint, { card: string; icon: string }> = {
-  mint: { card: "bg-[#f1faf6] border-[#d6ebe4]", icon: "bg-[#d5efe4] text-[#17826a]" },
-  blue: { card: "bg-[#f1f7fe] border-[#d9e8f8]", icon: "bg-[#dcebfa] text-[#1d6fb0]" },
-  lavender: { card: "bg-[#f6f3ff] border-[#e4dcfb]", icon: "bg-[#ece8fe] text-[#6c4fd6]" },
-  peach: { card: "bg-[#fff7ef] border-[#f7e3cf]", icon: "bg-[#fde9d6] text-[#c46f1c]" },
-  sun: { card: "bg-[#fffaee] border-[#f6e7c2]", icon: "bg-[#fdefc8] text-[#b8860b]" },
-  rose: { card: "bg-[#fff4f4] border-[#f6dcdc]", icon: "bg-[#fde2e2] text-[#c8414f]" },
+const TINT: Record<CardTint, { card: string; icon: string; grad: string; disc: string }> = {
+  mint: { card: "bg-[#f1faf6] border-[#d6ebe4]", icon: "bg-[#d5efe4] text-[#17826a]", grad: "from-[#eefaf4] to-[#d6f1e3]", disc: "from-[#25a882] to-[#156b55]" },
+  blue: { card: "bg-[#f1f7fe] border-[#d9e8f8]", icon: "bg-[#dcebfa] text-[#1d6fb0]", grad: "from-[#eef4fd] to-[#d9e7fb]", disc: "from-[#4a8be0] to-[#2a64b8]" },
+  lavender: { card: "bg-[#f6f3ff] border-[#e4dcfb]", icon: "bg-[#ece8fe] text-[#6c4fd6]", grad: "from-[#f4f1fe] to-[#e3dcfc]", disc: "from-[#8f79ea] to-[#6a52d4]" },
+  peach: { card: "bg-[#fff7ef] border-[#f7e3cf]", icon: "bg-[#fde9d6] text-[#c46f1c]", grad: "from-[#fff4ea] to-[#fde0c6]", disc: "from-[#f5a05a] to-[#dc7424]" },
+  sun: { card: "bg-[#fffaee] border-[#f6e7c2]", icon: "bg-[#fdefc8] text-[#b8860b]", grad: "from-[#fff6e8] to-[#fde5c3]", disc: "from-[#f7a63a] to-[#e2820f]" },
+  rose: { card: "bg-[#fff4f4] border-[#f6dcdc]", icon: "bg-[#fde2e2] text-[#c8414f]", grad: "from-[#fff1f1] to-[#fcdada]", disc: "from-[#ef6b6b] to-[#cf3f4b]" },
 };
 // Dark mode: one calm surface for every card; the icon keeps a soft tint.
 const DARK_CARD = "dark:border-border dark:bg-surface";
@@ -42,7 +42,8 @@ export function AdminStatCard({ tint, icon: Icon, value, label, hint, onClick, l
 }) {
   const body = (
     <>
-      <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl max-sm:h-9 max-sm:w-9 max-sm:rounded-xl sm:h-14 sm:w-14", TINT[tint].icon, DARK_ICON)}>
+      {/* From sm: the owner / vet tile look — round gradient disc with a white icon. */}
+      <span className={cn("flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl max-sm:h-9 max-sm:w-9 max-sm:rounded-xl sm:h-14 sm:w-14 sm:rounded-full sm:bg-gradient-to-br sm:text-white sm:shadow-[0_6px_14px_rgba(14,59,67,0.15)] dark:bg-none", TINT[tint].icon, TINT[tint].disc, DARK_ICON)}>
         <Icon className="h-6 w-6 max-sm:h-[18px] max-sm:w-[18px] sm:h-7 sm:w-7" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
@@ -54,9 +55,10 @@ export function AdminStatCard({ tint, icon: Icon, value, label, hint, onClick, l
       {onClick ? <ChevronRight className="h-5 w-5 shrink-0 self-start text-accent-faint transition-transform group-hover:translate-x-0.5 max-sm:hidden" /> : null}
     </>
   );
-  const base = cn("flex h-full w-full items-center gap-3.5 rounded-2xl border p-4 text-left shadow-xs max-sm:gap-2.5 max-sm:p-2.5 sm:p-5", TINT[tint].card, DARK_CARD);
+  // From sm: a borderless gradient tile with a soft shadow, like VetDeskStat on the owner / vet pages.
+  const base = cn("flex h-full w-full items-center gap-3.5 rounded-2xl border p-4 text-left shadow-xs max-sm:gap-2.5 max-sm:p-2.5 sm:gap-4 sm:rounded-[22px] sm:border-transparent sm:bg-gradient-to-br sm:p-5 sm:shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:bg-none", TINT[tint].card, TINT[tint].grad, DARK_CARD);
   return onClick
-    ? <button type="button" onClick={onClick} className={cn(base, "group transition-shadow hover:shadow-md")}>{body}</button>
+    ? <button type="button" onClick={onClick} className={cn(base, "group transition-shadow hover:shadow-md sm:hover:shadow-[0_8px_26px_rgba(14,59,67,0.12)]")}>{body}</button>
     : <div className={base}>{body}</div>;
 }
 
@@ -191,7 +193,7 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           {isPhone
-            ? <ChartColumnIncreasing className="mt-0.5 h-6 w-6 shrink-0 text-[#1b8a6b] dark:text-primary" strokeWidth={2.6} />
+            ? <ChartColumnIncreasing className="mt-0.5 h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={2.6} />
             : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ChartLine className="h-5 w-5" /></span>}
           <div>
             <h3 className="text-[16px] font-bold text-[#0e3b43] dark:text-accent">{tr("platformOverview")}</h3>
@@ -310,6 +312,113 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+// ─── Desktop Overview ("SathSuwā Pet Care Admin Dashboard mn.png") ───────────
+
+const DESK_TONE: Record<"mint" | "blue" | "lavender" | "rose", string> = {
+  mint: "bg-[#dcf2e8] text-[#156b55]",
+  blue: "bg-[#e1edfb] text-[#2a64b8]",
+  lavender: "bg-[#ece7fd] text-[#6a52d4]",
+  rose: "bg-[#fde4e4] text-[#c8414f]",
+};
+
+/** Stat card: tinted icon disc, number, green label, one grey line, chevron when it opens a section. */
+export function AdminDeskStat({ tone, icon: Icon, value, label, hint, onClick }: {
+  tone: keyof typeof DESK_TONE; icon: LucideIcon; value: ReactNode; label: string; hint: string; onClick: () => void;
+}) {
+  return (
+    <button type="button" onClick={onClick} className="group flex min-w-0 items-center gap-3 rounded-[20px] bg-surface p-3.5 text-left xl:gap-4 xl:p-4 shadow-[0_6px_22px_rgba(14,59,67,0.06)] transition-shadow hover:shadow-[0_8px_26px_rgba(14,59,67,0.12)] dark:border dark:border-border 2xl:p-5">
+      <span className={cn("flex h-[clamp(56px,4.2vw,72px)] w-[clamp(56px,4.2vw,72px)] shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", DESK_TONE[tone])}><Icon className="h-[46%] w-[46%]" strokeWidth={1.8} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[clamp(22px,1.7vw,28px)] font-bold leading-none tabular-nums text-[#102c4a] dark:text-accent">{value}</span>
+        <span className="mt-1.5 block truncate text-[15px] font-medium text-[#156b55] dark:text-primary">{label}</span>
+        <span className="mt-0.5 block truncate text-[13px] text-[#4b5d6b] dark:text-accent-subtle">{hint}</span>
+      </span>
+      <ChevronRight className="h-5 w-5 shrink-0 text-[#4b5d6b] transition-transform group-hover:translate-x-0.5 dark:text-accent-subtle" />
+    </button>
+  );
+}
+
+export type Activity = { id: string; icon: LucideIcon; title: string; detail: string; at: string; onClick?: () => void };
+
+/** "2m ago" from a real timestamp, in the reader's language. */
+export function timeAgo(iso: string, language: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  if (Number.isNaN(ms)) return "";
+  const rtf = new Intl.RelativeTimeFormat(language === "si" ? "si" : language === "ta" ? "ta" : "en", { numeric: "auto", style: "short" });
+  const min = Math.round(ms / 60_000);
+  if (min < 60) return rtf.format(-Math.max(min, 0), "minute");
+  const h = Math.round(min / 60);
+  if (h < 24) return rtf.format(-h, "hour");
+  return rtf.format(-Math.round(h / 24), "day");
+}
+
+/** Recent Activities: the newest real events (bookings, sign-ups, orders, tickets); "View all" shows ten. */
+export function RecentActivities({ items, loading }: { items: Activity[]; loading?: boolean }) {
+  const language = useLanguageStore((s) => s.language);
+  const tr = (key: string) => t(language, key);
+  const [all, setAll] = useState(false);
+  const sorted = [...items].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  const shown = sorted.slice(0, all ? 10 : 4);
+  return (
+    <section className="flex h-full flex-col rounded-[20px] bg-surface p-5 shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:border dark:border-border">
+      <header className="flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><CalendarDays className="h-5 w-5" /></span>
+          {tr("mnRecentActivities")}
+        </h3>
+        {sorted.length > 4 && (
+          <button type="button" onClick={() => setAll((v) => !v)} className="inline-flex items-center gap-1 py-2 text-sm font-semibold text-[#156b55] hover:underline dark:text-primary">
+            {tr(all ? "showLess" : "viewAll")}<ChevronRight className="h-4 w-4" />
+          </button>
+        )}
+      </header>
+      {loading ? (
+        <div className="mt-4 space-y-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
+      ) : shown.length === 0 ? (
+        <p className="mt-6 text-sm text-accent-subtle">{tr("mnNoActivity")}</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-[#e8f0ed] dark:divide-border">
+          {shown.map((a) => {
+            const body = (
+              <>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f4ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><a.icon className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14.5px] font-semibold text-[#102c4a] dark:text-accent">{a.title}</span>
+                  <span className="block truncate text-[13px] text-[#4b5d6b] dark:text-accent-subtle">{a.detail}<span className="mx-1.5">•</span>{timeAgo(a.at, language)}</span>
+                </span>
+              </>
+            );
+            return (
+              <li key={a.id}>
+                {a.onClick
+                  ? <button type="button" onClick={a.onClick} className="flex w-full items-center gap-3 py-2.5 text-left hover:bg-surface-secondary/60">{body}</button>
+                  : <div className="flex items-center gap-3 py-2.5">{body}</div>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Quick Actions: square tiles with an icon over a two-line label. */
+export function AdminQuickTiles({ title, items }: { title: string; items: Array<{ icon: LucideIcon; label: string; onClick: () => void }> }) {
+  return (
+    <section className="rounded-[20px] bg-surface p-5 shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:border dark:border-border">
+      <h3 className="text-[16px] font-bold text-[#0e3b43] dark:text-accent">{title}</h3>
+      <div className="mt-3 grid grid-cols-4 gap-2.5">
+        {items.map((it) => (
+          <button key={it.label} type="button" onClick={it.onClick} className="flex min-h-[88px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#e3efea] bg-[#f6fbf9] px-1.5 py-2.5 text-center text-[12.5px]/[1.25] font-medium text-[#1f3f4d] transition-colors hover:border-[#156b55]/40 hover:bg-[#eef8f3] dark:border-border dark:bg-surface-secondary dark:text-accent-muted">
+            <it.icon className="h-6 w-6 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
+            <span className="[overflow-wrap:anywhere]">{it.label}</span>
+          </button>
+        ))}
+      </div>
     </section>
   );
 }

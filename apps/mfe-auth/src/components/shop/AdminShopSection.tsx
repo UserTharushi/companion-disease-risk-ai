@@ -120,7 +120,7 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
               onClick={() => setView(value)}
               className={cn(
                 "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold transition-colors sm:flex-none sm:gap-2 sm:px-5 sm:text-[15px] max-sm:min-h-10 max-sm:min-w-0 max-sm:whitespace-normal max-sm:rounded-full max-sm:px-2 max-sm:text-[13px] max-sm:leading-tight max-[359px]:text-[12px] max-sm:[&>svg]:h-4 max-sm:[&>svg]:w-4 max-[359px]:[&>svg]:hidden",
-                active ? "bg-[#1b6f5e] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent",
+                active ? "bg-[#156b55] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent",
               )}
             >
               <Icon className="h-5 w-5" strokeWidth={1.75} />{label}
@@ -355,13 +355,13 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
                       </span>
                       <span className="shrink-0 border-l border-[#e6ecea] pl-2.5 text-right dark:border-border">
                         <span className="block text-xs text-[#2d3b55] dark:text-accent-subtle">{tr("shTotal")}</span>
-                        <span className="block text-[15px] font-bold tabular-nums text-[#17806a] dark:text-primary">{formatLKR(o.total, language)}</span>
+                        <span className="block text-[15px] font-bold tabular-nums text-[#156b55] dark:text-primary">{formatLKR(o.total, language)}</span>
                       </span>
                     </div>
                     <div className="mt-2.5 flex gap-2">
-                      <button type="button" onClick={() => setViewing(o)} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#8fcfb4] px-2 py-1 text-center text-[13px] font-medium leading-tight text-[#1b6f5e] dark:border-primary dark:text-primary"><Eye className="h-4 w-4 shrink-0" /><span className="min-w-0">{tr("shViewOrderDetails")}</span></button>
+                      <button type="button" onClick={() => setViewing(o)} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#8fcfb4] px-2 py-1 text-center text-[13px] font-medium leading-tight text-[#156b55] dark:border-primary dark:text-primary"><Eye className="h-4 w-4 shrink-0" /><span className="min-w-0">{tr("shViewOrderDetails")}</span></button>
                       {o.status === "payment_submitted" && (
-                        <button type="button" onClick={() => setChecking(o)} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#1b6f5e] px-2 py-1 text-center text-[13px] font-medium leading-tight text-white dark:bg-primary"><Check className="h-4 w-4 shrink-0" /><span className="min-w-0">{tr("shCheckPayment")}</span></button>
+                        <button type="button" onClick={() => setChecking(o)} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-2 py-1 text-center text-[13px] font-medium leading-tight text-white dark:bg-primary"><Check className="h-4 w-4 shrink-0" /><span className="min-w-0">{tr("shCheckPayment")}</span></button>
                       )}
                     </div>
                   </li>
@@ -380,7 +380,7 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
                   </div>
                   {/* Customer */}
                   <div className="col-span-2 flex min-w-0 items-center gap-2.5 lg:col-span-1">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{name.trim().charAt(0).toUpperCase() || "?"}</span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{name.trim().charAt(0).toUpperCase() || "?"}</span>
                     <span className="min-w-0">
                       <span className="block truncate text-[14px] font-medium text-[#0e3b43] dark:text-accent">{name}</span>
                       <span className="flex items-center gap-1 text-xs text-accent-subtle"><Phone className="h-3 w-3 shrink-0" /><span className="truncate">{o.delivery.phone}</span></span>
@@ -436,7 +436,7 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
                 <button type="button" aria-label={tr("shPrevPage")} disabled={current === 1} onClick={() => setPage(current - 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-accent disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
                 {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
                   <button key={n} type="button" aria-label={fill(tr("shPageN"), { n: String(n) })} aria-current={n === current ? "page" : undefined} onClick={() => setPage(n)}
-                    className={cn("h-10 w-10 rounded-full text-sm font-semibold", n === current ? "bg-[#1b6f5e] text-white dark:bg-primary" : "bg-surface-secondary text-accent hover:bg-surface-tertiary")}>{n}</button>
+                    className={cn("h-10 w-10 rounded-full text-sm font-semibold", n === current ? "bg-[#156b55] text-white dark:bg-primary" : "bg-surface-secondary text-accent hover:bg-surface-tertiary")}>{n}</button>
                 ))}
                 <button type="button" aria-label={tr("shNextPage")} disabled={current === pages} onClick={() => setPage(current + 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-accent disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
               </nav>
@@ -520,7 +520,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
         {order && (
           <>
             <section className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#eef8f4] to-[#e1f2ea] p-3.5 dark:from-surface-secondary dark:to-surface">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface text-[#1b6f5e] shadow-xs dark:text-primary"><ShoppingCart className="h-5 w-5" /></span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface text-[#156b55] shadow-xs dark:text-primary"><ShoppingCart className="h-5 w-5" /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shOrderDetails")}</p>
                 <p className="flex items-center gap-1.5 text-xs text-[#4b6475] dark:text-accent-muted"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{new Date(order.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</p>
@@ -539,25 +539,25 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                       <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#0e3b43] dark:text-accent">{item.name}</span>
                       <span className="block text-xs text-accent-subtle">{item.qty} × {formatLKR(item.price, language)}</span>
                     </span>
-                    <span className="shrink-0 text-[14px] font-bold tabular-nums text-[#1b6f5e] dark:text-primary">{formatLKR(item.price * item.qty, language)}</span>
+                    <span className="shrink-0 text-[14px] font-bold tabular-nums text-[#156b55] dark:text-primary">{formatLKR(item.price * item.qty, language)}</span>
                   </li>
                 ))}
               </ul>
 
               {/* Totals */}
               <dl className="rounded-2xl bg-[#f1f8f5] px-3.5 py-3 text-[14px] dark:bg-surface-secondary">
-                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
-                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
                 <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#dcebe5] pt-2 dark:border-border">
                   <dt className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shTotal")}</dt>
-                  <dd className="rounded-full bg-[#d5efe4] px-3 py-1 text-[16px] font-bold tabular-nums text-[#17734f] dark:bg-primary/15 dark:text-primary">{formatLKR(order.total, language)}</dd>
+                  <dd className="rounded-full bg-[#d5efe4] px-3 py-1 text-[16px] font-bold tabular-nums text-[#156b55] dark:bg-primary/15 dark:text-primary">{formatLKR(order.total, language)}</dd>
                 </div>
               </dl>
 
               {/* Delivery and payment */}
               <div className="grid gap-2.5 min-[420px]:grid-cols-2">
                 <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Truck className="h-[18px] w-[18px]" /></span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Truck className="h-[18px] w-[18px]" /></span>
                   <div className="min-w-0">
                     <p className="font-bold text-[#0e3b43] dark:text-accent">{tr("shDeliveryDetails")}</p>
                     <p className="mt-0.5 text-accent">{order.delivery.name}</p>
@@ -567,7 +567,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                   </div>
                 </div>
                 <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{order.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}</span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary">{order.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}</span>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-[#0e3b43] dark:text-accent">
                       {tr("shPayment")}
@@ -587,7 +587,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
               {/* History as a timeline */}
               {order.history.length > 0 && (
                 <div className="rounded-2xl border border-[#e3efea] p-3 dark:border-border">
-                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#0e3b43] dark:text-accent"><History className="h-[18px] w-[18px] text-[#1b6f5e] dark:text-primary" />{tr("shOrderHistory")}</p>
+                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#0e3b43] dark:text-accent"><History className="h-[18px] w-[18px] text-[#156b55] dark:text-primary" />{tr("shOrderHistory")}</p>
                   <ol className="mt-2.5">
                     {order.history.map((h, i) => (
                       <li key={i} className="relative flex gap-3 pb-3 last:pb-0">
@@ -616,7 +616,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
             {/* Header: icon, title, order number and date, status */}
             <DialogHeader className="relative shrink-0 space-y-0 overflow-hidden bg-gradient-to-r from-[#eef8f4] to-[#e1f2ea] px-4 pb-4 pt-5 text-left dark:from-surface-secondary dark:to-surface sm:px-6">
               <div className="flex items-start gap-3 pr-8">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-[#1b6f5e] shadow-xs dark:text-primary"><ShoppingCart className="h-6 w-6" /></span>
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-[#156b55] shadow-xs dark:text-primary"><ShoppingCart className="h-6 w-6" /></span>
                 <div className="min-w-0 flex-1">
                   <DialogTitle className="text-[18px]/[1.25]">{tr("shOrderDetails")}</DialogTitle>
                   <DialogDescription className="mt-0.5 text-[13px] text-[#4b6475] dark:text-accent-muted">
@@ -641,25 +641,25 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                       <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#0e3b43] dark:text-accent">{item.name}</span>
                       <span className="block text-xs text-accent-subtle">{item.qty} × {formatLKR(item.price, language)}</span>
                     </span>
-                    <span className="shrink-0 text-[14px] font-bold tabular-nums text-[#1b6f5e] dark:text-primary">{formatLKR(item.price * item.qty, language)}</span>
+                    <span className="shrink-0 text-[14px] font-bold tabular-nums text-[#156b55] dark:text-primary">{formatLKR(item.price * item.qty, language)}</span>
                   </li>
                 ))}
               </ul>
 
               {/* Totals */}
               <dl className="rounded-2xl bg-[#f1f8f5] px-3.5 py-3 text-[14px] dark:bg-surface-secondary">
-                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
-                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#1b6f5e] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
                 <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#dcebe5] pt-2 dark:border-border">
                   <dt className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shTotal")}</dt>
-                  <dd className="rounded-full bg-[#d5efe4] px-3 py-1 text-[16px] font-bold tabular-nums text-[#17734f] dark:bg-primary/15 dark:text-primary">{formatLKR(order.total, language)}</dd>
+                  <dd className="rounded-full bg-[#d5efe4] px-3 py-1 text-[16px] font-bold tabular-nums text-[#156b55] dark:bg-primary/15 dark:text-primary">{formatLKR(order.total, language)}</dd>
                 </div>
               </dl>
 
               {/* Delivery and payment */}
               <div className="grid gap-2.5 min-[420px]:grid-cols-2">
                 <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Truck className="h-[18px] w-[18px]" /></span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Truck className="h-[18px] w-[18px]" /></span>
                   <div className="min-w-0">
                     <p className="font-bold text-[#0e3b43] dark:text-accent">{tr("shDeliveryDetails")}</p>
                     <p className="mt-0.5 text-accent">{order.delivery.name}</p>
@@ -669,7 +669,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                   </div>
                 </div>
                 <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary">{order.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}</span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary">{order.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}</span>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-[#0e3b43] dark:text-accent">
                       {tr("shPayment")}
@@ -689,7 +689,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
               {/* History as a timeline */}
               {order.history.length > 0 && (
                 <div className="rounded-2xl border border-[#e3efea] p-3 dark:border-border">
-                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#0e3b43] dark:text-accent"><History className="h-[18px] w-[18px] text-[#1b6f5e] dark:text-primary" />{tr("shOrderHistory")}</p>
+                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#0e3b43] dark:text-accent"><History className="h-[18px] w-[18px] text-[#156b55] dark:text-primary" />{tr("shOrderHistory")}</p>
                   <ol className="mt-2.5">
                     {order.history.map((h, i) => (
                       <li key={i} className="relative flex gap-3 pb-3 last:pb-0">
@@ -1007,7 +1007,7 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
                             </span>
                             <span className="block truncate text-xs text-accent-subtle">{tr(`shCat_${p.category}`)} · {species(p)}</span>
                             <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                              <span className="whitespace-nowrap text-[14px] font-bold text-[#1b6f5e] dark:text-primary">{formatLKR(p.price, language)}</span>
+                              <span className="whitespace-nowrap text-[14px] font-bold text-[#156b55] dark:text-primary">{formatLKR(p.price, language)}</span>
                               <span className={cn("whitespace-nowrap rounded-full border px-1.5 text-xs font-semibold", badge.cls)}>{level === "in" ? fill(tr("shNInStock"), { n: String(p.stock) }) : tr(badge.key)}</span>
                               {!p.active && <span className="rounded-full border border-border bg-surface-secondary px-1.5 text-xs font-semibold text-accent-subtle">{tr("shPStHidden")}</span>}
                             </span>
@@ -1049,11 +1049,11 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
                       </div>
                       <p className="mt-3 line-clamp-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{p.name}</p>
                       <p className="mt-0.5 text-xs text-accent-subtle">{tr(`shCat_${p.category}`)}<span className="mx-1.5" aria-hidden="true">•</span>{species(p)}</p>
-                      <p className="mt-2.5 text-[16px] font-bold text-[#1b6f5e] dark:text-primary">{formatLKR(p.price, language)}</p>
+                      <p className="mt-2.5 text-[16px] font-bold text-[#156b55] dark:text-primary">{formatLKR(p.price, language)}</p>
                       <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
                         <span className="flex items-center gap-1.5 text-xs text-[#4b6475] dark:text-accent-muted"><Package className="h-3.5 w-3.5" strokeWidth={1.6} />{fill(tr("shNInStock"), { n: String(p.stock) })}</span>
                         <span className="flex items-center">
-                          <Button size="sm" variant="ghost" className="h-9 w-9 p-0 text-[#1b6f5e] dark:text-primary" aria-label={tr("edit")} onClick={() => setEditing(p)}><Pencil /></Button>
+                          <Button size="sm" variant="ghost" className="h-9 w-9 p-0 text-[#156b55] dark:text-primary" aria-label={tr("edit")} onClick={() => setEditing(p)}><Pencil /></Button>
                           <Button size="sm" variant="dangerGhost" className="h-9 w-9 p-0" aria-label={tr("delete")} onClick={() => void remove(p)}><Trash2 /></Button>
                         </span>
                       </div>
@@ -1070,7 +1070,7 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
                   <button type="button" aria-label={tr("shPrevPage")} disabled={current === 1} onClick={() => setPage(current - 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-accent disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
                   {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
                     <button key={n} type="button" aria-label={fill(tr("shPageN"), { n: String(n) })} aria-current={n === current ? "page" : undefined} onClick={() => setPage(n)}
-                      className={cn("h-10 w-10 rounded-full text-sm font-semibold", n === current ? "bg-[#1b6f5e] text-white dark:bg-primary" : "text-accent hover:bg-surface-secondary")}>{n}</button>
+                      className={cn("h-10 w-10 rounded-full text-sm font-semibold", n === current ? "bg-[#156b55] text-white dark:bg-primary" : "text-accent hover:bg-surface-secondary")}>{n}</button>
                   ))}
                   <button type="button" aria-label={tr("shNextPage")} disabled={current === pages} onClick={() => setPage(current + 1)} className="flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-accent disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
                 </nav>
@@ -1258,7 +1258,7 @@ const FIELD = "h-11 w-full rounded-xl border border-[#dfece7] bg-surface pl-11 p
 function CardHead({ icon: Icon, title, desc, size = "md" }: { icon: typeof Landmark; title: string; desc: string; size?: "md" | "lg" }) {
   return (
     <div className="flex items-start gap-4 max-sm:gap-3">
-      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary max-sm:h-10 max-sm:w-10", size === "lg" ? "h-14 w-14" : "h-11 w-11")}>
+      <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary max-sm:h-10 max-sm:w-10", size === "lg" ? "h-14 w-14" : "h-11 w-11")}>
         <Icon className={size === "lg" ? "h-6 w-6" : "h-5 w-5"} strokeWidth={1.7} />
       </span>
       <div className="min-w-0 pt-0.5">
@@ -1349,19 +1349,19 @@ function AdminSettings({ settings, onSaved }: { settings: ShopSettings | null; o
         {/* What owners will see */}
         <aside className={cn(card, "bg-[#f6fbf9] dark:bg-surface-secondary")} aria-live="polite">
           <p className="flex items-center gap-3 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Eye className="h-5 w-5" strokeWidth={1.7} /></span>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Eye className="h-5 w-5" strokeWidth={1.7} /></span>
             {tr("shPreviewTitle")}
           </p>
           <div className="mt-3 rounded-xl border border-[#e3efea] bg-surface p-4 dark:border-border max-sm:p-3">
             <div className="flex gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#1b6f5e] dark:bg-primary/15 dark:text-primary"><Landmark className="h-4 w-4" strokeWidth={1.8} /></span>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Landmark className="h-4 w-4" strokeWidth={1.8} /></span>
               <div className="min-w-0 text-[13px]">
                 <p className="font-semibold text-[#0e3b43] dark:text-accent">{tr("shPreviewBank")}</p>
                 <p className="mt-0.5 text-xs text-accent-subtle">{tr("shPreviewIntro")}</p>
                 <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1">
                   {preview.map(([k, v]) => (
                     <div key={k} className="contents">
-                      <dt className="font-medium text-[#1b6f5e] dark:text-primary">{tr(k)}</dt>
+                      <dt className="font-medium text-[#156b55] dark:text-primary">{tr(k)}</dt>
                       <dd className="break-words text-[#0e3b43] dark:text-accent">{v.trim() || "—"}</dd>
                     </div>
                   ))}

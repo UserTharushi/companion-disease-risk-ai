@@ -145,6 +145,8 @@ function identityHeaders<T extends { headers: OutgoingHttpHeaders }>(proxyReqOpt
   const user = (srcReq as AuthenticatedRequest).user;
   delete proxyReqOpts.headers["x-user-id"];
   delete proxyReqOpts.headers["x-user-role"];
+  // Only services call each other with the service key, never through here.
+  delete proxyReqOpts.headers["x-service-key"];
   if (user) {
     proxyReqOpts.headers["x-user-id"] = user.uid;
     proxyReqOpts.headers["x-user-role"] = user.role;
