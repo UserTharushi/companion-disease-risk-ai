@@ -13,17 +13,16 @@ import {
   EmptyState, FeatureBanner, Panel, PhoneHero, Skeleton,
 } from "../components/ui/page";
 import { PhoneTabs } from "../components/ui/role-phone";
-import { PhonePillTabs, PhoneSearch, StatusDot, VetPageCard } from "../components/ui/role-phone";
-import apptsCardArt from "../assets/images/appts-card-art.webp";
+import { PhoneSearch, StatusDot, VetPageCard } from "../components/ui/role-phone";
 import patientsCardArt from "../assets/images/patients-card-art.webp";
 import messagesCardArt from "../assets/images/messages-card-art.webp";
-import vetCardArt from "../assets/images/vet-card-art.webp";
+import vetGreetHero from "../assets/images/vet-greet-hero-v.webp";
+import vetApptsHero from "../assets/images/vet-appts-hero-v.webp";
 import { SolidPaw } from "../components/ui/solid-paw";
 import apptsEmptyArt from "../assets/images/appts-empty-design.webp";
 import vetApptsDeskArt from "../assets/images/vet-appts-desk-art.webp";
 import vetPatientsDeskArt from "../assets/images/vet-patients-desk-art.webp";
 import vetKeepCat from "../assets/images/vet-keep-cat.webp";
-import { SkyIcon } from "../components/ui/sky-icon";
 import { OwnerGreetingBanner, OwnerSidebarCard } from "../components/owner/OwnerDesk";
 import { ShieldPaw, VD_CARD, VD_GREEN, VD_NAVY, VD_SUB, MintDeskBanner, VetBackLink, VetCardHead, VetDeskBanner, VetDeskStat, VetNoteCard, VetQuickActions } from "../components/vet/VetDesk";
 import vetFollowupsDeskArt from "../assets/images/vet-followups-desk-art.webp";
@@ -51,8 +50,8 @@ import { VetBoardingPanel } from "../components/boarding/VetBoardingPanel";
 import { VetRecommendations } from "../components/shop/Recommendations";
 import type { Appointment as BackendAppointment, SurgeonInquiry, VetClinic } from "@companion-ai/shared-types";
 import {
-  Activity, AlertTriangle, ArrowLeft, Bell, Calendar, CalendarCheck, Check, ChevronRight, CircleCheck, ClipboardCheck, Clock, FileText, Funnel, Info, LayoutDashboard, Mars, MessageSquare, MoreVertical, PawPrint, Phone, Search, Send, Stethoscope, Syringe, Trash2, User, Venus, X, type LucideIcon,
-  Mail, Cat, CheckCheck, CircleX, Dog, FolderOpen, ShieldCheck, NotebookPen, Sparkles, ArrowRight, CalendarDays, Users, HeartPulse, AlertCircle, MessageSquareText,
+  Activity, AlertTriangle, ArrowLeft, Bell, Calendar, CalendarCheck, Check, ChevronRight, CircleCheck, ClipboardCheck, Clock, FileText, Funnel, LayoutDashboard, Mars, MessageSquare, MoreVertical, PawPrint, Phone, Search, Send, Stethoscope, Syringe, Trash2, User, Venus, X, type LucideIcon,
+  Mail, Cat, CheckCheck, CalendarClock, MapPin, Heart, History, Ban, MailWarning, CircleX, Dog, FolderOpen, ShieldCheck, NotebookPen, Sparkles, ArrowRight, CalendarDays, Users, HeartPulse, AlertCircle, MessageSquareText,
 } from "lucide-react";
 import { confirmAction, fill } from "../components/ConfirmHost";
 
@@ -110,6 +109,8 @@ interface AppointmentRow {
   // bringing the animal; absent for owner callers.
   ownerName?: string;
   ownerPhone?: string;
+  /** What the clinic or owner gave as the reason, on a cancelled booking. */
+  cancelReason?: string;
 }
 
 interface PatientRow {
@@ -183,8 +184,8 @@ export function VeterinarianDashboardPage() {
   const isPhone = useIsPhone();
   const [sheetTab, setSheetTab] = useState<"overview" | "record" | "notes">("overview");
   const [appointmentTab, setAppointmentTab] = useState<AppointmentTab>("requests");
-  const [apptQuery, setApptQuery] = useState("");
-  const [apptWhen, setApptWhen] = useState<"any" | "today" | "week">("any");
+  // Phone Appointments: a section shows its first three until View All.
+  const [showAllAppts, setShowAllAppts] = useState(false);
   const [showAllAttention, setShowAllAttention] = useState(false);
   // Decline / cancel asks first (see setAppointmentStatus).
   const [cancellingAppt, setCancellingAppt] = useState<{ appt: AppointmentRow; mode: "decline" | "cancel" } | null>(null);
@@ -330,6 +331,7 @@ export function VeterinarianDashboardPage() {
           notes: appt.notes,
           ownerName: (appt as { ownerName?: string }).ownerName,
           ownerPhone: (appt as { ownerPhone?: string }).ownerPhone,
+          cancelReason: appt.cancelReason,
         })),
       );
 
@@ -594,7 +596,7 @@ export function VeterinarianDashboardPage() {
     const before = appointments.find((appt) => appt.id === id);
     try {
       await updateAppointment(id, { status, ...(status === "cancelled" ? { cancelReason: options.reason ?? "" } : {}) });
-      setAppointments((prev) => prev.map((appt) => (appt.id === id ? { ...appt, status } : appt)));
+      setAppointments((prev) => prev.map((appt) => (appt.id === id ? { ...appt, status, ...(status === "cancelled" ? { cancelReason: options.reason ?? "" } : {}) } : appt)));
       const name = before?.petName ?? "";
       if (options.undoable && before) {
         const previous = before.status;
@@ -713,6 +715,7 @@ export function VeterinarianDashboardPage() {
 
   function goToAppointments(tab: AppointmentTab) {
     setAppointmentTab(tab);
+    setShowAllAppts(false);
     handleSelectSection("appointments");
   }
 
@@ -855,112 +858,108 @@ export function VeterinarianDashboardPage() {
         // page, the "Healthy Pets" card, the solid green pill on Overview), exactly like the owner's.
         sidebarExtra={<OwnerSidebarCard text={tr("dkSideCard")} />}
         deskTheme
+        // Phones ("SathSuwā Veterinary Dashboard.png" / "… Appointments Dashboard.png"): the floating tab bar with
+        // Patients as the raised middle button, the header floating over the page, and a round back arrow on Appointments.
+        featuredId="patients"
+        tintHeader={isPhone && (activeSection === "overview" || activeSection === "appointments")}
+        roundBack={isPhone && activeSection === "appointments"}
+        onBack={isPhone && activeSection === "appointments" ? () => handleSelectSection("overview") : undefined}
       >
-        {/* ─── Dashboard (phones: Pastel Veterinary Clinic Dashboard) ─── */}
+        {/* ─── Dashboard (phones: "SathSuwā Veterinary Dashboard.png") ─── */}
         {activeSection === "overview" && isPhone && (() => {
           const shownAttention = showAllAttention ? attentionItems : attentionItems.slice(0, 3);
+          const en = language === "en";
+          // Attention rows are tinted by their kind, as drawn (the overdue vaccine row is pale pink).
+          const ROW_TINT = { danger: "bg-[#fdf0f0] dark:bg-danger-light/40", primary: "bg-[#eff5fd] dark:bg-info/10", info: "bg-[#f5f2fe] dark:bg-primary/10" } as const;
+          const ROW_DISC = { danger: "bg-[#fde0e0] text-[#e03131]", primary: "bg-[#dcebfa] text-[#1d6fb0]", info: "bg-[#ece8fe] text-[#6c4fd6]" } as const;
           return (
-            <div className="space-y-3 animate-in">
-              {/* "Mint Veterinary Dashboard UI.png": greeting card with the design's dog and cat, four stat tiles,
-                  Needs your attention and Today's schedule as cards. */}
-              {/* The design's whole card as one picture (its own corners, swooshes, heart, dog and cat). It always fills
-                  the card: at its own proportions normally, scaled up from the bottom-right corner when a long name makes the
-                  card taller — so the picture never stops part-way down the card. */}
-              <section className="relative isolate overflow-hidden rounded-[20px] bg-[#e9f7f2] shadow-[0_4px_14px_rgba(14,59,67,0.06)]">
-                <img src={vetCardArt} alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full select-none object-cover object-right-bottom dark:brightness-[0.92]" />
-                {/* min height = the card's own proportions (964 × 289) */}
-                <div className="flex min-h-[calc((100vw-2rem)*0.2998)] flex-col justify-center py-3 pl-[5%] pr-[44%]">
-                  <p className="flex items-center gap-1.5 text-[13px] text-[#2d3b55]"><SkyIcon hour={hour} className="h-5 w-5 shrink-0" />{greeting},</p>
-                  <h2 className="mt-0.5 break-words text-[16px]/[1.25] font-bold text-[#0d2a4a]">{welcomeName}</h2>
-                  <span className="mt-1.5 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-xs font-medium text-[#156b55] shadow-[0_1px_4px_rgba(14,59,67,0.06)]">
+            <div className="space-y-3.5 animate-in">
+              {/* Greeting card: the design's own card art (dog, cat, heart, paw, swooshes) drawn at its own shape on the
+                  bottom-right; greeting, name, specialization chip and tagline set live on the left. A longer name grows
+                  the card's mint top, so the pets never slide under the words. The design's "Online now" pill is the
+                  vet's specialization here — the app keeps no online state. */}
+              <section className="relative isolate overflow-hidden rounded-[24px] bg-gradient-to-b from-[#f3fbf7] to-[#e2f5ec] shadow-[0_6px_20px_rgba(14,59,67,0.07)] dark:from-surface-tertiary dark:to-surface-tertiary" style={{ minHeight: "calc((100vw - 32px) * 0.4189)" }}>
+                <img src={vetGreetHero} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-auto w-full select-none dark:opacity-60" />
+                <div className={cn("py-4 pl-[4.5%]", en ? "pr-[53%]" : "pr-[50%]")}>
+                  <p className={cn("text-[#1d3550] dark:text-accent-muted", en ? "text-[min(4vw,16px)]/[1.3]" : "text-[12.5px]/[1.35]")}>{greeting},</p>
+                  <h2 className={cn("mt-0.5 break-words font-extrabold tracking-[-0.01em] text-[#102c4a] dark:text-accent", en ? "text-[min(5.6vw,22px)]/[1.15]" : "text-[15px]/[1.3]")}>{welcomeName}</h2>
+                  <span className="mt-2.5 inline-flex w-fit max-w-full items-center gap-1.5 rounded-full bg-[#d6f0e3] px-2.5 py-1 text-[12px] font-semibold text-[#156b55] dark:bg-primary/15 dark:text-primary">
                     <Stethoscope className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{vetProfile.specialization || tr("veterinarian")}</span>
                   </span>
-                  <p className="mt-1.5 flex items-start gap-1.5 text-xs/[1.35] text-[#2d3b55]"><CalendarDays className="h-4 w-4 shrink-0 text-[#156b55]" /><span>{new Date().toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}</span></p>
+                  <p className="mt-2.5 flex items-center gap-1.5 text-[11.5px]/[1.35] text-[#2d3b55] dark:text-accent-muted">
+                    <span className="min-w-0">{tr("vvTagline")}</span><Heart className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={2} />
+                  </p>
                 </div>
               </section>
               <AnnouncementBanners />
 
-              <div className="grid grid-cols-4 gap-1.5">
+              {/* Four tinted tiles: icon disc, number, two-line label, coloured bar. */}
+              <div className="grid grid-cols-4 gap-2">
                 {([
-                  { icon: CalendarCheck, circle: "bg-[#dff3ea] text-[#156b55]", bar: "bg-[#156b55]", value: todaysAppointments.length, label: tr("statTodayVisits"), onClick: () => goToAppointments("upcoming") },
-                  { icon: CalendarDays, circle: "bg-[#dcecfb] text-[#2563a8]", bar: "bg-[#3b82f6]", value: pendingAppointments.length, label: tr("statBookingRequests"), onClick: () => goToAppointments("requests") },
-                  { icon: Users, circle: "bg-[#fde9cf] text-[#c46a0a]", bar: "bg-[#f59e0b]", value: patientsToReview.length, label: tr("statPatientsToReview"), onClick: () => handleSelectSection("follow-ups") },
-                  { icon: MessageSquare, circle: "bg-[#ece4fb] text-[#7c4ddb]", bar: "bg-[#8b5cf6]", value: openInquiries.length, label: tr("statAwaitingReply"), onClick: () => handleSelectSection("messages") },
+                  { icon: CalendarDays, card: "from-[#f2fbf6] to-[#e3f5ec]", circle: "bg-[#d8f0e4] text-[#156b55]", bar: "bg-[#156b55]", value: todaysAppointments.length, label: tr("statTodayVisits"), onClick: () => goToAppointments("upcoming") },
+                  { icon: CalendarClock, card: "from-[#f3f8fe] to-[#e3eefc]", circle: "bg-[#d9e8fb] text-[#2563a8]", bar: "bg-[#3b82f6]", value: pendingAppointments.length, label: tr("statBookingRequests"), onClick: () => goToAppointments("requests") },
+                  { icon: Users, card: "from-[#fffaf2] to-[#fdf0dc]", circle: "bg-[#fde6c4] text-[#d97706]", bar: "bg-[#f59e0b]", value: patientsToReview.length, label: tr("statPatientsToReview"), onClick: () => handleSelectSection("follow-ups") },
+                  { icon: MessageSquare, card: "from-[#f8f5fe] to-[#ece6fc]", circle: "bg-[#e6dcfb] text-[#7c4ddb]", bar: "bg-[#8b5cf6]", value: openInquiries.length, label: tr("statAwaitingReply"), onClick: () => handleSelectSection("messages") },
                 ] as const).map((t) => (
-                  <button key={t.label} type="button" onClick={t.onClick} className="flex min-w-0 flex-col items-center rounded-[18px] border border-[#e8f0ed] bg-surface px-1 pb-2 pt-2.5 text-center shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border">
-                    <span className={cn("flex h-8 w-8 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", t.circle)}><t.icon className="h-4 w-4" /></span>
-                    <span className="mt-0.5 text-[17px] font-bold leading-tight tabular-nums text-[#0d2a4a] dark:text-accent">{loading ? "…" : t.value}</span>
-                    <span className={cn("min-h-[2lh] w-full text-xs leading-tight text-[#2d3b55] dark:text-accent-subtle", language === "en" ? "line-clamp-2" : "line-clamp-3 [overflow-wrap:anywhere]")}>{t.label}</span>
-                    <span aria-hidden="true" className={cn("mt-1 h-[3px] w-8 rounded-full", t.bar)} />
+                  <button key={t.label} type="button" onClick={t.onClick} className={cn("flex min-w-0 flex-col items-center rounded-[18px] border-2 border-white bg-gradient-to-b px-1 pb-2 pt-2.5 text-center shadow-[0_4px_14px_rgba(14,59,67,0.06)] dark:border-border dark:from-surface dark:to-surface", t.card)}>
+                    <span className={cn("flex h-9 w-9 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", t.circle)}><t.icon className="h-[18px] w-[18px]" /></span>
+                    <span className="mt-1 text-[18px] font-bold leading-tight tabular-nums text-[#102c4a] dark:text-accent">{loading ? "…" : t.value}</span>
+                    <span className={cn("min-h-[2lh] w-full text-[11.5px] leading-tight text-[#2d3b55] dark:text-accent-subtle", en ? "line-clamp-2" : "line-clamp-3 [overflow-wrap:anywhere]")}>{t.label}</span>
+                    <span aria-hidden="true" className={cn("mt-1.5 h-[3px] w-9 rounded-full", t.bar)} />
                   </button>
                 ))}
               </div>
 
-              <section className="relative overflow-hidden rounded-[20px] border border-[#e8f0ed] bg-surface p-3.5 shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border">
-                <PawPrint aria-hidden="true" className="pointer-events-none absolute -bottom-1 right-3 h-8 w-8 rotate-12 fill-current text-[#d6f0e3] dark:text-primary/15" />
+              {/* Needs your attention: bell disc, title + count, View All; each item a tinted row with a chevron. */}
+              <section className="rounded-[22px] bg-surface p-3.5 shadow-[0_6px_20px_rgba(14,59,67,0.06)] dark:border dark:border-border">
                 <div className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Bell className="h-6 w-6" /></span>
-                  <div className="min-w-0 flex-1">
-                    <h3 className="flex flex-wrap items-center gap-x-2 text-[15px] font-semibold text-[#0d2a4a] dark:text-accent">{tr("needsAttention")}{attentionItems.length > 0 && <span className="rounded-full bg-danger-light px-1.5 text-xs font-bold tabular-nums text-danger-fg">{attentionItems.length}</span>}</h3>
-                    {attentionItems.length === 0 && <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-[#2d3b55] dark:text-accent-muted"><Check className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />{loading ? tr("loadingData") : tr("allCaughtUp")}</p>}
-                  </div>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Bell className="h-5 w-5" /></span>
+                  <h3 className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-[15.5px] font-bold text-[#102c4a] dark:text-accent">
+                    <span className="min-w-0">{tr("needsAttention")}</span>
+                    {attentionItems.length > 0 && <span className="flex h-6 min-w-[24px] items-center justify-center rounded-full bg-[#fde0e0] px-1.5 text-[12px] font-bold tabular-nums text-[#e03131] dark:bg-danger-light dark:text-danger-fg">{attentionItems.length}</span>}
+                  </h3>
                   {attentionItems.length > 3 && (
-                    <button type="button" onClick={() => setShowAllAttention((v) => !v)} aria-label={showAllAttention ? tr("showFewer") : tr("viewAll")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eef7f3] text-[#156b55] dark:bg-primary/15 dark:text-primary">
-                      <ChevronRight className={cn("h-5 w-5 transition-transform", showAllAttention && "rotate-90")} />
+                    <button type="button" onClick={() => setShowAllAttention((v) => !v)} className="inline-flex min-h-10 shrink-0 items-center gap-1 text-[13px] font-semibold text-[#156b55] dark:text-primary">
+                      {showAllAttention ? tr("showFewer") : tr("viewAll")}<ArrowRight className={cn("h-4 w-4 transition-transform", showAllAttention && "-rotate-90")} />
                     </button>
                   )}
                 </div>
-                {attentionItems.length > 0 && (
-                  <ul className="mt-2 divide-y divide-[#eef3f1] dark:divide-border">
-                    {shownAttention.map((item) => {
-                      const look = ATTENTION_TONE[item.tone];
-                      return (
-                        <li key={item.key}>
-                          <button type="button" onClick={item.onClick} className="flex w-full items-center gap-2.5 py-2.5 text-left">
-                            <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full", look.icon)}><item.icon className="h-4 w-4" /></span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[13.5px] font-semibold text-[#0e3b43] dark:text-accent">{item.title}</span>
-                              <span className="block truncate text-xs text-accent-subtle">{item.detail}</span>
-                            </span>
-                            <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint" />
-                          </button>
-                        </li>
-                      );
-                    })}
+                {attentionItems.length === 0 ? (
+                  <p className="mt-3 flex items-center gap-1.5 rounded-2xl bg-[#f2faf6] px-3 py-3 text-[13px] text-[#2d3b55] dark:bg-surface-secondary dark:text-accent-muted"><Check className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />{loading ? tr("loadingData") : tr("allCaughtUp")}</p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {shownAttention.map((item) => (
+                      <li key={item.key}>
+                        <button type="button" onClick={item.onClick} className={cn("flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left", ROW_TINT[item.tone])}>
+                          <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full dark:bg-surface", ROW_DISC[item.tone])}><item.icon className="h-5 w-5" /></span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[14px] font-bold text-[#102c4a] dark:text-accent">{item.title}</span>
+                            <span className="block truncate text-[12.5px] text-[#2d3b55] dark:text-accent-subtle">{item.detail}</span>
+                          </span>
+                          <ChevronRight className="h-5 w-5 shrink-0 text-[#2d3b55] dark:text-accent-faint" />
+                        </button>
+                      </li>
+                    ))}
                   </ul>
                 )}
               </section>
 
-              <section className="relative overflow-hidden rounded-[20px] border border-[#e8f0ed] bg-surface p-3.5 shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border">
-                <PawPrint aria-hidden="true" className="pointer-events-none absolute -bottom-1 right-3 h-8 w-8 rotate-12 fill-current text-[#d6f0e3] dark:text-primary/15" />
-                <div className="flex items-center gap-3">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><CalendarDays className="h-6 w-6" /></span>
+              {/* Stay connected: stethoscope + paw, a line, and the way into the appointments. */}
+              <section className="relative isolate overflow-hidden rounded-[22px] bg-gradient-to-r from-[#eaf8f1] to-[#d5f0e2] px-3.5 py-3.5 shadow-[0_6px_20px_rgba(14,59,67,0.05)] dark:from-surface-tertiary dark:to-surface-tertiary">
+                <PawPrint aria-hidden="true" className="pointer-events-none absolute right-[34%] top-1.5 -z-10 h-6 w-6 rotate-12 fill-current text-[#bfe6d2] dark:text-primary/15" />
+                <div className={cn("flex items-center gap-3", !en && "flex-wrap")}>
+                  <span aria-hidden="true" className="relative flex h-12 w-12 shrink-0 items-center justify-center text-[#156b55] dark:text-primary">
+                    <Stethoscope className="h-11 w-11" strokeWidth={1.6} />
+                    <SolidPaw className="absolute -right-1 top-0.5 h-4 w-4 text-[#1d9a6c]" />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-[15px] font-semibold text-[#0d2a4a] dark:text-accent">{tr("todaysSchedule")}</h3>
-                    {todaysAppointments.length === 0 && <p className="mt-0.5 text-[13px] text-[#2d3b55] dark:text-accent-muted">{loading ? tr("loadingData") : tr("noAppointmentsToday")}</p>}
+                    <h3 className="text-[15px] font-bold text-[#102c4a] dark:text-accent">{tr("vvStayTitle")}</h3>
+                    <p className="mt-0.5 text-[12px]/[1.35] text-[#2d3b55] dark:text-accent-muted">{tr("vvStaySub")}</p>
                   </div>
-                  <button type="button" onClick={() => goToAppointments("upcoming")} className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#eef7f3] px-3 text-[13px] font-medium text-[#156b55] dark:bg-primary/15 dark:text-primary">{tr("viewAll")}<ArrowRight className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => goToAppointments("requests")} className={cn("inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-3.5 text-[12.5px] font-semibold text-white shadow-[0_6px_14px_rgba(21,107,85,0.25)] dark:bg-primary dark:text-primary-fg", !en && "w-full")}>
+                    <span className="whitespace-nowrap">{tr("vvGoServices")}</span><ArrowRight className="h-4 w-4 shrink-0" />
+                  </button>
                 </div>
-                {todaysAppointments.length > 0 && (
-                  <ul className="mt-2 divide-y divide-[#eef3f1] dark:divide-border">
-                    {todaysAppointments.map((appt) => {
-                      const patient = patients.find((p) => p.id === appt.petId);
-                      return (
-                        <li key={appt.id}>
-                          <button type="button" onClick={() => (patient ? void openPatientRecord(patient) : goToAppointments("upcoming"))} className="flex w-full items-center gap-2.5 py-2.5 text-left">
-                            <span className="w-[52px] shrink-0 text-[13px] font-bold tabular-nums text-[#156b55] dark:text-primary">{formatTime(appt.datetime)}</span>
-                            <PetAvatar name={appt.petName} species={appt.species} photoUrl={appt.photoUrl ?? patient?.photoUrl} size="sm" className="h-10 w-10 rounded-full" />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{appt.petName}</span>
-                              <span className={cn("block truncate text-xs font-medium !bg-transparent", APPT_PILL[appt.status])}>{statusLabel(appt.status)}</span>
-                            </span>
-                            <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint" />
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
               </section>
             </div>
           );
@@ -1100,164 +1099,172 @@ export function VeterinarianDashboardPage() {
           );
         })()}
 
-        {/* ─── Appointments ─── */}
+        {/* ─── Appointments (phones: "SathSuwā Veterinary Appointments Dashboard.png") ─── */}
         {activeSection === "appointments" && (() => {
           if (!isPhone) return null;
-          const cancelled = appointments.filter((a) => a.status === "cancelled").sort((a, b) => byTime(b, a));
-          const past = pastAppointments.filter((a) => a.status !== "cancelled");
-          const base = appointmentTab === "requests" ? pendingAppointments : appointmentTab === "upcoming" ? upcomingAppointments : appointmentTab === "cancelled" ? cancelled : past;
-          const q = apptQuery.trim().toLowerCase();
-          const inRange = (iso: string | null) => {
-            if (apptWhen === "any" || !iso) return apptWhen === "any";
-            const d = new Date(iso); const start = new Date(); start.setHours(0, 0, 0, 0);
-            const end = new Date(start); end.setDate(end.getDate() + (apptWhen === "today" ? 1 : 7));
-            return apptWhen === "today" ? d >= start && d < end : d >= new Date(start.getTime() - 6 * 86400000) && d < end;
+          const en = language === "en";
+          // The design stacks all four sections; here only the chosen tab's section is shown, so each tab lists
+          // only its own kind of appointment (Requests = new requests, Upcoming = confirmed visits still ahead,
+          // Past = completed / passed visits, Cancelled = declined or cancelled).
+          const lists: Record<AppointmentTab, AppointmentRow[]> = {
+            requests: pendingAppointments,
+            upcoming: upcomingAppointments,
+            past: pastAppointments.filter((a) => a.status !== "cancelled"),
+            cancelled: appointments.filter((a) => a.status === "cancelled").sort((a, b) => byTime(b, a)),
           };
-          const rows = base
-            .filter((a) => !q || `${a.petName} ${a.ownerName ?? ""} ${a.notes ?? ""}`.toLowerCase().includes(q))
-            .filter((a) => inRange(a.datetime));
+          const TABS: Array<{ key: AppointmentTab; icon: LucideIcon; label: string }> = [
+            { key: "requests", icon: Mail, label: tr("tabRequests") },
+            { key: "upcoming", icon: CalendarDays, label: tr("tabUpcoming") },
+            { key: "past", icon: History, label: tr("tabPast") },
+            { key: "cancelled", icon: Ban, label: tr("tabCancelled") },
+          ];
+          const SECTION: Record<AppointmentTab, { icon: LucideIcon; ink: string }> = {
+            requests: { icon: MailWarning, ink: "text-[#e03131]" },
+            upcoming: { icon: CalendarDays, ink: "text-[#156b55]" },
+            past: { icon: History, ink: "text-[#156b55]" },
+            cancelled: { icon: Ban, ink: "text-[#e03131]" },
+          };
+          const tab = appointmentTab;
+          const all = lists[tab];
+          const rows = showAllAppts ? all : all.slice(0, 3);
+          const empty: Record<AppointmentTab, string> = { requests: "noRequests", upcoming: "noUpcoming", past: "noPast", cancelled: "noCancelledShort" };
+          const title = (appt: AppointmentRow) => (appt.notes ? `${appt.petName} – ${appt.notes}` : appt.petName);
+          const dateBlock = (appt: AppointmentRow) => {
+            const d = appt.datetime ? new Date(appt.datetime) : null;
+            return (
+              <span className="flex w-[66px] shrink-0 flex-col items-center justify-center self-stretch rounded-2xl bg-[#e6f6ee] py-2 text-center text-[#102c4a] dark:bg-primary/15 dark:text-accent">
+                {d ? (
+                  <>
+                    <span className="text-[12px] leading-tight">{d.toLocaleDateString(locale, { weekday: "short" })}</span>
+                    <span className="text-[22px] font-bold leading-tight tabular-nums">{d.getDate()}</span>
+                    <span className="text-[12px] leading-tight">{d.toLocaleDateString(locale, { month: "short" })}</span>
+                  </>
+                ) : <span className="px-1 text-[11px] leading-tight">{tr("timeNotSet")}</span>}
+              </span>
+            );
+          };
+          const pillBtn = "inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-semibold";
           return (
-            <div className="space-y-3 animate-in">
-              {/* "SathSuwā Appointments Dashboard.png": hero card, search + Any time, pill tabs with icons and counts. */}
-              <VetPageCard art={apptsCardArt} clear={0.488} overflow={0.0809} ratio={0.1992} from="#e7f6ef" to="#d7f2e7" icon={CalendarDays} title={tr("appointments")} subtitle={tr("appointmentsSubtitleNew")} />
-              <PhoneSearch value={apptQuery} onChange={setApptQuery} placeholder={tr("searchApptsPh")}>
-                <SortMenu<"any" | "today" | "week">
-                  label={tr("filterLabel")}
-                  value={apptWhen}
-                  onChange={setApptWhen}
-                  triggerIcon={Funnel}
-                  options={[
-                    { key: "any", icon: Calendar, label: tr("filterAnyTime") },
-                    { key: "today", icon: Clock, label: tr("filterToday") },
-                    { key: "week", icon: CalendarCheck, label: tr("filterThisWeek"), hint: tr("filterThisWeekHint") },
-                  ]}
-                  className="shrink-0 [&>span]:sr-only [&_button]:h-11 [&_button]:min-w-0 [&_button]:gap-1.5 [&_button]:rounded-full [&_button]:border-[#e3ece9] [&_button]:px-3.5 [&_button]:text-[13px] dark:[&_button]:border-border"
-                />
-              </PhoneSearch>
-              <PhonePillTabs
-                wideIcons
-                plainCount
-                value={appointmentTab}
-                onChange={setAppointmentTab}
-                label={tr("appointments")}
-                tabs={[
-                  { key: "requests", label: tr("tabRequests"), icon: Calendar, count: pendingAppointments.length },
-                  { key: "upcoming", label: tr("tabUpcoming"), icon: Clock, count: upcomingAppointments.length },
-                  { key: "past", label: tr("tabPast"), icon: Check, count: past.length },
-                  { key: "cancelled", label: tr("tabCancelled"), icon: X, count: cancelled.length },
-                ]}
-              />
-              {rows.length === 0 ? (
-                // Empty: the design's illustration, title, a way on, and the availability note inside the card.
-                <section className="rounded-[22px] border border-[#e8f0ed] bg-surface px-3.5 pb-3.5 pt-4 text-center shadow-[0_4px_16px_rgba(14,59,67,0.06)] dark:border-border">
-                  <img src={apptsEmptyArt} alt="" aria-hidden="true" className="mx-auto w-[78%] max-w-[300px] select-none rounded-xl dark:opacity-80" />
-                  <h3 className="mt-2 text-[16px] font-bold text-[#0d2a4a] dark:text-accent">
-                    {loading ? tr("loadingData") : appointmentTab === "requests" && !q && apptWhen === "any" ? tr("noRequests") : q || apptWhen !== "any" ? tr("noMatches") : tr(appointmentTab === "upcoming" ? "noUpcoming" : appointmentTab === "cancelled" ? "noCancelled" : "noPast")}
-                  </h3>
-                  {!loading && appointmentTab === "requests" && !q && apptWhen === "any" && <p className="mt-1 text-[13px] text-[#2d3b55] dark:text-accent-muted">{tr("noRequestsDesc")}</p>}
-                  {!loading && appointmentTab !== "upcoming" && (
-                    <button type="button" onClick={() => { setApptQuery(""); setApptWhen("any"); setAppointmentTab("upcoming"); }} className="mx-auto mt-3.5 inline-flex h-11 items-center gap-2 rounded-full bg-[#156b55] px-6 text-[14px] font-semibold text-white shadow-[0_6px_14px_rgba(27,111,94,0.25)] dark:bg-primary">
-                      <CalendarDays className="h-[18px] w-[18px]" />{tr("vtViewSchedule")}<ArrowRight className="h-[18px] w-[18px]" />
+            <div className="space-y-3.5 animate-in">
+              {/* Hero card: the design's own card art (dog with stethoscope, cat, paw, swooshes), words set live. */}
+              <section className="relative isolate overflow-hidden rounded-[24px] bg-gradient-to-b from-[#f3fbf7] to-[#def3e8] shadow-[0_6px_20px_rgba(14,59,67,0.07)] dark:from-surface-tertiary dark:to-surface-tertiary" style={{ minHeight: "calc((100vw - 32px) * 0.2976)" }}>
+                <img src={vetApptsHero} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-auto w-full select-none dark:opacity-60" />
+                <div className={cn("py-3.5 pl-[4.5%]", en ? "pr-[52%]" : "pr-[48%]")}>
+                  <h2 className={cn("font-extrabold tracking-[-0.01em] text-[#102c4a] dark:text-accent", en ? "text-[min(5.8vw,23px)]/[1.15]" : "text-[15px]/[1.3]")}>{tr("appointments")}</h2>
+                  <p className={cn("mt-1 text-[#2d3b55] dark:text-accent-muted", en ? "text-[min(3.1vw,13px)]/[1.35]" : "line-clamp-3 text-[11.5px]/[1.35]")}>{tr("vvApptSub")}</p>
+                  <span aria-hidden="true" className="mt-2 block h-[3px] w-[40px] rounded-full bg-[#156b55] dark:bg-primary" />
+                </div>
+              </section>
+
+              {/* Tab bar: four icon-over-label tabs in one white bar; the chosen one is a solid green pill. */}
+              <div role="tablist" aria-label={tr("appointments")} className="flex items-stretch rounded-[22px] bg-surface p-1.5 shadow-[0_6px_20px_rgba(14,59,67,0.07)] dark:border dark:border-border">
+                {TABS.map(({ key, icon: Icon, label }, i) => {
+                  const on = tab === key;
+                  const count = lists[key].length;
+                  return (
+                    <div key={key} className="flex min-w-0 flex-1 items-stretch">
+                      {i > 0 && !on && tab !== TABS[i - 1].key ? <span aria-hidden="true" className="my-3 w-px shrink-0 bg-[#e3ece9] dark:bg-border" /> : null}
+                      <button type="button" role="tab" aria-selected={on} onClick={() => { setAppointmentTab(key); setShowAllAppts(false); }}
+                        className={cn("relative flex min-h-[62px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[18px] px-0.5 py-1.5 text-center transition-colors",
+                          on ? "bg-[#156b55] text-white shadow-[0_6px_14px_rgba(21,107,85,0.28)] dark:bg-primary dark:text-primary-fg" : "text-[#102c4a] dark:text-accent")}>
+                        <span className="relative">
+                          <Icon className={cn("h-6 w-6", !on && "text-[#156b55] dark:text-primary")} strokeWidth={1.9} />
+                          {count > 0 ? <span className={cn("absolute -right-3 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-bold tabular-nums", key === "requests" ? "bg-[#e03131] text-white" : on ? "bg-white text-[#156b55]" : "bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary")}>{count}</span> : null}
+                        </span>
+                        <span className={cn("w-full font-semibold", en ? "truncate text-[12.5px]" : "line-clamp-2 text-[11px]/[1.25] [overflow-wrap:anywhere]")}>{label}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* The chosen section only: header (icon, title, View All) and its appointments. */}
+              <section className={cn("rounded-[22px] p-3.5 shadow-[0_6px_20px_rgba(14,59,67,0.06)] dark:border dark:border-border dark:bg-surface", tab === "requests" ? "border border-[#fbe1e1] bg-[#fff8f8]" : "bg-surface")}>
+                <div className="flex items-center gap-2.5">
+                  {(() => { const Icon = SECTION[tab].icon; return <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", tab === "requests" ? "bg-[#fde8e8]" : "", SECTION[tab].ink, "dark:text-primary")}><Icon className="h-6 w-6" strokeWidth={1.9} /></span>; })()}
+                  <h3 className={cn("min-w-0 flex-1 font-bold text-[#102c4a] dark:text-accent", en ? "text-[15.5px]" : "text-[13.5px]/[1.3]")}>{tr(`vdTab_${tab}`)}</h3>
+                  {all.length > 3 && (
+                    <button type="button" onClick={() => setShowAllAppts((v) => !v)} className="inline-flex min-h-10 shrink-0 items-center gap-1 text-[13px] font-semibold text-[#156b55] dark:text-primary">
+                      {showAllAppts ? tr("showFewer") : tr("viewAll")}<ArrowRight className={cn("h-4 w-4 transition-transform", showAllAppts && "-rotate-90")} />
                     </button>
                   )}
-                  <p className="mt-4 flex items-start gap-2.5 rounded-2xl bg-[#f0f8f4] px-3 py-2.5 text-left text-xs leading-relaxed text-[#2d3b55] dark:bg-surface-secondary dark:text-accent-muted">
-                    <Info className="mt-0.5 h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />{tr("availabilityNote")}
-                  </p>
-                </section>
-              ) : (
-                <ul className="space-y-2.5">
-                  {rows.map((appt) => {
-                    const patient = patients.find((p) => p.id === appt.petId);
-                    const ahead = isAhead(appt);
-                    return (
-                      // Card in three parts: a header strip with when + status, the pet
-                      // with reason and owner, then the next step as buttons.
-                      <li key={appt.id} className="overflow-hidden rounded-[20px] border border-[#e8f0ed] bg-surface shadow-[0_4px_16px_rgba(14,59,67,0.06)] dark:border-border">
-                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-[#eef3f1] px-3 py-2 dark:border-border">
-                          <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-[#0e3b43] dark:text-accent">
-                            <Calendar className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />
-                            {appt.datetime ? (
-                              <span className="whitespace-nowrap">
-                                {new Date(appt.datetime).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}
-                                <span className="mx-1.5 text-[#0e3b43] dark:text-accent">·</span>
-                                <span className="tabular-nums">{formatTime(appt.datetime)}</span>
-                              </span>
-                            ) : <span>{tr("timeNotSet")}</span>}
-                          </span>
-                          {(() => {
-                            const look = appt.status === "completed" ? { cls: "bg-[#efe9fd] text-[#6d4bd6]", icon: <Check className="h-3.5 w-3.5" strokeWidth={2.6} /> }
-                              : appt.status === "confirmed" ? { cls: "bg-[#e3f5ec] text-[#156b55]", icon: <CircleCheck className="h-3.5 w-3.5 fill-current text-[#156b55] [&>path]:stroke-white" /> }
-                              : appt.status === "cancelled" ? { cls: "bg-[#fde8e8] text-[#c53030]", icon: <X className="h-3.5 w-3.5" strokeWidth={2.6} /> }
-                              : { cls: "bg-[#fff3df] text-[#b45309]", icon: <Clock className="h-3.5 w-3.5" /> };
-                            return (
-                              <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium dark:bg-surface-secondary", look.cls)}>
-                                {look.icon}{appt.status === "pending" ? (ahead ? tr("statusPending") : tr("requestExpired")) : statusLabel(appt.status)}
-                              </span>
-                            );
-                          })()}
-                        </div>
-                        <button type="button" disabled={!patient} onClick={() => patient && void openPatientRecord(patient)} className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left disabled:cursor-default" aria-label={`${tr("viewPatientRecord")}: ${appt.petName}`}>
-                          <PetAvatar name={appt.petName} species={appt.species} photoUrl={appt.photoUrl ?? patient?.photoUrl} size="lg" className="h-[50px] w-[50px] rounded-full" />
-                          <span className="min-w-0 flex-1">
-                            <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                              <span className="truncate text-[15px] font-bold text-[#0d2a4a] dark:text-accent">{appt.petName}</span>
-                              <span className="min-w-0 truncate rounded-full bg-[#eef2f8] px-2 py-px text-xs text-[#2d3b55] dark:bg-surface-secondary dark:text-accent-subtle">{[speciesWord(patient?.species ?? appt.species), patient?.breed].filter(Boolean).join(" · ")}</span>
-                            </span>
-                            <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#1f2f45] dark:text-accent">
-                              {appt.notes ? <Stethoscope className="h-3.5 w-3.5 shrink-0 text-[#2d3b55]" /> : <span aria-hidden="true" className="relative flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#2d3b55] after:absolute after:h-[1.5px] after:w-3.5 after:rotate-45 after:bg-[#2d3b55]" />}
-                              <span className="truncate">{appt.notes || tr("pdNotGiven")}</span>
-                            </span>
-                            {appt.ownerName ? <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#1f2f45] dark:text-accent-subtle"><User className="h-3.5 w-3.5 shrink-0 text-[#2d3b55]" /><span className="truncate">{appt.ownerName}</span></span> : null}
-                          </span>
-                          {patient ? <ChevronRight className="h-5 w-5 shrink-0 text-[#2d3b55] dark:text-accent-faint" /> : null}
-                        </button>
-                        {(() => {
-                          // One footer for every card: the next step as equal buttons,
-                          // anything else (record, call, delete) in the ⋮ menu.
-                          const btn = "inline-flex h-auto min-h-10 min-w-0 flex-1 basis-0 items-center justify-center gap-1.5 whitespace-normal rounded-full px-3 py-1.5 text-center text-[13px] font-medium leading-tight [overflow-wrap:anywhere] max-[360px]:px-1.5 max-[360px]:text-[13px] max-[360px]:[&>svg]:hidden";
-                          const solid = cn(btn, "bg-[#156b55] text-white shadow-[0_4px_10px_rgba(27,111,94,0.22)] dark:bg-primary");
-                          const soft = cn(btn, "bg-[#fde8e8] text-[#dc2626] dark:bg-danger/15 dark:text-danger-fg");
-                          const tonal = cn(btn, "bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary");
-                          const actions = appt.status === "pending" ? (
-                            <>
-                              {ahead && <button type="button" onClick={() => void askThenSetStatus(appt, "confirmed")} className={solid}><CircleCheck className="h-5 w-5 shrink-0" />{tr("confirmAction")}</button>}
-                              <button type="button" onClick={() => setCancellingAppt({ appt, mode: "decline" })} className={soft}><X className="h-5 w-5 shrink-0" />{tr("declineAction")}</button>
-                            </>
-                          ) : appt.status === "confirmed" ? (
-                            <>
-                              <button type="button" onClick={() => void askThenSetStatus(appt, "completed")} className={solid}><CircleCheck className="h-5 w-5 shrink-0" />{tr("completeAction")}</button>
-                              <button type="button" onClick={() => setCancellingAppt({ appt, mode: "cancel" })} className={soft}><X className="h-5 w-5 shrink-0" />{tr("cancel")}</button>
-                            </>
-                          ) : patient ? (
-                            <button type="button" onClick={() => void openPatientRecord(patient)} className={tonal}><FileText className="h-5 w-5 shrink-0" />{tr("viewPatientRecord")}</button>
-                          ) : null;
-                          const recordInButtons = appt.status === "completed" || appt.status === "cancelled";
-                          const menu = (
-                            <ApptMenu
-                              tr={tr}
-                              phone={appt.ownerPhone}
-                              onRecord={patient && !recordInButtons ? () => openPatientRecord(patient) : undefined}
-                              onDelete={appt.status === "cancelled" ? () => setDeletingAppointment(appt) : undefined}
-                            />
-                          );
-                          if (!actions && !appt.ownerPhone && appt.status !== "cancelled") return null;
-                          return (
-                            <div className="flex items-center gap-2 px-3 pb-3">
-                              {actions ?? <span className="flex-1" />}
-                              {appt.ownerPhone || appt.status === "cancelled" || (patient && !recordInButtons) ? <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f1f4f7] dark:bg-surface-secondary [&_button]:h-10 [&_button]:w-10">{menu}</span> : null}
+                </div>
+
+                {all.length === 0 ? (
+                  loading ? (
+                    <div className="mt-3 space-y-2">{[0, 1].map((i) => <Skeleton key={i} className="h-[92px] rounded-[18px]" />)}</div>
+                  ) : (
+                    <div className="mt-3 flex flex-col items-center rounded-[18px] bg-[#f4faf7] px-4 py-5 text-center dark:bg-surface-secondary">
+                      <img src={apptsEmptyArt} alt="" aria-hidden="true" className="h-[96px] w-auto select-none dark:opacity-80" />
+                      <p className="mt-2 text-[14.5px] font-semibold text-[#102c4a] dark:text-accent">{tr(empty[tab])}</p>
+                      <p className="mt-0.5 text-[12.5px]/[1.4] text-[#4b5d6b] dark:text-accent-subtle">{tr(`vdEmptySub_${tab}`)}</p>
+                    </div>
+                  )
+                ) : (
+                  <ul className="mt-3 space-y-2.5">
+                    {rows.map((appt) => {
+                      const patient = patients.find((p) => p.id === appt.petId);
+                      const openRecord = patient ? () => void openPatientRecord(patient) : undefined;
+                      if (tab === "requests") {
+                        // Request (as drawn): pet photo, "Pet – reason", date · time, reason; Decline / Approve.
+                        return (
+                          <li key={appt.id} className="rounded-[18px] bg-[#fdeeee] p-3 dark:bg-danger-light/30">
+                            <div className="flex items-center gap-3">
+                              <PetAvatar name={appt.petName} species={appt.species} photoUrl={appt.photoUrl ?? patient?.photoUrl} size="lg" className="h-[58px] w-[58px] shrink-0 rounded-full ring-2 ring-white" />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[14.5px] font-bold text-[#102c4a] dark:text-accent">{title(appt)}</p>
+                                <p className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-[#2d3b55] dark:text-accent-subtle"><Calendar className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{appt.datetime ? `${new Date(appt.datetime).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })} · ${formatTime(appt.datetime)}` : tr("timeNotSet")}</span></p>
+                                <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#2d3b55] dark:text-accent-subtle"><MessageSquareText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{tr("vvReason").replace("{r}", appt.notes || tr("pdNotGiven"))}</span></p>
+                              </div>
                             </div>
-                          );
-                        })()}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-              {rows.length > 0 && (
-                <p className="flex items-start gap-2 px-1 text-xs leading-relaxed text-accent-subtle">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />{tr("availabilityNote")}
-                </p>
-              )}
+                            <div className="mt-2.5 flex justify-end gap-2">
+                              <button type="button" onClick={() => setCancellingAppt({ appt, mode: "decline" })} className={cn(pillBtn, "min-w-0 flex-1 bg-[#fcdede] text-[#d92d20] dark:bg-danger/15 dark:text-danger-fg")}>{tr("declineAction")}</button>
+                              <button type="button" onClick={() => void askThenSetStatus(appt, "confirmed")} className={cn(pillBtn, "min-w-0 flex-1 bg-[#156b55] text-white shadow-[0_4px_10px_rgba(21,107,85,0.25)] dark:bg-primary dark:text-primary-fg")}>{tr("vvApprove")}</button>
+                            </div>
+                          </li>
+                        );
+                      }
+                      // Upcoming / Past / Cancelled (as drawn): date block | title, time, clinic | the section's action.
+                      return (
+                        <li key={appt.id} className="rounded-[18px] border border-[#edf3f0] bg-surface p-2.5 dark:border-border">
+                          <div className="flex items-stretch gap-3">
+                            {dateBlock(appt)}
+                            <span aria-hidden="true" className="w-px shrink-0 bg-[#dfe9e5] dark:bg-border" />
+                            <div className="min-w-0 flex-1 py-0.5">
+                              <p className={cn("font-bold text-[#102c4a] dark:text-accent", en ? "truncate text-[14.5px]" : "line-clamp-2 text-[13.5px]/[1.3]")}>{title(appt)}</p>
+                              <p className="mt-1 flex items-center gap-1.5 text-[12.5px] text-[#2d3b55] dark:text-accent-subtle"><Clock className="h-3.5 w-3.5 shrink-0" /><span className="tabular-nums">{formatTime(appt.datetime)}</span></p>
+                              {tab !== "cancelled" && appt.clinicName && appt.clinicName !== "-" ? <p className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#2d3b55] dark:text-accent-subtle"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{appt.clinicName}</span></p> : null}
+                            </div>
+                          </div>
+                          <div className="mt-2 flex items-center justify-end gap-1.5">
+                            {tab === "cancelled" ? (
+                              <span className="min-w-0 truncate rounded-full bg-[#eef1f8] px-3 py-2 text-[12px] text-[#2d3b55] dark:bg-surface-secondary dark:text-accent-subtle">
+                                {appt.cancelReason ? tr("vvReason").replace("{r}", appt.cancelReason) : tr("vdSt_cancelled")}
+                              </span>
+                            ) : tab === "past" && appt.status === "confirmed" ? (
+                              <button type="button" onClick={() => void askThenSetStatus(appt, "completed")} className={cn(pillBtn, "bg-[#156b55] text-white dark:bg-primary dark:text-primary-fg")}><CircleCheck className="h-4 w-4" />{tr("completeAction")}</button>
+                            ) : (
+                              <button type="button" disabled={!openRecord} onClick={openRecord} className={cn(pillBtn, "bg-[#e6f6ee] text-[#156b55] disabled:opacity-50 dark:bg-primary/15 dark:text-primary")}>
+                                {tab === "past" ? <FileText className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}{tab === "past" ? tr("vvViewReport") : tr("vdViewDetails")}
+                              </button>
+                            )}
+                            {appt.ownerPhone || tab === "upcoming" || tab === "cancelled" ? <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#f1f4f7] dark:bg-surface-secondary [&_button]:h-9 [&_button]:w-9">
+                              <ApptMenu
+                                tr={tr}
+                                phone={appt.ownerPhone}
+                                onRecord={openRecord && tab === "cancelled" ? () => openRecord() : undefined}
+                                onComplete={tab === "upcoming" ? () => void askThenSetStatus(appt, "completed") : undefined}
+                                onCancel={tab === "upcoming" ? () => setCancellingAppt({ appt, mode: "cancel" }) : undefined}
+                                onDelete={tab === "cancelled" ? () => setDeletingAppointment(appt) : undefined}
+                              />
+                            </span> : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
             </div>
           );
         })()}
@@ -2717,12 +2724,6 @@ export function VeterinarianDashboardPage() {
     </>
   );
 }
-
-const ATTENTION_TONE = {
-  danger: { icon: "bg-danger-light text-danger-fg", title: "text-danger-fg", pill: "bg-danger-light text-danger-fg" },
-  primary: { icon: "bg-[#dcebfa] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg", title: "text-[#0e3b43] dark:text-accent", pill: "bg-[#dcebfa] text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg" },
-  info: { icon: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary", title: "text-[#6c4fd6] dark:text-primary", pill: "bg-[#ece8fe] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary" },
-} as const;
 
 const APPT_PILL: Record<BackendAppointment["status"], string> = {
   pending: "bg-[#fde9c8] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg",

@@ -1,14 +1,16 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, BadgeCheck, CalendarDays, Cat, Check, CheckCircle2, Clock, Dog, Eye, EyeOff, Flag, HouseHeart, Loader2, Luggage, MapPin, PawPrint, Pencil,
-  Phone, Plus, RotateCcw, Search, Star, Trash2, User, Wallet, X,
+  MessageSquareText, Phone, Plus, RotateCcw, Search, Star, Trash2, User, Wallet, X,
 } from "lucide-react";
 import { toast } from "../../lib/use-toast";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
-import { EmptyState, FeatureBanner, Panel, Skeleton } from "../ui/page";
+import { EmptyState, Panel, Skeleton } from "../ui/page";
+import { VetDeskBanner } from "../vet/VetDesk";
+import adminBoardingArt from "../../assets/images/admin-boarding-desk-art.webp";
 import { AdminStatCard } from "../admin/AdminOverview";
 import { PhoneDetailPage, PhoneListHeading, PhonePillTabs, PhoneSearch, VetPageCard } from "../ui/role-phone";
 import { SolidPaw } from "../ui/solid-paw";
@@ -18,7 +20,7 @@ import { useIsPhone } from "../../lib/use-phone";
 import { DateRangeFilter, FilterBar, FilterSelect, InfoBar, MoreMenu, StatusChip, inDateRange } from "../admin/AdminUI";
 import { nextOpenDay } from "../../lib/opening-hours";
 import { OpeningHoursSummary } from "../OpeningHours";
-import { FEATURE_ICONS, PlaceCover, RatingInline, Stars, useTr } from "./BoardingUI";
+import { FEATURE_ICONS, PlaceCover, RatingInline, SolidHousePaw, Stars, useTr } from "./BoardingUI";
 import { PlaceFormDialog } from "./PlaceFormDialog";
 import { textareaClass } from "./StayDialogs";
 import {
@@ -105,6 +107,10 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
   const pendingCount = all.filter((p) => p.status === "pending").length;
   const stayingNow = all.reduce((n, p) => n + (p.stayingNow ?? 0), 0);
   const reviewCount = all.reduce((n, p) => n + (p.rating.count ?? 0), 0);
+  // Average over every review (each place weighted by its number of reviews).
+  const avgRating = reviewCount
+    ? all.reduce((n, p) => n + (p.rating.overall !== null && p.rating.count ? p.rating.overall * p.rating.count : 0), 0) / reviewCount
+    : null;
   const openReports = (reports ?? []).filter((r) => r.status === "published").length;
   useEffect(() => { if (places && reports) onAttentionChange?.(pendingCount + openReports); }, [pendingCount, openReports, places, reports, onAttentionChange]);
 
@@ -225,13 +231,23 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
         </>
       ) : (
       <>
-      <FeatureBanner icon={HouseHeart} title={tr("bdAdmTitle")} subtitle={tr("bdAdmSubtitle")} tagline={[tr("bdAdmTag1"), tr("bdAdmTag2")]} />
+      {/* "SathSuwā Pet Boarding Dashboard.png": banner with the design's dog, cat and dog house, Add Boarding Place in it. */}
+      <VetDeskBanner
+        art={adminBoardingArt} artW={646} artH={177} band={0} fade
+        icon={<SolidHousePaw className="h-[50%] w-[50%] text-[#156b55] dark:text-primary" />}
+      >
+        <h2 className="text-[clamp(26px,2.05vw,34px)]/[1.15] font-bold tracking-tight text-[#102c4a] [overflow-wrap:anywhere] dark:text-accent">{tr("bdAdmTitle")}</h2>
+        <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.4] text-[#1f3f4d] dark:text-accent-muted">{tr("bdAdmSubtitle")}</p>
+        <Button className="mt-3.5 h-11 rounded-full px-6 text-[15px]" onClick={() => setForm({})}><Plus />{tr("vvAddBoarding")}</Button>
+      </VetDeskBanner>
 
+      {/* Four tiles as drawn: places, bookings (pets staying today — there is no booking system), average rating,
+          reviews. Every number is real; the rating is the reviews' own average. */}
       <div className="grid grid-cols-2 gap-3 sm:gap-3.5 xl:grid-cols-4">
-        <AdminStatCard tint="mint" icon={HouseHeart} value={places ? all.length : "–"} label={tr("bdStatTotal")} hint={tr("bdStatTotalHint")} />
+        <AdminStatCard tint="mint" icon={HouseHeart} value={places ? all.length : "–"} label={tr("bdStatTotal")} hint={tr("bdStatTotalHint")} onClick={() => { setView("listings"); setStatus("all"); }} />
         <AdminStatCard tint="blue" icon={CalendarDays} value={places ? stayingNow : "–"} label={tr("bdStatStaying")} hint={tr("bdStatStayingHint")} />
-        <AdminStatCard tint="sun" icon={Clock} value={places ? pendingCount : "–"} label={tr("bdStatPending")} hint={tr("bdStatPendingHint")} />
-        <AdminStatCard tint="lavender" icon={Star} value={places ? reviewCount : "–"} label={tr("bdStatReviews")} hint={tr("bdStatReviewsHint")} />
+        <AdminStatCard tint="sun" icon={Star} value={places ? (avgRating !== null ? avgRating.toFixed(1) : "–") : "–"} label={tr("vvAvgRating")} hint={reviewCount ? (reviewCount === 1 ? tr("vvFromReview1") : fill(tr("vvFromReviews"), { n: String(reviewCount) })) : tr("vvNoRatings")} />
+        <AdminStatCard tint="lavender" icon={MessageSquareText} value={places ? reviewCount : "–"} label={tr("bdStatReviews")} hint={tr("bdStatReviewsHint")} onClick={() => setView("reports")} />
       </div>
       </>
       )}
@@ -392,9 +408,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
 
                       {/* Name, place, tags, who runs it */}
                       <div className="min-w-0">
-                        <p className="flex items-center gap-2 text-[16px] font-bold text-[#0e3b43] dark:text-accent">
-                          <PawPrint className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{place.name}</span>
-                        </p>
+                        <p className="truncate text-[16px] font-bold text-[#0e3b43] dark:text-accent">{place.name}</p>
                         <p className="mt-1 flex items-center gap-2 text-[13px] text-[#4b6475] dark:text-accent-muted"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{place.address}</span></p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {tags(place).map((label, i) => (

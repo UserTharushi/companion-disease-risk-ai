@@ -1,3 +1,5 @@
+import { VetDeskBanner } from "../components/vet/VetDesk";
+import adminClinicsArt from "../assets/images/admin-clinics-desk-art.webp";
 import { AppShell } from "../components/AppShell";
 import { PhotoPicker } from "../components/PhotoPicker";
 import { OpeningHoursEditor } from "../components/OpeningHours";
@@ -1380,17 +1382,24 @@ export function AdminDashboardPage() {
                   </>
                 ) : (
                 <>
-                <FeatureBanner icon={Building2} iconShape="circle" title={tr("clinics")} subtitle={tr("clinicsBannerSubtitle")}>
-                  <Button className="mt-4 h-11 rounded-full px-6 text-[15px]" variant={showAddClinic ? "secondary" : "default"} onClick={() => setShowAddClinic((v) => !v)}>
+                {/* "Modern Veterinary Clinic Management Dashboard.png": icon tile, title, line, Add Clinic; the clinic building on the right. */}
+                <VetDeskBanner
+                  art={adminClinicsArt} artW={806} artH={191} band={0} fade
+                  iconFrame="rounded-[24px] bg-[#dcf2e8] shadow-[inset_0_0_0_1px_rgba(21,107,85,0.08)]"
+                  icon={<Hospital className="h-[48%] w-[48%] text-[#156b55] dark:text-primary" strokeWidth={1.8} />}
+                >
+                  <h2 className="text-[clamp(26px,2.05vw,34px)]/[1.15] font-bold tracking-tight text-[#102c4a] [overflow-wrap:anywhere] dark:text-accent">{tr("clinics")}</h2>
+                  <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.4] text-[#1f3f4d] dark:text-accent-muted">{tr("vvClinicsSub")}</p>
+                  <Button className="mt-3.5 h-11 rounded-full px-6 text-[15px]" variant={showAddClinic ? "secondary" : "default"} onClick={() => setShowAddClinic((v) => !v)}>
                     {showAddClinic ? <X /> : <Plus />}{showAddClinic ? tr("cancel") : tr("addClinic")}
                   </Button>
-                </FeatureBanner>
+                </VetDeskBanner>
 
                 <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                  <AdminStatCard tint="mint" icon={Building2} value={clinicsLoading ? "…" : clinics.length} label={tr("totalClinics")} onClick={() => setClinicStatus("all")} />
-                  <AdminStatCard tint="mint" icon={CircleCheck} value={clinicsLoading ? "…" : activeClinicCount} label={tr("activeClinics")} onClick={() => setClinicStatus("active")} />
-                  <AdminStatCard tint="sun" icon={CirclePause} value={pendingClinicRequests} label={tr("filterPendingApproval")} onClick={() => handleSelectSection("approvals")} />
-                  <AdminStatCard tint="rose" icon={CircleX} value={clinicsLoading ? "…" : clinics.length - activeClinicCount} label={tr("inactive")} onClick={() => setClinicStatus("inactive")} />
+                  <AdminStatCard tint="mint" icon={Hospital} value={clinicsLoading ? "…" : clinics.length} label={tr("vvTotalClinics")} onClick={() => setClinicStatus("all")} />
+                  <AdminStatCard tint="mint" icon={CircleCheck} value={clinicsLoading ? "…" : activeClinicCount} label={tr("vvActiveClinics")} onClick={() => setClinicStatus("active")} />
+                  <AdminStatCard tint="sun" icon={Clock} value={pendingClinicRequests} label={tr("vvAwaitingApproval")} onClick={() => handleSelectSection("approvals")} />
+                  <AdminStatCard tint="rose" icon={CircleX} value={clinicsLoading ? "…" : clinics.length - activeClinicCount} label={tr("vvInactiveClinics")} onClick={() => setClinicStatus("inactive")} />
                 </div>
                 </>
                 )}
@@ -1484,6 +1493,13 @@ export function AdminDashboardPage() {
                     onChange={setClinicSpec}
                     className="min-w-[190px]"
                     options={[{ value: "all", label: tr("allSpecializations") }, ...specs.map((sp) => ({ value: sp, label: sp }))]}
+                  />
+                  <SortMenu<"name" | "rating">
+                    label={tr("sortBy")}
+                    value={clinicSort}
+                    onChange={setClinicSort}
+                    className="ml-auto [&_button]:h-11 [&_button]:rounded-full [&_button]:px-4 [&>span:first-child]:sr-only"
+                    options={[{ key: "name", icon: ArrowDownAZ, label: tr("sortName") }, { key: "rating", icon: Star, label: tr("sortHighestRated") }]}
                   />
                 </FilterBar>
                 )}
@@ -1605,7 +1621,7 @@ export function AdminDashboardPage() {
                               {/* Photo with its status */}
                               <div className="relative h-36 overflow-hidden rounded-xl bg-surface-tertiary lg:h-[104px]">
                                 {clinic.thumbnail ? <img src={clinic.thumbnail} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-accent-faint"><Building2 className="h-8 w-8" /></span>}
-                                <StatusChip tone={open ? "success" : "danger"} className="absolute right-2 top-2 shadow-sm">{open ? tr("active") : tr("inactive")}</StatusChip>
+                                <StatusChip tone={open ? "success" : "danger"} className="absolute left-2 top-2 shadow-sm">{open ? tr("active") : tr("inactive")}</StatusChip>
                               </div>
                               {/* Name, address, services */}
                               <div className="min-w-0">
@@ -1628,7 +1644,7 @@ export function AdminDashboardPage() {
                               </div>
                               {/* Opening hours */}
                               <div className="flex min-w-0 items-start gap-3 border-[#e3efea] dark:border-border lg:border-l lg:pl-5">
-                                <CalendarClock className="mt-0.5 h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />
+                                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#4b6475] dark:text-accent-subtle" />
                                 <div className="min-w-0 text-[13px]">
                                   <p className="font-semibold text-[#0e3b43] dark:text-accent">{tr("operatingHours")}</p>
                                   {hoursLines.length ? hoursLines.slice(0, 3).map((line) => (
@@ -1639,7 +1655,7 @@ export function AdminDashboardPage() {
                               {/* Actions */}
                               <div className="flex items-center gap-1.5 lg:justify-end">
                                 {open ? (
-                                  <Button className="h-11 rounded-full px-5" onClick={() => setExpandedClinicId(showDoctors ? null : clinic.id)}><Eye />{showDoctors ? tr("hideDetails") : tr("viewDetails")}</Button>
+                                  <button type="button" className="inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] border-[#156b55] bg-surface px-5 text-[14px] font-medium text-[#156b55] transition-colors hover:bg-[#eef8f3] dark:border-primary dark:text-primary dark:hover:bg-primary/10" onClick={() => setExpandedClinicId(showDoctors ? null : clinic.id)}><Eye className="h-4 w-4" />{showDoctors ? tr("hideDetails") : tr("viewDetails")}</button>
                                 ) : (
                                   <Button variant="secondary" className="h-11 rounded-full px-5" onClick={() => void setClinicOpen(clinic, true)}><Power />{tr("activateAction")}</Button>
                                 )}

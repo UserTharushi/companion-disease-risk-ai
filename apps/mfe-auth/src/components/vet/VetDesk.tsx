@@ -21,7 +21,7 @@ export const VD_CARD = VD_GREEN;
  * picture is never cropped; `band` is the share of the art above the card (the dog's head), shown by a second
  * copy outside the card's clip that keeps only that strip.
  */
-export function VetDeskBanner({ art, artW, artH, band, icon, children, className }: {
+export function VetDeskBanner({ art, artW, artH, band, icon, children, className, iconFrame, fade }: {
   art: string;
   /** The art's size at 1x (px) and the share of it above the card. */
   artW: number;
@@ -30,6 +30,10 @@ export function VetDeskBanner({ art, artW, artH, band, icon, children, className
   icon: ReactNode;
   children: ReactNode;
   className?: string;
+  /** Classes for the icon's frame in place of the mint circle (e.g. a rounded square tile). */
+  iconFrame?: string;
+  /** Soften the art's left edge into the banner (art cut from the middle of a design's banner). */
+  fade?: boolean;
 }) {
   const cardH = artH * (1 - band);
   const w = `min(${artW}px, 56%)`;
@@ -37,12 +41,12 @@ export function VetDeskBanner({ art, artW, artH, band, icon, children, className
   return (
     <section className={cn("relative isolate", className)}>
       <div className={cn("relative isolate flex overflow-hidden rounded-[24px] shadow-[0_4px_18px_rgba(14,59,67,0.06)]", DESK_BANNER_BG)}>
-        <img src={art} alt="" aria-hidden="true" style={{ width: w }} className={cn(img, "-z-10")} />
+        <img src={art} alt="" aria-hidden="true" style={{ width: w, ...(fade ? { maskImage: "linear-gradient(to right,transparent,#000 14%)", WebkitMaskImage: "linear-gradient(to right,transparent,#000 14%)" } : {}) }} className={cn(img, "-z-10")} />
         <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 hidden w-[55%] bg-gradient-to-r from-surface via-surface/85 to-transparent dark:block" />
         {/* min height = the card part of the art at the width it is drawn */}
         <span aria-hidden="true" className="w-0 shrink-0" style={{ paddingTop: `min(${cardH}px, ${(56 * cardH / artW).toFixed(3)}%)` }} />
         <div className="flex max-w-[46%] items-center gap-6 py-4 pl-5 pr-2 2xl:gap-7 2xl:pl-6">
-          <span className="flex h-[clamp(84px,6.5vw,108px)] w-[clamp(84px,6.5vw,108px)] shrink-0 items-center justify-center rounded-full bg-[#dcf2e8] dark:bg-primary/15">{icon}</span>
+          <span className={cn("flex h-[clamp(84px,6.5vw,108px)] w-[clamp(84px,6.5vw,108px)] shrink-0 items-center justify-center dark:bg-primary/15", iconFrame ?? "rounded-full bg-[#dcf2e8]")}>{icon}</span>
           <div className="min-w-0">{children}</div>
         </div>
       </div>
