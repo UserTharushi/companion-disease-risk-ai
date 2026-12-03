@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useUrlState } from "../../lib/use-url-state";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseMedical, CalendarDays, Camera, ChevronDown, Clock, Heart, Home, Hospital, Mail, MapPin, PawPrint, Phone, Star, Stethoscope, Syringe, type LucideIcon,
 } from "lucide-react";
@@ -26,7 +27,7 @@ const BODY = "text-[#24456b] dark:text-accent-muted";
 const GREEN = "text-[#156b55] dark:text-primary";
 const CARD = "rounded-[24px] bg-white shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:bg-surface";
 const DISC = "flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#dff5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary";
-const CTA = "bg-[#0b7864] text-white shadow-[0_6px_14px_rgba(11,120,100,0.18)] hover:brightness-110 dark:bg-primary";
+const CTA = "bg-[#156b55] text-white shadow-[0_6px_14px_rgba(11,120,100,0.18)] hover:brightness-110 dark:bg-primary";
 
 function PinSolid({ className }: { className?: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className={className}><path fill="currentColor" fillRule="evenodd" d="M12 1.8a7.9 7.9 0 0 0-7.9 7.9c0 5.6 6.2 11 7.3 12a.9.9 0 0 0 1.2 0c1.1-1 7.3-6.4 7.3-12A7.9 7.9 0 0 0 12 1.8zm0 10.7a2.9 2.9 0 1 1 0-5.8 2.9 2.9 0 0 1 0 5.8z" /></svg>;
@@ -86,7 +87,7 @@ export function ClinicDetailsDesk({ clinic, photos, onOpenPhoto, vetPhoto, booki
   const tr = (k: string) => t(language, k);
   const latin = language === "en";
   const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useUrlState<Tab>("ct", initialTab);
   const [hoursOpen, setHoursOpen] = useState(false);
   const status = openStatus(clinic.openingHours);
   const hasMap = typeof clinic.latitude === "number" && typeof clinic.longitude === "number";
@@ -134,12 +135,12 @@ export function ClinicDetailsDesk({ clinic, photos, onOpenPhoto, vetPhoto, booki
           <span className="hidden h-[clamp(68px,5.9vw,98px)] w-[clamp(68px,5.9vw,98px)] shrink-0 items-center justify-center rounded-full bg-[#d7f4e9] text-[#0d4a58] dark:bg-primary/15 dark:text-primary xl:flex"><Hospital className="h-[54%] w-[54%]" strokeWidth={1.8} /></span>
           <div className="min-w-0 max-w-[270px] pt-3 xl:max-w-[330px] min-[1400px]:max-w-[360px] min-[1600px]:max-w-[450px]">
             <h2 className={cn("font-bold tracking-[-0.005em] [overflow-wrap:anywhere]", latin ? "text-[clamp(20px,1.79vw,30px)]/[1.14]" : "text-[clamp(18px,1.6vw,27px)]/[1.2]", NAVY)}>{clinic.name}</h2>
-            <p className={cn("mt-2", latin ? "text-[clamp(15px,1.14vw,19px)]/[1.35] min-[1600px]:whitespace-nowrap" : "text-[14px]/[1.4]", "text-[#4a6480] dark:text-accent-muted")}>{tr("dkTrustedCare")}{" "}<Heart aria-hidden="true" className="inline h-5 w-5 align-[-0.2em] text-[#0d3f5c] dark:text-primary" /></p>
+            <p className={cn("mt-2", latin ? "text-[clamp(15px,1.14vw,19px)]/[1.35] min-[1600px]:whitespace-nowrap" : "text-[14px]/[1.4]", "text-[#3a5468] dark:text-accent-muted")}>{tr("dkTrustedCare")}{" "}<Heart aria-hidden="true" className="inline h-5 w-5 align-[-0.2em] text-[#0d3f5c] dark:text-primary" /></p>
             {/* Rating only: the services are listed once, on the Services tab */}
             {clinic.ratingCount ? (
               <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5">
                 {clinic.ratingCount && clinic.ratingAvg !== undefined ? (
-                  <button type="button" onClick={() => setTab("reviews")} className="inline-flex items-center gap-2 text-[17px]"><Star className="h-[21px] w-[21px] fill-star text-star" /><span className={cn("font-semibold", NAVY)}>{clinic.ratingAvg.toFixed(1)}</span><span className="text-[#4a6480] dark:text-accent-muted">{tr(clinic.ratingCount === 1 ? "dkReview1" : "dkReviewN").replace("{n}", String(clinic.ratingCount))}</span></button>
+                  <button type="button" onClick={() => setTab("reviews")} className="inline-flex items-center gap-2 text-[17px]"><Star className="h-[21px] w-[21px] fill-star text-star" /><span className={cn("font-semibold", NAVY)}>{clinic.ratingAvg.toFixed(1)}</span><span className="text-[#3a5468] dark:text-accent-muted">{tr(clinic.ratingCount === 1 ? "dkReview1" : "dkReviewN").replace("{n}", String(clinic.ratingCount))}</span></button>
                 ) : null}
               </div>
             ) : null}
@@ -246,7 +247,7 @@ export function ClinicDetailsDesk({ clinic, photos, onOpenPhoto, vetPhoto, booki
               ) : (
                 <button type="button" aria-expanded={hoursOpen} onClick={() => setHoursOpen((v) => !v)} className="flex min-h-9 min-w-0 flex-1 items-center justify-between gap-3 text-left">
                   <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-                    <span className={cn("font-semibold", latin ? "text-[17px]" : "text-[15.5px]", status.state === "closed" ? "text-[#b42318] dark:text-danger-fg" : "text-[#0f9463] dark:text-success-fg")}>{tr(status.state === "closed" ? "closedNow" : status.state === "always" ? "open24h" : "dkOpenNow")}</span>
+                    <span className={cn("font-semibold", latin ? "text-[17px]" : "text-[15.5px]", status.state === "closed" ? "text-[#b42318] dark:text-danger-fg" : "text-[#156b55] dark:text-success-fg")}>{tr(status.state === "closed" ? "closedNow" : status.state === "always" ? "open24h" : "dkOpenNow")}</span>
                     {status.state !== "always" && (
                       <>
                         <span aria-hidden="true" className={cn("h-1.5 w-1.5 rounded-full", status.state === "closed" ? "bg-[#b42318]" : "bg-[#16a571]")} />
@@ -278,7 +279,7 @@ export function ClinicDetailsDesk({ clinic, photos, onOpenPhoto, vetPhoto, booki
             </div>
             <button type="button" onClick={book} className={cn("mt-5 flex min-h-[57px] w-full items-center justify-center gap-3.5 rounded-full px-4 py-1.5 text-[17.5px] font-semibold transition", CTA)}><CalendarDays className="h-6 w-6 shrink-0" />{tr("pdBookAppt")}<ArrowRight className="h-5 w-5 shrink-0" /></button>
             <p className={cn("my-4 flex items-center justify-center gap-2 text-[15.5px]", BODY)}><span aria-hidden="true" className="h-px w-3.5 bg-current" />{tr("orWord")}<span aria-hidden="true" className="h-px w-3.5 bg-current" /></p>
-            <button type="button" onClick={onBack} className={cn("flex min-h-[57px] w-full items-center justify-center gap-3 rounded-full border-[1.5px] border-[#2a9279] px-4 py-1.5 text-[17.5px] font-semibold transition hover:bg-white/60 dark:border-primary/60 dark:hover:bg-surface", GREEN)}><PinSolid className="h-6 w-6 shrink-0" />{tr("dkQaFind")}</button>
+            <button type="button" onClick={onBack} className={cn("flex min-h-[57px] w-full items-center justify-center gap-3 rounded-full border-[1.5px] border-[#156b55] px-4 py-1.5 text-[17.5px] font-semibold transition hover:bg-white/60 dark:border-primary/60 dark:hover:bg-surface", GREEN)}><PinSolid className="h-6 w-6 shrink-0" />{tr("dkQaFind")}</button>
           </section>
         </aside>
       </div>

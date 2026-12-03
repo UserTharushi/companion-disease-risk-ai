@@ -169,9 +169,9 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
           <img src={aiRobot} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-1 left-3 -z-10 hidden w-[30%] max-w-[130px] select-none dark:block" />
           {/* The bubble's text, placed inside the bubble drawn in the art (dark mode draws its own bubble). */}
           <div className="absolute left-[36.5%] right-[9.5%] top-[28.4vw] flex h-[21vw] flex-col justify-center px-[3.2%] dark:rounded-[22px] dark:bg-surface-tertiary">
-            <p className={cn("truncate font-extrabold text-[#0f3d30] dark:text-accent", latin ? "text-[clamp(15px,4.4vw,20px)]/[1.15]" : "text-[13px]/[1.25]")}>{tr("aiHello").replace("{name}", firstName || "")}</p>
+            <p className={cn("truncate font-extrabold text-[#13304a] dark:text-accent", latin ? "text-[clamp(15px,4.4vw,20px)]/[1.15]" : "text-[13px]/[1.25]")}>{tr("aiHello").replace("{name}", firstName || "")}</p>
             {/* As drawn: "I'm your AI pet health assistant." on the first line, the question under it. */}
-            <p className={cn("mt-1 font-medium text-[#3d4b5c] dark:text-accent-muted", latin ? "text-[min(3.15vw,14px)]/[1.4]" : "line-clamp-3 text-[11.5px]/[1.35]")}>
+            <p className={cn("mt-1 font-medium text-[#3a5468] dark:text-accent-muted", latin ? "text-[min(3.15vw,14px)]/[1.4]" : "line-clamp-3 text-[11.5px]/[1.35]")}>
               {latin ? tr("aiIntro").split(/(?<=\.)\s+/).map((line, i, all) => <span key={i} className="block whitespace-nowrap">{line}{i === all.length - 1 ? <>{" "}<SolidPaw aria-hidden="true" className="mb-0.5 inline h-[1.1em] w-[1.1em] text-[#156b55] dark:text-primary" /></> : null}</span>) : <>{tr("aiIntro").split(/(?<=\.)\s+/)[0]} <SolidPaw aria-hidden="true" className="mb-0.5 inline h-[1.1em] w-[1.1em] text-[#156b55] dark:text-primary" /></>}
             </p>
           </div>
@@ -179,7 +179,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
 
         <section>
           <h2 className="flex items-center gap-2 text-[15px]/[1.2] font-bold text-[#13304a] dark:text-accent">
-            <Sparkles aria-hidden="true" className="h-5 w-5 shrink-0 fill-[#1d9a6c] text-[#1d9a6c] dark:fill-primary dark:text-primary" />{tr("aiTryAsking")}
+            <Sparkles aria-hidden="true" className="h-5 w-5 shrink-0 fill-[#1d9a6c] text-[#156b55] dark:fill-primary dark:text-primary" />{tr("aiTryAsking")}
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-2.5">
             {TOPICS.map((t) => {
@@ -190,7 +190,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e0f1e9] text-[#156b55] max-[379px]:h-7 max-[379px]:w-7 dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
                   <span className="min-w-0 flex-1">
                     <span className={cn("block font-bold leading-tight text-[#13304a] dark:text-accent", latin ? "text-[min(3.2vw,12.5px)] [overflow-wrap:break-word]" : "text-[12px] [overflow-wrap:break-word]")}>{tr(titles[t.key])}</span>
-                    <span className="mt-0.5 line-clamp-2 text-[11px] leading-[1.3] text-[#5b6878] dark:text-accent-subtle">{tr(subs[t.key])}</span>
+                    <span className="mt-0.5 line-clamp-2 text-[11px] leading-[1.3] text-[#3a5468] dark:text-accent-subtle">{tr(subs[t.key])}</span>
                   </span>
                   {latin ? <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#13304a] max-[399px]:hidden dark:text-accent" strokeWidth={2.4} /> : null}
                 </button>
@@ -220,7 +220,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e0f1e9] text-[#156b55] dark:bg-primary/15 dark:text-primary"><MessageCircleMore className="h-[18px] w-[18px]" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-bold text-[#13304a] dark:text-accent">{c.title}</span>
-                      <span className="mt-0.5 block text-[11.5px] text-[#5b6878] dark:text-accent-subtle">{timeAgo(c.updatedAt, locale)}</span>
+                      <span className="mt-0.5 block text-[11.5px] text-[#3a5468] dark:text-accent-subtle">{timeAgo(c.updatedAt, locale)}</span>
                     </span>
                     <ChevronRight className="h-5 w-5 shrink-0 text-[#13304a] dark:text-accent" />
                   </button>
@@ -245,11 +245,11 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
               disabled={loading}
               className={cn("max-h-24 min-h-[24px] min-w-0 flex-1 resize-none bg-transparent py-1 text-[13.5px] leading-6 text-accent outline-none placeholder:text-[#6b7785]", !input && "h-8 overflow-hidden")}
             />
-            <button type="submit" disabled={loading || !input.trim()} aria-label={tr("send")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1b7a55] text-white shadow-[0_4px_10px_rgba(17,115,101,0.3)] disabled:cursor-not-allowed disabled:opacity-90 dark:bg-primary">
+            <button type="submit" disabled={loading || !input.trim()} aria-label={tr("send")} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#156b55] text-white shadow-[0_4px_10px_rgba(17,115,101,0.3)] disabled:cursor-not-allowed disabled:opacity-90 dark:bg-primary">
               <Send className="h-5 w-5" />
             </button>
           </form>
-          <p className="flex items-center justify-center gap-1.5 rounded-full bg-[#e4f3eb] px-3 py-2 text-center text-[11px]/[1.35] text-[#24485a] dark:bg-primary/10 dark:text-accent-muted">
+          <p className="flex items-center justify-center gap-1.5 rounded-full bg-[#e4f3eb] px-3 py-2 text-center text-[11px]/[1.35] text-[#3a5468] dark:bg-primary/10 dark:text-accent-muted">
             <Info aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" />
             <span>{tr("aiGuidanceOnly")}</span>
             {input.length > MAX_CHARS - 100 ? <span className="tabular-nums text-accent-subtle">{input.length}/{MAX_CHARS}</span> : null}
@@ -260,7 +260,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
         <button type="button" onClick={onFindClinic} className="flex w-full items-center gap-2.5 rounded-[18px] border border-danger/20 bg-danger-light/50 px-3 py-2.5 text-left">
           <TriangleAlert className="h-5 w-5 shrink-0 text-danger-fg" />
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{tr("needUrgentHelp")}</span>
+            <span className="block text-[13px] font-semibold text-[#13304a] dark:text-accent">{tr("needUrgentHelp")}</span>
             <span className="block text-xs leading-snug text-accent-subtle">{tr("chatUrgentShort")}</span>
           </span>
           <ChevronRight className="h-4 w-4 shrink-0 text-danger-fg" />
@@ -310,7 +310,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
                   aria-label={tr("typeQuestionHere")}
                   disabled={loading}
                   // Grows with the question, up to four lines.
-                  className="max-h-[112px] min-h-[28px] min-w-0 flex-1 resize-none bg-transparent py-0.5 text-[17px]/[1.45] text-[#0f2a4d] outline-none [field-sizing:content] placeholder:text-[#5b7088] dark:text-accent"
+                  className="max-h-[112px] min-h-[28px] min-w-0 flex-1 resize-none bg-transparent py-0.5 text-[17px]/[1.45] text-[#0f2a4d] outline-none [field-sizing:content] placeholder:text-[#3a5468] dark:text-accent"
                 />
               )}
             />
@@ -345,7 +345,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
               <MessageCircleMore className="h-8 w-8" />
             </span>
             <div className="min-w-0 min-[1440px]:max-w-[calc(100%-400px)]">
-              <h2 className="text-[22px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[26px]/[1.2]">{tr("navAiChat")}</h2>
+              <h2 className="text-[22px]/[1.2] font-bold tracking-tight text-[#13304a] dark:text-accent sm:text-[26px]/[1.2]">{tr("navAiChat")}</h2>
               <p className="mt-1 text-[15px] text-[#0e4c5f] dark:text-accent-muted">{tr("aiChatTagline")}</p>
               <p className="mt-2 text-[13px] leading-relaxed text-accent-subtle">{tr("aiChatBannerBody")}</p>
             </div>
@@ -360,7 +360,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
         <section className={cn(card, "p-5", !current && "max-sm:border-0 max-sm:!bg-transparent max-sm:p-0 max-sm:shadow-none")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className={cn("text-[16px] font-bold text-[#0e3b43] dark:text-accent", !current && "max-sm:text-[15px]")}>{current ? tr("currentConversation") : tr("startNewChat")}</h3>
+              <h3 className={cn("text-[16px] font-bold text-[#13304a] dark:text-accent", !current && "max-sm:text-[15px]")}>{current ? tr("currentConversation") : tr("startNewChat")}</h3>
               {!current && <p className="text-xs text-accent-subtle sm:hidden">{tr("chatChooseTopic")}</p>}
             </div>
             {current && <Button variant="outline" size="sm" onClick={newChat} className="rounded-full border-primary/50 text-primary hover:bg-primary/5"><Plus />{tr("newChat")}</Button>}
@@ -378,7 +378,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
                 >
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary max-sm:h-8 max-sm:w-8"><t.icon className="h-5 w-5 max-sm:h-4 max-sm:w-4" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-semibold leading-tight text-[#0e3b43] [overflow-wrap:break-word] dark:text-accent">{tr(t.title)}</span>
+                    <span className="block text-[13px] font-semibold leading-tight text-[#13304a] [overflow-wrap:break-word] dark:text-accent">{tr(t.title)}</span>
                     <span className="block text-xs leading-snug text-accent-subtle max-sm:hidden">{tr(t.example)}</span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint group-hover:text-primary max-sm:hidden" />
@@ -422,7 +422,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
           <button type="button" onClick={onOpenVaccinations} className="flex w-full items-center gap-2.5 rounded-2xl border border-border bg-surface px-3 py-2.5 text-left shadow-xs active:scale-[0.99] sm:hidden">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Syringe className="h-[18px] w-[18px]" /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[13.5px] font-semibold text-[#0e3b43] dark:text-accent">{tr("chatVaxTitle")}</span>
+              <span className="block text-[13.5px] font-semibold text-[#13304a] dark:text-accent">{tr("chatVaxTitle")}</span>
               <span className="block truncate text-xs text-accent-subtle">{tr("chatVaxDesc")}</span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint" />
@@ -432,7 +432,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
         {/* Recent conversations */}
         <section className={cn(card, "p-5 max-sm:p-3.5")}>
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[16px] font-bold text-[#0e3b43] dark:text-accent max-sm:text-[15px]">{tr("recentConversations")}</h3>
+            <h3 className="text-[16px] font-bold text-[#13304a] dark:text-accent max-sm:text-[15px]">{tr("recentConversations")}</h3>
             {conversations.length > 3 && (
               <button type="button" onClick={() => setShowAll((v) => !v)} className="inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline">
                 {showAll ? tr("showFewer") : tr("viewAll")}<ArrowRight className="h-3.5 w-3.5" />
@@ -456,7 +456,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary max-sm:h-9 max-sm:w-9"><Icon className="h-5 w-5 max-sm:h-4 max-sm:w-4" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="flex items-baseline justify-between gap-3">
-                          <span className="truncate text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{c.title}</span>
+                          <span className="truncate text-[13px] font-semibold text-[#13304a] dark:text-accent">{c.title}</span>
                           <span className="shrink-0 text-xs text-accent-faint">{when(c.updatedAt)}</span>
                         </span>
                         <span className="block truncate text-xs text-accent-subtle">{c.preview}</span>
@@ -475,7 +475,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
       {/* Right column */}
       <aside className="space-y-5 max-sm:space-y-3">
         <section className={cn(card, "p-5 max-sm:hidden")}>
-          <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent"><ShieldCheck className="h-5 w-5 text-primary" />{tr("chatGuidelines")}</h3>
+          <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#13304a] dark:text-accent"><ShieldCheck className="h-5 w-5 text-primary" />{tr("chatGuidelines")}</h3>
           <ul className="mt-3 divide-y divide-border rounded-xl bg-surface-secondary/60">
             {([
               [PawPrint, "chatGuide1", "chatGuide1Desc"],
@@ -486,7 +486,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
               <li key={title} className="flex gap-3 p-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-primary shadow-xs"><Icon className="h-5 w-5" /></span>
                 <span>
-                  <span className="block text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{tr(title)}</span>
+                  <span className="block text-[13px] font-semibold text-[#13304a] dark:text-accent">{tr(title)}</span>
                   <span className="block text-xs leading-snug text-accent-subtle">{tr(desc)}</span>
                 </span>
               </li>
@@ -498,7 +498,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
           <div className="flex gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg"><TriangleAlert className="h-5 w-5" /></span>
             <div>
-              <h3 className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("needUrgentHelp")}</h3>
+              <h3 className="text-[15px] font-bold text-[#13304a] dark:text-accent">{tr("needUrgentHelp")}</h3>
               <p className="mt-1 text-xs leading-relaxed text-accent-muted">{tr("needUrgentHelpDesc")}</p>
             </div>
           </div>
@@ -508,7 +508,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
         <section className="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-2xl border border-danger/25 bg-danger-light/60 px-3 py-2.5 sm:hidden">
           <TriangleAlert className="h-5 w-5 shrink-0 text-danger-fg" />
           <span className="min-w-[55%] flex-1">
-            <span className="block text-[13.5px] font-semibold text-[#0e3b43] dark:text-accent">{tr("needUrgentHelp")}</span>
+            <span className="block text-[13.5px] font-semibold text-[#13304a] dark:text-accent">{tr("needUrgentHelp")}</span>
             <span className="block text-xs leading-snug text-accent-subtle [overflow-wrap:anywhere]">{tr("chatUrgentShort")}</span>
           </span>
           <Button variant="dangerOutline" onClick={onFindClinic} className="h-auto min-h-9 shrink-0 whitespace-normal rounded-full px-3 py-1.5 text-[12.5px] leading-tight max-[360px]:[&>svg]:hidden"><MapPin />{tr("phFindClinic")}</Button>
@@ -520,7 +520,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
           <div className="flex gap-3">
             <PawPrint className="mt-0.5 h-6 w-6 shrink-0 fill-current text-primary" />
             <div>
-              <h3 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("healthyPetsHappierLine")}</h3>
+              <h3 className="text-[14px] font-bold text-[#13304a] dark:text-accent">{tr("healthyPetsHappierLine")}</h3>
               <p className="mt-1 text-xs leading-relaxed text-accent-subtle">{tr("hereToHelpCare")} <Heart className="inline h-3.5 w-3.5 align-[-2px] text-primary" /></p>
             </div>
           </div>

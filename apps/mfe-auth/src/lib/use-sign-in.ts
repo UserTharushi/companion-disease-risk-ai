@@ -45,6 +45,8 @@ export function useSignIn() {
       saveSelectedRole(authenticatedRole);
       saveProfileName(displayName || email.split("@")[0], authenticatedRole);
       saveAccessToken(token);
+      // Notifications are offered once, right after this sign-in (PushLoginPrompt), and nowhere else.
+      try { sessionStorage.setItem("sathsuwa_push_ask", "1"); } catch { /* private mode */ }
 
       // Sync the locally chosen language to the profile so backend agents
       // (monitoring notifications) use it too

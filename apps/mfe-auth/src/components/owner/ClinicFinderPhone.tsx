@@ -70,16 +70,17 @@ export function ClinicFinderPhone({
         height={42.25}
         clear={46}
         stroke={false}
-        icon={<SolidPaw className="h-[1.35em] w-[1.35em] text-[#1d8a60] dark:text-primary" />}
+        icon={null}
         title={tr("kkClinicsTitle")}
         subtitle={tr("kkClinicsSub")}
+        titleClass="whitespace-nowrap text-[min(5.4vw,22px)]/[1.15]"
+        below={tabs}
       />
-      {tabs}
 
       {/* Your Location | Search within — as drawn; tapping the location finds it */}
       <div className="flex items-stretch rounded-[24px] bg-white shadow-[0_6px_20px_rgba(14,59,67,0.07)] dark:bg-surface">
         <button type="button" onClick={onLocate} disabled={locating} className="flex min-w-0 flex-1 items-center gap-2.5 py-3 pl-3.5 pr-2 text-left">
-          <MapPin aria-hidden="true" className="h-6 w-6 shrink-0 text-[#1d8a60] dark:text-primary" strokeWidth={1.9} />
+          <MapPin aria-hidden="true" className="h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.9} />
           <span className="min-w-0">
             <span className="block text-[12px] text-[#3a5468] dark:text-accent-muted">{tr("yourLocation")}</span>
             <span className={cn("block truncate text-[min(3.4vw,14px)] font-semibold", NAVY)}>{locating ? tr("locating") : userLocation ? `${userLocation.latitude.toFixed(4)}, ${userLocation.longitude.toFixed(4)}` : tr("useMyLocationShort")}</span>
@@ -88,12 +89,12 @@ export function ClinicFinderPhone({
         <span aria-hidden="true" className="my-3 w-px shrink-0 bg-[#e3ebe8] dark:bg-border" />
         <DropdownMenu.Root modal={false}>
           <DropdownMenu.Trigger disabled={!userLocation} className="group flex min-w-0 flex-1 items-center gap-2.5 py-3 pl-3 pr-3 text-left outline-none disabled:opacity-60">
-            <Navigation aria-hidden="true" className="h-[22px] w-[22px] shrink-0 text-[#1d8a60] dark:text-primary" strokeWidth={1.9} />
+            <Navigation aria-hidden="true" className="h-[22px] w-[22px] shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.9} />
             <span className="min-w-0 flex-1">
               <span className="block text-[12px] text-[#3a5468] dark:text-accent-muted">{tr("kkSearchWithin")}</span>
               <span className={cn("block truncate text-[min(3.4vw,14px)] font-semibold", NAVY)}>{radius ? tr("pdKm").replace("{km}", radius) : tr("anyDistance")}</span>
             </span>
-            <ChevronDown className="h-5 w-5 shrink-0 text-[#123a48] transition-transform group-data-[state=open]:rotate-180 dark:text-accent" />
+            <ChevronDown className="h-5 w-5 shrink-0 text-[#13304a] transition-transform group-data-[state=open]:rotate-180 dark:text-accent" />
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content align="end" sideOffset={6} className="z-50 w-52 rounded-xl border border-border bg-surface p-1.5 shadow-lg">
@@ -117,7 +118,7 @@ export function ClinicFinderPhone({
         ) : (
           <div className="flex h-[150px] items-center justify-center bg-[#eef6f3] px-6 text-center text-[13px] text-accent-subtle dark:bg-surface-secondary">{tr("pcMapHint")}</div>
         )}
-        <button type="button" onClick={onLocate} disabled={locating} className="absolute right-2.5 top-2.5 z-[500] inline-flex h-9 max-w-[60%] items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#123a48] shadow-md disabled:opacity-60 dark:bg-surface dark:text-accent">
+        <button type="button" onClick={onLocate} disabled={locating} className="absolute right-2.5 top-2.5 z-[500] inline-flex h-9 max-w-[60%] items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#13304a] shadow-md disabled:opacity-60 dark:bg-surface dark:text-accent">
           <LocateFixed className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{locating ? tr("locating") : tr("useMyLocationShort")}</span>
         </button>
       </div>
@@ -126,7 +127,7 @@ export function ClinicFinderPhone({
       {/* Search + Filter */}
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#3a4a5c] dark:text-accent-subtle" />
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#3a5468] dark:text-accent-subtle" />
           <input
             type="search"
             value={query}
@@ -138,7 +139,7 @@ export function ClinicFinderPhone({
           />
         </div>
         <DropdownMenu.Root modal={false}>
-          <DropdownMenu.Trigger className={cn("group relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border bg-white px-3.5 text-[13px] font-semibold shadow-[0_4px_14px_rgba(14,59,67,0.06)] outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-surface", filtered ? "border-[#156b55]/50 text-[#156b55] dark:border-primary dark:text-primary" : "border-[#e3efea] text-[#0e3b43] dark:border-border dark:text-accent")}>
+          <DropdownMenu.Trigger className={cn("group relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border bg-white px-3.5 text-[13px] font-semibold shadow-[0_4px_14px_rgba(14,59,67,0.06)] outline-none focus-visible:ring-2 focus-visible:ring-primary dark:bg-surface", filtered ? "border-[#156b55]/50 text-[#156b55] dark:border-primary dark:text-primary" : "border-[#e3efea] text-[#13304a] dark:border-border dark:text-accent")}>
             <SlidersHorizontal className="h-[18px] w-[18px]" />{tr("pcFilter")}
             <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
             {filtered ? <span aria-hidden="true" className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-[#156b55] dark:bg-primary" /> : null}
@@ -165,13 +166,13 @@ export function ClinicFinderPhone({
       <section ref={listRef} className="scroll-mt-24">
         <div className="flex items-center justify-between gap-2">
           <h3 className={cn("flex min-w-0 items-center gap-2 text-[min(3.9vw,16px)] font-bold", NAVY)}>
-            <SolidPaw aria-hidden="true" className="h-5 w-5 shrink-0 text-[#1d8a60] dark:text-primary" />
+            <SolidPaw aria-hidden="true" className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />
             <span className="min-w-0">{userLocation ? tr("nearbyClinics") : tr("clinicsOnSathsuwa")}</span>
             <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#e3f4ec] px-1.5 text-[12px] font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{clinics.length}</span>
           </h3>
           {userLocation ? (
             <DropdownMenu.Root modal={false}>
-              <DropdownMenu.Trigger className="group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#e3efea] bg-white px-3 text-[12.5px] font-medium text-[#123a48] shadow-[0_4px_14px_rgba(14,59,67,0.06)] outline-none dark:border-border dark:bg-surface dark:text-accent">
+              <DropdownMenu.Trigger className="group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#e3efea] bg-white px-3 text-[12.5px] font-medium text-[#13304a] shadow-[0_4px_14px_rgba(14,59,67,0.06)] outline-none dark:border-border dark:bg-surface dark:text-accent">
                 {sort === "nearest" ? tr("sortNearest") : tr("sortName")}<ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />
               </DropdownMenu.Trigger>
               <DropdownMenu.Portal>
@@ -205,14 +206,14 @@ export function ClinicFinderPhone({
                       <span className="flex min-w-0 flex-wrap items-center gap-x-1 text-[12px] text-[#3a5468] dark:text-accent-muted">
                         {c.ratingCount && c.ratingAvg !== undefined ? <>
                           <Star aria-hidden="true" className="h-3.5 w-3.5 shrink-0 fill-star text-star" />
-                          <span className="font-bold text-[#14304a] dark:text-accent">{c.ratingAvg.toFixed(1)}</span>
+                          <span className="font-bold text-[#13304a] dark:text-accent">{c.ratingAvg.toFixed(1)}</span>
                           <span>{tr(c.ratingCount === 1 ? "pdReviewCount1" : "pdReviewCountN").replace("{n}", String(c.ratingCount))}</span>
                         </> : null}
                         {c.ratingCount && c.distanceKm !== null ? <span aria-hidden="true">·</span> : null}
                         {c.distanceKm !== null ? <span>{c.distanceKm.toFixed(1)} km</span> : null}
                       </span>
                     ) : null}
-                    {c.address ? <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-[#3a5468] dark:text-accent-muted"><MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#1d8a60] dark:text-primary" /><span className="truncate">{c.address}</span></span> : null}
+                    {c.address ? <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-[#3a5468] dark:text-accent-muted"><MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{c.address}</span></span> : null}
                     <OpenStatusPill short hours={c.openingHours} className="w-fit whitespace-nowrap py-[3px] text-[11.5px]" />
                   </button>
                   <button type="button" onClick={() => onOpenClinic(c.id)} aria-label={c.name} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e3f4ec] text-[#156b55] dark:bg-primary/15 dark:text-primary">
@@ -242,7 +243,7 @@ export function ClinicFinderPhone({
         <TriangleAlert aria-hidden="true" className="h-8 w-8 shrink-0 fill-[#e03131] text-white dark:fill-danger dark:text-surface" />
         <div className="min-w-0 flex-1">
           <p className="text-[13px] font-bold text-[#c92a2a] dark:text-danger-fg">{tr("needUrgentHelp")}</p>
-          <p className="text-[11.5px]/[1.35] text-[#3a4a5c] dark:text-accent-muted">{tr("pcUrgentBody")}</p>
+          <p className="text-[11.5px]/[1.35] text-[#3a5468] dark:text-accent-muted">{tr("pcUrgentBody")}</p>
         </div>
         <button type="button" onClick={urgent} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#fcdede] px-3 text-[12px] font-semibold text-[#c92a2a] dark:bg-danger/20 dark:text-danger-fg">
           {tr("pcGetHelp")}<ArrowRight className="h-4 w-4" />

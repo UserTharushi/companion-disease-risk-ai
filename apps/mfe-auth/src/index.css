@@ -29,8 +29,8 @@
     --color-border: 216 233 228;
     --color-border-subtle: 228 242 238;
     --color-border-strong: 190 214 207;
-    --color-accent: 12 37 54;                /* primary text (navy ink) */
-    --color-accent-muted: 40 62 78;          /* body text */
+    --color-accent: 19 48 74;                /* primary text (navy ink, #13304a — the one heading colour) */
+    --color-accent-muted: 58 84 104;         /* body text (#3a5468 — the one secondary-text colour) */
     --color-accent-subtle: 52 74 90;         /* secondary text, 8.0:1+ */
     --color-accent-faint: 80 100 112;        /* captions, placeholders, 5.3:1+ */
     --color-primary: 21 107 85;              /* SathSuwā green (#156b55, the designs' buttons) — 6.3:1 with white */

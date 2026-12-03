@@ -19,7 +19,7 @@ import { resolveOwners } from "./appointment.routes";
 import { PetAccessGrantModel } from "../models/clinic.models";
 import { petName } from "../services/reminders";
 import express from "express";
-import { PAYHERE_SANDBOX, checkoutFor, payhereConfigured, safeBase, verifyNotify } from "../services/payhere";
+import { PAYHERE_SANDBOX, checkoutFor, payhereAllowedFor, payhereConfigured, safeBase, verifyNotify } from "../services/payhere";
 
 /**
  * /api/shop — products, orders and bank-transfer payment.
@@ -199,6 +199,36 @@ const bankReady = (s: { bankName?: string; accountName?: string; accountNumber?:
 // ── Notifications ──────────────────────────────────────────────────────────
 type ShopNotice = "shop_order_confirmed" | "shop_order_received_slip" | "shop_order_received_pay" | "shop_payment_confirmed" | "shop_payment_rejected" | "shop_order_shipped" | "shop_order_delivered" | "shop_order_cancelled" | "shop_order_expired";
 
+/** Same line as the admin product cards' "Low stock" badge. */
+const LOW_STOCK = 5;
+const AUTH_URL = process.env.AUTH_SERVICE_URL || "http://localhost:4001";
+
+/**
+ * After an order reserves stock: every active admin is told (in their language) about each item that is now low
+ * (≤5) or out. Once per item, level and day (dedupeKey), so a busy item doesn't ring the bell on every sale.
+ * Best-effort — the order is already placed.
+ */
+async function alertLowStock(productIds: string[]) {
+  try {
+    const products = await ShopProductModel.find({ _id: { $in: productIds }, stock: { $lte: LOW_STOCK } }).select("name stock").lean();
+    if (!products.length) return;
+    const res = await fetch(`${AUTH_URL}/api/auth/admins`, { headers: { "x-service-key": process.env.SERVICE_KEY || "internal-dev-key" } });
+    const admins = res.ok ? (((await res.json()) as { data?: { ids?: string[] } }).data?.ids ?? []) : [];
+    const day = new Date().toISOString().slice(0, 10);
+    await Promise.all(admins.flatMap((adminId) => products.map(async (p) => {
+      const key = p.stock < 1 ? "shop_stock_out" : "shop_stock_low";
+      const { title, body } = notifyCopy(key, await recipientLanguage(adminId), p.stock < 1 ? p.name : `${p.name} (${p.stock})`);
+      await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: adminId, type: key, title, body, data: { productId: String(p._id), stock: p.stock }, dedupeKey: `${key}:${String(p._id)}:${day}` }),
+      }).catch(() => undefined);
+    })));
+  } catch {
+    // ignore: the alert is a convenience
+  }
+}
+
 async function notifyOwner(order: ShopOrderDocument | any, key: ShopNotice) {
   try {
     const language = await recipientLanguage(order.ownerId);
@@ -226,10 +256,16 @@ async function restock(order: { items: Array<{ productId: string; qty: number }>
 }
 
 // ── Settings ───────────────────────────────────────────────────────────────
-shopRouter.get("/settings", requireRole(), async (_req, res, next) => {
+shopRouter.get("/settings", requireRole(), async (req, res, next) => {
   try {
     const s = await settings();
-    res.json({ success: true, data: { ...s, _id: undefined, bankReady: bankReady(s), cardTestMode: CARD_TEST_MODE, payhereEnabled: payhereConfigured, payhereSandbox: PAYHERE_SANDBOX } });
+    // PayHere only where PayHere has approved the address the app is opened from (?host=); elsewhere the card
+    // option uses the test-card checkout. No host given (older clients) = as configured.
+    // The page's address: ?host= from current clients, else the Referer / Origin the browser sent (an older
+    // cached app sends neither query nor guarantee, so with nothing to go on PayHere is not offered).
+    const host = typeof req.query.host === "string" && req.query.host ? req.query.host : String(req.headers.referer || req.headers.origin || "");
+    const payhereEnabled = payhereAllowedFor(host);
+    res.json({ success: true, data: { ...s, _id: undefined, bankReady: bankReady(s), cardTestMode: CARD_TEST_MODE, payhereEnabled, payhereSandbox: PAYHERE_SANDBOX } });
   } catch (err) { next(err); }
 });
 
@@ -400,6 +436,7 @@ shopRouter.post("/orders", requireRole("owner"), async (req, res, next) => {
       const apiBase = safeBase(pay?.notifyBase) ?? appBase;
       const email = text(pay?.email, 120);
       if (!appBase || !apiBase) return fail(res, 400, "Payment return address is not valid", "payhere_base");
+      if (!payhereAllowedFor(appBase)) return fail(res, 409, "PayHere is not available from this address", "payhere_domain");
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(res, 400, "A valid email is needed for card payment", "payhere_email");
       payhere = { email, appBase, apiBase };
     } else if (method === "bank_transfer") {
@@ -484,6 +521,7 @@ shopRouter.post("/orders", requireRole("owner"), async (req, res, next) => {
       }
       // Tell the owner straight away — confirmed (card) or received (bank).
       await notifyOwner(order, card ? "shop_order_confirmed" : slip ? "shop_order_received_slip" : "shop_order_received_pay");
+      void alertLowStock(reserved.map((r) => r.productId));
       res.status(201).json({ success: true, data: mapOrder(order.toObject()) });
     } catch (err) {
       await restock({ items: reserved });
@@ -503,6 +541,7 @@ shopRouter.post("/orders/:id/payhere", requireRole("owner"), async (req, res, ne
     const apiBase = safeBase(req.body?.notifyBase) ?? appBase;
     const email = text(req.body?.email, 120);
     if (!appBase || !apiBase || !email) return fail(res, 400, "Payment details are incomplete", "payhere_base");
+    if (!payhereAllowedFor(appBase)) return fail(res, 409, "PayHere is not available from this address", "payhere_domain");
     res.json({ success: true, data: checkoutFor({ ...order.toObject(), id: String(order._id) }, { email, appBase, apiBase }) });
   } catch (err) { next(err); }
 });

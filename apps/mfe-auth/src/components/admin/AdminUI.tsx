@@ -18,8 +18,8 @@ export function AdminPageHeader({ icon: Icon, title, subtitle, action }: { icon:
           <Icon className="h-8 w-8 max-sm:h-5 max-sm:w-5 sm:h-9 sm:w-9" strokeWidth={1.75} />
         </span>
         <div className="min-w-0">
-          <h2 className="text-[24px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent max-sm:text-[17px]/[1.25] sm:text-[28px]/[1.2]">{title}</h2>
-          {subtitle ? <p className="mt-1 text-[14px] text-[#4b6475] dark:text-accent-subtle max-sm:mt-0.5 max-sm:text-[13px] sm:text-[15px]">{subtitle}</p> : null}
+          <h2 className="text-[24px]/[1.2] font-bold tracking-tight text-[#13304a] dark:text-accent max-sm:text-[17px]/[1.25] sm:text-[28px]/[1.2]">{title}</h2>
+          {subtitle ? <p className="mt-1 text-[14px] text-[#3a5468] dark:text-accent-subtle max-sm:mt-0.5 max-sm:text-[13px] sm:text-[15px]">{subtitle}</p> : null}
         </div>
       </div>
       {action ? <div className="flex flex-wrap items-center gap-2">{action}</div> : null}
@@ -47,7 +47,7 @@ export function FilterSelect<T extends string>({ value, options, onChange, label
   const language = useLanguageStore((st) => st.language);
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger aria-label={label} data-long={language !== "en" && (current?.label.length ?? 0) > 14} className={cn("group inline-flex h-11 min-w-[150px] items-center justify-between gap-3 rounded-full max-sm:h-auto max-sm:min-h-9 max-sm:py-1 max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[calc(50%-4px)] max-[399px]:data-[long=true]:basis-full max-sm:gap-1.5 max-sm:pl-3 max-sm:pr-2.5 max-sm:text-[13px] border border-[#dfece7] bg-surface pl-4 pr-3.5 text-[14px] font-medium text-[#0e3b43] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent", className)}>
+      <DropdownMenu.Trigger aria-label={label} data-long={language !== "en" && (current?.label.length ?? 0) > 14} className={cn("group inline-flex h-11 min-w-[150px] items-center justify-between gap-3 rounded-full max-sm:h-auto max-sm:min-h-9 max-sm:py-1 max-sm:min-w-0 max-sm:flex-1 max-sm:basis-[calc(50%-4px)] max-[399px]:data-[long=true]:basis-full max-sm:gap-1.5 max-sm:pl-3 max-sm:pr-2.5 max-sm:text-[13px] border border-[#dfece7] bg-surface pl-4 pr-3.5 text-[14px] font-medium text-[#13304a] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent", className)}>
         <span className="flex min-w-0 items-center gap-2">{Icon ? <Icon className={cn("h-4 w-4 shrink-0 text-[#156b55] dark:text-primary", language !== "en" && "max-[399px]:hidden")} /> : null}{/* phones: long SI/TA labels wrap instead of being cut */}<span className="truncate max-sm:whitespace-normal max-sm:text-left max-sm:leading-tight">{current?.label}</span></span>
         <ChevronDown className="h-4 w-4 shrink-0 text-accent-faint transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
       </DropdownMenu.Trigger>
@@ -73,7 +73,7 @@ export function MoreMenu({ actions, label }: { actions: MenuAction[]; label: str
   if (!items.length) return null;
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger aria-label={label} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#0e3b43] outline-none transition-colors hover:bg-surface-secondary focus-visible:ring-2 focus-visible:ring-primary dark:text-accent">
+      <DropdownMenu.Trigger aria-label={label} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#13304a] outline-none transition-colors hover:bg-surface-secondary focus-visible:ring-2 focus-visible:ring-primary dark:text-accent">
         <MoreVertical className="h-5 w-5" />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -122,8 +122,8 @@ export function DateRangeFilter({ from, to, onChange, labels, locale, className 
         onClick={() => setOpen((o) => !o)}
         className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-[#dfece7] bg-surface px-4 text-left text-[14px] outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary dark:border-border"
       >
-        <CalendarDays className="h-[18px] w-[18px] shrink-0 text-[#4b6475] dark:text-accent-muted" strokeWidth={1.75} />
-        <span className={cn("min-w-0 flex-1 truncate", text ? "text-[#0e3b43] dark:text-accent" : "text-accent-faint")}>{text || labels.placeholder}</span>
+        <CalendarDays className="h-[18px] w-[18px] shrink-0 text-[#3a5468] dark:text-accent-muted" strokeWidth={1.75} />
+        <span className={cn("min-w-0 flex-1 truncate", text ? "text-[#13304a] dark:text-accent" : "text-accent-faint")}>{text || labels.placeholder}</span>
         {text ? (
           <span role="button" tabIndex={0} aria-label={labels.clear} onClick={(e) => { e.stopPropagation(); onChange("", ""); }} onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); onChange("", ""); } }} className="rounded-full p-1 text-accent-faint hover:bg-surface-secondary hover:text-accent">
             <X className="h-3.5 w-3.5" />

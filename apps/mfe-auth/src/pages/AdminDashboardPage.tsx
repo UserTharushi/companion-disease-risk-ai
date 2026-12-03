@@ -9,6 +9,7 @@ import { AdminDeskStat, AdminQuickTiles, AdminStatCard, PlatformActivityChart, R
 import { OwnerGreetingBanner } from "../components/owner/OwnerDesk";
 import { listOrders, type ShopOrder } from "../lib/shop-api";
 import { PawPrint, ShoppingCart, Ticket as TicketIcon, UserRound } from "lucide-react";
+import { AdminTopHero } from "../components/ui/phone-art-hero";
 import { FilterBar, FilterSelect, InfoBar, MoreMenu, StatusChip } from "../components/admin/AdminUI";
 import { summarizeHours } from "../lib/opening-hours";
 import { ClinicReviewModeration } from "../components/admin/ClinicReviewModeration";
@@ -77,7 +78,6 @@ import {
   ChevronRight,
   ClipboardCheck,
   Eye,
-  LayoutDashboard,
   LifeBuoy,
   House,
   Mail,
@@ -92,14 +92,17 @@ import {
   User,
   X,
 } from "lucide-react";
-import { AlarmClock, ArrowDownAZ, ArrowRight, Ban, CalendarCheck, CalendarDays, CalendarClock, Clock, Funnel, Hospital, CircleCheck, CirclePause, CircleX, FileText, IdCard, LayoutGrid, Power, Settings, Star, ShieldCheck as ShieldCheckIcon, ShoppingBag as ShopBagIcon, Users } from "lucide-react";
+import { CircleMinus, AlarmClock, ArrowDownAZ, ArrowRight, Ban, CalendarCheck, CalendarDays, CalendarClock, Clock, Hospital, CircleCheck, CirclePause, CircleX, FileText, IdCard, LayoutGrid, Power, Settings, Star, ShieldCheck as ShieldCheckIcon, ShoppingBag as ShopBagIcon, Users } from "lucide-react";
 import { AdminSupportSection } from "../components/admin/AdminSupportSection";
 import { PhonePillTabs } from "../components/ui/role-phone";
-import { PhoneDetailPage, PhoneListHeading, PhoneSearch, VetPageCard } from "../components/ui/role-phone";
-import vetsCardArt from "../assets/images/vets-card-art.webp";
-import clinicsCardArt from "../assets/images/clinics-card-art.webp";
-import adminCardArt from "../assets/images/admin-card-art.webp";
-import approvalsCardArt from "../assets/images/approvals-card-art.webp";
+import { PhoneDetailPage, PhoneSearch } from "../components/ui/role-phone";
+import { AD_CARD, AD_NAVY, AD_SUB, AdminFilterMenu, AdminHero, AdminNoteCard, AdminPill, PILL } from "../components/admin/AdminPhone";
+import { SolidPaw } from "../components/ui/solid-paw";
+import { FormShell } from "../components/ui/form-shell";
+import vetApptsHero from "../assets/images/vet-appts-hero-d1.webp";
+import admApprArt from "../assets/images/adm-appr-card-d2.webp";
+import admVetsArt from "../assets/images/adm-vets-card-d2.webp";
+import admClinicsArt from "../assets/images/adm-clinics-card-d2.webp";
 import adminShield from "../assets/images/admin-shield.webp";
 import { SortMenu } from "../components/ui/sort-menu";
 import { useIsPhone } from "../lib/use-phone";
@@ -384,7 +387,7 @@ export function AdminDashboardPage() {
 
   const openTicketCount = tickets.filter((ticket) => ticket.status !== "resolved").length;
   const sidebarItems: Array<{ id: AdminSection; label: string; shortLabel?: string; icon: typeof User; badge?: number }> = [
-    { id: "overview", label: tr("navOverview"), shortLabel: tr("phNavOverview"), icon: LayoutDashboard },
+    { id: "overview", label: tr("navOverview"), shortLabel: tr("phNavOverview"), icon: LayoutGrid },
     { id: "approvals", label: tr("approvals"), shortLabel: tr("phNavApprovals"), icon: ClipboardCheck, badge: openApprovals },
     { id: "veterinarians", label: tr("veterinarians"), shortLabel: tr("vetsShort"), icon: Stethoscope },
     { id: "clinics", label: tr("clinics"), shortLabel: tr("phNavClinics"), icon: Building2 },
@@ -428,6 +431,8 @@ export function AdminDashboardPage() {
   // The vet sign-up whose full details are open for review.
   const [reviewingApprovalId, setReviewingApprovalId] = useState<string | null>(null);
   const [approvalTab, setApprovalTab] = useState<"pending" | "decided">("pending");
+  // Phones ("SathSuwā Veterinary Approvals Dashboard.png"): Pending / Approved / All.
+  const [approvalView, setApprovalView] = useState<"pending" | "approved" | "rejected" | "all">("all");
   const [vetFilter, setVetFilter] = useState<"all" | "active" | "pending" | "inactive">("all");
   const [vetSearch, setVetSearch] = useState("");
   const [vetSpec, setVetSpec] = useState<string>("all");
@@ -938,6 +943,8 @@ export function AdminDashboardPage() {
   const vetQuery = vetSearch.trim().toLowerCase();
   const vetSpecializations = [...new Set(veterinarians.map((v) => v.specialization.trim()).filter(Boolean))].sort();
   const visibleVets = veterinarians.filter((vet) => {
+    // Phones: sign-up requests are decided in Approvals, so the list holds active and inactive vets only.
+    if (isPhone && (vet.status === "pending" || vet.status === "rejected")) return false;
     if (vetFilter !== "all" && vet.status !== vetFilter) return false;
     if (vetSpec !== "all" && vet.specialization.trim() !== vetSpec) return false;
     return !vetQuery || [vet.name, vet.email, vet.doctorRegistrationNumber].some((v) => (v || "").toLowerCase().includes(vetQuery));
@@ -968,6 +975,11 @@ export function AdminDashboardPage() {
         headerActions={<NotificationCenter />}
         // Phones: as in the owner app — the floating tab bar, and a back arrow on every section but the Overview.
         floatingTabs
+        // Vets as the raised middle button (as AI Chat for owners); a menu button by the logo.
+        featuredId="veterinarians"
+        phoneMenu
+        // Phones: every section opens with a Bookings-style hero under a floating header.
+        tintHeader={isPhone}
         // Desktop: the owner / vet shell ("SathSuwā Pet Care Admin Dashboard mn.png") — logo in the sidebar,
         // controls floating on the page, mint page; the active item is the mint pill with the green edge bar.
         deskTheme
@@ -977,45 +989,68 @@ export function AdminDashboardPage() {
             {/* ─── Dashboard (phones: SathSuwa Admin Dashboard Overview) ─── */}
             {activeSection === "overview" && isPhone && (
               <div className="space-y-3 animate-in">
-                {/* "SathSuwā Pet Health Overview ad.png": greeting card, four number tiles, Platform overview. */}
-                <VetPageCard art={adminCardArt} clear={0.581} overflow={0.0557} ratio={0.1701} from="#e5faef" to="#d2f3e5" wide iconImage={adminShield} title={`${greeting}, ${firstName}!`} subtitle={tr("phAdmTagline")} />
-                {modelInfo && !aiOnline && (
-                  <button type="button" onClick={() => handleSelectSection("ai-insights")} className="flex w-full items-center gap-3 rounded-2xl border border-warning/30 bg-warning-light px-3 py-2.5 text-left text-[13px] text-warning-fg">
-                    <Brain className="h-5 w-5 shrink-0" />
-                    <span className="min-w-0 flex-1"><span className="font-semibold">{tr("aiSystems")}</span> · {tr("degradedStatus")}</span>
-                    <ChevronRight className="h-4 w-4 shrink-0" />
+                {/* "Mint Pet Health Dashboard.png": the design's whole top, greeting / name / line / View Details on its left. */}
+                <AdminTopHero eyebrow={`${greeting},`} title={`${firstName}!`} subtitle={tr("g1AdmSub")} footer={(
+                  <button type="button" onClick={() => document.getElementById("adm-ov-chart")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+                    className="inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full bg-white px-3.5 py-1 text-left text-[12px]/[1.2] font-semibold text-[#156b55] shadow-[0_3px_12px_rgba(14,59,67,0.10)] active:scale-[0.98] dark:bg-surface dark:text-primary">
+                    <span className="min-w-0">{tr("g1ViewDetails")}</span><ArrowRight className="h-3.5 w-3.5 shrink-0" />
                   </button>
-                )}
-                {/* Four number tiles: icon circle, number, label, a chevron and a coloured wave (design). Sinhala / Tamil
-                    labels are too long for a quarter of the screen, so there the tiles are 2 × 2 with the icon beside
-                    the number and the label wrapping whole words. */}
-                <div className={cn("grid gap-1.5", language === "en" ? "grid-cols-4" : "grid-cols-2")}>
+                )} />
+
+                {/* Four white number cards, 2 x 2: tinted icon disc, number, label, a small chevron disc */}
+                <div className="relative grid grid-cols-2 gap-2.5">
                   {([
-                    { icon: CalendarCheck, value: openApprovals, label: tr("pendingApprovals"), circle: "bg-[#dff3ea] text-[#156b55]", wave: "#bfe9d3", go: () => handleSelectSection("approvals") },
-                    { icon: Stethoscope, value: activeVetCount, label: tr("activeVeterinarians"), circle: "bg-[#dcecfb] text-[#2563a8]", wave: "#c7defa", go: () => handleSelectSection("veterinarians") },
-                    { icon: Building2, value: clinicsLoading ? "…" : activeClinicCount, label: tr("activeClinics"), circle: "bg-[#ece4fb] text-[#7c4ddb]", wave: "#ddd0f8", go: () => handleSelectSection("clinics") },
-                    { icon: CalendarCheck, value: appointments.length, label: tr("totalBookings"), circle: "bg-[#fdebd0] text-[#d97706]", wave: "#fbe1b8", go: undefined },
-                  ] as const).map((t) => language !== "en" ? (
-                    <button key={t.label} type="button" disabled={!t.go} onClick={t.go} className="relative flex min-w-0 items-center gap-2 overflow-hidden rounded-[16px] border border-[#e8f0ed] bg-surface px-2 pb-3.5 pt-2.5 text-left shadow-[0_4px_14px_rgba(14,59,67,0.05)] disabled:cursor-default dark:border-border">
-                      <svg aria-hidden="true" viewBox="0 0 100 24" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-3 w-full"><path d="M0 14 C25 4 55 22 100 8 L100 24 L0 24 Z" fill={t.wave} opacity="0.7" /></svg>
-                      <span className={cn("relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", t.circle)}><t.icon className="h-4 w-4" /></span>
-                      <span className="relative min-w-0 flex-1">
-                        <span className="block text-[17px] font-bold leading-tight tabular-nums text-[#0d2a4a] dark:text-accent">{t.value}</span>
-                        <span className="block text-xs leading-tight text-[#2d3b55] dark:text-accent-subtle">{t.label}</span>
-                      </span>
-                    </button>
-                  ) : (
-                    <button key={t.label} type="button" disabled={!t.go} onClick={t.go} className="relative flex min-w-0 flex-col items-center overflow-hidden rounded-[16px] border border-[#e8f0ed] bg-surface px-1 pb-2 pt-2 text-center shadow-[0_4px_14px_rgba(14,59,67,0.05)] disabled:cursor-default dark:border-border">
-                      <svg aria-hidden="true" viewBox="0 0 100 24" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-5 w-full"><path d="M0 14 C25 4 55 22 100 8 L100 24 L0 24 Z" fill={t.wave} opacity="0.7" /></svg>
-                      <span className={cn("relative flex h-8 w-8 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", t.circle)}><t.icon className="h-4 w-4" /></span>
-                      <span className="relative mt-0.5 text-[17px] font-bold leading-tight tabular-nums text-[#0d2a4a] dark:text-accent">{t.value}</span>
-                      <span className="relative line-clamp-2 min-h-[2lh] w-full text-xs leading-tight text-[#2d3b55] dark:text-accent-subtle">{t.label}</span>
-                      {t.go ? <span className="relative mt-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white/90 text-[#0d2a4a] shadow-[0_1px_3px_rgba(14,59,67,0.12)] dark:bg-surface dark:text-accent"><ChevronRight className="h-3.5 w-3.5" /></span> : <span className="mt-0.5 h-5" />}
-                    </button>
+                    { icon: CalendarCheck, value: openApprovals, label: tr("d3AdmPending"), disc: "bg-[#dcf3e8] text-[#156b55]", go: () => handleSelectSection("approvals") },
+                    { icon: Stethoscope, value: activeVetCount, label: tr("g1AdmVets"), disc: "bg-[#e1ecfb] text-[#2f6fd0]", go: () => handleSelectSection("veterinarians") },
+                    { icon: Building2, value: clinicsLoading ? "…" : activeClinicCount, label: tr("d3AdmClinics"), disc: "bg-[#ece4fb] text-[#7c4ddb]", go: () => handleSelectSection("clinics") },
+                    { icon: CalendarCheck, value: appointments.length, label: tr("d3AdmBookings"), disc: "bg-[#fdeedb] text-[#e08a1e]", go: () => handleSelectSection("clinics") },
+                  ] as const).map((c) => (
+                    language === "en" ? (
+                      <button key={c.label} type="button" onClick={c.go} className="relative flex min-w-0 items-center gap-2.5 rounded-[18px] bg-white py-3 pl-2.5 pr-2 text-left max-[389px]:gap-2 max-[389px]:pl-2 shadow-[0_4px_16px_rgba(14,59,67,0.07)] active:scale-[0.99] disabled:cursor-default dark:bg-surface">
+                        <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full max-[389px]:h-10 max-[389px]:w-10 dark:bg-primary/15 dark:text-primary", c.disc)}><c.icon className="h-5 w-5" /></span>
+                        <span className="min-w-0 flex-1 max-[389px]:pr-4">
+                          <span className="block text-[18px] font-bold leading-tight tabular-nums text-[#13304a] dark:text-accent">{c.value}</span>
+                          <span className="line-clamp-2 block text-[11.5px]/[1.25] text-[#3a5468] max-[389px]:text-[11px]/[1.25] dark:text-accent-subtle">{c.label}</span>
+                        </span>
+                        {/* Under 390px the chevron sits in the card's corner so long words ("veterinarians") keep the room. */}
+                        <span aria-hidden="true" className="flex h-6 w-6 shrink-0 max-[389px]:absolute max-[389px]:right-1.5 max-[389px]:top-1.5 max-[389px]:h-5 max-[389px]:w-5 items-center justify-center rounded-full bg-[#e6f4ee] text-[#13304a] dark:bg-primary/15 dark:text-primary"><ChevronRight className="h-3.5 w-3.5" /></span>
+                      </button>
+                    ) : (
+                      // Sinhala / Tamil: disc, number and chevron on top, the label across the whole card (no split words).
+                      <button key={c.label} type="button" onClick={c.go} className="flex min-w-0 flex-col gap-1.5 rounded-[18px] bg-white p-2.5 text-left shadow-[0_4px_16px_rgba(14,59,67,0.07)] active:scale-[0.99] disabled:cursor-default dark:bg-surface">
+                        <span className="flex w-full items-center gap-2">
+                          <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", c.disc)}><c.icon className="h-5 w-5" /></span>
+                          <span className="min-w-0 flex-1 text-[18px] font-bold leading-tight tabular-nums text-[#13304a] dark:text-accent">{c.value}</span>
+                          <span aria-hidden="true" className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#13304a] dark:bg-primary/15 dark:text-primary"><ChevronRight className="h-3.5 w-3.5" /></span>
+                        </span>
+                        <span className="line-clamp-2 block w-full text-[11.5px]/[1.3] text-[#3a5468] dark:text-accent-subtle">{c.label}</span>
+                      </button>
+                    )
                   ))}
                 </div>
 
-                <PlatformActivityChart appointments={appointments} />
+                <div id="adm-ov-chart"><PlatformActivityChart appointments={appointments} /></div>
+                {(() => {
+                  // "Stay on top!": only the real counts that are waiting, joined into one line; Take Action opens the first.
+                  const waiting: Array<[number, AdminSection, string]> = [[openApprovals, "approvals", "g1Appr"], [shopAttention, "shop", "g1Orders"], [boardingAttention, "stays", "g1Places"], [openTicketCount, "support", "g1Tickets"]];
+                  const open = waiting.filter(([c]) => c > 0);
+                  const paw = <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-[#d4efe2] text-[#156b55] dark:bg-primary/15 dark:text-primary"><SolidPaw className="h-7 w-7" /></span>;
+                  if (!open.length) return <AdminNoteCard icon={paw} title={tr("d2CaughtUp")} sub={tr("d2CaughtUpSub")} />;
+                  const parts = open.map(([c, , key]) => (c === 1 ? tr(key + "1") : tr(key).replace("{n}", String(c))));
+                  const list = parts.length > 1 ? parts.slice(0, -1).join(", ") + tr("g1And") + parts[parts.length - 1] : parts[0];
+                  return (
+                    <div className={cn("flex items-center gap-3 rounded-[20px] bg-gradient-to-r from-[#e6f6ee] to-[#dcf1e6] p-3 dark:from-surface dark:to-surface", language !== "en" && "flex-wrap")}>
+                      {paw}
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[14px] font-bold text-[#13304a] dark:text-accent">{tr("g1StayTitle")}</span>
+                        <span className="mt-0.5 block text-[11.5px]/[1.35] text-[#3a5468] dark:text-accent-muted">{tr("g1StaySub").replace("{list}", list)}</span>
+                      </span>
+                      <button type="button" onClick={() => handleSelectSection(open[0][1])} className={cn("inline-flex shrink-0 items-center gap-1 rounded-full bg-[#156b55] px-3 text-[12px] font-semibold text-white shadow-[0_4px_12px_rgba(21,107,85,0.25)] active:scale-[0.98] dark:bg-primary dark:text-[#04211c]", language === "en" ? "h-9" : "ml-[64px] min-h-9 py-1 leading-tight")}>
+                        {tr("g1TakeAction")}<ArrowRight className="h-3.5 w-3.5 shrink-0" />
+                      </button>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -1065,8 +1100,8 @@ export function AdminDashboardPage() {
                   <section className="relative isolate flex items-center gap-5 overflow-hidden rounded-[20px] bg-gradient-to-r from-[#eef9f4] to-[#d8f1e7] p-5 shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:border dark:border-border dark:from-surface dark:to-surface">
                     <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/80 text-[#156b55] dark:bg-primary/15 dark:text-primary"><Megaphone className="h-8 w-8" strokeWidth={1.7} /></span>
                     <div className="min-w-0 flex-1">
-                      <h3 className="text-[15px] font-bold text-[#102c4a] dark:text-accent">{latestAnn ? latestAnn.title : tr("mnLatestAnn")}</h3>
-                      <p className="mt-1 line-clamp-2 text-[13.5px]/[1.45] text-[#1f3f4d] dark:text-accent-muted">{latestAnn ? latestAnn.body : tr("mnNoAnn")}</p>
+                      <h3 className="text-[15px] font-bold text-[#13304a] dark:text-accent">{latestAnn ? latestAnn.title : tr("mnLatestAnn")}</h3>
+                      <p className="mt-1 line-clamp-2 text-[13.5px]/[1.45] text-[#13304a] dark:text-accent-muted">{latestAnn ? latestAnn.body : tr("mnNoAnn")}</p>
                       <button type="button" onClick={() => handleSelectSection("announcements")} className="mt-2 inline-flex items-center gap-1.5 py-1 text-[14px] font-semibold text-[#156b55] underline underline-offset-2 dark:text-primary">
                         {tr(latestAnn ? "mnViewDetails" : "mnNewAnn")}<ArrowRight className="h-4 w-4" />
                       </button>
@@ -1102,7 +1137,9 @@ export function AdminDashboardPage() {
 
             {/* ─── Approvals (Veterinary Approvals design) ─── */}
             {activeSection === "approvals" && (() => {
-              const base = approvalTab === "pending" ? pendingApprovalItems : decidedApprovalItems;
+              const base = isPhone
+                ? approvalView === "pending" ? pendingApprovalItems : approvalView === "approved" || approvalView === "rejected" ? approvals.filter((item) => item.status === approvalView) : approvals
+                : approvalTab === "pending" ? pendingApprovalItems : decidedApprovalItems;
               const q = approvalSearch.trim().toLowerCase();
               const shownApprovals = base.filter((item) => {
                 if (approvalType !== "all" && item.type !== approvalType) return false;
@@ -1111,100 +1148,79 @@ export function AdminDashboardPage() {
                 return [item.name, item.notes, vet?.email, vet?.doctorRegistrationNumber].some((v) => (v || "").toLowerCase().includes(q));
               });
               if (isPhone) {
-                const typeCount = (type: "clinic" | "veterinarian") => base.filter((item) => item.type === type).length;
+                const approvedCount = approvals.filter((item) => item.status === "approved").length;
                 return (
                   <div className="space-y-3 animate-in">
-                    {/* "SathSuwā Approvals Dashboard.png": card, Pending / Decided bar, type chips, search, request cards. */}
-                    <VetPageCard art={approvalsCardArt} clear={0.55} overflow={0.0682} ratio={0.1674} from="#e8f7ef" to="#e4f7ef" icon={ClipboardCheck} title={tr("approvals")} subtitle={tr("approvalsSubtitle")} />
-                    <div role="tablist" className="flex items-stretch rounded-full border border-[#e3ece9] bg-surface p-1 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border">
-                      {([
-                        { key: "pending" as const, icon: AlarmClock, label: `${tr("tabPending")} (${pendingApprovalItems.length})` },
-                        { key: "decided" as const, icon: CircleCheck, label: `${tr("tabDecided")} (${decidedApprovalItems.length})` },
-                      ]).map((t) => {
-                        const on = approvalTab === t.key;
-                        return (
-                          <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setApprovalTab(t.key)} className={cn("flex min-h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-2 py-1 text-center text-[13.5px] leading-tight transition-colors", on ? "bg-[#156b55] font-medium text-white dark:from-primary dark:to-primary" : "text-[#1f2f45] dark:text-accent")}>
-                            <t.icon className={cn("h-[18px] w-[18px] shrink-0", on ? "text-white" : "text-[#156b55] dark:text-primary")} /><span className="min-w-0">{t.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {/* wraps onto a second row rather than running off the screen (SI/TA) */}
-                    <div className="flex flex-wrap gap-2">
-                      {([
-                        { key: "all" as const, label: tr("allTypes"), icon: null, count: base.length },
-                        { key: "clinic" as const, label: tr("clinicsWord"), icon: Building2, count: typeCount("clinic") },
-                        { key: "veterinarian" as const, label: tr("veterinarians"), icon: Stethoscope, count: typeCount("veterinarian") },
-                      ]).map((c) => {
-                        const on = approvalType === c.key;
-                        return (
-                          <button key={c.key} type="button" aria-pressed={on} onClick={() => setApprovalType(c.key)} className={cn("inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3.5 py-1 text-[13px] leading-tight transition-colors", on ? "border-[#156b55] bg-[#eaf7f0] font-medium text-[#14532d] dark:border-primary dark:bg-primary/15 dark:text-primary" : "border-[#e3ece9] bg-surface text-[#1f2f45] dark:border-border dark:text-accent")}>
-                            {c.icon ? <c.icon className="h-4 w-4 shrink-0" /> : null}{c.label}<span className="ml-0.5 tabular-nums">{c.count}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <PhoneSearch value={approvalSearch} onChange={setApprovalSearch} placeholder={tr("searchApprovalsPh")} />
+                    {/* "SathSuwā Veterinary Approvals Dashboard.png": art card, four tiles (Pending / Approved pick the list,
+                        Clinics / Veterinarians the type), Pending / Approved / All pills, request cards, closing pill. */}
+                    <AdminHero wide={1} art={admApprArt} ratio={0.2593} left={0.216} clear={0.57} title={tr("approvals")} subtitle={tr("d2ApprSub")} />
+                    <PhonePillTabs
+                      solid
+                      label={tr("approvals")}
+                      value={approvalView}
+                      onChange={setApprovalView}
+                      tabs={[
+                        { key: "all", icon: LayoutGrid, label: tr("d2All"), count: approvals.length },
+                        { key: "pending", icon: Clock, label: tr("tabPending"), count: pendingApprovalItems.length },
+                        { key: "approved", icon: CircleCheck, label: tr("d2Approved"), count: approvedCount },
+                        { key: "rejected", icon: CircleX, label: statusLabel("rejected"), count: approvals.filter((item) => item.status === "rejected").length },
+                      ]}
+                    />
                     {shownApprovals.length === 0 ? (
-                      <div className="rounded-2xl border border-border bg-surface shadow-xs">
+                      <div className={AD_CARD}>
                         {base.length === 0
-                          ? approvalTab === "pending"
+                          ? approvalView === "pending"
                             ? <EmptyState icon={ClipboardCheck} title={tr("noPendingApprovals")} description={tr("noPendingApprovalsDesc")} />
                             : <EmptyState icon={ClipboardCheck} title={tr("noDecidedApprovals")} />
                           : <EmptyState icon={ClipboardCheck} title={tr("noMatches")} description={tr("noMatchesDesc")} />}
                       </div>
                     ) : (
-                      <ul className="space-y-2.5">
+                      <ul className="space-y-3">
                         {shownApprovals.map((item) => {
                           const isClinic = item.type === "clinic";
                           const vet = item.subjectUid ? veterinarians.find((v) => v.id === item.subjectUid) : undefined;
                           const TypeIcon = isClinic ? Building2 : Stethoscope;
-                          const pill = item.status === "pending"
-                            ? "bg-[#fdebd0] text-[#c2410c] dark:bg-warning/15 dark:text-warning-fg"
-                            : item.status === "approved" ? "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg" : "bg-danger-light text-danger-fg";
+                          const status = item.status === "pending"
+                            ? <AdminPill tone={PILL.pending} dot="bg-[#f08c1a]">{statusLabel(item.status)}</AdminPill>
+                            : item.status === "approved" ? <AdminPill tone={PILL.active} icon={CircleCheck}>{statusLabel(item.status)}</AdminPill>
+                              : <AdminPill tone={PILL.red} icon={CircleX}>{statusLabel(item.status)}</AdminPill>;
+                          const when = new Date(item.submittedAt);
+                          const canOpen = true;
                           return (
-                            <li key={item.id} className="rounded-[18px] border border-[#e8f0ed] bg-surface shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border">
-                              <button type="button" disabled={isClinic || !item.subjectUid} onClick={() => openApprovalDetails(item.id)} className="flex w-full items-center gap-2.5 p-2.5 text-left disabled:cursor-default">
+                            <li key={item.id} className={cn(AD_CARD, "p-3")}>
+                              {/* Photo | name, email, reg. no, applied date | ›. Only a decided request shows its status. */}
+                              <button type="button" disabled={!canOpen} onClick={() => openApprovalDetails(item.id)} className="flex w-full items-center gap-3 text-left disabled:cursor-default">
                                 <span className="relative shrink-0">
-                                  <Avatar className="h-[58px] w-[58px] bg-[#eef2f6] dark:bg-surface-secondary">
-                                    {vet?.photoDataUrl ? <AvatarImage src={vet.photoDataUrl} alt="" className="object-cover" /> : null}
-                                    <AvatarFallback className="bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><TypeIcon className="h-6 w-6" /></AvatarFallback>
-                                  </Avatar>
+                                  {vet?.photoDataUrl
+                                    ? <img src={vet.photoDataUrl} alt="" className="h-[60px] w-[60px] rounded-[18px] object-cover" />
+                                    : <span className="flex h-[60px] w-[60px] items-center justify-center rounded-[18px] bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><TypeIcon className="h-7 w-7" strokeWidth={1.8} /></span>}
                                   {vet?.vcslVerified ? <span title={tr("vcslVerifiedBadge")} className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-[#2f80ed] text-white dark:border-surface"><Check className="h-3 w-3" strokeWidth={3} /></span> : null}
                                 </span>
-                                <span aria-hidden="true" className="h-14 w-px shrink-0 bg-[#e6ecea] dark:bg-border" />
                                 <span className="min-w-0 flex-1">
-                                  <span className="flex flex-wrap items-start justify-between gap-1.5">
-                                    <span className="inline-flex min-w-0 items-center gap-1 rounded-full bg-[#e6f1fb] px-2 py-0.5 text-xs font-medium text-[#1d4f8f] dark:bg-info/15 dark:text-info-fg"><TypeIcon className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0">{isClinic ? tr("clinic") : tr("veterinarian")}</span></span>
-                                    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", pill)}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />{statusLabel(item.status)}</span>
-                                  </span>
-                                  <span className="mt-1 flex flex-wrap items-center justify-between gap-x-2">
-                                    <span className="min-w-0 text-[15px] font-bold leading-snug text-[#0d2a4a] [overflow-wrap:anywhere] dark:text-accent">{isClinic ? item.name : drName(item.name)}</span>
-                                    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-[#2d3b55] dark:text-accent-subtle"><CalendarDays className="h-3.5 w-3.5" />{formatDate(item.submittedAt)}</span>
+                                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+                                    <span className={cn("min-w-0 text-[14.5px] font-bold leading-snug [overflow-wrap:anywhere]", AD_NAVY)}>{isClinic ? item.name : drName(item.name)}</span>
+                                    <span className="shrink-0 [&>span]:px-1.5 [&>span]:py-px [&>span]:text-[10.5px] [&_svg]:h-3 [&_svg]:w-3">{status}</span>
                                   </span>
                                   {isClinic ? (
-                                    <span className="mt-0.5 block truncate text-[12.5px] text-[#1f2f45] dark:text-accent-subtle">{[item.submittedBy ? tr("byName").replace("{name}", item.submittedBy) : null, item.notes].filter(Boolean).join(" · ")}</span>
+                                    <span className={cn("mt-0.5 block truncate text-[12px]", AD_SUB)}>{[item.submittedBy ? tr("byName").replace("{name}", item.submittedBy) : null, item.notes].filter(Boolean).join(" · ")}</span>
                                   ) : (
                                     <>
-                                      {vet?.email ? <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#1f2f45] dark:text-accent-subtle"><Mail className="h-3.5 w-3.5 shrink-0 text-[#2d3b55]" /><span className="truncate">{vet.email}</span></span> : null}
-                                      {vet?.doctorRegistrationNumber ? <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#1f2f45] dark:text-accent-subtle"><FileText className="h-3.5 w-3.5 shrink-0 text-[#2d3b55]" /><span className="truncate">{tr("regNoLabel").replace("{n}", vet.doctorRegistrationNumber)}</span></span> : null}
+                                      {vet?.email ? <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px]", AD_SUB)}><Mail className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{vet.email}</span></span> : null}
+                                      {vet?.doctorRegistrationNumber ? <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px]", AD_SUB)}><FileText className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{tr("regNoLabel").replace("{n}", vet.doctorRegistrationNumber)}</span></span> : null}
                                     </>
                                   )}
+                                  <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px]", AD_SUB)}><CalendarDays className="h-3.5 w-3.5 shrink-0" /><span className={language === "en" ? "truncate" : "line-clamp-2"}>{tr("d3AppliedOn").replace("{d}", `${formatDate(item.submittedAt)} · ${when.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit", hour12: true })}`)}</span></span>
                                 </span>
-                                {!isClinic && item.subjectUid ? <ChevronRight className="h-5 w-5 shrink-0 text-[#2d3b55] dark:text-accent-faint" /> : null}
+                                {canOpen ? <ChevronRight className="h-5 w-5 shrink-0 text-[#13304a] dark:text-accent-faint" /> : null}
                               </button>
-                              {item.status === "pending" && (
-                                <div className="flex gap-2 px-2.5 pb-2.5">
-                                  <button type="button" onClick={() => void handleApprovalDecision(item.id, "rejected")} className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#fde8e8] px-2 text-[13.5px] font-medium text-[#dc2626] dark:bg-danger/15 dark:text-danger-fg"><X className="h-4 w-4 shrink-0" />{tr("reject")}</button>
-                                  <button type="button" onClick={() => void handleApprovalDecision(item.id, "approved")} className="inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-2 text-[13.5px] font-medium text-white shadow-[0_4px_10px_rgba(27,111,94,0.22)] dark:bg-primary"><Check className="h-4 w-4 shrink-0" />{tr("approve")}</button>
-                                </div>
-                              )}
                             </li>
                           );
                         })}
                       </ul>
                     )}
-                    {!isPhone && <InfoBar>{tr("approvalsInfoBar")}</InfoBar>}
+                    <p className="mx-auto flex w-fit items-center gap-2 rounded-full bg-[#dff3e9] px-4 py-2 text-[12.5px] font-medium text-[#156b55] dark:bg-primary/15 dark:text-primary">
+                      <ShieldCheckIcon className="h-5 w-5 shrink-0" />{tr("vvTagline")}
+                    </p>
                   </div>
                 );
               }
@@ -1223,7 +1239,7 @@ export function AdminDashboardPage() {
                           role="tab"
                           aria-selected={active}
                           onClick={() => setApprovalTab(value)}
-                          className={cn("inline-flex h-11 items-center gap-2.5 rounded-full px-6 text-[15px] font-semibold transition-colors", active ? "bg-[#156b55] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent")}
+                          className={cn("inline-flex h-11 items-center gap-2.5 rounded-full px-6 text-[15px] font-semibold transition-colors", active ? "bg-[#156b55] text-white shadow-sm dark:bg-primary" : "text-[#13304a] hover:bg-surface-secondary dark:text-accent")}
                         >
                           {label}
                           <span className={cn("flex h-6 min-w-[1.5rem] items-center justify-center rounded-full px-1.5 text-xs font-bold tabular-nums", active ? "bg-white/25" : "bg-surface-secondary")}>{count}</span>
@@ -1249,7 +1265,7 @@ export function AdminDashboardPage() {
                         type="button"
                         aria-pressed={approvalType === value}
                         onClick={() => setApprovalType(approvalType === value ? "all" : value)}
-                        className={cn("inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-medium transition-colors", approvalType === value ? "border-primary bg-primary/[0.08] text-[#156b55] dark:text-primary" : "border-[#dfece7] bg-surface text-[#0e3b43] hover:border-primary/40 dark:border-border dark:text-accent")}
+                        className={cn("inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-medium transition-colors", approvalType === value ? "border-primary bg-primary/[0.08] text-[#156b55] dark:text-primary" : "border-[#dfece7] bg-surface text-[#13304a] hover:border-primary/40 dark:border-border dark:text-accent")}
                       >
                         <Icon className="h-5 w-5 text-[#156b55] dark:text-primary" />{label}
                       </button>
@@ -1278,19 +1294,19 @@ export function AdminDashboardPage() {
                               <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><TypeIcon className="h-7 w-7" strokeWidth={1.75} /></span>
                               <div className="min-w-0">
                                 <span className="inline-flex rounded-md bg-[#e6f4ee] px-2 py-0.5 text-xs font-semibold text-[#156b55] dark:bg-primary/15 dark:text-primary">{isClinic ? tr("clinic") : tr("veterinarian")}</span>
-                                <p className="mt-1.5 truncate text-[17px] font-bold text-[#0e3b43] dark:text-accent">{isClinic ? item.name : drName(item.name)}</p>
+                                <p className="mt-1.5 truncate text-[17px] font-bold text-[#13304a] dark:text-accent">{isClinic ? item.name : drName(item.name)}</p>
                                 {!isClinic && <p className="text-[13px] text-accent-subtle">{vet?.specialization || tr("veterinarian")}</p>}
-                                {vet?.address ? <p className="mt-1.5 flex items-center gap-2 text-[13px] text-[#4b6475] dark:text-accent-muted"><MapPin className="h-4 w-4 shrink-0" />{vet.address}</p> : null}
-                                <p className="mt-1.5 flex items-center gap-2 text-[13px] text-[#4b6475] dark:text-accent-muted"><Calendar className="h-4 w-4 shrink-0" />{tr("requestedOn").replace("{date}", formatDate(item.submittedAt))}</p>
+                                {vet?.address ? <p className="mt-1.5 flex items-center gap-2 text-[13px] text-[#3a5468] dark:text-accent-muted"><MapPin className="h-4 w-4 shrink-0" />{vet.address}</p> : null}
+                                <p className="mt-1.5 flex items-center gap-2 text-[13px] text-[#3a5468] dark:text-accent-muted"><Calendar className="h-4 w-4 shrink-0" />{tr("requestedOn").replace("{date}", formatDate(item.submittedAt))}</p>
                               </div>
                             </div>
 
                             {/* Who sent it */}
                             <div className="min-w-0 space-y-1.5 border-[#e3efea] text-[13px] dark:border-border lg:border-l lg:pl-6">
                               <p className="flex items-center gap-2 text-accent-subtle"><User className="h-4 w-4" />{tr("submittedBy")}</p>
-                              <p className="truncate text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{vet ? drName(vet.name) : item.submittedBy || item.name}</p>
-                              {vet?.phone ? <p className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><Phone className="h-4 w-4 shrink-0" />{vet.phone}</p> : null}
-                              {vet?.email ? <p className="flex items-center gap-2 truncate text-[#4b6475] dark:text-accent-muted"><Mail className="h-4 w-4 shrink-0" />{vet.email}</p> : null}
+                              <p className="truncate text-[15px] font-semibold text-[#13304a] dark:text-accent">{vet ? drName(vet.name) : item.submittedBy || item.name}</p>
+                              {vet?.phone ? <p className="flex items-center gap-2 text-[#3a5468] dark:text-accent-muted"><Phone className="h-4 w-4 shrink-0" />{vet.phone}</p> : null}
+                              {vet?.email ? <p className="flex items-center gap-2 truncate text-[#3a5468] dark:text-accent-muted"><Mail className="h-4 w-4 shrink-0" />{vet.email}</p> : null}
                             </div>
 
                             {/* What they sent with it */}
@@ -1298,7 +1314,7 @@ export function AdminDashboardPage() {
                               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#156b55] dark:bg-surface dark:text-primary"><FileText className="h-5 w-5" /></span>
                               <div className="min-w-0">
                                 <p className="text-[13px] font-semibold text-[#156b55] dark:text-primary">{tr("documentsLabel")}</p>
-                                <p className="mt-1 text-[13px] text-[#4b6475] dark:text-accent-muted">
+                                <p className="mt-1 text-[13px] text-[#3a5468] dark:text-accent-muted">
                                   {isClinic
                                     ? item.notes || tr("noDocuments")
                                     : [vet?.doctorRegistrationNumber ? tr("regNoLabel").replace("{n}", vet.doctorRegistrationNumber) : null, vet?.hasVcslCertificate ? tr("vcslCertificateTitle") : null].filter(Boolean).join(" · ") || item.notes || tr("noDocuments")}
@@ -1313,8 +1329,8 @@ export function AdminDashboardPage() {
                             <div className="flex shrink-0 flex-wrap items-center gap-2.5 lg:flex-col lg:items-stretch lg:border-l lg:border-[#e3efea] lg:pl-5 dark:lg:border-border">
                               {item.status === "pending" ? (
                                 <>
-                                  <Button variant="success" className="h-11 min-w-[128px] rounded-xl" onClick={() => void handleApprovalDecision(item.id, "approved")}><CircleCheck />{tr("approve")}</Button>
-                                  <Button variant="dangerOutline" className="h-11 min-w-[128px] rounded-xl" onClick={() => void handleApprovalDecision(item.id, "rejected")}><X />{tr("reject")}</Button>
+                                  <Button variant="success" className="h-11 min-w-[128px] rounded-full" onClick={() => void handleApprovalDecision(item.id, "approved")}><CircleCheck />{tr("approve")}</Button>
+                                  <Button variant="dangerOutline" className="h-11 min-w-[128px] rounded-full" onClick={() => void handleApprovalDecision(item.id, "rejected")}><X />{tr("reject")}</Button>
                                 </>
                               ) : (
                                 <StatusChip tone={item.status === "approved" ? "success" : "danger"} className="justify-center px-4 py-1.5 text-[13px]">{statusLabel(item.status)}</StatusChip>
@@ -1364,15 +1380,16 @@ export function AdminDashboardPage() {
                 {isPhone ? (
                   <>
                     {/* Phone (Pastel Green Clinic Finder admin design): banner, Add clinic, 2 × 2 numbers */}
-                    {/* "Pet Clinic Finder Dashboard.png" */}
-                    <VetPageCard art={clinicsCardArt} clear={0.532} overflow={0.0597} ratio={0.172} from="#e8f9f3" to="#def7ef" icon={Hospital} title={tr("clinics")} subtitle={tr("phClinicsSub")} />
+                    {/* "SathSuwā Veterinary Clinic Dashboard.png" */}
+                    <AdminHero wide={2} art={admClinicsArt} ratio={0.267} left={0.255} clear={0.545} title={tr("clinics")} subtitle={tr("d2ClinicsSub")} />
                     <PhonePillTabs<typeof clinicStatus>
+                      solid
                       value={clinicStatus}
                       onChange={setClinicStatus}
                       tabs={[
                         { key: "all", icon: Hospital, label: tr("filterAll"), count: clinicsLoading ? undefined : clinics.length },
                         { key: "active", icon: CircleCheck, label: tr("active"), count: clinicsLoading ? undefined : activeClinicCount },
-                        { key: "inactive", icon: Ban, label: tr("inactive"), count: clinicsLoading ? undefined : clinics.length - activeClinicCount },
+                        { key: "inactive", icon: Ban, tone: "text-[#13304a] dark:text-accent", label: tr("inactive"), count: clinicsLoading ? undefined : clinics.length - activeClinicCount },
                       ]} />
                     {pendingClinicRequests > 0 && (
                       <button type="button" onClick={() => handleSelectSection("approvals")} className="flex w-full items-center gap-2 rounded-xl bg-[#fff6e8] px-3 py-2.5 text-left text-[13px] font-medium text-[#b45309] dark:bg-warning/10 dark:text-warning-fg">
@@ -1388,8 +1405,8 @@ export function AdminDashboardPage() {
                   iconFrame="rounded-[24px] bg-[#dcf2e8] shadow-[inset_0_0_0_1px_rgba(21,107,85,0.08)]"
                   icon={<Hospital className="h-[48%] w-[48%] text-[#156b55] dark:text-primary" strokeWidth={1.8} />}
                 >
-                  <h2 className="text-[clamp(26px,2.05vw,34px)]/[1.15] font-bold tracking-tight text-[#102c4a] [overflow-wrap:anywhere] dark:text-accent">{tr("clinics")}</h2>
-                  <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.4] text-[#1f3f4d] dark:text-accent-muted">{tr("vvClinicsSub")}</p>
+                  <h2 className="text-[clamp(26px,2.05vw,34px)]/[1.15] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{tr("clinics")}</h2>
+                  <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.4] text-[#13304a] dark:text-accent-muted">{tr("vvClinicsSub")}</p>
                   <Button className="mt-3.5 h-11 rounded-full px-6 text-[15px]" variant={showAddClinic ? "secondary" : "default"} onClick={() => setShowAddClinic((v) => !v)}>
                     {showAddClinic ? <X /> : <Plus />}{showAddClinic ? tr("cancel") : tr("addClinic")}
                   </Button>
@@ -1406,10 +1423,9 @@ export function AdminDashboardPage() {
 
                 <ClinicReviewModeration />
 
-                {showAddClinic && (
-                  <div className={cn(card, "border-primary/40")}>
-                    <p className="text-[13px] font-semibold text-accent dark:text-white">{tr("addClinic")}</p>
-                    <p className="mt-0.5 text-xs text-accent-subtle">{tr("newClinicHint")}</p>
+                {(isPhone || showAddClinic) && (() => {
+                  const clinicForm = (
+                    <>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <div><Label className="text-xs">{tr("name")} *</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.name} onChange={(e) => setClinicDraft((d) => ({ ...d, name: e.target.value }))} /></div>
                       <div><Label className="text-xs">{tr("address")} *</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.address} onChange={(e) => setClinicDraft((d) => ({ ...d, address: e.target.value }))} /></div>
@@ -1462,21 +1478,31 @@ export function AdminDashboardPage() {
                         <div className="mt-1"><OpeningHoursEditor value={clinicDraft.openingHours} onChange={(openingHours) => setClinicDraft((d) => ({ ...d, openingHours }))} /></div>
                       </div>
                     </div>
-                    <Button className="mt-3" onClick={handleCreateClinic} disabled={savingClinic}>{savingClinic ? "..." : tr("save")}</Button>
-                  </div>
-                )}
+                    <Button className="mt-3 max-lg:mt-5 max-lg:h-11 max-lg:w-full max-lg:rounded-full" onClick={handleCreateClinic} disabled={savingClinic}>{savingClinic ? "..." : tr("save")}</Button>
+                    </>
+                  );
+                  return isPhone ? (
+                    <FormShell admin open={showAddClinic} onClose={() => setShowAddClinic(false)} title={tr("addClinic")} subtitle={tr("f1AddClinicSub")}>{clinicForm}</FormShell>
+                  ) : (
+                    <div className={cn(card, "border-primary/40")}>
+                      <p className="text-[13px] font-semibold text-accent dark:text-white">{tr("addClinic")}</p>
+                      <p className="mt-0.5 text-xs text-accent-subtle">{tr("newClinicHint")}</p>
+                      {clinicForm}
+                    </div>
+                  );
+                })()}
 
                 {isPhone ? (
-                  <PhoneSearch value={clinicSearch} onChange={setClinicSearch} placeholder={tr("searchClinicsAdminPh")}>
-                    <SortMenu<"name" | "rating">
-                      label={tr("sortBy")}
-                      value={clinicSort}
-                      onChange={setClinicSort}
-                      triggerIcon={Funnel}
-                      className="[&_button]:h-11 [&_button]:min-w-0 [&_button]:gap-1.5 [&_button]:rounded-full [&_button]:border-[#e3ece9] [&_button]:px-3 [&_button]:text-[13px] [&>span:first-child]:sr-only min-w-0 max-w-[40%] [&_button]:max-w-full dark:[&_button]:border-border"
-                      options={[{ key: "name", icon: ArrowDownAZ, label: tr("sortName") }, { key: "rating", icon: Star, label: tr("sortHighestRated") }]}
+                  <PhoneSearch value={clinicSearch} onChange={setClinicSearch} placeholder={tr("d2SearchClinics")}>
+                    <AdminFilterMenu
+                      label={tr("d2Filter")}
+                      active={clinicSpec !== "all" || clinicSort !== "name"}
+                      groups={[
+                        { label: tr("sortBy"), value: clinicSort, onChange: (k) => setClinicSort(k as "name" | "rating"), options: [{ key: "name", label: tr("sortName") }, { key: "rating", label: tr("sortHighestRated") }] },
+                        { label: tr("specialization"), value: clinicSpec, onChange: setClinicSpec, options: [{ key: "all", label: tr("allSpecializations") }, ...specs.map((sp) => ({ key: sp, label: sp }))] },
+                      ]}
                     />
-                    <Button aria-label={tr("addClinic")} variant={showAddClinic ? "secondary" : "default"} className="h-11 w-11 shrink-0 rounded-full px-0" onClick={() => setShowAddClinic((v) => !v)}>{showAddClinic ? <X /> : <Plus />}</Button>
+                    <button type="button" aria-label={tr("addClinic")} onClick={() => setShowAddClinic((v) => !v)} className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full shadow-[0_4px_10px_rgba(21,107,85,0.28)]", showAddClinic ? "bg-surface text-[#156b55] dark:text-primary" : "bg-[#156b55] text-white dark:bg-primary")}>{showAddClinic ? <X className="h-5 w-5" /> : <Plus className="h-5 w-5" />}</button>
                   </PhoneSearch>
                 ) : (
                 <FilterBar>
@@ -1585,30 +1611,31 @@ export function AdminDashboardPage() {
                         </div>
                             </div>
                           ) : isPhone ? (
-                            // Compact row: photo, name, address, rating; status + ⋮ on the right; tap shows doctors & slots.
-                            <div className="flex items-start gap-1.5">
-                              {/* Card (design): photo, green pin + name, address, rating; Active pill top right */}
-                              <button type="button" onClick={() => setExpandedClinicId(showDoctors ? null : clinic.id)} aria-expanded={showDoctors} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-                                <span className="h-[58px] w-[78px] shrink-0 overflow-hidden rounded-[12px] bg-surface-tertiary">
+                            // Card (design): photo with a pin badge | name (2 lines), address, phone; Active pill + ⋮ on the right;
+                            // View Details (doctors & slots) | Edit underneath.
+                            <div className="relative">
+                              <button type="button" onClick={() => setExpandedClinicId(showDoctors ? null : clinic.id)} aria-expanded={showDoctors} aria-label={showDoctors ? tr("hideDetails") : tr("d1ViewDetails")} className="flex w-full items-center gap-3 pr-1 text-left">
+                                <span className="block h-[60px] w-[60px] shrink-0 overflow-hidden rounded-[14px] bg-surface-tertiary">
                                   {clinic.thumbnail ? <img src={clinic.thumbnail} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-accent-faint"><Building2 className="h-6 w-6" /></span>}
                                 </span>
-                                <span className="min-w-0 flex-1">
-                                  <span className="flex min-w-0 items-start gap-1"><MapPin className="mt-0.5 h-4 w-4 shrink-0 fill-[#22a06b] text-white dark:fill-primary" /><span className="line-clamp-2 text-[14px] font-bold leading-snug text-[#0d2a4a] dark:text-accent">{clinic.name}</span></span>
-                                  <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[12.5px] text-[#2d3b55] dark:text-accent-subtle"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{clinic.address}</span></span>
-                                  <span className="mt-0.5 flex min-w-0 items-center gap-1 whitespace-nowrap text-[12.5px]">
+                                <span className="min-w-0 flex-1 pr-5">
+                                  <span className={cn("block text-[14px] font-bold leading-snug [overflow-wrap:anywhere]", AD_NAVY)}>{clinic.name}</span>
+                                  <span className="mt-1 flex min-w-0 items-center gap-2">
+                                    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-px text-[11px] font-semibold", open ? "bg-[#e3f5ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg" : "bg-[#fde8e8] text-[#c62828] dark:bg-danger/15 dark:text-danger-fg")}>
+                                      <span aria-hidden="true" className={cn("h-1.5 w-1.5 rounded-full", open ? "bg-[#22a06b]" : "bg-[#dc2626]")} />{open ? tr("active") : tr("inactive")}
+                                    </span>
                                     {clinic.ratingCount && clinic.ratingAvg !== undefined
-                                      ? <><Star className="h-3.5 w-3.5 shrink-0 fill-star text-star" /><span className="font-semibold text-[#0d2a4a] dark:text-accent">{clinic.ratingAvg.toFixed(1)}</span><span className="text-[#5a6678] dark:text-accent-subtle">{clinic.ratingCount === 1 ? tr("ppReview1") : tr("ppReviews").replace("{n}", String(clinic.ratingCount))}</span></>
-                                      : <span className="text-[#5a6678] dark:text-accent-subtle">{tr("phNoRatingYet")}</span>}
+                                      ? <span className="flex min-w-0 items-center gap-1 text-[12px]"><Star className="h-3.5 w-3.5 shrink-0 fill-star text-star" /><span className={cn("font-semibold", AD_NAVY)}>{clinic.ratingAvg.toFixed(1)}</span><span className={AD_SUB}>({clinic.ratingCount})</span></span>
+                                      : null}
                                   </span>
+                                  <span className={cn("mt-1 flex min-w-0 items-center gap-1.5 text-[12px]", AD_SUB)}><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{clinic.address}</span></span>
                                 </span>
+                                <ChevronRight aria-hidden="true" className={cn("h-5 w-5 shrink-0 text-[#13304a] transition-transform dark:text-accent-faint", showDoctors && "rotate-90")} />
                               </button>
-                              {/* Status pill top right (design), ⋮ under it — the name keeps the width beside them */}
-                              <span className="flex shrink-0 flex-col items-end gap-0.5 self-stretch">
-                                <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", open ? "bg-[#e3f5ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg" : "bg-danger-light text-danger-fg")}><span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />{open ? tr("active") : tr("inactive")}</span>
+                              <span className="absolute -right-1.5 -top-1.5 [&_button]:h-8 [&_button]:w-7 [&_button]:border-0 [&_button]:bg-transparent [&_button]:shadow-none">
                                 <MoreMenu
                                   label={tr("moreActions")}
                                   actions={[
-                                    { icon: Stethoscope, label: `${tr("surgeonsSlots")} (${clinic.surgeons.length})`, onSelect: () => setExpandedClinicId(clinic.id) },
                                     { icon: Pencil, label: tr("edit"), onSelect: () => startClinicEdit(clinic) },
                                     open ? { icon: Power, label: tr("deactivateAction"), onSelect: () => void setClinicOpen(clinic, false), danger: true } : { icon: Power, label: tr("activateAction"), onSelect: () => void setClinicOpen(clinic, true) },
                                     { icon: Trash2, label: tr("delete"), onSelect: () => void handleDeleteClinic(clinic), danger: true },
@@ -1625,8 +1652,8 @@ export function AdminDashboardPage() {
                               </div>
                               {/* Name, address, services */}
                               <div className="min-w-0">
-                                <p className="truncate text-[17px] font-bold text-[#0e3b43] dark:text-accent">{clinic.name}</p>
-                                <p className="mt-1.5 flex items-start gap-2 text-[13px] text-[#4b6475] dark:text-accent-muted"><MapPin className="mt-0.5 h-4 w-4 shrink-0" /><span className="line-clamp-2">{clinic.address}{clinic.phone ? ` · ${clinic.phone}` : ""}</span></p>
+                                <p className="truncate text-[17px] font-bold text-[#13304a] dark:text-accent">{clinic.name}</p>
+                                <p className="mt-1.5 flex items-start gap-2 text-[13px] text-[#3a5468] dark:text-accent-muted"><MapPin className="mt-0.5 h-4 w-4 shrink-0" /><span className="line-clamp-2">{clinic.address}{clinic.phone ? ` · ${clinic.phone}` : ""}</span></p>
                                 {(clinic.specializations ?? []).length > 0 && (
                                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                                     {(clinic.specializations ?? []).slice(0, 4).map((spec, i) => (
@@ -1636,19 +1663,19 @@ export function AdminDashboardPage() {
                                 )}
                               </div>
                               {/* Who runs it and how to reach it */}
-                              <div className="min-w-0 space-y-1.5 border-[#e3efea] text-[13px] text-[#4b6475] dark:border-border dark:text-accent-muted lg:border-l lg:pl-5">
-                                <p className="flex items-center gap-2"><User className="h-4 w-4 shrink-0 text-[#0e3b43] dark:text-accent" /><span className="truncate font-semibold text-[#0e3b43] dark:text-accent">{lead ? lead.name : tr("noSurgeonsAssigned")}</span></p>
+                              <div className="min-w-0 space-y-1.5 border-[#e3efea] text-[13px] text-[#3a5468] dark:border-border dark:text-accent-muted lg:border-l lg:pl-5">
+                                <p className="flex items-center gap-2"><User className="h-4 w-4 shrink-0 text-[#13304a] dark:text-accent" /><span className="truncate font-semibold text-[#13304a] dark:text-accent">{lead ? lead.name : tr("noSurgeonsAssigned")}</span></p>
                                 {lead ? <p className="pl-6 text-xs text-accent-subtle">{clinic.surgeons.length > 1 ? tr("clinicDoctorsMore").replace("{n}", String(clinic.surgeons.length - 1)) : tr("clinicDoctor")}</p> : null}
                                 {clinic.phone ? <p className="flex items-center gap-2"><Phone className="h-4 w-4 shrink-0" />{clinic.phone}</p> : null}
                                 {clinic.email ? <p className="flex items-center gap-2"><Mail className="h-4 w-4 shrink-0" /><span className="truncate">{clinic.email}</span></p> : null}
                               </div>
                               {/* Opening hours */}
                               <div className="flex min-w-0 items-start gap-3 border-[#e3efea] dark:border-border lg:border-l lg:pl-5">
-                                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#4b6475] dark:text-accent-subtle" />
+                                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#3a5468] dark:text-accent-subtle" />
                                 <div className="min-w-0 text-[13px]">
-                                  <p className="font-semibold text-[#0e3b43] dark:text-accent">{tr("operatingHours")}</p>
+                                  <p className="font-semibold text-[#13304a] dark:text-accent">{tr("operatingHours")}</p>
                                   {hoursLines.length ? hoursLines.slice(0, 3).map((line) => (
-                                    <p key={line.days} className="text-[#4b6475] dark:text-accent-muted">{line.days}{line.time ? `: ${line.time}` : ""}</p>
+                                    <p key={line.days} className="text-[#3a5468] dark:text-accent-muted">{line.days}{line.time ? `: ${line.time}` : ""}</p>
                                   )) : <p className="text-accent-faint">{tr("adminHoursNotSet")}</p>}
                                 </div>
                               </div>
@@ -1782,6 +1809,9 @@ export function AdminDashboardPage() {
                 )}
 
                 {!isPhone && <InfoBar linkLabel={tr("manageApprovals")} onLink={() => handleSelectSection("approvals")}>{tr("clinicsInfoBar")}</InfoBar>}
+                {isPhone && !clinicsLoading && clinics.length > 0 && (
+                  <AdminNoteCard icon={<ShieldCheckIcon className="h-11 w-11 fill-[#156b55] text-white dark:fill-primary" strokeWidth={1.6} />} title={tr("d2ClinicsRegistered").replace("{n}", String(clinics.length))} sub={tr("d2HelpingPets")} />
+                )}
               </div>
               );
             })()}
@@ -1791,17 +1821,17 @@ export function AdminDashboardPage() {
               <div className="space-y-4 animate-in max-sm:space-y-3">
                 {isPhone ? (
                   <>
-                    {/* "Pastel Veterinarian Approval Dashboard.png" */}
-                    <VetPageCard art={vetsCardArt} clear={0.571} overflow={0.062} ratio={0.1808} from="#ebf8f4" to="#e5f6f1" icon={Stethoscope} title={tr("veterinarians")} subtitle={tr("phVetsSub")} />
+                    {/* "SathSuwā Veterinarian Approvals.png" */}
+                    <AdminHero wide={0} art={admVetsArt} ratio={0.2944} left={0.208} clear={0.56} title={tr("veterinarians")} subtitle={tr("d2VetsSub")} />
                     {/* One slim bar that also filters the list, as on the vet app */}
                     <PhonePillTabs<typeof vetFilter>
+                      solid
                       value={vetFilter}
                       onChange={setVetFilter}
                       tabs={[
-                        { key: "all", icon: LayoutGrid, label: tr("filterAll"), count: veterinarians.length },
-                        { key: "pending", icon: AlarmClock, label: tr("phPendingShort"), count: veterinarians.filter((v) => v.status === "pending").length },
-                        { key: "active", icon: CircleCheck, label: tr("active"), count: veterinarians.filter((v) => v.status === "active").length },
-                        { key: "inactive", icon: Ban, label: tr("inactive"), count: veterinarians.filter((v) => v.status === "inactive").length },
+                        { key: "all", icon: Users, label: tr("filterAll"), count: veterinarians.filter((v) => v.status === "active" || v.status === "inactive").length },
+                        { key: "active", icon: CircleCheck, tone: "text-[#22a06b]", label: tr("active"), count: veterinarians.filter((v) => v.status === "active").length },
+                        { key: "inactive", icon: CircleMinus, tone: "text-[#7b8794]", label: tr("inactive"), count: veterinarians.filter((v) => v.status === "inactive").length },
                       ]} />
                   </>
                 ) : (
@@ -1817,14 +1847,13 @@ export function AdminDashboardPage() {
                 </>
                 )}
 
-                <VcslRegisterBar status={vcsl} onStatus={setVcsl} phone={isPhone} />
+                {!isPhone && <VcslRegisterBar status={vcsl} onStatus={setVcsl} />}
 
                 <section className="space-y-4 rounded-[20px] border border-[#e3efea] bg-surface/60 p-3 shadow-xs dark:border-border sm:p-4 max-sm:space-y-3 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
                   {isPhone ? (
-                    <PhoneSearch value={vetSearch} onChange={setVetSearch} placeholder={tr("searchVetsPlaceholder")}>
-                      <button type="button" onClick={() => setAddingVet(true)} className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-[#e3ece9] bg-surface py-1 pl-1 pr-3 text-[13px] font-medium text-[#0d2a4a] shadow-[0_2px_8px_rgba(14,59,67,0.05)] dark:border-border dark:text-accent">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#156b55] text-white dark:bg-primary"><Plus className="h-5 w-5" /></span>{tr("addVetShort")}
-                      </button>
+                    <PhoneSearch value={vetSearch} onChange={setVetSearch} placeholder={tr("d2SearchVets")}>
+                      <AdminFilterMenu label={tr("d2Filter")} active={vetSpec !== "all"} groups={[{ label: tr("specialization"), value: vetSpec, onChange: setVetSpec, options: [{ key: "all", label: tr("allSpecializations") }, ...vetSpecializations.map((x) => ({ key: x, label: x }))] }]} />
+                      <button type="button" aria-label={tr("addVet")} onClick={() => setAddingVet(true)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#156b55] text-white shadow-[0_4px_10px_rgba(21,107,85,0.28)] dark:bg-primary"><Plus className="h-5 w-5" /></button>
                     </PhoneSearch>
                   ) : (
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -1891,70 +1920,55 @@ export function AdminDashboardPage() {
                         }
                         const statusTone = vet.status === "active" ? "success" : vet.status === "pending" ? "warning" : vet.status === "rejected" ? "danger" : "neutral";
                         const statusText = vet.status === "active" ? tr("active") : vet.status === "inactive" ? tr("inactive") : vet.status === "pending" ? tr("filterPendingApproval") : statusLabel(vet.status);
-                        const vetMenu = (
-                          <MoreMenu
-                            label={tr("moreActions")}
-                            actions={[
-                              { icon: Eye, label: tr("viewDetails"), onSelect: () => setVetDetails(vet) },
-                            vet.status !== "pending" && vet.status !== "rejected" ? { icon: Settings, label: tr("manageAction"), onSelect: () => { if (isPhone) setVetDetails(vet); setEditingVetId(vet.id); setEditingVetDraft({ ...vet }); } } : null,
-                              { icon: Camera, label: vet.photoDataUrl ? tr("changePhoto") : tr("addPhoto"), onSelect: () => setPhotoVetId(vet.id) },
-                              vet.status === "active" ? { icon: Ban, label: tr("deactivateAction"), onSelect: () => void toggleVeterinarianStatus(vet.id), danger: true } : null,
-                              vet.status === "inactive" ? { icon: CircleCheck, label: tr("activateAction"), onSelect: () => void toggleVeterinarianStatus(vet.id) } : null,
-                              vet.hasVcslCertificate ? { icon: VcslCertIcon, label: tr("vcslViewCertificate"), onSelect: () => openVcslCertificate(vet) } : null,
-                              { icon: Trash2, label: tr("delete"), onSelect: () => handleDeleteVeterinarian(vet.id, vet.name), danger: true },
-                            ]}
-                          />
-                        );
                         if (isPhone) {
                           // Compact card: tap opens the details; only a request needing a
                           // decision gets buttons, everything else sits in the ⋮ menu.
-                          const groupStart = vetFilter === "all" && (vi === 0 || listedVets[vi - 1].status !== vet.status);
+                          const groupStart = false as boolean; // phones: one plain list (the tabs already say which status)
                           return (
                             <Fragment key={vet.id}>
                             {groupStart && (
-                              <li className={cn(vi > 0 && "pt-1.5")}>
-                                <PhoneListHeading
-                                  title={statusText}
-                                  count={listedVets.filter((v) => v.status === vet.status).length}
-                                  action={<button type="button" onClick={() => setVetFilter(vet.status === "pending" ? "pending" : vet.status === "inactive" ? "inactive" : "active")} className="inline-flex min-h-8 shrink-0 items-center gap-1 text-[13px] font-medium text-[#156b55] dark:text-primary">{tr("viewAll")}<ArrowRight className="h-4 w-4" /></button>}
-                                />
+                              <li className={cn(vi > 0 && "pt-2")}>
+                                {/* Tinted section row (design): status icon, title, green count, View all. */}
+                                <div className="flex items-center gap-2.5 rounded-[16px] bg-[#e4f5ec] px-3 py-1.5 dark:bg-surface-secondary">
+                                  {vet.status === "pending" ? <Clock className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" /> : vet.status === "active" ? <CircleCheck className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" /> : <CircleMinus className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />}
+                                  <span className={cn("min-w-0 flex-1 text-[15px] font-bold", AD_NAVY)}>{vet.status === "pending" ? tr("d2AwaitingApproval") : statusText}</span>
+                                  <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#22a06b] px-1.5 text-[12px] font-bold text-white">{listedVets.filter((v) => v.status === vet.status).length}</span>
+                                  <button type="button" onClick={() => setVetFilter(vet.status === "pending" ? "pending" : vet.status === "inactive" ? "inactive" : "active")} className="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 text-[13px] font-semibold text-[#156b55] dark:text-primary">{tr("viewAll")}<ArrowRight className="h-4 w-4" /></button>
+                                </div>
                               </li>
                             )}
-                            {/* Card (design): photo with a status badge | divider | name, Reg. no, status pill; ⋮ top right;
-                                Reject / Approve only while the sign-up waits. */}
-                            <li className="relative rounded-[18px] border border-[#e8f0ed] bg-surface p-2.5 shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border">
-                              <button type="button" onClick={() => setVetDetails(vet)} className="flex w-full items-center gap-2.5 pr-9 text-left">
-                                <span className="relative shrink-0">
-                                  <Avatar className="h-[58px] w-[58px] bg-[#eef2f6] dark:bg-surface-secondary">
-                                    {vet.photoDataUrl ? <AvatarImage src={vet.photoDataUrl} alt={vet.name} className="object-cover" /> : null}
-                                    <AvatarFallback className="bg-[#e6f4ee] text-lg font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{vet.name.replace(/^dr\.?\s*/i, "").charAt(0).toUpperCase()}</AvatarFallback>
-                                  </Avatar>
-                                  {vet.status === "pending"
-                                    ? <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[#f59e0b] ring-2 ring-white dark:bg-surface dark:ring-surface"><Clock className="h-4 w-4" /></span>
-                                    : vet.status === "active" ? <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 h-3 w-3 rounded-full bg-[#22a06b] ring-2 ring-white dark:ring-surface" /> : null}
-                                </span>
-                                <span aria-hidden="true" className="h-12 w-px shrink-0 bg-[#e6ecea] dark:bg-border" />
-                                <span className="min-w-0 flex-1">
-                                  <span className="flex min-w-0 items-center gap-1.5">
-                                    <span className="min-w-0 text-[15px] font-bold leading-snug text-[#0d2a4a] [overflow-wrap:anywhere] dark:text-accent">{drName(vet.name)}</span>
-                                    {vet.vcslVerified ? <VcslShield aria-label={tr("vcslVerifiedBadge")} className="h-4 w-4 shrink-0 text-[#156b55] dark:text-success-fg" /> : null}
+                            {/* Card (design): square photo | divider | name, Reg. no, email, specialization; status pill (and the
+                                application date) on the right; Reject / Approve under the details while the sign-up waits.
+                                Tapping opens the vet's page, which holds every other action. */}
+                            <li className={cn(AD_CARD, "p-3")}>
+                              <div className="flex items-start gap-3">
+                                <button type="button" onClick={() => setVetDetails(vet)} aria-label={drName(vet.name)} className="relative shrink-0">
+                                  {vet.photoDataUrl
+                                    ? <img src={vet.photoDataUrl} alt="" className="h-[72px] w-[72px] rounded-[16px] object-cover" />
+                                    : <span className="flex h-[72px] w-[72px] items-center justify-center rounded-[16px] bg-[#e6f5ee] text-[24px] font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{vet.name.replace(/^dr\.?\s*/i, "").charAt(0).toUpperCase()}</span>}
+                                  {vet.vcslVerified ? <span title={tr("vcslVerifiedBadge")} className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-[#156b55] text-white dark:border-surface"><Check className="h-3 w-3" strokeWidth={3} /></span> : null}
+                                </button>
+                                <span aria-hidden="true" className="w-px self-stretch bg-[#cfe9dc] dark:bg-border" />
+                                <button type="button" onClick={() => setVetDetails(vet)} className="min-w-0 flex-1 text-left">
+                                  <span className={cn("block text-[15px] font-bold leading-snug [overflow-wrap:anywhere]", AD_NAVY)}>{drName(vet.name)}</span>
+                                  <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <span className="contents">
+                                      {vet.status === "pending" ? <AdminPill tone={PILL.pending} icon={Clock}>{tr("phPendingShort")}</AdminPill>
+                                        : vet.status === "active" ? <AdminPill tone={PILL.active} dot="bg-[#22a06b]">{tr("active")}</AdminPill>
+                                          : vet.status === "rejected" ? <AdminPill tone={PILL.red} icon={CircleX}>{statusText}</AdminPill>
+                                            : <AdminPill tone={PILL.grey} icon={CircleMinus}>{statusText}</AdminPill>}
+                                      {vet.status === "pending" && pendingApproval ? <span className={cn("text-[11.5px] leading-tight", AD_SUB)}>{tr("d2AppliedOnShort")} <span className={AD_NAVY}>{formatDate(pendingApproval.submittedAt)}</span></span> : null}
+                                    </span>
                                   </span>
-                                  {vet.doctorRegistrationNumber
-                                    ? <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-[#2d3b55] dark:text-accent-subtle"><IdCard className="h-4 w-4 shrink-0" /><span className="truncate">{tr("regNoLabel").replace("{n}", vet.doctorRegistrationNumber)}</span></span>
-                                    : <span className="mt-0.5 block truncate text-[12.5px] text-[#2d3b55] dark:text-accent-subtle">{vet.specialization || tr("generalPractice")}</span>}
-                                  <span className={cn("mt-1 inline-flex max-w-full items-center gap-1 rounded-[12px] px-2 py-0.5 text-xs font-medium leading-tight",
-                                    statusTone === "success" ? "bg-[#e3f5ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg"
-                                      : statusTone === "warning" ? "bg-[#fdebd0] text-[#c2410c] dark:bg-warning/15 dark:text-warning-fg"
-                                        : statusTone === "danger" ? "bg-danger-light text-danger-fg" : "bg-surface-secondary text-accent-subtle")}>
-                                    {statusTone === "warning" ? <Clock className="h-3.5 w-3.5 shrink-0" /> : <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}<span className="min-w-0">{statusText}</span>
-                                  </span>
-                                </span>
-                              </button>
-                              <span className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full border border-[#e3ece9] bg-surface dark:border-border [&_button]:h-8 [&_button]:w-8">{vetMenu}</span>
+                                  {vet.doctorRegistrationNumber ? <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px]", AD_SUB)}><IdCard className="h-4 w-4 shrink-0" /><span className="truncate">{tr("regNoLabel").replace("{n}", vet.doctorRegistrationNumber)}</span></span> : null}
+                                  {vet.email ? <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px]", AD_SUB)}><Mail className="h-4 w-4 shrink-0" /><span className="truncate">{vet.email}</span></span> : null}
+                                  <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px]", AD_SUB)}><Stethoscope className="h-4 w-4 shrink-0" /><span className="truncate">{vet.specialization || tr("generalPractice")}</span></span>
+                                </button>
+                              </div>
                               {vet.status === "pending" && pendingApproval ? (
-                                <div className="mt-2 flex gap-2 pl-[72px]">
-                                  <button type="button" onClick={() => void handleApprovalDecision(pendingApproval.id, "rejected")} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#fde8e8] px-2 text-[13px] font-medium text-[#dc2626] dark:bg-danger/15 dark:text-danger-fg"><X className="h-4 w-4 shrink-0" />{tr("reject")}</button>
-                                  <button type="button" onClick={() => void handleApprovalDecision(pendingApproval.id, "approved")} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-2 text-[13px] font-medium text-white dark:bg-primary"><Check className="h-4 w-4 shrink-0" />{tr("approve")}</button>
+                                <div className="mt-2.5 grid grid-cols-2 gap-2.5 pl-[84px] max-[359px]:pl-0">
+                                  <button type="button" onClick={() => void handleApprovalDecision(pendingApproval.id, "rejected")} className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-full bg-[#fde3e3] px-2 text-[13.5px] font-semibold text-[#dc2626] dark:bg-danger/15 dark:text-danger-fg"><X className="h-4 w-4 shrink-0" />{tr("reject")}</button>
+                                  <button type="button" onClick={() => void handleApprovalDecision(pendingApproval.id, "approved")} className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-2 text-[13.5px] font-semibold text-white shadow-[0_4px_10px_rgba(21,107,85,0.25)] dark:bg-primary"><Check className="h-4 w-4 shrink-0" />{tr("approve")}</button>
                                 </div>
                               ) : null}
                             </li>
@@ -1973,22 +1987,22 @@ export function AdminDashboardPage() {
                               </span>
                               <StatusChip tone={statusTone}>{statusText}</StatusChip>
                             </div>
-                            <p className="mt-4 truncate text-[17px] font-bold text-[#0e3b43] dark:text-accent max-sm:mt-2 max-sm:text-[15px]">{drName(vet.name)}</p>
+                            <p className="mt-4 truncate text-[17px] font-bold text-[#13304a] dark:text-accent max-sm:mt-2 max-sm:text-[15px]">{drName(vet.name)}</p>
                             <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[14px] text-accent-subtle">
                               {tr("veterinarian")}
                               {vet.vcslVerified ? <span title={vet.vcslRegisteredName ? `${tr("vcslRegisterName")}: ${vet.vcslRegisteredName}` : undefined} className="inline-flex items-center gap-1 rounded-full bg-[#dff4ec] px-2 py-0.5 text-xs font-semibold text-[#156b55] dark:bg-success/15 dark:text-success-fg"><VcslShield className="h-3 w-3" />{tr("vcslVerifiedBadge")}</span> : null}
                             </p>
-                            <ul className="mt-4 space-y-2.5 text-[13px] text-[#4b6475] dark:text-accent-muted max-sm:mt-2 max-sm:space-y-1">
+                            <ul className="mt-4 space-y-2.5 text-[13px] text-[#3a5468] dark:text-accent-muted max-sm:mt-2 max-sm:space-y-1">
                               <li className="flex items-center gap-2.5"><Stethoscope className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{vet.specialization || tr("generalPractice")}</span></li>
                               {vet.doctorRegistrationNumber ? <li className="flex items-center gap-2.5"><IdCard className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{tr("regNoLabel").replace("{n}", vet.doctorRegistrationNumber)}</span></li> : null}
                               <li className="flex items-center gap-2.5"><Mail className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{vet.email}</span></li>
                               {vet.phone ? <li className="flex items-center gap-2.5"><Phone className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{vet.phone}</span></li> : null}
                             </ul>
                             <div className="mt-auto flex items-center gap-2 pt-5 max-sm:pt-3">
-                              <Button variant="secondary" className="h-10 flex-1 rounded-xl px-3 max-sm:h-9 max-sm:rounded-full" onClick={() => setVetDetails(vet)}><Eye />{tr("viewDetails")}</Button>
+                              <Button variant="secondary" className="h-10 flex-1 rounded-full px-3 max-sm:h-9" onClick={() => setVetDetails(vet)}><Eye />{tr("viewDetails")}</Button>
                               {vet.status === "pending"
-                                ? <Button className="h-10 flex-1 rounded-xl px-3" onClick={() => (pendingApproval ? openApprovalDetails(pendingApproval.id) : handleSelectSection("approvals"))}><Eye />{tr("reviewAction")}</Button>
-                                : <Button className="h-10 flex-1 rounded-xl px-3" onClick={() => { setEditingVetId(vet.id); setEditingVetDraft({ ...vet }); }}><Settings />{tr("manageAction")}</Button>}
+                                ? <Button className="h-10 flex-1 rounded-full px-3" onClick={() => (pendingApproval ? openApprovalDetails(pendingApproval.id) : handleSelectSection("approvals"))}><Eye />{tr("reviewAction")}</Button>
+                                : <Button className="h-10 flex-1 rounded-full px-3" onClick={() => { setEditingVetId(vet.id); setEditingVetDraft({ ...vet }); }}><Settings />{tr("manageAction")}</Button>}
                               <MoreMenu
                                 label={tr("moreActions")}
                                 actions={[
@@ -2007,6 +2021,12 @@ export function AdminDashboardPage() {
                   )}
 
                   {!isPhone && <InfoBar linkLabel={tr("approvals")} onLink={() => handleSelectSection("approvals")}>{tr("vetsInfoBar")}</InfoBar>}
+                  {isPhone && (
+                    <>
+                      <AdminNoteCard icon={<ShieldCheckIcon className="h-11 w-11 fill-[#156b55] text-white dark:fill-primary" strokeWidth={1.6} />} title={tr("d2KeepTrusted")} sub={tr("d2KeepTrustedSub")} />
+                      <VcslRegisterBar status={vcsl} onStatus={setVcsl} phone />
+                    </>
+                  )}
                 </section>
               </div>
             )}
@@ -2022,7 +2042,7 @@ export function AdminDashboardPage() {
               const tone = !v ? "neutral" : v.status === "active" ? "success" : v.status === "pending" ? "warning" : v.status === "rejected" ? "danger" : "neutral";
               const field = (label: string, key: "name" | "phone" | "specialization" | "age" | "address", required?: boolean) => (
                 <div className="space-y-1.5">
-                  <Label className="text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{label}{required ? <span className="text-danger" aria-hidden="true"> *</span> : null}</Label>
+                  <Label className="text-[13px] font-semibold text-[#13304a] dark:text-accent">{label}{required ? <span className="text-danger" aria-hidden="true"> *</span> : null}</Label>
                   <Input
                     value={editingVetDraft?.[key] ?? ""}
                     onInput={key === "name" ? nameCaseOnInput : undefined}
@@ -2083,7 +2103,7 @@ export function AdminDashboardPage() {
                           {v.status === "active" ? <span aria-hidden="true" className="absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full bg-[#22a06b] ring-2 ring-surface" /> : null}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[17px] font-bold text-[#0e3b43] dark:text-accent">{drName(v.name)}</p>
+                          <p className="truncate text-[17px] font-bold text-[#13304a] dark:text-accent">{drName(v.name)}</p>
                           <p className="truncate text-[13px] text-accent-subtle">{v.specialization || tr("generalPractice")}</p>
                           <p className="mt-1 flex flex-wrap items-center gap-1.5">
                             <StatusChip tone={tone as "success" | "warning" | "danger" | "neutral"}>{statusText}</StatusChip>
@@ -2118,7 +2138,7 @@ export function AdminDashboardPage() {
                       {v.hasVcslCertificate && (
                         <button type="button" onClick={() => openVcslCertificate(v)} className="flex w-full items-center gap-3 rounded-2xl border border-[#e3efea] bg-surface px-4 py-3 text-left dark:border-border">
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><VcslCertIcon className="h-4 w-4" /></span>
-                          <span className="min-w-0 flex-1 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tr("vcslViewCertificate")}</span>
+                          <span className="min-w-0 flex-1 text-[14px] font-semibold text-[#13304a] dark:text-accent">{tr("vcslViewCertificate")}</span>
                           <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint" />
                         </button>
                       )}
@@ -2212,6 +2232,10 @@ export function AdminDashboardPage() {
                       email={adminProfile.email}
                       phone={(savedAdminProfile ?? adminProfile).phone}
                       lastLoginAt={adminLastLogin}
+                      phoneHero={{ art: vetApptsHero, clear: 0.45, ratio: 0.458, card: true, admin: true }}
+                      underHeader
+                      heroLine={tr("d2ProfileLine")}
+                      appearance
                     />
                     <ProfileDetailsCard
                       loading={profileLoading}
@@ -2229,7 +2253,7 @@ export function AdminDashboardPage() {
                         <input id="pf-name" className={PROFILE_FIELD} onInput={nameCaseOnInput} value={adminProfile.name} aria-invalid={profileErrors.name ? true : undefined} onChange={(e) => setAdminProfile((p) => ({ ...p, name: e.target.value }))} />
                       </ProfileField>
                       <div className="space-y-1.5">
-                        <Label htmlFor="pf-designation" className="text-[14px] font-medium text-[#0e3b43] dark:text-accent">{tr("pfDesignation")}<span className="ml-0.5 text-danger" aria-hidden="true">*</span></Label>
+                        <Label htmlFor="pf-designation" className="text-[14px] font-medium text-[#13304a] dark:text-accent">{tr("pfDesignation")}<span className="ml-0.5 text-danger" aria-hidden="true">*</span></Label>
                         <SelectField id="pf-designation" size="lg" triggerClassName="h-11 border-[#dfece7] dark:border-border" value={adminProfile.designation || designations[0].value} options={designations} onValueChange={(v) => setAdminProfile((p) => ({ ...p, designation: v }))} />
                       </div>
                       <ProfileField id="pf-email" label={tr("pfEmail")} required icon={Mail}>
@@ -2272,13 +2296,8 @@ export function AdminDashboardPage() {
         );
       })()}
 
-      <Dialog open={addingVet} onOpenChange={setAddingVet}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{tr("addVet")}</DialogTitle>
-            <DialogDescription>{tr("addVetSubtitle")}</DialogDescription>
-          </DialogHeader>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <FormShell admin open={addingVet} onClose={() => setAddingVet(false)} title={tr("addVet")} subtitle={isPhone ? tr("f1AddVetSub") : tr("addVetSubtitle")} className="max-w-2xl">
+          <div className="mt-6 grid gap-4 max-lg:mt-0 sm:grid-cols-2">
             <div className="space-y-1.5"><Label>{tr("fullName")} *</Label><Input value={vetDraft.name} onInput={nameCaseOnInput} onChange={(e) => setVetDraft((d) => ({ ...d, name: e.target.value }))} /></div>
             <div className="space-y-1.5"><Label>{tr("registrationNumber")} *</Label><Input value={vetDraft.doctorRegistrationNumber} onChange={(e) => setVetDraft((d) => ({ ...d, doctorRegistrationNumber: e.target.value }))} /></div>
             <div className="space-y-1.5"><Label>{tr("email")} *</Label><Input type="email" value={vetDraft.email} onChange={(e) => setVetDraft((d) => ({ ...d, email: e.target.value }))} /></div>
@@ -2305,18 +2324,17 @@ export function AdminDashboardPage() {
               <Dropzone label={tr("profilePhotoChoose")} value={vetDraft.photoDataUrl} onChange={(dataUrl) => setVetDraft((d) => ({ ...d, photoDataUrl: dataUrl }))} onClear={() => setVetDraft((d) => ({ ...d, photoDataUrl: "" }))} />
             </div>
           </div>
-          <div className="mt-6 flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setAddingVet(false)}>{tr("cancel")}</Button>
-            <Button onClick={handleAddVeterinarian}><Plus />{tr("addVet")}</Button>
+          <div className="mt-6 flex justify-end gap-2 max-lg:grid max-lg:grid-cols-2">
+            <Button variant="secondary" className="max-lg:h-11 max-lg:rounded-full" onClick={() => setAddingVet(false)}>{tr("cancel")}</Button>
+            <Button className="max-lg:h-11 max-lg:rounded-full" onClick={handleAddVeterinarian}><Plus />{tr("addVet")}</Button>
           </div>
-        </DialogContent>
-      </Dialog>
+      </FormShell>
 
       {/* Veterinarian sign-up: everything they entered, reviewed before deciding. */}
       <Dialog open={reviewingApproval !== null} onOpenChange={(open) => { if (!open) setReviewingApprovalId(null); }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{tr("vetApplicationTitle")}</DialogTitle>
+            <DialogTitle>{reviewingApproval?.type === "clinic" ? tr("clinic") : tr("vetApplicationTitle")}</DialogTitle>
             <DialogDescription>{tr("vetApplicationSubtitle")}</DialogDescription>
           </DialogHeader>
           {reviewingApproval && (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useUrlState } from "../../lib/use-url-state";
 import { SolidPaw } from "../ui/solid-paw";
 import { scrollPageTop } from "../../lib/scroll";
 import { useIsPhone } from "../../lib/use-phone";
@@ -53,7 +54,7 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
   const [reviews, setReviews] = useState<ShopReviews | null>(null);
   const [photo, setPhoto] = useState(0);
   const [qty, setQty] = useState(1);
-  const [tab, setTab] = useState<Tab>("details");
+  const [tab, setTab] = useUrlState<Tab>("pt", "details");
   const [zoomOpen, setZoomOpen] = useState(false);
   const [added, setAdded] = useState<number | null>(null);
   const [cartProducts, setCartProducts] = useState<ShopProduct[]>([]);
@@ -110,7 +111,7 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
   const inCart = lines.find((l) => l.productId === productId)?.qty ?? 0;
 
   const back = (
-    <button type="button" onClick={onBack} className="inline-flex min-h-[40px] items-center gap-2 py-2 pr-3 text-[14px] font-medium text-[#0e3b43] hover:text-primary dark:text-accent">
+    <button type="button" onClick={onBack} className="inline-flex min-h-[40px] items-center gap-2 py-2 pr-3 text-[14px] font-medium text-[#13304a] hover:text-primary dark:text-accent">
       <ArrowLeft className="h-4 w-4" />{tr("shBackToShop")}
     </button>
   );
@@ -164,8 +165,7 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
       {/* Added: carry on shopping, or go to the cart. */}
       <Dialog open={added !== null} onOpenChange={(o) => { if (!o) setAdded(null); }}>
         <DialogContent className="max-w-md rounded-3xl max-sm:p-5">
-          <DialogHeader>
-            <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-full bg-success text-white"><CheckCircle2 className="h-6 w-6" /></div>
+          <DialogHeader className="text-left">
             <DialogTitle>{tr("shAddedTitle")}</DialogTitle>
             <DialogDescription>{tr("shCartNow").replace("{n}", String(cartCount)).replace("{amount}", formatLKR(cartTotal, language))}</DialogDescription>
           </DialogHeader>
@@ -176,9 +176,10 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
               <p className="text-xs text-accent-subtle">{added} × {formatLKR(product.price, language)}</p>
             </div>
           </div>
+          {/* Two equal pills, each label on one line (13px; the icons drop on narrow phones; SI/TA may wrap) */}
           <div className="mt-5 grid grid-cols-2 gap-2.5">
-            <Button variant="outline" className="h-auto min-h-12 whitespace-normal rounded-full border-2 border-[#156b55] px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#156b55] hover:bg-primary/5 dark:border-primary dark:text-primary" onClick={() => { setAdded(null); navigate("/pets?tab=shop"); }}><ShoppingBag />{tr("shContinueShopping")}</Button>
-            <Button className="h-auto min-h-12 whitespace-normal rounded-full bg-[#156b55] px-3 py-2 text-center text-[14px] font-semibold leading-tight hover:bg-[#0f5545] dark:bg-primary" onClick={() => { setAdded(null); navigate("/pets/shop/checkout"); }}><ShoppingCart />{tr("shViewCart")}</Button>
+            <Button variant="outline" className={cn("h-auto min-h-11 rounded-full border-2 border-[#156b55] px-2 py-2 text-center text-[13px] font-semibold leading-tight text-[#156b55] hover:bg-primary/5 dark:border-primary dark:text-primary", language === "en" ? "whitespace-nowrap" : "whitespace-normal")} onClick={() => { setAdded(null); navigate("/pets?tab=shop"); }}><ShoppingBag className="max-[389px]:hidden" />{tr("shContinueShopping")}</Button>
+            <Button className={cn("h-auto min-h-11 rounded-full bg-[#156b55] px-2 py-2 text-center text-[13px] font-semibold leading-tight hover:bg-[#0f5545] dark:bg-primary", language === "en" ? "whitespace-nowrap" : "whitespace-normal")} onClick={() => { setAdded(null); navigate("/pets/shop/checkout"); }}><ShoppingCart className="max-[389px]:hidden" />{tr("shViewCart")}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -198,10 +199,10 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
     const extra = (key: string, title: string, body: string) => (
       <div className={cn(card, "py-0")}>
         <button type="button" aria-expanded={openPanel === key} onClick={() => setOpenPanel(openPanel === key ? null : key)} className="flex min-h-12 w-full items-center gap-2.5 text-left">
-          <span className="flex-1 text-[14px] font-bold text-[#14304a] dark:text-accent">{title}</span>
-          <ChevronDown className={cn("h-5 w-5 text-[#4b6475] transition-transform", openPanel === key && "rotate-180")} />
+          <span className="flex-1 text-[14px] font-bold text-[#13304a] dark:text-accent">{title}</span>
+          <ChevronDown className={cn("h-5 w-5 text-[#3a5468] transition-transform", openPanel === key && "rotate-180")} />
         </button>
-        {openPanel === key && <p className="whitespace-pre-line pb-3.5 text-[12.5px]/[1.55] text-[#3d5668] dark:text-accent-muted">{body}</p>}
+        {openPanel === key && <p className="whitespace-pre-line pb-3.5 text-[12.5px]/[1.55] text-[#3a5468] dark:text-accent-muted">{body}</p>}
       </div>
     );
     return (
@@ -224,10 +225,10 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
               </span>
             )}
           </div>
-          <div className="flex min-w-0 flex-1 flex-col py-1">
+          <div className="flex min-w-0 flex-1 flex-col justify-center py-1">
             <CategoryBadge product={product} className="-ml-0.5 mb-1 self-start text-[11.5px] [&>span:first-child]:h-5 [&>span:first-child]:w-5" />
             <div className="flex items-start gap-1">
-              <h1 className="min-w-0 flex-1 text-[15.5px]/[1.25] font-bold text-[#14304a] [overflow-wrap:anywhere] dark:text-accent">{name}</h1>
+              <h1 className="min-w-0 flex-1 text-[15.5px]/[1.25] font-bold text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{name}</h1>
               <button type="button" aria-pressed={saved} aria-label={tr(saved ? "shUnsave" : "shSave")} onClick={() => toggleSaved(product.id)} className="-mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#156b55] dark:text-primary">
                 <Heart className={cn("h-5 w-5", saved && "fill-current")} strokeWidth={2.2} />
               </button>
@@ -235,14 +236,14 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
             {product.ratingCount ? (
               <button type="button" onClick={() => setPhoneTab("reviews")} className="mt-1 inline-flex min-h-6 items-center gap-1 self-start text-[12.5px]">
                 <Star className="h-4 w-4 text-[#f5a524]" fill="currentColor" strokeWidth={0} />
-                <span className="font-semibold text-[#14304a] dark:text-accent">{product.ratingAvg?.toFixed(1)}</span>
+                <span className="font-semibold text-[#13304a] dark:text-accent">{product.ratingAvg?.toFixed(1)}</span>
                 <span className="text-[#1d6fb0] dark:text-info-fg">{product.ratingCount === 1 ? tr("ppReview1") : tr("ppReviews").replace("{n}", String(product.ratingCount))}</span>
               </button>
             ) : null}
             <p className="mt-1.5 text-[20px] font-bold leading-tight text-[#156b55] dark:text-primary">{formatLKR(product.price, language)}</p>
             {out || product.stock <= 5 ? <p className={cn("text-[12px] font-semibold", out ? "text-danger-fg" : "text-warning-fg")}>{stockText}</p> : null}
-            <p className="mt-auto inline-flex max-w-full items-center gap-1.5 self-start rounded-full bg-[#e6f4ee] px-2.5 py-1 pt-1 text-[12px] text-[#14304a] dark:bg-primary/10 dark:text-accent">
-              <PawPrint className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={2.2} /><span className="truncate">{tr("ppSuitableFor").replace("{pets}", speciesLabel)}</span>
+            <p className="mt-2 inline-flex max-w-full items-center gap-1 self-start rounded-full bg-[#e6f4ee] px-2 py-0.5 text-[11px] text-[#13304a] dark:bg-primary/10 dark:text-accent">
+              <PawPrint className="h-3 w-3 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={2.2} /><span className="truncate">{tr("ppSuitableFor").replace("{pets}", speciesLabel)}</span>
             </p>
           </div>
         </section>
@@ -250,14 +251,14 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
         {/* Product Highlights: the admin's own highlights (none = no strip) */}
           {product.highlights?.length ? (
             <section className={cn(card, "mt-3.5 rounded-[22px]")}>
-              <h2 className="flex items-center gap-2.5 text-[15px] font-bold text-[#14304a] dark:text-accent"><SolidPaw className="h-5 w-5 text-[#156b55] dark:text-primary" />{tr("kkHighlights")}</h2>
+              <h2 className="flex items-center gap-2.5 text-[15px] font-bold text-[#13304a] dark:text-accent"><SolidPaw className="h-5 w-5 text-[#156b55] dark:text-primary" />{tr("kkHighlights")}</h2>
               <ul className={cn("mt-2.5 grid divide-x divide-[#e6eeeb] dark:divide-border", ["grid-cols-1", "grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-4"][Math.min(4, product.highlights.length)])}>
                 {product.highlights.slice(0, 4).map((h) => {
                   const Icon = HIGHLIGHT_ICON[h.icon] ?? PawPrint;
                   return (
                     <li key={h.title} className="flex min-w-0 flex-col items-center gap-1.5 px-1 text-center">
                       <Icon className="h-7 w-7 text-[#156b55] dark:text-primary" strokeWidth={1.7} />
-                      <span className="line-clamp-2 text-[11.5px]/[1.25] text-[#14304a] [overflow-wrap:anywhere] dark:text-accent">{h.title}</span>
+                      <span className="line-clamp-2 text-[11.5px]/[1.25] text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{h.title}</span>
                     </li>
                   );
                 })}
@@ -268,9 +269,9 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
         <div className="mt-3.5 flex items-center gap-2.5">
           {!out && (
             <span className="inline-flex h-11 w-[36%] max-w-[150px] shrink-0 items-center justify-between rounded-full border-[1.5px] border-[#dbe5e1] bg-surface px-1 dark:border-border">
-              <button type="button" aria-label={tr("shLess")} disabled={qty <= 1} onClick={() => setQty(qty - 1)} className="flex h-10 w-10 items-center justify-center text-[#14304a] disabled:opacity-40 dark:text-accent"><Minus className="h-[18px] w-[18px]" strokeWidth={2.4} /></button>
-              <span className="text-[17px] font-semibold tabular-nums text-[#14304a] dark:text-accent" aria-live="polite">{Math.min(qty, Math.max(1, room))}</span>
-              <button type="button" aria-label={tr("shMore")} disabled={qty >= Math.max(1, room)} onClick={() => setQty(qty + 1)} className="flex h-10 w-10 items-center justify-center text-[#14304a] disabled:opacity-40 dark:text-accent"><Plus className="h-[18px] w-[18px]" strokeWidth={2.4} /></button>
+              <button type="button" aria-label={tr("shLess")} disabled={qty <= 1} onClick={() => setQty(qty - 1)} className="flex h-10 w-10 items-center justify-center text-[#13304a] disabled:opacity-40 dark:text-accent"><Minus className="h-[18px] w-[18px]" strokeWidth={2.4} /></button>
+              <span className="text-[17px] font-semibold tabular-nums text-[#13304a] dark:text-accent" aria-live="polite">{Math.min(qty, Math.max(1, room))}</span>
+              <button type="button" aria-label={tr("shMore")} disabled={qty >= Math.max(1, room)} onClick={() => setQty(qty + 1)} className="flex h-10 w-10 items-center justify-center text-[#13304a] disabled:opacity-40 dark:text-accent"><Plus className="h-[18px] w-[18px]" strokeWidth={2.4} /></button>
             </span>
           )}
           <button type="button" disabled={out || room < 1} onClick={addToCart} className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-[#156b55] px-3 py-2 text-center text-[15px] font-semibold leading-tight text-white shadow-[0_6px_14px_rgba(17,96,74,0.25)] active:scale-[0.99] disabled:bg-surface-tertiary disabled:text-accent-faint disabled:shadow-none dark:bg-primary">
@@ -284,15 +285,13 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
         )}
 
         {/* Delivery | Secure Checkout (the shop's real delivery terms) */}
-        <div className="mt-3 grid grid-cols-2 divide-x divide-[#d8ebe2] rounded-[22px] bg-[#eef8f3] py-3 dark:divide-border dark:bg-surface-secondary">
-          <div className="flex min-w-0 items-center gap-2.5 px-3">
-            <Truck aria-hidden="true" className="h-7 w-7 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.7} />
-            <span className="min-w-0"><span className="block text-[13px] font-semibold text-[#123a48] dark:text-accent">{tr("kkDelivery")}</span><span className="block text-[11.5px]/[1.3] text-[#3a5468] dark:text-accent-muted">{deliveryText || "—"}</span></span>
-          </div>
-          <div className="flex min-w-0 items-center gap-2.5 px-3">
-            <ShieldCheck aria-hidden="true" className="h-7 w-7 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.7} />
-            <span className="min-w-0"><span className="block text-[13px] font-semibold text-[#123a48] dark:text-accent">{tr("kkSecureCheckout")}</span><span className="block text-[11.5px]/[1.3] text-[#3a5468] dark:text-accent-muted">{tr("kkInfoSafe")}</span></span>
-          </div>
+        <div className="mt-3 grid grid-cols-2 gap-2.5">
+          {([[Truck, "kkDelivery", deliveryText || "—"], [ShieldCheck, "kkSecureCheckout", tr("kkInfoSafe")]] as const).map(([Icon, title, line]) => (
+            <div key={title} className="flex min-w-0 items-center gap-2.5 rounded-[18px] border border-[#e3efea] bg-surface p-2.5 shadow-[0_3px_12px_rgba(14,59,67,0.06)] dark:border-border">
+              <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Icon className="h-[18px] w-[18px]" strokeWidth={1.9} /></span>
+              <span className="min-w-0"><span className="block text-[12.5px] font-semibold text-[#13304a] dark:text-accent">{tr(title)}</span><span className="block text-[11px]/[1.3] text-[#3a5468] dark:text-accent-muted">{line}</span></span>
+            </div>
+          ))}
         </div>
 
         {/* Pill tabs */}
@@ -302,7 +301,7 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
             return (
               <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setPhoneTab(t.key)} className="flex min-w-0 flex-col items-center gap-1">
                 <span className={cn("inline-flex w-full items-center justify-center gap-1.5 rounded-full px-2 font-medium", latin ? "h-[34px] whitespace-nowrap text-[12.5px]" : "min-h-[34px] py-1 text-center text-[11px]/[1.2]",
-                  on ? "bg-[#156b55] text-white shadow-[0_4px_10px_rgba(17,96,74,0.25)] dark:bg-primary" : "bg-[#e9efed] text-[#14304a] dark:bg-surface-secondary dark:text-accent")}>
+                  on ? "bg-[#156b55] text-white shadow-[0_4px_10px_rgba(17,96,74,0.25)] dark:bg-primary" : "bg-[#e9efed] text-[#13304a] dark:bg-surface-secondary dark:text-accent")}>
                   <t.icon className={cn("h-4 w-4 shrink-0", !latin && "hidden", latin && "max-[379px]:hidden")} strokeWidth={2} /><span className={cn(latin && "truncate")}>{t.label}</span>
                 </span>
                 <span aria-hidden="true" className={cn("h-[3px] w-[78%] rounded-full", on ? "bg-[#156b55] dark:bg-primary" : "bg-transparent")} />
@@ -315,15 +314,15 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
           {phoneTab === "details" && (
             <>
               <section className={card}>
-                <h2 className="flex items-center gap-2.5 text-[15px] font-bold text-[#14304a] dark:text-accent"><FileText className="h-5 w-5 text-[#156b55] dark:text-primary" strokeWidth={1.9} />{tr("ppDescTitle")}</h2>
-                <p ref={descRef} className={cn("mt-2 whitespace-pre-line text-[13.5px]/[1.45] text-[#1d3a4c] dark:text-accent-muted", !fullText && "line-clamp-3")}>{product.description || tr("shNoDescription")}</p>
+                <h2 className="flex items-center gap-2.5 text-[15px] font-bold text-[#13304a] dark:text-accent"><FileText className="h-5 w-5 text-[#156b55] dark:text-primary" strokeWidth={1.9} />{tr("ppDescTitle")}</h2>
+                <p ref={descRef} className={cn("mt-2 whitespace-pre-line text-[13.5px]/[1.45] text-[#13304a] dark:text-accent-muted", !fullText && "line-clamp-3")}>{product.description || tr("shNoDescription")}</p>
                 {(descCut || fullText) && (
                   <button type="button" onClick={() => setFullText((v) => !v)} className="mt-1 inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-[#156b55] dark:text-primary">{tr(fullText ? "phReadLess" : "phReadMore")}<ChevronDown className={cn("h-4 w-4 transition-transform", fullText && "rotate-180")} /></button>
                 )}
               </section>
               {/* Product details as label | value rows, so each fact has its own line. */}
               <section className={card}>
-                <h2 className="flex items-center gap-2.5 text-[15px] font-bold text-[#14304a] dark:text-accent"><Info className="h-5 w-5 text-[#156b55] dark:text-primary" strokeWidth={1.9} />{tr("ppTabDetails")}</h2>
+                <h2 className="flex items-center gap-2.5 text-[15px] font-bold text-[#13304a] dark:text-accent"><Info className="h-5 w-5 text-[#156b55] dark:text-primary" strokeWidth={1.9} />{tr("ppTabDetails")}</h2>
                 <dl className="mt-2 divide-y divide-[#edf3f1] text-[13px] dark:divide-border">
                   {([
                     [tr("shCategory"), <CategoryBadge key="c" product={product} className="p-0 text-[13px] [&>span:first-child]:hidden" />],
@@ -333,8 +332,8 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
                     [tr("ppStock"), stockText],
                   ] as Array<[string, ReactNode]>).filter(([, v]) => Boolean(v)).map(([k, v]) => (
                     <div key={k} className="flex items-center justify-between gap-3 py-2">
-                      <dt className="shrink-0 text-[#4b6475] dark:text-accent-subtle">{k}</dt>
-                      <dd className="min-w-0 text-right font-semibold text-[#14304a] [overflow-wrap:anywhere] dark:text-accent">{v}</dd>
+                      <dt className="shrink-0 text-[#3a5468] dark:text-accent-subtle">{k}</dt>
+                      <dd className="min-w-0 text-right font-semibold text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{v}</dd>
                     </div>
                   ))}
                 </dl>
@@ -374,9 +373,9 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
   ];
   const panel = (title: string, body: string | undefined, empty: string) => (
     <div>
-      <h3 className="text-[20px] font-bold text-[#14304a] dark:text-accent">{title}</h3>
+      <h3 className="text-[20px] font-bold text-[#13304a] dark:text-accent">{title}</h3>
       {body
-        ? <p className="mt-3 whitespace-pre-line text-[15px]/[1.6] text-[#4b5d6b] dark:text-accent-muted">{body}</p>
+        ? <p className="mt-3 whitespace-pre-line text-[15px]/[1.6] text-[#3a5468] dark:text-accent-muted">{body}</p>
         : <p className="mt-3 text-[15px] text-accent-faint">{empty}</p>}
     </div>
   );
@@ -394,7 +393,7 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
   const deskCard = "rounded-[26px] bg-surface shadow-[0_6px_26px_rgba(14,59,67,0.07)] dark:border dark:border-border";
   return (
     <div className="animate-in space-y-5">
-      <button type="button" onClick={onBack} className="inline-flex min-h-[40px] items-center gap-2.5 py-2 pr-3 text-[17px] font-medium text-[#14304a] hover:text-[#156b55] dark:text-accent lg:-mt-[60px]">
+      <button type="button" onClick={onBack} className="inline-flex min-h-[40px] items-center gap-2.5 py-2 pr-3 text-[17px] font-medium text-[#13304a] hover:text-[#156b55] dark:text-accent lg:-mt-[60px]">
         <ArrowLeft className="h-5 w-5" />{tr("shBackToShop")}
       </button>
 
@@ -404,7 +403,7 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
             <div className="flex w-[96px] shrink-0 flex-col gap-3">
               {photos.slice(0, 5).map((src, i) => (
                 <button key={i} type="button" onClick={() => setPhoto(i)} aria-label={`${tr("shPhoto")} ${i + 1}`} aria-pressed={i === photo}
-                  className={cn("h-[108px] w-full overflow-hidden rounded-[14px] border-2 bg-white transition dark:bg-surface-secondary", i === photo ? "border-[#1b8f6c] dark:border-primary" : "border-[#e8efec] hover:border-[#1b8f6c]/50 dark:border-border")}>
+                  className={cn("h-[108px] w-full overflow-hidden rounded-[14px] border-2 bg-white transition dark:bg-surface-secondary", i === photo ? "border-[#156b55] dark:border-primary" : "border-[#e8efec] hover:border-[#156b55]/50 dark:border-border")}>
                   <img src={src} alt="" className="h-full w-full object-cover" />
                 </button>
               ))}
@@ -414,8 +413,8 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
             <ZoomableImage src={photos[photo]} alt={name} category={product.category} onOpen={() => photos.length && setZoomOpen(true)} />
             {photos.length > 1 && (
               <>
-                <span className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-white/90 px-3 py-1 text-[13px] font-medium tabular-nums text-[#14304a] shadow-sm dark:bg-surface dark:text-accent">{photo + 1} / {photos.length}</span>
-                <button type="button" aria-label={tr("shNextPhoto")} onClick={() => setPhoto((photo + 1) % photos.length)} className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#14304a] shadow-[0_3px_10px_rgba(14,59,67,0.14)] hover:text-[#156b55] dark:bg-surface dark:text-accent"><ChevronRight className="h-5 w-5" /></button>
+                <span className="pointer-events-none absolute bottom-4 left-4 rounded-full bg-white/90 px-3 py-1 text-[13px] font-medium tabular-nums text-[#13304a] shadow-sm dark:bg-surface dark:text-accent">{photo + 1} / {photos.length}</span>
+                <button type="button" aria-label={tr("shNextPhoto")} onClick={() => setPhoto((photo + 1) % photos.length)} className="absolute bottom-4 right-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#13304a] shadow-[0_3px_10px_rgba(14,59,67,0.14)] hover:text-[#156b55] dark:bg-surface dark:text-accent"><ChevronRight className="h-5 w-5" /></button>
               </>
             )}
           </div>
@@ -428,24 +427,34 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
               <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-current" />{out || product.stock <= 5 ? stockText : tr("ctInStock")}
             </span>
           </div>
-          <h1 className="mt-3 text-[clamp(24px,1.85vw,31px)]/[1.2] font-bold tracking-tight text-[#14304a] [overflow-wrap:anywhere] dark:text-accent">{name}</h1>
+          <h1 className="mt-3 text-[clamp(24px,1.85vw,31px)]/[1.2] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{name}</h1>
           {product.ratingCount ? (
             <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[16px]">
-              <button type="button" onClick={openReviews} className="inline-flex items-center gap-1.5 text-[#4b5d6b] hover:text-[#156b55] dark:text-accent-muted">
+              <button type="button" onClick={openReviews} className="inline-flex items-center gap-1.5 text-[#3a5468] hover:text-[#156b55] dark:text-accent-muted">
                 <Star className="h-5 w-5 text-[#f5a524]" fill="currentColor" strokeWidth={0} />
-                <span className="font-bold text-[#14304a] dark:text-accent">{product.ratingAvg?.toFixed(1)}</span>
+                <span className="font-bold text-[#13304a] dark:text-accent">{product.ratingAvg?.toFixed(1)}</span>
                 {product.ratingCount === 1 ? tr("ppReview1") : tr("ppReviews").replace("{n}", String(product.ratingCount))}
               </button>
               <span aria-hidden="true" className="h-5 w-px bg-[#c9d6d2] dark:bg-border" />
-              <span className="inline-flex items-center gap-1.5 text-[#14304a] dark:text-accent"><ShieldCheck className="h-5 w-5" strokeWidth={2} />{tr("ppVerifiedReviews")}</span>
+              <span className="inline-flex items-center gap-1.5 text-[#13304a] dark:text-accent"><ShieldCheck className="h-5 w-5" strokeWidth={2} />{tr("ppVerifiedReviews")}</span>
             </div>
           ) : null}
           <p className="mt-4 text-[clamp(28px,2.2vw,36px)] font-bold leading-none text-[#156b55] dark:text-primary">{formatLKR(product.price, language)}</p>
-          {/* The description is in the Product Details tab below (open by default), not repeated here */}
+          {/* A short summary of the item (owner asked, Dec 3): the description's opening paragraph, three lines at
+              most, with a link down to the full Product Details tab. */}
+          {product.description?.trim() ? (
+            <div className="mt-5 rounded-[18px] border border-[#e1eee8] bg-[#f8fcfa] px-4 py-3 dark:border-border dark:bg-surface-secondary">
+              <p className="flex items-center gap-2 text-[14px] font-semibold text-[#13304a] dark:text-accent"><FileText className="h-[18px] w-[18px] text-[#156b55] dark:text-primary" />{tr("j1AboutItem")}</p>
+              <p className="mt-1.5 line-clamp-3 text-[14px]/[1.5] text-[#3a5468] dark:text-accent-muted">{product.description.trim().split(/\r?\n/)[0]}</p>
+              <button type="button" onClick={() => { setTab("details"); tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className="mt-1 inline-flex min-h-8 items-center gap-1 text-[13px] font-semibold text-[#156b55] hover:text-[#0f5545] dark:text-primary">
+                {tr("j1ReadFullDetails")}<ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          ) : null}
           {deskPills.length ? (
             <ul className={cn("mt-5 grid gap-2.5", ["", "grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-2 2xl:grid-cols-4"][deskPills.length])}>
               {deskPills.map((h) => (
-                <li key={h.title} title={h.detail || undefined} className="flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-[16px] bg-[#eef8f3] px-3.5 py-2 text-[14px]/[1.25] text-[#14304a] dark:bg-primary/10 dark:text-accent">
+                <li key={h.title} title={h.detail || undefined} className="flex min-h-[56px] min-w-0 items-center gap-2.5 rounded-[16px] bg-[#eef8f3] px-3.5 py-2 text-[14px]/[1.25] text-[#13304a] dark:bg-primary/10 dark:text-accent">
                   <h.icon className="h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.8} /><span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{h.title}</span>
                 </li>
               ))}
@@ -454,16 +463,16 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
 
           <div className="mt-auto flex flex-wrap items-center gap-3 pt-6">
             {!out && (
-              <span className="inline-flex h-[54px] w-[180px] items-center max-2xl:h-[50px] max-2xl:w-[160px] justify-between rounded-[16px] border border-[#dbe5e1] bg-surface px-2 dark:border-border">
-                <button type="button" aria-label={tr("shLess")} disabled={qty <= 1} onClick={() => setQty(qty - 1)} className="flex h-10 w-10 items-center justify-center rounded-full text-[#14304a] hover:bg-[#eef8f3] disabled:opacity-40 dark:text-accent"><Minus className="h-5 w-5" /></button>
-                <span className="text-[18px] font-semibold tabular-nums text-[#14304a] dark:text-accent" aria-live="polite">{Math.min(qty, Math.max(1, room))}</span>
-                <button type="button" aria-label={tr("shMore")} disabled={qty >= Math.max(1, room)} onClick={() => setQty(qty + 1)} className="flex h-10 w-10 items-center justify-center rounded-full text-[#14304a] hover:bg-[#eef8f3] disabled:opacity-40 dark:text-accent"><Plus className="h-5 w-5" /></button>
+              <span className="inline-flex h-[54px] w-[180px] items-center max-2xl:h-[50px] max-2xl:w-[160px] justify-between rounded-full border border-[#dbe5e1] bg-surface px-2 dark:border-border">
+                <button type="button" aria-label={tr("shLess")} disabled={qty <= 1} onClick={() => setQty(qty - 1)} className="flex h-10 w-10 items-center justify-center rounded-full text-[#13304a] hover:bg-[#eef8f3] disabled:opacity-40 dark:text-accent"><Minus className="h-5 w-5" /></button>
+                <span className="text-[18px] font-semibold tabular-nums text-[#13304a] dark:text-accent" aria-live="polite">{Math.min(qty, Math.max(1, room))}</span>
+                <button type="button" aria-label={tr("shMore")} disabled={qty >= Math.max(1, room)} onClick={() => setQty(qty + 1)} className="flex h-10 w-10 items-center justify-center rounded-full text-[#13304a] hover:bg-[#eef8f3] disabled:opacity-40 dark:text-accent"><Plus className="h-5 w-5" /></button>
               </span>
             )}
-            <button type="button" disabled={out || room < 1} onClick={addToCart} className="inline-flex h-[54px] min-w-[200px] flex-1 items-center justify-center gap-2.5 rounded-[16px] bg-[#156b55] px-6 text-[18px] max-2xl:h-[50px] max-2xl:text-[16px] font-semibold text-white shadow-[0_6px_16px_rgba(17,96,74,0.25)] transition hover:bg-[#0f5545] disabled:bg-surface-tertiary disabled:text-accent-faint disabled:shadow-none dark:bg-primary">
+            <button type="button" disabled={out || room < 1} onClick={addToCart} className="inline-flex h-[54px] min-w-[200px] flex-1 items-center justify-center gap-2.5 rounded-full bg-[#156b55] px-6 text-[18px] max-2xl:h-[50px] max-2xl:text-[16px] font-semibold text-white shadow-[0_6px_16px_rgba(17,96,74,0.25)] transition hover:bg-[#0f5545] disabled:bg-surface-tertiary disabled:text-accent-faint disabled:shadow-none dark:bg-primary">
               <ShoppingCart className="h-6 w-6" />{out ? tr("shOutOfStock") : room < 1 ? tr("shMaxInCart") : tr("ppDkAddToCart")}
             </button>
-            <button type="button" aria-pressed={saved} onClick={() => toggleSaved(product.id)} className="inline-flex h-[54px] min-w-[200px] flex-1 items-center justify-center gap-2.5 rounded-[16px] border-[1.5px] border-[#1b8f6c] bg-surface px-6 text-[18px] max-2xl:h-[50px] max-2xl:text-[16px] font-semibold text-[#14304a] transition hover:bg-[#f3fbf7] dark:border-primary dark:text-accent">
+            <button type="button" aria-pressed={saved} onClick={() => toggleSaved(product.id)} className="inline-flex h-[54px] min-w-[200px] flex-1 items-center justify-center gap-2.5 rounded-full border-[1.5px] border-[#156b55] bg-surface px-6 text-[18px] max-2xl:h-[50px] max-2xl:text-[16px] font-semibold text-[#13304a] transition hover:bg-[#f3fbf7] dark:border-primary dark:text-accent">
               <Heart className={cn("h-6 w-6", saved && "fill-[#156b55] text-[#156b55]")} />{saved ? tr("shInWishlist") : tr("ppDkAddToWishlist")}
             </button>
           </div>
@@ -483,7 +492,7 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
             return (
               <button key={t.key} type="button" role="tab" aria-selected={active} onClick={() => setTab(t.key)}
                 className={cn("inline-flex h-[50px] items-center gap-2.5 rounded-full px-6 text-[16px] font-medium transition-colors",
-                  active ? "bg-[#156b55] font-semibold text-white shadow-[0_4px_12px_rgba(17,96,74,0.22)] dark:bg-primary" : "border border-[#e6eeeb] bg-surface text-[#14304a] hover:border-[#1b8f6c]/50 dark:border-border dark:text-accent")}>
+                  active ? "bg-[#156b55] font-semibold text-white shadow-[0_4px_12px_rgba(17,96,74,0.22)] dark:bg-primary" : "border border-[#e6eeeb] bg-surface text-[#13304a] hover:border-[#156b55]/50 dark:border-border dark:text-accent")}>
                 <t.icon className="h-5 w-5" strokeWidth={1.9} />{t.label}
                 {t.key === "reviews" && product.ratingCount ? <span className={cn("text-[13px]", active ? "text-white/80" : "text-accent-faint")}>({product.ratingCount})</span> : null}
               </button>
@@ -497,10 +506,10 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
                 {panel(tr("shProductDetails"), product.description, tr("shNoDescription"))}
                 {product.benefits?.length ? (
                   <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2.5">
-                    {product.benefits.map((b) => { const Icon = HIGHLIGHT_ICON[b.icon] ?? PawPrint; return <li key={b.label} className="flex items-center gap-2 text-[15px] text-[#14304a] dark:text-accent"><Icon className="h-5 w-5 text-[#156b55] dark:text-primary" strokeWidth={1.9} />{b.label}</li>; })}
+                    {product.benefits.map((b) => { const Icon = HIGHLIGHT_ICON[b.icon] ?? PawPrint; return <li key={b.label} className="flex items-center gap-2 text-[15px] text-[#13304a] dark:text-accent"><Icon className="h-5 w-5 text-[#156b55] dark:text-primary" strokeWidth={1.9} />{b.label}</li>; })}
                   </ul>
                 ) : null}
-                {detailFacts.length ? <p className="mt-4 text-[14px] text-[#4b5d6b] dark:text-accent-subtle">{detailFacts.join(" · ")}</p> : null}
+                {detailFacts.length ? <p className="mt-4 text-[14px] text-[#3a5468] dark:text-accent-subtle">{detailFacts.join(" · ")}</p> : null}
               </>
             )}
             {tab === "feeding" && panel(tr("shFeedingGuide"), product.feedingGuide, tr("shNoFeedingGuide"))}
@@ -511,8 +520,8 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
             <aside className="flex h-fit items-start gap-4 rounded-[20px] bg-[#eef8f3] p-5 dark:bg-surface-secondary">
               <Truck className="mt-0.5 h-9 w-9 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.7} />
               <div className="min-w-0">
-                <p className="text-[18px] font-bold text-[#14304a] dark:text-accent">{tr("ppDelivery")}</p>
-                <p className="mt-1 text-[14px]/[1.5] text-[#4b5d6b] dark:text-accent-muted">{deliveryText}</p>
+                <p className="text-[18px] font-bold text-[#13304a] dark:text-accent">{tr("ppDelivery")}</p>
+                <p className="mt-1 text-[14px]/[1.5] text-[#3a5468] dark:text-accent-muted">{deliveryText}</p>
               </div>
             </aside>
           ) : null}
@@ -525,7 +534,7 @@ export function ProductPage({ productId, onBack }: { productId: string; onBack: 
       ) : similar.length > 0 ? (
         <section className={cn(deskCard, "p-5 xl:p-6")}>
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[#14304a] dark:text-accent"><PawPrint className="h-6 w-6 fill-current text-[#156b55] dark:text-primary" />{tr("shSimilarProducts")}</h2>
+            <h2 className="flex items-center gap-2.5 text-[20px] font-bold text-[#13304a] dark:text-accent"><PawPrint className="h-6 w-6 fill-current text-[#156b55] dark:text-primary" />{tr("shSimilarProducts")}</h2>
             {similar.length > 4 && (
               <button type="button" onClick={() => navigate(`/pets?tab=shop&category=${product.category}${product.species === "all" ? "" : `&species=${product.species}`}`)} className="inline-flex items-center gap-1 py-2 text-[15px] font-medium text-[#156b55] hover:underline dark:text-primary">{tr("viewAll")}<ArrowRight className="h-4 w-4" /></button>
             )}
@@ -586,7 +595,7 @@ function ReviewsPanel({ productId, reviews, avg, count, onPosted }: {
           {count > 0 && avg !== undefined ? (
             <>
               <div className="flex items-end gap-3">
-                <span className="text-[40px] font-bold leading-none text-[#0e3b43] dark:text-accent">{avg.toFixed(1)}</span>
+                <span className="text-[40px] font-bold leading-none text-[#13304a] dark:text-accent">{avg.toFixed(1)}</span>
                 <span className="pb-1"><Stars value={avg} size="md" /><span className="mt-1 block text-[13px] text-accent-subtle">{tr("shReviewsCount").replace("{n}", String(count))}</span></span>
               </div>
               <ul className="mt-4 space-y-1.5">
@@ -601,14 +610,14 @@ function ReviewsPanel({ productId, reviews, avg, count, onPosted }: {
               </ul>
             </>
           ) : (
-            <p className="text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{tr("shNoReviews")}</p>
+            <p className="text-[15px] font-semibold text-[#13304a] dark:text-accent">{tr("shNoReviews")}</p>
           )}
           <p className="mt-4 flex items-start gap-2 text-xs text-accent-subtle"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />{count > 0 ? tr("shVerifiedBuyers") : tr("shNoReviewsDesc")}</p>
         </div>
 
         {reviews.canReview && (
           <div className="rounded-2xl border border-[#e3efea] p-5 dark:border-border">
-            <h3 className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shWriteReview")}</h3>
+            <h3 className="text-[15px] font-bold text-[#13304a] dark:text-accent">{tr("shWriteReview")}</h3>
             <p className="mt-3 text-[13px] text-accent-subtle">{tr("shYourRating")}</p>
             <div className="mt-1.5 flex gap-1" role="radiogroup" aria-label={tr("shYourRating")} onMouseLeave={() => setHoverStar(0)}>
               {[1, 2, 3, 4, 5].map((n) => (
@@ -636,7 +645,7 @@ function ReviewsPanel({ productId, reviews, avg, count, onPosted }: {
               className="mt-3 w-full rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-accent placeholder:text-accent-faint focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
             {error ? <p className="mt-1.5 text-xs text-danger-fg">{error}</p> : null}
-            <Button className="mt-3 h-10 w-full rounded-xl" disabled={busy} onClick={() => void submit()}>{busy && <Loader2 className="animate-spin" />}{tr("shSubmitReview")}</Button>
+            <Button className="mt-3 h-10 w-full rounded-full" disabled={busy} onClick={() => void submit()}>{busy && <Loader2 className="animate-spin" />}{tr("shSubmitReview")}</Button>
           </div>
         )}
       </div>
@@ -652,13 +661,13 @@ function ReviewsPanel({ productId, reviews, avg, count, onPosted }: {
                   <span className="flex items-center gap-2.5">
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{(r.mine ? tr("shYou") : r.author || "?").charAt(0)}</span>
                     <span>
-                      <span className="block text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{r.mine ? tr("shYou") : r.author || tr("shOwner")}</span>
+                      <span className="block text-[14px] font-semibold text-[#13304a] dark:text-accent">{r.mine ? tr("shYou") : r.author || tr("shOwner")}</span>
                       <span className="flex items-center gap-1 text-xs text-[#156b55] dark:text-success-fg"><CheckCircle2 className="h-3.5 w-3.5" />{tr("shVerifiedPurchase")} · {new Date(r.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}</span>
                     </span>
                   </span>
                   <Stars value={r.rating} />
                 </div>
-                {r.comment ? <p className="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-[#4b6475] dark:text-accent-muted">{r.comment}</p> : null}
+                {r.comment ? <p className="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-[#3a5468] dark:text-accent-muted">{r.comment}</p> : null}
               </li>
             ))}
           </ul>

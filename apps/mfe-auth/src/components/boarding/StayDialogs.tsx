@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
+import { CalendarDays, ChevronDown, Loader2, NotebookText, PawPrint, ThumbsDown, ThumbsUp } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { toast } from "../../lib/use-toast";
 import { Button } from "../ui/button";
@@ -140,68 +140,105 @@ export function StayDialog({
 
   const note = (key: keyof CareNotes, label: string, placeholder: string, rows = 2) => (
     <div className="space-y-1.5">
-      <Label htmlFor={`note-${key}`}>{label}</Label>
+      <Label htmlFor={`note-${key}`} className="text-[13px]">{label}</Label>
       <textarea id={`note-${key}`} rows={rows} value={notes[key] ?? ""} onChange={(e) => setNotes((n) => ({ ...n, [key]: e.target.value }))} placeholder={placeholder} className={textareaClass} />
     </div>
   );
 
+  // Pets this place doesn't take are not offered at all (picking one could only fail); a short note says which and why.
+  const others = place ? pets.filter((p) => !place.species.includes(p.species)) : [];
+  const kind = place && place.species.length === 1 ? tr(place.species[0] === "cat" ? "h1KindCats" : "h1KindDogs") : "";
+  const nights = checkIn && checkOut && checkOut >= checkIn ? Math.round((Date.parse(checkOut) - Date.parse(checkIn)) / 86400000) : null;
+  const card = "rounded-2xl border border-[#e3efea] bg-surface p-3 dark:border-border";
+  const step = (n: number, Icon: typeof PawPrint, title: string, extra?: ReactNode) => (
+    <div className="mb-2.5 flex items-center gap-2">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#156b55] text-[12px] font-bold text-white dark:bg-primary dark:text-primary-fg">{n}</span>
+      <Icon className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />
+      <p className="min-w-0 flex-1 text-[14px] font-bold text-[#13304a] dark:text-accent">{title}</p>
+      {extra}
+    </div>
+  );
+  const [notesOpen, setNotesOpen] = useState(false);
+  const notesFilled = Object.values(notes).filter((v) => v?.trim()).length;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{stay ? tr("bdEditStay") : tr("bdLogStayAt").replace("{place}", place?.name ?? "")}</DialogTitle>
-          <DialogDescription>{tr("bdLogStayDesc")}</DialogDescription>
+      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto bg-[#f6fbf9] p-0 dark:bg-surface">
+        <DialogHeader className="rounded-t-[inherit] bg-gradient-to-br from-[#eef9f4] to-[#dff2e9] px-4 pb-3.5 pt-4 text-left dark:from-surface-tertiary dark:to-surface-tertiary sm:px-5">
+          <DialogTitle className="pr-8 text-[16.5px]/[1.3] text-[#13304a] dark:text-accent">{stay ? tr("bdEditStay") : tr("bdLogStayAt").replace("{place}", place?.name ?? "")}</DialogTitle>
+          <DialogDescription className="text-[12.5px]/[1.45] text-[#3a5468] dark:text-accent-muted">{tr("bdLogStayDesc")}</DialogDescription>
         </DialogHeader>
 
-        <div className="mt-5 space-y-5">
+        <div className="space-y-3 px-4 pb-4 pt-3.5 sm:px-5">
           {!stay && (
-            <div className="space-y-2">
-              <Label>{tr("bdWhichPet")}</Label>
+            <section className={card}>
+              {step(1, PawPrint, tr("h1StepPet"))}
               {eligible.length === 0 ? (
-                <p className="rounded-lg bg-warning-light px-3 py-2 text-sm text-warning-fg">{tr("bdNoEligiblePets")}</p>
+                <p className="rounded-xl bg-warning-light px-3 py-2 text-[12.5px] text-warning-fg">{tr("bdNoEligiblePets")}</p>
               ) : (
-                <div className="flex flex-wrap gap-2">
-                  {eligible.map((pet) => (
-                    <ChoicePill key={pet.id} selected={petId === pet.id} onClick={() => setPetId(pet.id)}>
-                      <PetAvatar species={pet.species} photoUrl={pet.photoUrl} name={pet.name} size="sm" className="h-6 w-6 rounded-md" />{pet.name}
-                    </ChoicePill>
-                  ))}
+                <div role="radiogroup" aria-label={tr("bdWhichPet")} className="grid grid-cols-2 gap-2">
+                  {eligible.map((pet) => {
+                    const on = petId === pet.id;
+                    return (
+                      <button key={pet.id} type="button" role="radio" aria-checked={on} onClick={() => setPetId(pet.id)}
+                        className={cn("flex min-w-0 items-center gap-2.5 rounded-2xl border px-2.5 py-2 text-left transition-colors",
+                          on ? "border-[#156b55] bg-[#e9f6f0] ring-1 ring-[#156b55] dark:border-primary dark:bg-primary/10 dark:ring-primary" : "border-[#e3efea] bg-white dark:border-border dark:bg-surface")}>
+                        <PetAvatar species={pet.species} photoUrl={pet.photoUrl} name={pet.name} size="sm" className="h-9 w-9 shrink-0 rounded-full" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words text-[13px]/[1.25] font-semibold text-[#13304a] dark:text-accent">{pet.name}</span>
+                          <span className="block text-[11.5px]/[1.3] text-[#3a5468] dark:text-accent-subtle">{tr(pet.species === "cat" ? "cat" : "dog")}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
-            </div>
+              {others.length > 0 && kind ? (
+                <p className="mt-2.5 rounded-xl bg-[#f3f6f8] px-3 py-2 text-[12px]/[1.4] text-[#3a5468] dark:bg-surface-secondary dark:text-accent-subtle">
+                  {tr("h1NotTakenNote").replace("{place}", place?.name ?? "").replace("{kind}", kind).replace("{pets}", others.map((p) => p.name).join(", "))}
+                </p>
+              ) : null}
+            </section>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="stay-in">{tr("bdDropOff")}</Label>
-              <DateField id="stay-in" clearable={false} value={checkIn} disabled={Boolean(stay?.reviewId)} onChange={(v) => { setCheckIn(v); if (checkOut < v) setCheckOut(v); }} />
+          <section className={card}>
+            {step(stay ? 1 : 2, CalendarDays, tr("h1StepDates"), nights != null ? <span className="shrink-0 rounded-full bg-[#e6f4ee] px-2.5 py-0.5 text-[12px] font-semibold text-[#156b55] dark:bg-primary/15 dark:text-primary">{nights} {tr(nights === 1 ? "bdNight" : "bdNights")}</span> : null)}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="stay-in" className="text-[12.5px] text-[#3a5468]">{tr("bdDropOff")}</Label>
+                <DateField id="stay-in" clearable={false} value={checkIn} disabled={Boolean(stay?.reviewId)} onChange={(v) => { setCheckIn(v); if (checkOut < v) setCheckOut(v); }} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="stay-out" className="text-[12.5px] text-[#3a5468]">{tr("bdPickUp")}</Label>
+                <DateField id="stay-out" clearable={false} value={checkOut} min={checkIn} disabled={Boolean(stay?.reviewId)} onChange={setCheckOut} />
+              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="stay-out">{tr("bdPickUp")}</Label>
-              <DateField id="stay-out" clearable={false} value={checkOut} min={checkIn} disabled={Boolean(stay?.reviewId)} onChange={setCheckOut} />
-            </div>
-          </div>
-          <FieldHint>{checkIn && checkIn < today ? tr("bdPastStayHint") : tr("bdDatesHint")}</FieldHint>
+            <FieldHint className="mt-2 text-[12px]">{checkIn && checkIn < today ? tr("bdPastStayHint") : tr("bdDatesHint")}</FieldHint>
+          </section>
 
-          <div className="space-y-3 rounded-xl border border-border bg-surface-secondary p-4">
-            <div>
-              <p className="text-sm font-semibold text-accent">{tr("bdCareNotes")}</p>
-              <p className="text-xs text-accent-subtle">{tr("bdCareNotesDesc")}</p>
-            </div>
-            {note("feeding", tr("bdFeeding"), tr("bdFeedingPh"))}
-            {note("medication", tr("bdMedication"), tr("bdMedicationPh"))}
-            {note("allergies", tr("bdAllergies"), tr("bdAllergiesPh"), 1)}
-            {note("behaviour", tr("bdBehaviour"), tr("bdBehaviourPh"))}
-            <div className="space-y-1.5">
-              <Label htmlFor="note-emergency">{tr("bdEmergencyContact")}</Label>
-              <Input id="note-emergency" value={notes.emergencyContact ?? ""} onChange={(e) => setNotes((n) => ({ ...n, emergencyContact: e.target.value }))} placeholder={tr("bdEmergencyContactPh")} />
-            </div>
-          </div>
+          {/* Care notes are optional: folded until opened (open when there are some already). */}
+          <section className={card}>
+            <button type="button" onClick={() => setNotesOpen((v) => !v)} aria-expanded={notesOpen || notesFilled > 0} className="w-full text-left">
+              {step(stay ? 2 : 3, NotebookText, tr("h1StepNotes"), <span className="flex shrink-0 items-center gap-1 text-[12px] text-[#3a5468] dark:text-accent-subtle">{notesFilled ? notesFilled : tr("h1Optional")}<ChevronDown className={cn("h-4 w-4 transition-transform", (notesOpen || notesFilled > 0) && "rotate-180")} /></span>)}
+            </button>
+            <p className="-mt-1 text-[12px]/[1.4] text-[#3a5468] dark:text-accent-subtle">{tr("bdCareNotesDesc")}</p>
+            {(notesOpen || notesFilled > 0) && (
+              <div className="mt-3 space-y-3">
+                {note("feeding", tr("bdFeeding"), tr("bdFeedingPh"))}
+                {note("medication", tr("bdMedication"), tr("bdMedicationPh"))}
+                {note("allergies", tr("bdAllergies"), tr("bdAllergiesPh"), 1)}
+                {note("behaviour", tr("bdBehaviour"), tr("bdBehaviourPh"))}
+                <div className="space-y-1.5">
+                  <Label htmlFor="note-emergency" className="text-[13px]">{tr("bdEmergencyContact")}</Label>
+                  <Input id="note-emergency" value={notes.emergencyContact ?? ""} onChange={(e) => setNotes((n) => ({ ...n, emergencyContact: e.target.value }))} placeholder={tr("bdEmergencyContactPh")} />
+                </div>
+              </div>
+            )}
+          </section>
 
           <FieldError>{error}</FieldError>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>{tr("cancel")}</Button>
-            <Button onClick={() => void save()} disabled={saving || (!stay && eligible.length === 0)}>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Button variant="secondary" className="h-11 bg-[#e6f4ee] text-[13.5px] text-[#156b55] hover:bg-[#d8efe5] dark:bg-primary/15 dark:text-primary" onClick={() => onOpenChange(false)}>{tr("cancel")}</Button>
+            <Button className="h-11 text-[13.5px]" onClick={() => void save()} disabled={saving || (!stay && eligible.length === 0)}>
               {saving && <Loader2 className="animate-spin" />}{stay ? tr("bdSaveChanges") : tr("bdSaveStay")}
             </Button>
           </div>
@@ -263,53 +300,61 @@ export function ReviewDialog({
     }
   }
 
+  const part = "rounded-2xl border border-border bg-surface p-3.5";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-sm:px-4">
         <DialogHeader>
-          <DialogTitle>{review ? tr("bdEditReview") : tr("bdReviewTitle").replace("{place}", stay.placeName)}</DialogTitle>
-          <DialogDescription>{tr("bdReviewDesc").replace("{pet}", stay.petName)}</DialogDescription>
+          <DialogTitle className="text-[16px]/[1.3] sm:text-lg">{review ? tr("bdEditReview") : tr("bdReviewTitle").replace("{place}", stay.placeName)}</DialogTitle>
+          <DialogDescription className="text-[12.5px]/[1.45]">{tr("bdReviewDesc").replace("{pet}", stay.petName)}</DialogDescription>
         </DialogHeader>
 
-        <div className="mt-5 space-y-5">
-          <div className="flex flex-col items-center gap-1 rounded-xl bg-surface-secondary py-4">
-            <p className="text-sm font-medium text-accent">{tr("bdOverall")}</p>
-            <StarInput value={overall} onChange={setOverall} label={tr("bdOverall")} size="lg" />
-          </div>
-
-          <div className="space-y-2.5">
-            {CATEGORIES.map((category) => (
-              <div key={category} className="flex items-center justify-between gap-3">
-                <span className="text-sm text-accent-muted">{tr(`bdCat_${category}`)}</span>
-                <StarInput value={ratings[category]} onChange={(v) => setRatings((r) => ({ ...r, [category]: v }))} label={tr(`bdCat_${category}`)} />
-              </div>
-            ))}
-          </div>
-
-          <div className="space-y-2">
-            <Label>{tr("bdWouldReturnQ")}</Label>
-            <div className="flex gap-2">
-              <ChoicePill selected={wouldReturn === true} onClick={() => setWouldReturn(true)}><ThumbsUp className="h-4 w-4" />{tr("bdYes")}</ChoicePill>
-              <ChoicePill selected={wouldReturn === false} onClick={() => setWouldReturn(false)}><ThumbsDown className="h-4 w-4" />{tr("bdNo")}</ChoicePill>
+        <div className="mt-4 space-y-3">
+          {/* Overall, then the four aspects as rows of one card */}
+          <section className={part}>
+            <div className="flex flex-col items-center gap-1 border-b border-border pb-3">
+              <p className="text-[13px] font-semibold text-accent">{tr("bdOverall")}</p>
+              <StarInput value={overall} onChange={setOverall} label={tr("bdOverall")} size="lg" />
             </div>
-          </div>
+            <div className="mt-2.5 space-y-1.5">
+              {CATEGORIES.map((category) => (
+                <div key={category} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 text-[12.5px] text-accent-muted">{tr(`bdCat_${category}`)}</span>
+                  <StarInput value={ratings[category]} onChange={(v) => setRatings((r) => ({ ...r, [category]: v }))} label={tr(`bdCat_${category}`)} size="sm" />
+                </div>
+              ))}
+            </div>
+          </section>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="review-text">{tr("bdYourReview")}</Label>
-            <textarea id="review-text" rows={5} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={tr("bdReviewPh")} className={textareaClass} />
+          <section className={cn(part, "flex flex-wrap items-center justify-between gap-2")}>
+            <p className="text-[13px] font-semibold text-accent">{tr("bdWouldReturnQ")}</p>
+            <div className="flex gap-2">
+              {([[true, ThumbsUp, "bdYes"], [false, ThumbsDown, "bdNo"]] as const).map(([v, Icon, k]) => (
+                <button key={k} type="button" aria-pressed={wouldReturn === v} onClick={() => setWouldReturn(v)}
+                  className={cn("inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold transition-colors",
+                    wouldReturn === v ? "bg-[#156b55] text-white dark:bg-primary dark:text-[#04211c]" : "bg-surface-secondary text-accent-muted")}>
+                  <Icon className="h-3.5 w-3.5" />{tr(k)}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="space-y-1.5">
+            <Label htmlFor="review-text" className="text-[13px]">{tr("bdYourReview")}</Label>
+            <textarea id="review-text" rows={4} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={tr("bdReviewPh")} className={cn(textareaClass, "rounded-xl text-[13px]")} />
             <p className="text-right text-xs text-accent-faint tabular-nums">{text.trim().length} / 2000</p>
-          </div>
+          </section>
 
-          <div className="space-y-1.5">
-            <Label>{tr("bdReviewPhotos")}</Label>
+          <section className="space-y-1.5">
+            <Label className="text-[13px]">{tr("bdReviewPhotos")}</Label>
             <PhotoListInput value={photos} onChange={setPhotos} max={4} />
-          </div>
+          </section>
 
-          <p className="text-xs text-accent-faint">{tr("bdReviewPublicNote").replace("{name}", publicName(authorName))}</p>
+          <p className="text-xs text-accent-subtle">{tr("bdReviewPublicNote").replace("{name}", publicName(authorName))}</p>
           <FieldError>{error}</FieldError>
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => onOpenChange(false)}>{tr("cancel")}</Button>
-            <Button onClick={() => void save()} disabled={saving}>{saving && <Loader2 className="animate-spin" />}{review ? tr("bdSaveChanges") : tr("bdPostReview")}</Button>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+            <Button variant="secondary" className="h-10" onClick={() => onOpenChange(false)}>{tr("cancel")}</Button>
+            <Button className="h-10" onClick={() => void save()} disabled={saving}>{saving && <Loader2 className="animate-spin" />}{review ? tr("bdSaveChanges") : tr("bdPostReview")}</Button>
           </div>
         </div>
       </DialogContent>

@@ -173,37 +173,37 @@ export function RegisterPage() {
       <div className="animate-slide-up max-lg:relative max-lg:flex max-lg:flex-1 max-lg:flex-col">
         {/* Phones: the retriever and cat beside the title (design); the back
             arrow moves into the top bar. */}
-        <AuthBackLink fallback="/auth/role" labelKey="back" className="!absolute left-[5vw] top-[clamp(20px,1.9vw,34px)] !my-0 !min-h-10 rounded-full border border-[#e3ece9] bg-white !px-4 font-medium text-[#0e3b43] shadow-[0_2px_10px_rgba(14,59,67,0.06)] hover:bg-[#f2faf7] dark:border-border dark:bg-surface dark:text-accent max-lg:hidden" />
+        <AuthBackLink fallback="/auth/role" labelKey="back" className="!absolute left-[5vw] top-[clamp(20px,1.9vw,34px)] !my-0 !min-h-10 rounded-full border border-[#e3ece9] bg-white !px-4 font-medium text-[#13304a] shadow-[0_2px_10px_rgba(14,59,67,0.06)] hover:bg-[#f2faf7] dark:border-border dark:bg-surface dark:text-accent max-lg:hidden" />
         <div className="max-lg:hidden"><SignupSteps step={2} label={tr("signupStep2")} /></div>
         {/* Phones: lined up with the artwork — heading left of the dog and cat, steps on the wave. */}
         <div className="min-h-[calc(46.2vw-53px)] pr-[46%] pt-[5vw] lg:hidden">
-          <h1 className={cn("-mr-3 font-brand font-bold text-[#07503c] dark:text-accent", language === "en" ? "whitespace-nowrap text-[clamp(16px,5.1vw,42px)]/[1.2] tracking-[-0.02em]" : "text-[clamp(14px,4vw,30px)]/[1.3] [text-wrap:balance]")}>{tr("rgCreateTitle")}</h1>
-          <p className="mt-[1.4vw] max-w-[41vw] text-[clamp(12px,3.1vw,22px)]/[1.33] text-[#55596f] dark:text-accent-muted">{tr("rgJoin")}</p>
+          <h1 className={cn("-mr-3 font-brand font-bold text-[#156b55] dark:text-accent", language === "en" ? "whitespace-nowrap text-[clamp(16px,5.1vw,42px)]/[1.2] tracking-[-0.02em]" : "text-[clamp(14px,4vw,30px)]/[1.3] [text-wrap:balance]")}>{tr("rgCreateTitle")}</h1>
+          <p className="mt-[1.4vw] max-w-[41vw] text-[clamp(12px,3.1vw,22px)]/[1.33] text-[#3a5468] dark:text-accent-muted">{tr("rgJoin")}</p>
           {language === "en" && <HeadingStroke className="mt-1 w-[65px]" />}
         </div>
         <div className="text-center max-lg:hidden">
-          <h1 className="text-[clamp(28px,2.2vw,36px)]/[1.15] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{tr("createAccount")}</h1>
-          <p className="mt-1 text-[clamp(14px,1.05vw,17px)] text-[#3a5466] dark:text-accent-muted">
+          <h1 className="text-[clamp(28px,2.2vw,36px)]/[1.15] font-bold tracking-tight text-[#13304a] dark:text-accent">{tr("createAccount")}</h1>
+          <p className="mt-1 text-[clamp(14px,1.05vw,17px)] text-[#3a5468] dark:text-accent-muted">
             {tr("alreadyHaveAccount")}{" "}
-            <Link to="/auth/login" className="inline-block py-1 font-semibold text-[#0b653c] hover:underline dark:text-primary">{tr("signIn")}</Link>
+            <Link to="/auth/login" className="inline-block py-1 font-semibold text-[#156b55] hover:underline dark:text-primary">{tr("signIn")}</Link>
           </p>
           <HeadingStroke className="mx-auto mt-1.5 w-16" />
         </div>
         {/* Phones: labelled steps. Step 1 (role) is done; this form is step 2. */}
         <ol aria-label={tr("signupStep2")} className={cn("relative mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 font-medium text-[#156b55] dark:text-accent lg:hidden", language === "en" ? "text-[12.5px]" : "text-xs")}>
           <li className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#087a5b] text-white dark:bg-primary"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#156b55] text-white dark:bg-primary"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>
             {tr("rgChooseRole")}
           </li>
-          <li aria-hidden="true" className="h-px w-7 bg-[#0b7a55] max-[359px]:w-3 dark:bg-primary" />
+          <li aria-hidden="true" className="h-px w-7 bg-[#156b55] max-[359px]:w-3 dark:bg-primary" />
           <li aria-current="step" className="flex items-center gap-2">
-            <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#087a5b] text-[12.5px] font-semibold text-white dark:bg-primary">2</span>
+            <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-[#156b55] text-[12.5px] font-semibold text-white dark:bg-primary">2</span>
             {tr("rgYourDetails")}
           </li>
         </ol>
 
         <form onSubmit={onSubmit} className="relative mt-2.5 space-y-4 max-lg:mt-3 max-lg:space-y-2 lg:mt-5">
-          <div className="space-y-4 max-lg:space-y-[7px] max-lg:[&_label[for]]:text-[13px] max-lg:[&_label[for]]:font-medium max-lg:[&_label[for]]:!text-[#2b3038] max-lg:dark:[&_label[for]]:!text-accent max-lg:[&_input::placeholder]:text-[13.5px]">
+          <div className="space-y-4 max-lg:space-y-[7px] max-lg:[&_label[for]]:text-[13px] max-lg:[&_label[for]]:font-medium max-lg:[&_label[for]]:!text-[#13304a] max-lg:dark:[&_label[for]]:!text-accent max-lg:[&_input::placeholder]:text-[13.5px]">
           {/* Name + role (Sinhala/Tamil labels and choices need the full row on the narrower desktop panel) */}
           <div className={cn("grid gap-4 max-lg:gap-[7px] sm:grid-cols-2", language !== "en" && "lg:grid-cols-1")}>
             {field(<User className="h-5 w-5" />, <>
@@ -227,7 +227,7 @@ export function RegisterPage() {
             </>)}
           </div>
           {isVet && (
-            <p className="-mt-1 flex items-start gap-2.5 rounded-xl bg-[#eef6f4] max-lg:mt-0 px-3.5 py-3 text-[12.5px] leading-snug text-[#2a6466] dark:bg-surface-tertiary dark:text-accent-muted sm:ml-14">
+            <p className="-mt-1 flex items-start gap-2.5 rounded-xl bg-[#eef6f4] max-lg:mt-0 px-3.5 py-3 text-[12.5px] leading-snug text-[#3a5468] dark:bg-surface-tertiary dark:text-accent-muted sm:ml-14">
               <Info className="mt-px h-4 w-4 shrink-0 text-primary" />{tr("vetApprovalHint")}
             </p>
           )}
@@ -384,10 +384,10 @@ export function RegisterPage() {
             {!isVet && (
               <div className={cn(isSubmitting && "pointer-events-none opacity-60")}>
                 <GoogleSignInButton className="!h-10 [&>button]:gap-2.5 [&>button]:px-2 [&>button]:whitespace-nowrap max-[379px]:[&>button]:text-[13.5px] [&>button]:!ring-[#156b55] dark:[&>button]:!ring-primary" language={language} label={tr("gContinue")} onToken={onGoogle} onFail={() => setErrorMessage(tr("gErrFailed"))}
-                  divider={<p className="mb-2 flex items-center gap-3 text-xs text-[#55596f] dark:text-accent-subtle"><span className="h-px flex-1 bg-[#cdd4d8] dark:bg-border" />{tr("orDivider")}<span className="h-px flex-1 bg-[#cdd4d8] dark:bg-border" /></p>} />
+                  divider={<p className="mb-2 flex items-center gap-3 text-xs text-[#3a5468] dark:text-accent-subtle"><span className="h-px flex-1 bg-[#cdd4d8] dark:bg-border" />{tr("orDivider")}<span className="h-px flex-1 bg-[#cdd4d8] dark:bg-border" /></p>} />
               </div>
             )}
-            <p className="text-center text-[12.5px] text-[#55596f] dark:text-accent-subtle">
+            <p className="text-center text-[12.5px] text-[#3a5468] dark:text-accent-subtle">
               {tr("alreadyHaveAccount")}{" "}
               <Link to="/auth/login" className="inline-block py-2.5 pl-1 font-semibold text-[#156b55] dark:text-primary">{tr("signIn")}</Link>
             </p>
@@ -400,7 +400,7 @@ export function RegisterPage() {
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#d2efe1] dark:bg-primary/15"><SolidPaw className="h-6 w-6 text-[#156b55] dark:text-primary" /></span>
           <span className="relative min-w-0 flex-1">
             <span className="block text-[15px] font-semibold text-[#156b55] dark:text-primary">{tr("petHealthMatters")}</span>
-            <span className="mt-0.5 block text-[13.5px] leading-snug text-[#2a5a5c] dark:text-accent-muted">{tr("petHealthMattersDesc")}</span>
+            <span className="mt-0.5 block text-[13.5px] leading-snug text-[#3a5468] dark:text-accent-muted">{tr("petHealthMattersDesc")}</span>
           </span>
           <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#156b55] shadow-sm transition-transform group-hover:translate-x-0.5 dark:bg-surface dark:text-primary"><ChevronRight className="h-5 w-5" /></span>
         </Link>

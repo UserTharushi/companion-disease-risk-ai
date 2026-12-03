@@ -1,12 +1,11 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { useMemo, useState } from "react";
 import {
-  Building2, Calendar, CalendarDays, CheckCircle2, Clock, Info, MapPin, MessageSquare, MoreVertical, Navigation, Phone, Stethoscope, X, XCircle,
+  Building2, Calendar, CalendarDays, CheckCircle2, Clock, Info, MapPin, MessageSquare, MoreVertical, Navigation, Phone, Stethoscope, Trash2, X, XCircle,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { t, useLanguageStore } from "../../lib/language";
 import { useIsPhone } from "../../lib/use-phone";
-import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { PetAvatar } from "../PetAvatar";
 import { VetAvatar } from "../VetAvatar";
@@ -33,7 +32,7 @@ const HOUR = 3_600_000;
  * and a ⋮ menu for reschedule / call / directions / cancel.
  */
 export function OwnerAppointments({
-  appointments, pets, clinics, vetPhotoFor, canReschedule, threadFor, onReschedule, onCancel, onOpenThread, onFindVet, onReviewed,
+  appointments, pets, clinics, vetPhotoFor, canReschedule, threadFor, onReschedule, onCancel, onRemove, onOpenThread, onFindVet, onReviewed,
 }: {
   appointments: OwnerAppt[];
   pets: Pet[];
@@ -44,6 +43,8 @@ export function OwnerAppointments({
   threadFor: (a: OwnerAppt) => string | null;
   onReschedule: (a: OwnerAppt) => void;
   onCancel: (a: OwnerAppt) => void;
+  /** Remove a past / cancelled visit from the owner's list (asks first). */
+  onRemove: (a: OwnerAppt) => void;
   onOpenThread: (inquiryId: string) => void;
   onFindVet: () => void;
   /** A visit review was posted. */
@@ -98,7 +99,7 @@ export function OwnerAppointments({
       <DetailsDialog
         appt={details}
         onClose={() => setDetails(null)}
-        {...{ petOf, clinicOf, groupOf, threadFor, canReschedule, onReschedule, onCancel, onOpenThread, vetPhotoFor, when, locale, tr }}
+        {...{ petOf, clinicOf, groupOf, threadFor, canReschedule, onReschedule, onCancel, onRemove, onOpenThread, vetPhotoFor, when, locale, tr }}
       />
     </>
   );
@@ -118,6 +119,7 @@ export function OwnerAppointments({
         onOpen={setDetails}
         onReschedule={onReschedule}
         onCancel={onCancel}
+        onRemove={onRemove}
         onRate={setRating}
         onFindVet={onFindVet}
         dialogs={dialogs}
@@ -152,7 +154,8 @@ export function OwnerAppointments({
               thread ? { icon: MessageSquare, label: tr("oaMessageVet"), onSelect: () => onOpenThread(thread) } : null,
               clinic?.phone ? { icon: Phone, label: tr("oaCallClinic"), href: `tel:${clinic.phone.replace(/\s/g, "")}` } : null,
               clinic && typeof clinic.latitude === "number" ? { icon: Navigation, label: tr("directions"), href: `https://www.google.com/maps/dir/?api=1&destination=${clinic.latitude},${clinic.longitude}`, external: true } : null,
-              active ? { icon: X, label: tr("cancelAppointment"), danger: true, onSelect: () => onCancel(a) } : null,
+              active ? { icon: X, label: tr("cancel"), danger: true, onSelect: () => onCancel(a) } : null,
+              groupOf(a) !== "upcoming" ? { icon: Trash2, label: tr("delete"), danger: true, onSelect: () => onRemove(a) } : null,
             ]}
           />
         );
@@ -162,7 +165,7 @@ export function OwnerAppointments({
 }
 
 function DetailsDialog({
-  appt: details, onClose, petOf, clinicOf, groupOf, threadFor, canReschedule, onReschedule, onCancel, onOpenThread, vetPhotoFor, when, locale, tr,
+  appt: details, onClose, petOf, clinicOf, groupOf, threadFor, canReschedule, onReschedule, onCancel, onRemove, onOpenThread, vetPhotoFor, when, locale, tr,
 }: {
   appt: OwnerAppt | null;
   onClose: () => void;
@@ -173,6 +176,7 @@ function DetailsDialog({
   canReschedule: (a: OwnerAppt) => boolean;
   onReschedule: (a: OwnerAppt) => void;
   onCancel: (a: OwnerAppt) => void;
+  onRemove: (a: OwnerAppt) => void;
   onOpenThread: (inquiryId: string) => void;
   vetPhotoFor: (clinicId: string, surgeonId: string) => string | undefined;
   when: (a: OwnerAppt) => string;
@@ -181,44 +185,78 @@ function DetailsDialog({
 }) {
   return (
     <Dialog open={Boolean(details)} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[88dvh] max-w-lg overflow-y-auto p-0">
         {details && (() => {
           const pet = petOf(details);
           const clinic = clinicOf(details);
           const active = (details.status === "pending" || details.status === "confirmed") && groupOf(details) === "upcoming";
           const thread = threadFor(details);
+          const d = details.datetime ? new Date(details.datetime) : null;
+          const pill = "inline-flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-full px-2 text-[13px] font-semibold";
           return (
             <>
-              <DialogHeader>
-                <div className="flex items-center gap-4">
-                  <PetAvatar name={pet?.name ?? details.petName} species={pet?.species} photoUrl={pet?.photoDataUrl} size="lg" className="h-16 w-16 rounded-full" />
+              {/* Header: tinted band with the pet, the visit title and its status (as the order and stay details) */}
+              <DialogHeader className="rounded-t-[inherit] bg-gradient-to-br from-[#eef9f4] to-[#dff2e9] px-4 pb-3.5 pt-4 text-left dark:from-surface-tertiary dark:to-surface-tertiary">
+                <div className="flex items-center gap-3 pr-8">
+                  <PetAvatar name={pet?.name ?? details.petName} species={pet?.species} photoUrl={pet?.photoDataUrl} size="lg" className="h-14 w-14 shrink-0 rounded-full ring-2 ring-white dark:ring-surface" />
                   <div className="min-w-0">
-                    <DialogTitle>{pet?.name ?? details.petName}</DialogTitle>
-                    <DialogDescription>{tr("oaDetailsTitle")}</DialogDescription>
-                    <div className="mt-1.5"><StatusPill status={details.status} tr={tr} /></div>
+                    <DialogTitle className="break-words text-[16px]">{pet?.name ?? details.petName}</DialogTitle>
+                    <DialogDescription className="text-[12.5px]">{tr("oaDetailsTitle")}</DialogDescription>
+                    <div className="mt-1"><StatusPill status={details.status} tr={tr} /></div>
                   </div>
                 </div>
               </DialogHeader>
-              <dl className="mt-4 divide-y divide-border rounded-xl border border-border text-sm">
-                <Row icon={Calendar} label={tr("oaWhen")}>{when(details)}</Row>
-                <Row icon={Stethoscope} label={tr("oaVet")}>
-                  <span className="inline-flex items-center gap-2"><VetAvatar name={details.surgeonName} photoUrl={vetPhotoFor(details.clinicId, details.surgeonId)} className="h-6 w-6 ring-1" />{details.surgeonName}</span>
-                </Row>
-                <Row icon={Building2} label={tr("oaClinic")}>{details.clinicName}</Row>
-                {clinic?.address ? <Row icon={MapPin} label={tr("oaAddress")}>{clinic.address}</Row> : null}
-                {clinic?.phone ? <Row icon={Phone} label={tr("oaPhone")}><a className="text-primary hover:underline" href={`tel:${clinic.phone.replace(/\s/g, "")}`}>{clinic.phone}</a></Row> : null}
-                {details.notes ? <Row icon={Info} label={tr("reasonLabel")}>{details.notes}</Row> : null}
-                {details.createdAt ? <Row icon={Clock} label={tr("oaBooked")}>{new Date(details.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}</Row> : null}
-                {details.status === "cancelled" && details.cancelReason ? <Row icon={XCircle} label={tr("oaCancelNote")}>“{details.cancelReason}”</Row> : null}
-              </dl>
-              <div className="mt-5 flex flex-wrap justify-end gap-2">
-                {clinic && typeof clinic.latitude === "number" && (
-                  <Button asChild variant="secondary" size="sm"><a href={`https://www.google.com/maps/dir/?api=1&destination=${clinic.latitude},${clinic.longitude}`} target="_blank" rel="noreferrer"><Navigation />{tr("directions")}</a></Button>
-                )}
-                {clinic?.phone ? <Button asChild variant="secondary" size="sm"><a href={`tel:${clinic.phone.replace(/\s/g, "")}`}><Phone />{tr("oaCallClinic")}</a></Button> : null}
-                {thread && <Button variant="secondary" size="sm" onClick={() => { onClose(); onOpenThread(thread); }}><MessageSquare />{tr("oaMessageVet")}</Button>}
-                {active && canReschedule(details) && <Button variant="secondary" size="sm" onClick={() => { onClose(); onReschedule(details); }}><CalendarDays />{tr("reschedule")}</Button>}
-                {active && <Button variant="dangerOutline" size="sm" onClick={() => { onClose(); onCancel(details); }}>{tr("cancelAppointment")}</Button>}
+
+              <div className="space-y-3 px-4 pb-4 pt-3.5">
+                {/* When: date block + time */}
+                <div className="flex items-center gap-3 rounded-2xl border border-[#e3efea] p-2.5 dark:border-border">
+                  {d ? (
+                    <span className="flex w-14 shrink-0 flex-col items-center justify-center rounded-[12px] bg-[#eaf6f0] py-1.5 text-[#156b55] dark:bg-primary/15 dark:text-primary">
+                      <span className="text-[10.5px] font-semibold uppercase leading-none">{d.toLocaleDateString(locale, { month: "short" })}</span>
+                      <span className="mt-0.5 text-[20px] font-extrabold leading-none text-[#13304a] dark:text-accent">{d.getDate()}</span>
+                      <span className="mt-0.5 text-[10.5px] font-medium leading-none">{d.toLocaleDateString(locale, { weekday: "short" })}</span>
+                    </span>
+                  ) : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[12px] bg-[#eaf6f0] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Calendar className="h-6 w-6" /></span>}
+                  <div className="min-w-0">
+                    <p className="text-[11.5px] text-[#3a5468] dark:text-accent-subtle">{tr("oaWhen")}</p>
+                    <p className="text-[13.5px] font-semibold text-[#13304a] dark:text-accent">{when(details)}</p>
+                  </div>
+                </div>
+
+                {/* The visit, then the clinic: label | value rows */}
+                <dl className="divide-y divide-[#edf3f1] rounded-2xl border border-[#e3efea] text-[12.5px] dark:divide-border dark:border-border">
+                  <Row icon={Stethoscope} label={tr("oaVet")}>
+                    <span className="inline-flex min-w-0 items-center gap-2"><VetAvatar name={details.surgeonName} photoUrl={vetPhotoFor(details.clinicId, details.surgeonId)} className="h-6 w-6 shrink-0 ring-1" /><span className="min-w-0 break-words">{details.surgeonName}</span></span>
+                  </Row>
+                  {details.notes ? <Row icon={Info} label={tr("reasonLabel")}>{details.notes}</Row> : null}
+                  {details.createdAt ? <Row icon={Clock} label={tr("oaBooked")}>{new Date(details.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}</Row> : null}
+                </dl>
+                <dl className="divide-y divide-[#edf3f1] rounded-2xl border border-[#e3efea] text-[12.5px] dark:divide-border dark:border-border">
+                  <Row icon={Building2} label={tr("oaClinic")}>{details.clinicName}</Row>
+                  {clinic?.address ? <Row icon={MapPin} label={tr("oaAddress")}>{clinic.address}</Row> : null}
+                  {clinic?.phone ? <Row icon={Phone} label={tr("oaPhone")}><a className="font-semibold text-[#156b55] dark:text-primary" href={`tel:${clinic.phone.replace(/\s/g, "")}`}>{clinic.phone}</a></Row> : null}
+                </dl>
+                {details.status === "cancelled" && details.cancelReason ? (
+                  <p className="flex items-start gap-2 rounded-2xl bg-danger-light px-3 py-2.5 text-[12.5px] text-danger-fg"><XCircle className="mt-px h-4 w-4 shrink-0" /><span><span className="font-semibold">{tr("oaCancelNote")}:</span> “{details.cancelReason}”</span></p>
+                ) : null}
+
+                {/* Actions as equal pairs: Directions | Call, Message vet, then Reschedule | Cancel */}
+                {(clinic && typeof clinic.latitude === "number") || clinic?.phone ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {clinic && typeof clinic.latitude === "number" ? <a href={`https://www.google.com/maps/dir/?api=1&destination=${clinic.latitude},${clinic.longitude}`} target="_blank" rel="noreferrer" className={cn(pill, "border border-[#cfe6dc] text-[#156b55] dark:border-border dark:text-primary", !clinic.phone && "col-span-2")}><Navigation className="h-4 w-4 shrink-0" /><span className="truncate">{tr("directions")}</span></a> : null}
+                    {clinic?.phone ? <a href={`tel:${clinic.phone.replace(/\s/g, "")}`} className={cn(pill, "border border-[#cfe6dc] text-[#156b55] dark:border-border dark:text-primary", !(typeof clinic.latitude === "number") && "col-span-2")}><Phone className="h-4 w-4 shrink-0" /><span className="truncate">{tr("oaCallClinic")}</span></a> : null}
+                  </div>
+                ) : null}
+                {thread ? <button type="button" onClick={() => { onClose(); onOpenThread(thread); }} className={cn(pill, "w-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary")}><MessageSquare className="h-4 w-4 shrink-0" />{tr("oaMessageVet")}</button> : null}
+                {active ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {canReschedule(details) ? <button type="button" onClick={() => { onClose(); onReschedule(details); }} className={cn(pill, "bg-[#156b55] text-white dark:bg-primary dark:text-primary-fg")}><CalendarDays className="h-4 w-4 shrink-0" /><span className="truncate">{tr("reschedule")}</span></button> : null}
+                    <button type="button" onClick={() => { onClose(); onCancel(details); }} className={cn(pill, "bg-[#fdecec] text-[#c62828] dark:bg-danger-light dark:text-danger-fg", !canReschedule(details) && "col-span-2")}><X className="h-4 w-4 shrink-0" /><span className="truncate">{tr("cancel")}</span></button>
+                  </div>
+                ) : null}
+                {groupOf(details) !== "upcoming" ? (
+                  <button type="button" onClick={() => { onClose(); onRemove(details); }} className={cn(pill, "w-full bg-[#fdecec] text-[#c62828] dark:bg-danger-light dark:text-danger-fg")}><Trash2 className="h-4 w-4 shrink-0" />{tr("delete")}</button>
+                ) : null}
               </div>
             </>
           );
@@ -230,10 +268,10 @@ function DetailsDialog({
 
 function Row({ icon: Icon, label, children }: { icon: typeof Calendar; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-start gap-3 px-4 py-2.5">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-      <dt className="w-24 shrink-0 text-accent-subtle">{label}</dt>
-      <dd className="min-w-0 flex-1 text-accent">{children}</dd>
+    <div className="flex items-start gap-2.5 px-3 py-2.5">
+      <Icon className="mt-px h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />
+      <dt className="w-[30%] shrink-0 text-[#3a5468] dark:text-accent-subtle">{label}</dt>
+      <dd className="min-w-0 flex-1 text-right font-medium text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{children}</dd>
     </div>
   );
 }

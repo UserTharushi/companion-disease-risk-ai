@@ -268,6 +268,28 @@ async function bookSlot(slotId: string) {
   }
 }
 
+// An owner removes a finished visit (past, completed or cancelled) from their own list. The clinic's record,
+// the vet's history and any review stay — only the owner's view changes. A visit still to come must be
+// cancelled instead (that frees the slot).
+appointmentRouter.post("/:appointmentId/remove", async (req, res, next) => {
+  try {
+    const user = identity(req);
+    if (user?.role !== "owner") return res.status(403).json({ success: false, message: "Only the pet's owner can remove a visit" });
+    const appointment = await AppointmentModel.findById(req.params.appointmentId).catch(() => null);
+    if (!appointment || appointment.ownerId !== user.uid) return res.status(404).json({ success: false, message: "Appointment not found" });
+    const slot = await TimeSlotModel.findById(appointment.slotId).select("datetime").lean().catch(() => null);
+    const passed = !slot?.datetime || new Date(slot.datetime as unknown as string).getTime() < Date.now();
+    if (appointment.status !== "cancelled" && appointment.status !== "completed" && !passed) {
+      return res.status(409).json({ success: false, code: "appointment_upcoming", message: "Cancel an upcoming visit instead" });
+    }
+    appointment.ownerHidden = true;
+    await appointment.save();
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 appointmentRouter.get("/", async (req, res, next) => {
   try {
     const filter: Record<string, unknown> = {};
@@ -280,6 +302,7 @@ appointmentRouter.get("/", async (req, res, next) => {
     const user = identity(req);
     if (user?.role === "owner") {
       filter.ownerId = user.uid;
+      filter.ownerHidden = { $ne: true };
     } else if (user?.role === "vet") {
       const mine = await surgeonIdsForVet(user.uid);
       if (!mine.length) return res.json({ success: true, data: [] });

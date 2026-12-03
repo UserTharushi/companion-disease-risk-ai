@@ -15,6 +15,38 @@ import { createHash } from "crypto";
 
 const MERCHANT_ID = process.env.PAYHERE_MERCHANT_ID?.trim() || "";
 const MERCHANT_SECRET = process.env.PAYHERE_MERCHANT_SECRET?.trim() || "";
+/**
+ * PayHere issues a merchant secret per approved domain (Settings → Domains & Credentials), so an app opened from
+ * two addresses (localhost and the ngrok tunnel) needs two secrets. PAYHERE_DOMAIN_SECRETS =
+ * "host=secret,host2=secret2"; the checkout is signed with the secret for the host the owner is using, else
+ * PAYHERE_MERCHANT_SECRET. A form signed with the wrong domain's secret is refused by PayHere as
+ * "Unauthorized payment request".
+ */
+const DOMAIN_SECRETS = new Map(
+  (process.env.PAYHERE_DOMAIN_SECRETS ?? "").split(",").map((p) => p.trim()).filter(Boolean)
+    .map((p) => { const i = p.indexOf("="); return [p.slice(0, i).trim().toLowerCase(), p.slice(i + 1).trim()] as const; })
+    .filter(([h, s]) => h && s),
+);
+const secretFor = (appBase?: string) => {
+  try { return (appBase && DOMAIN_SECRETS.get(new URL(appBase).hostname.toLowerCase())) || MERCHANT_SECRET; } catch { return MERCHANT_SECRET; }
+};
+/**
+ * Addresses PayHere has approved for this merchant (PAYHERE_DOMAINS, default localhost) plus those with their own
+ * secret. PayHere refuses a checkout from any other address ("Unauthorized payment request") and won't approve
+ * tunnel addresses such as *.ngrok-free.dev, so the app offers PayHere only on these and falls back to its
+ * test-card checkout elsewhere.
+ */
+const APPROVED_HOSTS = new Set([
+  ...(process.env.PAYHERE_DOMAINS ?? "localhost,127.0.0.1").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
+  ...DOMAIN_SECRETS.keys(),
+]);
+export function payhereAllowedFor(hostOrBase: unknown): boolean {
+  if (!payhereConfigured || typeof hostOrBase !== "string" || !hostOrBase) return false;
+  let host = hostOrBase.toLowerCase();
+  try { if (host.includes("://")) host = new URL(host).hostname.toLowerCase(); } catch { return false; }
+  return APPROVED_HOSTS.has(host.replace(/:\d+$/, ""));
+}
+const ALL_SECRETS = [...new Set([MERCHANT_SECRET, ...DOMAIN_SECRETS.values()].filter(Boolean))];
 export const PAYHERE_SANDBOX = process.env.PAYHERE_SANDBOX !== "false";
 export const payhereConfigured = Boolean(MERCHANT_ID && MERCHANT_SECRET);
 /**
@@ -29,18 +61,20 @@ const md5Upper = (value: string) => createHash("md5").update(value).digest("hex"
 const amount2dp = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
 /** hash = MD5(merchant_id + order_id + amount + currency + MD5(secret)), upper-case. */
-export function checkoutHash(orderId: string, amount: number, currency = "LKR"): string {
-  return md5Upper(MERCHANT_ID + orderId + amount2dp(amount) + currency + md5Upper(MERCHANT_SECRET));
+export function checkoutHash(orderId: string, amount: number, currency = "LKR", secret = MERCHANT_SECRET): string {
+  return md5Upper(MERCHANT_ID + orderId + amount2dp(amount) + currency + md5Upper(secret));
 }
 
 /** A notify call is genuine only if md5sig matches what PayHere signs with our secret. */
 export function verifyNotify(body: Record<string, string | undefined>): boolean {
   if (!payhereConfigured) return false;
-  const expected = md5Upper(
+  const sig = String(body.md5sig ?? "").toUpperCase();
+  const signed = (secret: string) => md5Upper(
     String(body.merchant_id ?? "") + String(body.order_id ?? "") + String(body.payhere_amount ?? "") +
-    String(body.payhere_currency ?? "") + String(body.status_code ?? "") + md5Upper(MERCHANT_SECRET),
+    String(body.payhere_currency ?? "") + String(body.status_code ?? "") + md5Upper(secret),
   );
-  return String(body.merchant_id) === MERCHANT_ID && String(body.md5sig ?? "").toUpperCase() === expected;
+  // The payment may have started from any approved domain, so any of its secrets may have signed it.
+  return String(body.merchant_id) === MERCHANT_ID && ALL_SECRETS.some((s) => signed(s) === sig);
 }
 
 /**
@@ -89,7 +123,7 @@ export function checkoutFor(order: {
       address: order.delivery.address,
       city: order.delivery.city,
       country: "Sri Lanka",
-      hash: checkoutHash(order.orderNumber, order.total),
+      hash: checkoutHash(order.orderNumber, order.total, "LKR", secretFor(opts.appBase)),
     },
   };
 }

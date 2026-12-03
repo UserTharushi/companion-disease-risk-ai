@@ -7,7 +7,7 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { FieldError, FieldHint } from "../ui/field";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
+import { FormShell } from "../ui/form-shell";
 import { FEATURE_ICONS, PhotoListInput, useTr } from "./BoardingUI";
 import { ChoicePill, textareaClass } from "./StayDialogs";
 import { LocationPicker, type LatLng } from "./LocationPicker";
@@ -182,17 +182,12 @@ export function PlaceFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{place ? tr("bdEditListing") : tr("bdAddListing")}</DialogTitle>
-          <DialogDescription>{role === "vet" ? tr("bdVetListingDesc") : tr("bdAdminListingDesc")}</DialogDescription>
-        </DialogHeader>
+    <FormShell admin={role === "admin"} open={open} onClose={() => onOpenChange(false)} title={place ? tr("bdEditListing") : tr("bdAddListing")} subtitle={role === "vet" ? tr("bdVetListingDesc") : tr("bdAdminListingDesc")} className="max-w-2xl">
 
         {loading ? (
           <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-accent-faint" /></div>
         ) : (
-          <div className="mt-5 space-y-6">
+          <div className="mt-5 space-y-6 max-lg:mt-0">
             {(role === "vet" ? clinics.length > 1 : clinics.length > 0) && (
               <div className="space-y-1.5">
                 <Label htmlFor="pl-clinic">{role === "vet" ? tr("bdYourClinic") : tr("bdLinkClinic")}</Label>
@@ -255,7 +250,7 @@ export function PlaceFormDialog({
                   <ChoicePill selected={draft.species.includes("cat")} onClick={() => set("species", toggle(draft.species, "cat"))}><Cat className="h-4 w-4" />{tr("bdCats")}</ChoicePill>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 items-end gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="pl-min">{tr("bdPriceFrom")}</Label>
                   <Input id="pl-min" type="number" min={0} step={100} inputMode="numeric" value={draft.priceMin} onChange={(e) => set("priceMin", e.target.value)} placeholder="2500" />
@@ -266,7 +261,7 @@ export function PlaceFormDialog({
                 </div>
               </div>
               <FieldHint>{tr("bdPriceHint")}</FieldHint>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 items-end gap-3 max-lg:grid-cols-1">
                 <div className="space-y-1.5">
                   <Label htmlFor="pl-cap">{tr("bdCapacity")} ({tr("bdOptional")})</Label>
                   <Input id="pl-cap" type="number" min={1} max={500} step={1} inputMode="numeric" value={draft.capacity} onChange={(e) => set("capacity", e.target.value)} placeholder="10" />
@@ -320,7 +315,6 @@ export function PlaceFormDialog({
             </div>
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+    </FormShell>
   );
 }

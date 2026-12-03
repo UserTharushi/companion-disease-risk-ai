@@ -88,9 +88,11 @@ export function SlotPicker({ slots, selected, onPick, emptyLabel, className, doc
   return (
     <div className={className}>
       <DateField
-        className="mb-2.5 max-w-[240px]"
+        className="mb-2.5 w-full sm:max-w-[240px]"
         value={current ? isoDay(current.date) : ""}
         min={isoDay(new Date())}
+        max={days.length ? isoDay(days[days.length - 1].date) : undefined}
+        available={days.filter((d) => d.free).map((d) => isoDay(d.date))}
         clearable={false}
         placeholder={tr("slotPickDate")}
         aria-label={tr("slotPickDate")}

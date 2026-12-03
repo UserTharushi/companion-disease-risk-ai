@@ -33,6 +33,8 @@ const PUSH_TARGETS: Record<string, (n: PushInput) => string> = {
   vaccination_due: (n) => (n.petId ? `/pets/profile/${n.petId}` : "/pets?tab=pets"),
   // Owners: shop
   shop_order_confirmed: () => "/pets?tab=shop&view=orders",
+  shop_stock_low: () => "/admin-dashboard?tab=shop",
+  shop_stock_out: () => "/admin-dashboard?tab=shop",
   shop_payment_confirmed: () => "/pets?tab=shop&view=orders",
   shop_payment_rejected: () => "/pets?tab=shop&view=orders",
   shop_order_shipped: () => "/pets?tab=shop&view=orders",

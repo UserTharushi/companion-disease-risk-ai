@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ShoppingBag,
-  Asterisk, BellRing, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, Copy, CreditCard, Eye, Flag, Headphones, LayoutGrid, LifeBuoy, Loader2, Mail, MessageCircle,
+import {
+  Asterisk, BellRing, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, Copy, CreditCard, Eye, Headphones, LifeBuoy, Loader2, Mail, MessageCircle,
   Package, Phone, RotateCcw, Search, ShoppingCart, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -9,10 +9,13 @@ import { t, useLanguageStore } from "../../lib/language";
 import { updateTicketPriority, updateTicketStatus, type Ticket, type TicketCategory } from "../../lib/admin-api";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
-import { EmptyState, FeatureBanner, Skeleton } from "../ui/page";
-import { PhonePillTabs, PhoneSearch, VetPageCard } from "../ui/role-phone";
-import supportCardArt from "../../assets/images/support-card-art.webp";
-import supportEmpty from "../../assets/images/support-empty.webp";
+import { EmptyState, Skeleton } from "../ui/page";
+import { PhonePillTabs, PhoneSearch } from "../ui/role-phone";
+import { AD_CARD, AD_NAVY, AD_SUB, AdminDeskBanner, AdminFilterMenu, AdminHero, AdminNoteCard } from "./AdminPhone";
+import { AdminStatCard } from "./AdminOverview";
+import admSupportDesk from "../../assets/images/adm-support-desk-d2.webp";
+import admSupportArt from "../../assets/images/adm-support-card-d2.webp";
+import supportEmpty from "../../assets/images/adm-support-empty-d2.webp";
 import { useIsPhone } from "../../lib/use-phone";
 import { confirmAction, fill } from "../ConfirmHost";
 import { DateRangeFilter, FilterSelect, MoreMenu, SortHeader, inDateRange, type SortDir } from "./AdminUI";
@@ -34,7 +37,7 @@ const CATEGORY_STYLE: Partial<Record<TicketCategory, { icon: LucideIcon; cls: st
   product: { icon: Package, cls: "bg-[#e3eefc] text-[#2f62b8] dark:bg-info/15 dark:text-info-fg" },
   payment: { icon: CreditCard, cls: "bg-[#eeeafd] text-[#6c4fd6] dark:bg-primary/15 dark:text-primary" },
 };
-const GENERAL_STYLE = { icon: MessageCircle, cls: "bg-[#eef1f3] text-[#4b5b66] dark:bg-surface-secondary dark:text-accent-muted" };
+const GENERAL_STYLE = { icon: MessageCircle, cls: "bg-[#eef1f3] text-[#3a5468] dark:bg-surface-secondary dark:text-accent-muted" };
 
 const PRIORITY_STYLE: Record<Priority, { icon: LucideIcon; cls: string }> = {
   high: { icon: CircleAlert, cls: "bg-[#fdeee3] text-[#e0661b] dark:bg-warning/15 dark:text-warning-fg" },
@@ -77,7 +80,7 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
   onUpdated: (t: Ticket) => void;
   onAudit?: (action: string, target: string) => void;
 }) {
-  const { tr, locale, language } = useTr();
+  const { tr, locale } = useTr();
   const [tab, setTab] = useState<Status>("open");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | TicketCategory>("all");
@@ -178,30 +181,36 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
     <div className="animate-in space-y-5 max-sm:space-y-3">
       {isPhone ? (
         <>
-          {/* Phone (Modern Pet Support Tickets design): banner, pill tabs, search, two filters */}
-          {/* "Mint Pet Support Tickets Interface.png" */}
-          <VetPageCard art={supportCardArt} clear={0.556} overflow={0.0676} ratio={0.1623} from="#eaf8f1" to="#dff6ed" icon={Headphones} title={tr("supTitleShort")} subtitle={tr("phSupportSub")} />
+          {/* "Pet Support Tickets Empty State.png": art card, status pills, search + Filter (category, priority). */}
+          <AdminHero wide={1} art={admSupportArt} ratio={0.2704} left={0.24} clear={0.59} title={tr("supTitleShort")} subtitle={tr("d2SupportSub")} />
           <PhonePillTabs<Status>
-            wideIcons
+            solid
             value={tab}
             onChange={setTab}
             label={tr("supColStatus")}
-            tabs={STATUSES.map((st) => ({ key: st, label: tr(TAB_KEY[st]), icon: st === "open" ? ShoppingBag : TAB_ICON[st], count: (tickets ?? []).filter((tk) => tk.status === st).length }))}
+            tabs={STATUSES.map((st) => ({ key: st, label: tr(TAB_KEY[st]), icon: TAB_ICON[st], tone: st === "open" ? "text-[#2563a8]" : st === "in-progress" ? "text-[#f59e0b]" : "text-[#22a06b]", count: (tickets ?? []).filter((tk) => tk.status === st).length }))}
           />
-          <PhoneSearch value={query} onChange={setQuery} placeholder={tr("supSearchPh")} />
-          {/* side by side as in the design; long Sinhala/Tamil labels get a row each */}
-          <div className={cn("grid gap-2 [&>*]:min-w-0", language === "en" ? "grid-cols-2" : "grid-cols-1 min-[420px]:grid-cols-2")}>
-            <FilterSelect<"all" | TicketCategory> label={tr("supAllCategories")} icon={LayoutGrid} value={category} onChange={setCategory} className="basis-auto" options={[
-              { value: "all", label: tr("supAllCategories") }, ...categories.map((c) => ({ value: c, label: tr(`supCat_${c}`) })),
-            ]} />
-            <FilterSelect<"all" | Priority> label={tr("supAllPriority")} icon={Flag} value={priority} onChange={setPriority} className="basis-auto" options={[
-              { value: "all", label: tr("supAllPriority") }, ...PRIORITIES.map((pr) => ({ value: pr, label: tr(`supPri_${pr}`) })),
-            ]} />
-          </div>
+          <PhoneSearch value={query} onChange={setQuery} placeholder={tr("supSearchPh")}>
+            <AdminFilterMenu
+              label={tr("d2Filter")}
+              active={category !== "all" || priority !== "all"}
+              groups={[
+                { label: tr("supColCategory"), value: category, onChange: (k) => setCategory(k as "all" | TicketCategory), options: [{ key: "all", label: tr("supAllCategories") }, ...categories.map((c) => ({ key: c, label: tr(`supCat_${c}`) }))] },
+                { label: tr("supColPriority"), value: priority, onChange: (k) => setPriority(k as "all" | Priority), options: [{ key: "all", label: tr("supAllPriority") }, ...PRIORITIES.map((pr) => ({ key: pr, label: tr(`supPri_${pr}`) }))] },
+              ]}
+            />
+          </PhoneSearch>
         </>
       ) : (
       <>
-      <FeatureBanner icon={LifeBuoy} title={tr("supTitle")} subtitle={tr("supSubtitle")} />
+      {/* "Pet Care Support Ticket Dashboard.png": banner, then Total / Open / In progress / Resolved */}
+      <AdminDeskBanner art={admSupportDesk} ratio={0.1433} left={0.11} clear={0.59} title={tr("supTitle")} subtitle={tr("supSubtitle")} />
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <AdminStatCard tint="mint" icon={LifeBuoy} value={tickets ? tickets.length : "–"} label={tr("d2TotalTickets")} />
+        <AdminStatCard tint="blue" icon={TAB_ICON.open} value={tickets ? tickets.filter((tk) => tk.status === "open").length : "–"} label={tr(TAB_KEY.open)} onClick={() => setTab("open")} />
+        <AdminStatCard tint="sun" icon={Clock} value={tickets ? tickets.filter((tk) => tk.status === "in-progress").length : "–"} label={tr(TAB_KEY["in-progress"])} onClick={() => setTab("in-progress")} />
+        <AdminStatCard tint="mint" icon={CircleCheck} value={tickets ? tickets.filter((tk) => tk.status === "resolved").length : "–"} label={tr(TAB_KEY.resolved)} onClick={() => setTab("resolved")} />
+      </div>
 
       {/* Status tabs with counts */}
       <div role="tablist" aria-label={tr("supColStatus")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto max-sm:gap-5 max-sm:rounded-none max-sm:border-0 max-sm:border-b max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none [scrollbar-width:none]">
@@ -213,7 +222,7 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
             <button key={st} type="button" role="tab" aria-selected={active} onClick={() => setTab(st)}
               className={cn(
                 "flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-[14px] font-medium transition-colors sm:flex-none sm:px-6 max-sm:min-h-10 max-sm:flex-none max-sm:rounded-none max-sm:border-b-2 max-sm:border-transparent max-sm:px-0.5 max-sm:text-[14px] max-sm:[&>svg]:hidden",
-                active ? "bg-[#156b55] text-white shadow-sm dark:bg-primary max-sm:border-[#156b55] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#156b55] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle",
+                active ? "bg-[#156b55] text-white shadow-sm dark:bg-primary max-sm:border-[#156b55] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#156b55] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#13304a] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle",
               )}>
               <Icon className="h-5 w-5" strokeWidth={1.75} />{tr(TAB_KEY[st])}<span className="ml-1 tabular-nums">({n})</span>
             </button>
@@ -241,22 +250,22 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
       </>
       )}
 
-      <section className={cn("rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4", isPhone && shown.length > 0 && "border-0 bg-transparent p-0 shadow-none")}>
+      <section className={isPhone ? (shown.length > 0 && tickets !== null ? undefined : AD_CARD) : "rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4"}>
         {tickets === null ? (
           <div className="space-y-2.5">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-20 rounded-xl" />)}</div>
         ) : shown.length === 0 ? (
           isPhone ? (
-            <div className="px-2 py-4 text-center">
-              <img src={supportEmpty} alt="" aria-hidden="true" className="mx-auto w-[72%] max-w-[260px] select-none mix-blend-multiply dark:opacity-80 dark:mix-blend-normal" />
-              <p className="mt-2 text-[16px] font-bold text-[#0d2a4a] dark:text-accent">{filtered ? tr("supNoMatch") : tr("supEmpty")}</p>
-              {filtered ? null : <p className="mx-auto mt-1 max-w-[280px] text-[13px] text-[#2d3b55] dark:text-accent-muted">{tr("supEmptyDesc")}</p>}
+            <div className="px-3 py-5 text-center">
+              <img src={supportEmpty} alt="" aria-hidden="true" className="mx-auto w-[78%] max-w-[300px] select-none dark:opacity-80" />
+              <p className={cn("mt-3 text-[17px] font-extrabold", AD_NAVY)}>{filtered ? tr("supNoMatch") : tr("d2NoTickets")}</p>
+              {filtered ? null : <p className={cn("mx-auto mt-1 max-w-[290px] text-[13px]/[1.45]", AD_SUB)}>{tr("d2NoTicketsSub")}</p>}
             </div>
           ) : (
             <EmptyState icon={LifeBuoy} title={filtered ? tr("supNoMatch") : tr("supEmpty")} description={filtered ? undefined : tr("supEmptyDesc")} />
           )
         ) : (
           <>
-            <div className={cn("hidden rounded-xl bg-[#f3f9f7] px-4 py-2.5 text-[13px] font-semibold text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted", grid)}>
+            <div className={cn("hidden rounded-xl bg-[#f3f9f7] px-4 py-2.5 text-[13px] font-semibold text-[#13304a] dark:bg-surface-secondary dark:text-accent-muted", grid)}>
               {head("id", "supColId")}{head("customer", "supColCustomer")}{head("subject", "supColSubject")}{head("category", "supColCategory")}
               {head("priority", "supColPriority")}{head("created", "supColCreated")}{head("status", "supColStatus")}<span className="font-semibold">{tr("supColActions")}</span>
             </div>
@@ -266,13 +275,13 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
                 if (isPhone) {
                   // Compact card: number · date and priority; subject; customer and category; tap opens it.
                   return (
-                    <li key={tk.id} className="flex items-start gap-1 rounded-2xl border border-[#e3efea] bg-surface p-3 pr-1 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border">
+                    <li key={tk.id} className={cn(AD_CARD, "flex items-start gap-1 p-3 pr-1")}>
                       <button type="button" onClick={() => setViewing(tk)} className="min-w-0 flex-1 text-left">
                         <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                           <span className="text-[14px] font-bold text-[#156b55] dark:text-primary">#{tk.number}<span className="ml-1.5 text-xs font-normal text-accent-subtle">{created.date}</span></span>
                           <PriorityChip priority={tk.priority} />
                         </span>
-                        <span className="mt-1 block truncate text-[15px] font-semibold text-[#0e3b43] dark:text-accent">{tk.subject}</span>
+                        <span className="mt-1 block truncate text-[15px] font-semibold text-[#13304a] dark:text-accent">{tk.subject}</span>
                         {tk.body ? <span className="block truncate text-[13px] text-accent-subtle">{tk.body}</span> : null}
                         <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-accent-subtle">
                           <span className="inline-flex min-w-0 max-w-full items-center gap-1.5"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-xs font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{tk.raisedBy.trim().charAt(0).toUpperCase() || "?"}</span><span className="truncate font-medium text-accent">{tk.raisedBy}</span></span>
@@ -285,24 +294,24 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
                 }
                 return (
                   <li key={tk.id} className={cn("grid grid-cols-2 gap-3 rounded-xl border border-[#e3efea] bg-surface px-4 py-3.5 dark:border-border", grid)}>
-                    <p className="col-span-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent lg:col-span-1">#{tk.number}</p>
+                    <p className="col-span-2 text-[14px] font-semibold text-[#13304a] dark:text-accent lg:col-span-1">#{tk.number}</p>
                     {/* Customer */}
                     <div className="col-span-2 flex min-w-0 items-center gap-2.5 lg:col-span-1">
                       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{tk.raisedBy.trim().charAt(0).toUpperCase() || "?"}</span>
                       <span className="min-w-0 text-xs text-accent-subtle">
-                        <span className="block truncate text-[14px] font-medium text-[#0e3b43] dark:text-accent">{tk.raisedBy}</span>
+                        <span className="block truncate text-[14px] font-medium text-[#13304a] dark:text-accent">{tk.raisedBy}</span>
                         {tk.contactPhone && <span className="flex items-center gap-1"><Phone className="h-3 w-3 shrink-0" /><span className="truncate">{tk.contactPhone}</span></span>}
                         {tk.contactEmail && <span className="flex items-center gap-1"><Mail className="h-3 w-3 shrink-0" /><span className="truncate">{tk.contactEmail}</span></span>}
                       </span>
                     </div>
                     {/* Subject */}
                     <div className="col-span-2 min-w-0 lg:col-span-1">
-                      <p className="truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tk.subject}</p>
+                      <p className="truncate text-[14px] font-semibold text-[#13304a] dark:text-accent">{tk.subject}</p>
                       {tk.body && <p className="mt-0.5 line-clamp-2 text-xs text-accent-subtle">{tk.body}</p>}
                     </div>
                     <div><CategoryChip category={tk.category} /></div>
                     <div><PriorityChip priority={tk.priority} /></div>
-                    <p className="text-xs text-[#4b6475] dark:text-accent-muted">{created.date}<br />{created.time}</p>
+                    <p className="text-xs text-[#3a5468] dark:text-accent-muted">{created.date}<br />{created.time}</p>
                     <div><StatusChip status={tk.status} /></div>
                     <div className="col-span-2 flex items-center justify-end gap-1 lg:col-span-1">
                       <Button size="sm" className="h-9 flex-1 rounded-full px-5 lg:flex-none" onClick={() => setViewing(tk)}><Eye />{tr("supView")}</Button>
@@ -334,6 +343,9 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
           </div>
         )}
       </section>
+      {isPhone && (
+        <AdminNoteCard icon={<span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#156b55] shadow-sm dark:bg-surface dark:text-primary"><Headphones className="h-6 w-6" /></span>} title={tr("d2SupportNote")} sub={tr("d2SupportNoteSub")} />
+      )}
 
       {/* Ticket details */}
       <Dialog open={Boolean(viewing)} onOpenChange={(o) => { if (!o) setViewing(null); }}>

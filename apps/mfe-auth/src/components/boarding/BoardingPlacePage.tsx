@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useUrlState } from "../../lib/use-url-state";
 import { OpeningHoursTable } from "../OpeningHours";
 import { useNavigate } from "react-router-dom";
 import {
@@ -44,8 +45,10 @@ function galleryCell(count: number, index: number): string {
 const CATEGORIES: Array<keyof ReviewRatings> = ["care", "cleanliness", "communication", "value"];
 
 export function BoardingPlacePage({
-  placeId, pets, ownerName, onBack,
+  placeId, pets, ownerName, onBack, adminView,
 }: {
+  /** Shown to an admin inside the listing's details page: no owner actions. */
+  adminView?: boolean;
   placeId: string;
   pets: PetOption[];
   ownerName: string;
@@ -66,7 +69,7 @@ export function BoardingPlacePage({
   const [sort, setSort] = useState<SortKey>("newest");
   const isPhone = useIsPhone();
   const [allReviews, setAllReviews] = useState(false);
-  const [tab, setTab] = useState<"overview" | "facilities" | "reviews" | "photos">("overview");
+  const [tab, setTab] = useUrlState<"overview" | "facilities" | "reviews" | "photos">("pt", "overview", ["overview", "facilities", "reviews", "photos"]);
   const [allHours, setAllHours] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const savedIds = useSavedPlaces((st) => st.ids);
@@ -83,7 +86,7 @@ export function BoardingPlacePage({
     ro?.observe(el);
     return () => ro?.disconnect();
   }, [place?.description, aboutOpen, tab, isPhone]);
-  const [deskTab, setDeskTab] = useState<"overview" | "facilities" | "reviews" | "location" | "contact">("overview");
+  const [deskTab, setDeskTab] = useUrlState<"overview" | "facilities" | "reviews" | "location" | "contact">("dt", "overview", ["overview", "facilities", "reviews", "location", "contact"]);
 
   const reload = () => {
     getPlace(placeId).then(setPlace).catch(() => setMissing(true));
@@ -157,11 +160,22 @@ export function BoardingPlacePage({
       ? place.openingHours?.alwaysOpen ? [tr("open24hEveryDay")] : summarizeHours(place.openingHours!, locale, tr("closedNow")).slice(0, 1).flatMap((line) => [line.days, line.time])
       : [];
     const saved = savedIds.includes(place.id);
+    // Review prompt: pet photo | "How was {pet}'s stay?" + the stay's dates and why it helps, then five stars and
+    // one full-width Write a review (tapping a star opens the same review form).
+    const stayDay = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short" });
     const reviewPrompt = reviewable && (
-      <section className={cn(card, "flex flex-wrap items-center gap-3 bg-[#f4faf8] p-3 dark:bg-surface")}>
-        <PetAvatar name={reviewable.petName} species={reviewable.petSpecies} photoUrl={pets.find((p) => p.id === reviewable.petId)?.photoUrl} size="md" className="h-10 w-10 rounded-full" />
-        <p className="min-w-0 flex-1 basis-[50%] text-[13px] font-semibold leading-snug text-accent">{tr("bdHowWasStay").replace("{pet}", reviewable.petName)}</p>
-        <Button size="sm" onClick={() => setReviewing({ stay: reviewable })} className="ml-auto shrink-0 rounded-full"><Star />{tr("bdWriteReview")}</Button>
+      <section className={cn(card, "bg-gradient-to-br from-white to-[#eef8f3] p-3.5 dark:from-surface dark:to-surface")}>
+        <div className="flex items-center gap-3">
+          <PetAvatar name={reviewable.petName} species={reviewable.petSpecies} photoUrl={pets.find((p) => p.id === reviewable.petId)?.photoUrl} size="md" className="h-11 w-11 shrink-0 rounded-full ring-2 ring-white" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px]/[1.3] font-bold text-accent">{tr("bdHowWasStay").replace("{pet}", reviewable.petName)}</p>
+            <p className="mt-0.5 text-[12px]/[1.35] text-accent-muted">{stayDay(reviewable.checkIn)} – {stayDay(reviewable.checkOut)} · {tr("bdHelpOthers")}</p>
+          </div>
+        </div>
+        <div className="mt-3 flex items-center justify-center gap-1.5" aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((i) => <button key={i} type="button" tabIndex={-1} onClick={() => setReviewing({ stay: reviewable })}><Star className="h-6 w-6 text-[#cfd9d5] dark:text-border-strong" /></button>)}
+        </div>
+        <Button onClick={() => setReviewing({ stay: reviewable })} className="mt-3 h-10 w-full"><Star />{tr("bdWriteReview")}</Button>
       </section>
     );
     // "Pastel Pet Boarding App Listing.png": photo (Verified, heart), the name card with rating, who it takes,
@@ -170,7 +184,7 @@ export function BoardingPlacePage({
     // card follow the reviews.
     const strip = place.features.slice(0, 4);
     return (
-      <div className="animate-in -mx-4 -mt-20 space-y-3.5 bg-gradient-to-b from-[#eef9f4] to-transparent bg-[length:100%_300px] bg-no-repeat px-4 pt-20 dark:from-surface">
+      <div className={cn("animate-in space-y-3.5", !adminView && "-mx-4 -mt-20 bg-gradient-to-b from-[#eef9f4] to-transparent bg-[length:100%_300px] bg-no-repeat px-4 pt-20 dark:from-surface")}>
         <div>
           <div className="relative">
             {photos.length ? (
@@ -180,29 +194,29 @@ export function BoardingPlacePage({
               </button>
             ) : <div aria-hidden="true" className="aspect-[16/10] w-full overflow-hidden rounded-[26px]"><PlaceCover alt="" /></div>}
             {place.status === "approved" && <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[13px] font-semibold text-[#156b55] shadow-sm"><CheckCircle2 className="h-[18px] w-[18px] fill-[#1d9a63] text-white" />{tr("pbmVerified")}</span>}
-            <button type="button" onClick={() => toggleSaved(place.id)} aria-pressed={saved} aria-label={tr(saved ? "pbSaved" : "pbSave")} className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#156b55] shadow-md dark:bg-surface dark:text-primary">
+            {!adminView && <button type="button" onClick={() => toggleSaved(place.id)} aria-pressed={saved} aria-label={tr(saved ? "pbSaved" : "pbSave")} className="absolute right-3 top-3 flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#156b55] shadow-md dark:bg-surface dark:text-primary">
               <Heart className={cn("h-[22px] w-[22px]", saved && "fill-current")} />
-            </button>
+            </button>}
           </div>
 
           {/* The name card overlaps the photo's lower edge */}
           <section className={cn(card, "relative -mt-6 rounded-[24px] p-3.5 shadow-[0_8px_24px_rgba(14,59,67,0.10)]")}>
-            <h1 className={cn("font-extrabold text-[#123a48] [overflow-wrap:anywhere] dark:text-accent", language === "en" ? "text-[min(4.3vw,18px)]/[1.25]" : "text-[min(3.9vw,16px)]/[1.35]")}>{place.name}</h1>
+            <h1 className={cn("font-extrabold text-[#13304a] [overflow-wrap:anywhere] dark:text-accent", language === "en" ? "text-[min(4.3vw,18px)]/[1.25]" : "text-[min(3.9vw,16px)]/[1.35]")}>{place.name}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
               {rated ? (
-                <button type="button" onClick={() => document.getElementById("place-reviews")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-1.5 text-[13px] text-[#123a48] dark:text-accent">
+                <button type="button" onClick={() => document.getElementById("place-reviews")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="inline-flex items-center gap-1.5 text-[13px] text-[#13304a] dark:text-accent">
                   <Star className="h-[18px] w-[18px] fill-star text-star" /><span className="font-bold">{place.rating.overall!.toFixed(1)}</span>
                   <span className="text-[#3a5468] dark:text-accent-muted">{tr(place.rating.count === 1 ? "pdReviewCount1" : "pdReviewCountN").replace("{n}", String(place.rating.count))}</span>
                 </button>
               ) : <span className="text-[13px] text-[#3a5468] dark:text-accent-muted">{tr("bdNoReviewsYetShort")}</span>}
               {place.species.length > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dff3ea] px-2.5 py-[3px] text-[12px] font-medium capitalize text-[#123a48] dark:bg-primary/15 dark:text-accent-muted">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dff3ea] px-2.5 py-[3px] text-[12px] font-medium capitalize text-[#13304a] dark:bg-primary/15 dark:text-accent-muted">
                   {place.species.includes("dog") ? <SolidPaw className="h-4 w-4 text-[#156b55] dark:text-primary" /> : <Cat className="h-4 w-4 text-[#156b55] dark:text-primary" />}{speciesLabel}
                 </span>
               )}
-              {price ? <span className="inline-flex items-center gap-1 rounded-full bg-[#f1f5f4] px-2.5 py-[3px] text-[12px] font-medium text-[#24394d] dark:bg-surface-secondary dark:text-accent-muted"><Tag className="h-3.5 w-3.5 text-[#156b55] dark:text-primary" />{price}</span> : null}
+              {price ? <span className="inline-flex items-center gap-1 rounded-full bg-[#f1f5f4] px-2.5 py-[3px] text-[12px] font-medium text-[#3a5468] dark:bg-surface-secondary dark:text-accent-muted"><Tag className="h-3.5 w-3.5 text-[#156b55] dark:text-primary" />{price}</span> : null}
             </div>
-            <div className="mt-2 flex min-w-0 items-center text-[12px] text-[#24394d] dark:text-accent-muted">
+            <div className="mt-2 flex min-w-0 items-center text-[12px] text-[#3a5468] dark:text-accent-muted">
               <a href={directions} target="_blank" rel="noreferrer" title={place.address} className="flex min-w-0 flex-1 items-center gap-1.5 pr-2.5"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{place.address}</span></a>
               {place.phone ? <a href={tel ?? undefined} className="flex shrink-0 items-center gap-1.5 border-l border-[#d5dde8] pl-2.5 dark:border-border"><Phone className="h-4 w-4 shrink-0" /><span>{place.phone}</span></a> : null}
             </div>
@@ -215,7 +229,7 @@ export function BoardingPlacePage({
                     return (
                       <li key={f} className="flex min-w-0 flex-col items-center gap-1 px-1 text-center">
                         <Icon aria-hidden="true" className="h-5 w-5 text-[#156b55] dark:text-primary" />
-                        <span className="line-clamp-2 w-full break-words text-[11px]/[1.2] text-[#24394d] dark:text-accent-muted">{tr(`bfs_${f}`)}</span>
+                        <span className="line-clamp-2 w-full break-words text-[11px]/[1.2] text-[#3a5468] dark:text-accent-muted">{tr(`bfs_${f}`)}</span>
                       </li>
                     );
                   })}
@@ -229,7 +243,7 @@ export function BoardingPlacePage({
                   <ul className="mt-1 grid grid-cols-2 gap-2">
                     {place.features.slice(4).map((f) => {
                       const Icon = FEATURE_ICONS[f];
-                      return <li key={f} className="flex min-w-0 items-center gap-2 rounded-xl bg-[#f4faf8] px-2.5 py-2 text-[12.5px] text-[#123a48] dark:bg-surface-secondary dark:text-accent"><Icon className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="min-w-0 [overflow-wrap:anywhere]">{tr(`bf_${f}`)}</span></li>;
+                      return <li key={f} className="flex min-w-0 items-center gap-2 rounded-xl bg-[#f4faf8] px-2.5 py-2 text-[12.5px] text-[#13304a] dark:bg-surface-secondary dark:text-accent"><Icon className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="min-w-0 [overflow-wrap:anywhere]">{tr(`bf_${f}`)}</span></li>;
                     })}
                   </ul>
                 ) : null}
@@ -238,30 +252,54 @@ export function BoardingPlacePage({
           </section>
         </div>
 
-        {/* About this Boarding over the design's own dog-and-cat art */}
-        <section className="relative isolate bg-[#f0faf7] dark:bg-surface-tertiary overflow-hidden rounded-[24px] shadow-[0_6px_20px_rgba(14,59,67,0.06)]" style={{ minHeight: "calc((100vw - 32px) * 0.2615)" }}>
-          <img src={aboutArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-auto w-full select-none dark:hidden" />
-          <div className="absolute inset-0 -z-20 hidden bg-surface-tertiary dark:block" />
-          <div className="py-3 pl-3.5 pr-[40%]">
-            <h2 className="flex items-center gap-2 text-[14.5px] font-bold text-[#123a48] dark:text-accent"><SolidPaw className="h-[18px] w-[18px] shrink-0 text-[#156b55] dark:text-primary" />{tr("pbmAboutTitle")}</h2>
-            {place.description ? (
-              <>
-                <p ref={aboutRef} className={cn("mt-1 whitespace-pre-line text-[12px]/[1.45] text-[#24394d] dark:text-accent-muted", !aboutOpen && "line-clamp-3")}>{place.description}</p>
-                {(aboutCut || aboutOpen) && (
-                  <button type="button" onClick={() => setAboutOpen((v) => !v)} aria-expanded={aboutOpen} className="mt-0.5 inline-flex min-h-8 items-center gap-1 text-[12.5px] font-semibold text-[#156b55] underline underline-offset-2 dark:text-primary">
-                    {tr(aboutOpen ? "pbmShowLess" : "pbmReadMore")}<ArrowRight className={cn("h-4 w-4 transition-transform", aboutOpen && "-rotate-90")} />
-                  </button>
+        {/* About this Boarding: the design's dog-and-cat art stays at the top of the card (it never moves when the
+            text opens); the title sits beside it and the place's own words follow full width underneath. A
+            description written as a list of services (short lines) is shown as pills. */}
+        {(() => {
+          const items = (place.description ?? "").split(/\r?\n/).map((l) => l.replace(/^[-•*·\s]+/, "").trim()).filter(Boolean);
+          const listy = items.length >= 3 && items.every((l) => l.length <= 48);
+          const shownItems = listy && !aboutOpen ? items.slice(0, 6) : items;
+          return (
+            <section className="relative isolate overflow-hidden rounded-[24px] bg-[#f0faf7] shadow-[0_6px_20px_rgba(14,59,67,0.06)] dark:bg-surface-tertiary">
+              <img src={aboutArt} alt="" aria-hidden="true" className="pointer-events-none absolute right-0 top-0 -z-10 h-auto w-full select-none dark:hidden" />
+              <div className="flex flex-col justify-center py-3 pl-3.5 pr-[40%]" style={{ minHeight: "calc((100vw - 32px) * 0.2615)" }}>
+                <h2 className="flex items-center gap-2 text-[14.5px] font-bold text-[#13304a] dark:text-accent"><SolidPaw className="h-[18px] w-[18px] shrink-0 text-[#156b55] dark:text-primary" />{tr("pbmAboutTitle")}</h2>
+                <p className="mt-1 text-[12px]/[1.4] text-[#3a5468] dark:text-accent-muted">{!place.description ? tr("pbmNoAbout") : listy ? tr("pbmServicesN").replace("{n}", String(items.length)) : tr("pbmAboutSub")}</p>
+              </div>
+              {place.description ? <div className="px-3.5 pb-3.5">
+                {listy ? (
+                  <ul className="flex flex-wrap gap-1.5">
+                    {shownItems.map((item, i) => (
+                      <li key={i} className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[12px]/[1.3] font-medium text-[#13304a] shadow-[0_1px_3px_rgba(14,59,67,0.08)] dark:bg-surface dark:text-accent">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" />{item}
+                      </li>
+                    ))}
+                    {items.length > 6 ? (
+                      <li><button type="button" onClick={() => setAboutOpen((v) => !v)} aria-expanded={aboutOpen} className="inline-flex items-center gap-1 rounded-full bg-[#156b55] px-2.5 py-1 text-[12px]/[1.3] font-semibold text-white dark:bg-primary dark:text-[#04211c]">
+                        {aboutOpen ? tr("pbmShowLess") : tr("pbmMoreN").replace("{n}", String(items.length - 6))}
+                      </button></li>
+                    ) : null}
+                  </ul>
+                ) : (
+                  <>
+                    <p ref={aboutRef} className={cn("whitespace-pre-line text-[12.5px]/[1.5] text-[#3a5468] dark:text-accent-muted", !aboutOpen && "line-clamp-3")}>{place.description}</p>
+                    {(aboutCut || aboutOpen) && (
+                      <button type="button" onClick={() => setAboutOpen((v) => !v)} aria-expanded={aboutOpen} className="mt-0.5 inline-flex min-h-8 items-center gap-1 text-[12.5px] font-semibold text-[#156b55] dark:text-primary">
+                        {tr(aboutOpen ? "pbmShowLess" : "pbmReadMore")}<ChevronDown className={cn("h-4 w-4 transition-transform", aboutOpen && "rotate-180")} />
+                      </button>
+                    )}
+                  </>
                 )}
-              </>
-            ) : <p className="mt-1.5 text-[12.5px] text-accent-subtle">{tr("pbmNoAbout")}</p>}
-          </div>
-        </section>
+              </div> : null}
+            </section>
+          );
+        })()}
 
         {/* Availability: open status and the days / times; View all opens the week */}
         {hasOpeningHours(place.openingHours) ? (
           <section>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-[14.5px] font-bold text-[#123a48] dark:text-accent"><CalendarDays className="h-[18px] w-[18px] text-[#156b55] dark:text-primary" />{tr("kkAvailability")}</h2>
+              <h2 className="flex items-center gap-2 text-[14.5px] font-bold text-[#13304a] dark:text-accent"><CalendarDays className="h-[18px] w-[18px] text-[#156b55] dark:text-primary" />{tr("kkAvailability")}</h2>
               <button type="button" onClick={() => setAllHours((v) => !v)} aria-expanded={allHours} className="inline-flex min-h-9 items-center gap-1 text-[12.5px] font-semibold text-[#156b55] dark:text-primary">{tr(allHours ? "pbmShowLess" : "aiSeeAll")}<ArrowRight className={cn("h-4 w-4 transition-transform", allHours && "rotate-90")} /></button>
             </div>
             <div className={cn(card, "mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-full px-2 py-2")}>
@@ -270,15 +308,15 @@ export function BoardingPlacePage({
                   <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", status.state === "closed" ? "bg-current" : "bg-[#16a34a]")} />{openLabel}
                 </span>
               ) : null}
-              {hoursLines.length > 0 && <span className="min-w-0 flex-1 pr-2 text-[12px] text-[#24394d] dark:text-accent-muted">{hoursLines.join(" : ")}</span>}
+              {hoursLines.length > 0 && <span className="min-w-0 flex-1 pr-2 text-[12px] text-[#3a5468] dark:text-accent-muted">{hoursLines.join(" : ")}</span>}
             </div>
             {allHours && <div className={cn(card, "mt-2 p-3")}><OpeningHoursTable hours={place.openingHours} /></div>}
           </section>
         ) : null}
 
         {/* WhatsApp (solid) / Call / Directions */}
-        <div className={cn("grid gap-2", language === "en" ? "grid-cols-[1.15fr_1fr_1fr]" : "grid-cols-2")}>
-          {place.whatsapp ? (
+        <div className={cn("grid gap-2", adminView ? "grid-cols-2" : language === "en" ? "grid-cols-[1.15fr_1fr_1fr]" : "grid-cols-2")}>
+          {adminView ? null : place.whatsapp ? (
             <a href={whatsappLink(place.whatsapp, message)} target="_blank" rel="noreferrer" className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-2 py-1 text-center text-[13px] font-semibold text-white shadow-[0_6px_14px_rgba(17,96,74,0.25)] active:scale-[0.98] dark:bg-primary dark:text-[#04211c]", language !== "en" && "col-span-2")}><WhatsAppGlyph className="h-[18px] w-[18px] shrink-0" />{tr("kkWhatsapp")}</a>
           ) : (
             <button type="button" onClick={() => setLogging(true)} className={cn("inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-2 py-1 text-center text-[13px] font-semibold text-white shadow-[0_6px_14px_rgba(17,96,74,0.25)] active:scale-[0.98] dark:bg-primary dark:text-[#04211c]", language !== "en" && "col-span-2")}><CalendarPlus className="h-5 w-5 shrink-0" />{tr("bdLogStay")}</button>
@@ -290,12 +328,12 @@ export function BoardingPlacePage({
         {/* Reviews (n) + View all, then the reviews as small cards (as drawn) */}
         <section id="place-reviews" className="scroll-mt-20 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[14.5px] font-bold text-[#123a48] dark:text-accent">{tr("phTab_reviews")} ({place.rating.count})</h2>
+            <h2 className="text-[14.5px] font-bold text-[#13304a] dark:text-accent">{tr("phTab_reviews")} ({place.rating.count})</h2>
             {reviews.length > 2 ? <button type="button" onClick={() => setAllReviews((v) => !v)} aria-expanded={allReviews} className="inline-flex min-h-9 items-center gap-1 text-[12.5px] font-semibold text-[#156b55] dark:text-primary">{tr(allReviews ? "pbmShowLess" : "aiSeeAll")}<ArrowRight className={cn("h-4 w-4 transition-transform", allReviews && "-rotate-90")} /></button> : null}
           </div>
           {reviewPrompt}
           {reviews.length === 0 ? (
-            <p className={cn(card, "px-3.5 py-3 text-[12px] text-[#3a5468] dark:text-accent-muted")}>{tr("bdNoReviewsDesc")}</p>
+            <p className={cn(card, "px-3.5 py-3 text-[12px] text-[#3a5468] dark:text-accent-muted")}>{tr(reviewable ? "bdNoReviews" : "bdNoReviewsDesc")}</p>
           ) : (
             <ul className="space-y-2">
               {(allReviews ? reviews : reviews.slice(0, 2)).map((review) => (
@@ -303,7 +341,7 @@ export function BoardingPlacePage({
                   <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#dff3ea] text-[14px] font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{review.authorName[0]}</span>
                   <div className="min-w-0 flex-1">
                     <Stars value={review.overall} className="[&_svg]:h-3.5 [&_svg]:w-3.5" />
-                    {review.text ? <p className="mt-1 line-clamp-3 whitespace-pre-line text-[12px]/[1.4] text-[#24394d] dark:text-accent-muted">{review.text}</p> : null}
+                    {review.text ? <p className="mt-1 line-clamp-3 whitespace-pre-line text-[12px]/[1.4] text-[#3a5468] dark:text-accent-muted">{review.text}</p> : null}
                     {review.photos.length > 0 && (
                       <div className="mt-1.5 flex gap-1.5 overflow-x-auto">
                         {review.photos.map((photo, i) => (
@@ -311,11 +349,11 @@ export function BoardingPlacePage({
                         ))}
                       </div>
                     )}
-                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-[#5b6f7d] dark:text-accent-subtle">
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-[#3a5468] dark:text-accent-subtle">
                       <span>– {review.authorName} · {review.petName}</span>
                       {review.mine ? (
                         <button type="button" onClick={() => myReviewStay && setReviewing({ stay: myReviewStay, review })} className="inline-flex min-h-7 items-center gap-1 font-semibold text-[#156b55] dark:text-primary"><Pencil className="h-3 w-3" />{tr("bdEditReview")}</button>
-                      ) : review.reportedByMe ? <span>{tr("bdReportedByYou")}</span> : (
+                      ) : adminView ? null : review.reportedByMe ? <span>{tr("bdReportedByYou")}</span> : (
                         <button type="button" onClick={() => setReporting(review)} className="inline-flex min-h-7 items-center gap-1"><Flag className="h-3 w-3" />{tr("bdReport")}</button>
                       )}
                     </p>
@@ -328,7 +366,7 @@ export function BoardingPlacePage({
 
         {photos.length > 1 ? (
           <section>
-            <h2 className="mb-2 text-[14.5px] font-bold text-[#123a48] dark:text-accent">{tr("phTab_photos")} ({photos.length})</h2>
+            <h2 className="mb-2 text-[14.5px] font-bold text-[#13304a] dark:text-accent">{tr("phTab_photos")} ({photos.length})</h2>
             <ul className="grid grid-cols-3 gap-2">
               {photos.map((src, i) => (
                 <li key={i}><button type="button" onClick={() => setViewer(i)} className="block aspect-square w-full overflow-hidden rounded-2xl"><img src={src} alt={i === 0 ? place.name : ""} className="h-full w-full object-cover" /></button></li>
@@ -338,11 +376,12 @@ export function BoardingPlacePage({
         ) : null}
 
         {/* Plan a stay (not in the design; owners use it and the vaccine check before a trip) */}
+        {!adminView && <>
         <section id="place-plan" className={cn(card, "scroll-mt-20 p-3.5")}>
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Luggage className="h-5 w-5" /></span>
             <div className="min-w-0">
-              <h2 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdPlanStayHere")}</h2>
+              <h2 className="text-[14px] font-bold text-[#13304a] dark:text-accent">{tr("bdPlanStayHere")}</h2>
               <p className="mt-0.5 text-xs leading-snug text-accent-subtle">{tr("bdPlanStayHereDesc")}</p>
             </div>
           </div>
@@ -353,6 +392,7 @@ export function BoardingPlacePage({
         </section>
 
         <VaccineCheckPanel place={place} pets={pets} onUpdate={(petId) => navigate(`/pets/profile/${petId}`)} />
+        </>}
         {dialogs}
       </div>
     );
@@ -360,7 +400,7 @@ export function BoardingPlacePage({
 
   // ── Desktop ("SathSuwā Pet Boarding Dashboard (1).png") ──
   const deskCard = "rounded-[20px] bg-surface p-5 shadow-[0_6px_22px_rgba(14,59,67,0.07)]";
-  const deskHeading = "flex items-center gap-2.5 text-[18px] font-bold text-[#102c44] dark:text-accent [&>svg]:h-6 [&>svg]:w-6 [&>svg]:text-[#156b55] dark:[&>svg]:text-primary";
+  const deskHeading = "flex items-center gap-2.5 text-[18px] font-bold text-[#13304a] dark:text-accent [&>svg]:h-6 [&>svg]:w-6 [&>svg]:text-[#156b55] dark:[&>svg]:text-primary";
   const tabs = [
     { key: "overview", label: tr("tabOverview"), icon: Home },
     { key: "facilities", label: tr("bdFacilitiesTab"), icon: SolidPawIcon },
@@ -408,9 +448,9 @@ export function BoardingPlacePage({
           <ArrowLeft className="h-4 w-4" />{tr("bdBackToBoarding")}
         </button>
         <div className="mt-2 flex items-center gap-4 pb-3 pr-[min(calc(var(--bp-h)*3.1),58%)] xl:gap-5">
-          <span className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#d4f1e2] to-[#b9e8d2] text-[#0e6b58] shadow-[0_6px_18px_rgba(17,115,95,0.18)] dark:from-primary/20 dark:to-primary/10 dark:text-primary 2xl:h-[92px] 2xl:w-[92px]"><SolidHousePaw className="h-10 w-10 2xl:h-12 2xl:w-12" /></span>
+          <span className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#d4f1e2] to-[#b9e8d2] text-[#156b55] shadow-[0_6px_18px_rgba(17,115,95,0.18)] dark:from-primary/20 dark:to-primary/10 dark:text-primary 2xl:h-[92px] 2xl:w-[92px]"><SolidHousePaw className="h-10 w-10 2xl:h-12 2xl:w-12" /></span>
           <div className="min-w-0 flex-1">
-            <h2 title={place.name} className="text-[clamp(21px,1.75vw,29px)]/[1.2] font-bold tracking-tight text-[#102c44] [overflow-wrap:anywhere] dark:text-accent">
+            <h2 title={place.name} className="text-[clamp(21px,1.75vw,29px)]/[1.2] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">
               {place.name}{place.status === "approved" ? <BadgeCheck aria-label={tr("bdVerified")} className="ml-1.5 inline h-[0.95em] w-[0.95em] -translate-y-0.5 fill-[#1d7fe0] align-middle text-white" /> : null}
             </h2>
             <p className="mt-1 flex items-start gap-1.5 text-[14.5px]/[1.4] text-[#3a5468] dark:text-accent-muted"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="line-clamp-2 min-w-0" title={place.address}>{place.address}</span></p>
@@ -469,23 +509,27 @@ export function BoardingPlacePage({
               <div className="grid grid-cols-1 gap-4 min-[1360px]:grid-cols-[minmax(0,1.6fr)_minmax(250px,1fr)]">
                 <section className={deskCard}>
                   <h3 className={deskHeading}><Heart />{tr("pbAboutPlace")}</h3>
-                  <p className="mt-2.5 whitespace-pre-line text-[15px] leading-relaxed text-[#3a5468] dark:text-accent-muted">{place.description || tr("bdNoDescription")}</p>
+                  {(() => {
+                    // A description written as short lines (a list of services) shows as pills, as on phones; prose stays prose.
+                    const lines = (place.description ?? "").split(/\r?\n/).map((x) => x.replace(/^[\s•*\-–]+/, "").trim()).filter(Boolean);
+                    const listy = lines.length >= 3 && lines.every((x) => x.length <= 48);
+                    return listy ? (
+                      <ul className="mt-3 flex flex-wrap gap-2">
+                        {lines.map((x) => <li key={x} className="inline-flex items-center gap-1.5 rounded-full bg-[#eef8f3] px-3 py-1.5 text-[13.5px] font-medium text-[#13304a] dark:bg-primary/10 dark:text-accent"><CheckCircle2 className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />{x}</li>)}
+                      </ul>
+                    ) : <p className="mt-2.5 whitespace-pre-line text-[15px] leading-relaxed text-[#3a5468] dark:text-accent-muted">{place.description || tr("bdNoDescription")}</p>;
+                  })()}
                 </section>
                 <section className={cn(deskCard, "flex flex-col items-center justify-center bg-gradient-to-b from-surface to-[#eef8f3] text-center dark:to-surface-secondary")}>
                   <p className="flex items-center gap-2 text-[15px] text-[#3a5468] dark:text-accent-muted"><Wallet className="h-5 w-5 text-[#156b55] dark:text-primary" />{tr("bdPricePerNight")}</p>
                   <p className="mt-1 text-[clamp(20px,1.7vw,26px)] font-bold text-[#156b55] dark:text-primary">{deskPrice ?? tr("bdAskForPrice")}</p>
-                  <a href={place.whatsapp ? whatsappLink(place.whatsapp, message) : `tel:${place.phone.replace(/\s/g, "")}`} target={place.whatsapp ? "_blank" : undefined} rel="noreferrer" className="mt-4 inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[#156b55] px-5 text-[16px] font-semibold text-white shadow-[0_6px_14px_rgba(17,115,95,0.25)] hover:bg-[#156b55] dark:bg-primary dark:text-[#04211c]">
+                  <a href={place.whatsapp ? whatsappLink(place.whatsapp, message) : `tel:${place.phone.replace(/\s/g, "")}`} target={place.whatsapp ? "_blank" : undefined} rel="noreferrer" className="mt-4 inline-flex h-[52px] w-full items-center justify-center gap-2.5 rounded-full bg-[#156b55] px-5 text-[16px] font-semibold text-white shadow-[0_6px_14px_rgba(17,115,95,0.25)] hover:bg-[#0f5545] dark:bg-primary dark:text-[#04211c]">
                     {place.whatsapp ? <MessageCircle className="h-5 w-5" /> : <Phone className="h-5 w-5" />}{tr(place.whatsapp ? "bdBookWhatsapp" : "bdCallToBook")}
                   </a>
                 </section>
               </div>
 
-              {place.features.length > 0 && (
-                <section className={deskCard}>
-                  <h3 className={deskHeading}><Star />{tr("bdFacilitiesTab")}</h3>
-                  <div className="mt-3.5">{facilityTiles(4)}</div>
-                </section>
-              )}
+              {/* Facilities live on their own tab only (owner, Dec 3: not repeated in Overview). */}
 
               <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
                 <section className={deskCard}>
@@ -562,7 +606,7 @@ export function BoardingPlacePage({
           <section className="relative isolate overflow-hidden rounded-[20px] bg-gradient-to-b from-surface to-[#e8f6ef] p-5 shadow-[0_6px_22px_rgba(14,59,67,0.07)] dark:to-surface-secondary">
             <SolidPaw className="absolute right-5 top-5 -z-10 h-9 w-9 rotate-12 text-[#d6efe2] dark:text-primary/10" />
             <SolidPaw className="absolute bottom-4 right-8 -z-10 h-8 w-8 -rotate-12 text-[#d6efe2] dark:text-primary/10" />
-            <h3 className="flex items-center gap-3 text-[17px] font-bold text-[#102c44] dark:text-accent"><MessageCircle className="h-6 w-6 text-[#156b55] dark:text-primary" />{tr("bdQuestions")}</h3>
+            <h3 className="flex items-center gap-3 text-[17px] font-bold text-[#13304a] dark:text-accent"><MessageCircle className="h-6 w-6 text-[#156b55] dark:text-primary" />{tr("bdQuestions")}</h3>
             <p className="mt-1.5 text-[14px] leading-snug text-[#3a5468] dark:text-accent-muted">{tr("bdQuestionsDesc")}</p>
             <button type="button" onClick={() => setDeskTab("contact")} className="mx-auto mt-4 flex h-11 items-center gap-2 rounded-full border border-[#156b55] bg-surface px-6 text-[14.5px] font-semibold text-[#156b55] hover:bg-[#f0f8f4] dark:border-primary dark:text-primary dark:hover:bg-surface-secondary">{tr("bdContactPlace")}<ArrowRight className="h-4 w-4" /></button>
           </section>
@@ -580,7 +624,7 @@ function SolidPawIcon({ className }: { className?: string }) {
 }
 
 const CARD = "rounded-2xl border border-border bg-surface p-5 shadow-xs max-sm:p-3.5";
-const HEADING = "flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent max-sm:gap-2 max-sm:text-[15px] max-sm:[&>svg]:h-[18px] max-sm:[&>svg]:w-[18px]";
+const HEADING = "flex items-center gap-2.5 text-[16px] font-bold text-[#13304a] dark:text-accent max-sm:gap-2 max-sm:text-[15px] max-sm:[&>svg]:h-[18px] max-sm:[&>svg]:w-[18px]";
 
 // ── Vaccine readiness ────────────────────────────────────────────────────
 

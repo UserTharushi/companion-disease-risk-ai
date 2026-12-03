@@ -38,7 +38,7 @@ type AuthLayoutProps = {
   phoneNoControls?: boolean;
   /** Phones: the "MUI" designs of the welcome, role and sign-up pages — the larger logo without a tagline, white
    *  pills with the short language code, the page's own background, and a footer wave drawn by the page itself. */
-  phoneMui?: "welcome" | "role" | "signup" | "signin";
+  phoneMui?: "welcome" | "role" | "signup" | "signin" | "reset";
   /** Phones: less space under the content, so a page sized to one screen doesn't scroll for padding alone. */
   snugPhone?: boolean;
 };
@@ -47,11 +47,12 @@ const MUI_PHONE_BG = {
   welcome: "max-lg:bg-[#f7f9f9]",
   role: "max-lg:bg-gradient-to-b max-lg:from-[#fafcfc] max-lg:via-[#f6fbf9] max-lg:to-[#eef9f2] max-lg:dark:bg-none",
   signup: "max-lg:bg-[#f7fbfb]",
-  signin: "max-lg:bg-[#f7fbfa]",
+  signin: "max-lg:bg-[#f6fbf9]",
+  reset: "max-lg:bg-[#f6fbf9]",
 };
 
 // White, borderless, dark ink; 36px as drawn, with a larger tap area around it.
-const MUI_PILL = "max-lg:relative max-lg:!border-transparent max-lg:!bg-white max-lg:!text-[#16222c] max-lg:shadow-[0_2px_10px_rgba(14,59,67,0.10)] max-lg:after:absolute max-lg:after:-inset-1 max-lg:after:content-[''] max-lg:dark:!bg-surface max-lg:dark:!text-accent";
+const MUI_PILL = "max-lg:relative max-lg:!border-transparent max-lg:!bg-white max-lg:!text-[#13304a] max-lg:shadow-[0_2px_10px_rgba(14,59,67,0.10)] max-lg:after:absolute max-lg:after:-inset-1 max-lg:after:content-[''] max-lg:dark:!bg-surface max-lg:dark:!text-accent";
 
 /** The bottom of the photo panel (welcome design): a green band, then pale mint, rising to the right. */
 function HeroWave() {
@@ -143,13 +144,13 @@ export function AuthHero({ className, subtitleKey }: { className?: string; subti
   ];
 
   return (
-    <div className={cn("relative isolate flex flex-col overflow-hidden bg-[#04564a] text-white", className)}>
+    <div className={cn("relative isolate flex flex-col overflow-hidden bg-[#0f5545] text-white", className)}>
       <img src={heroImage} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover object-[52%_22%]" />
       {/* A light wash behind the logo at the top… */}
       <div className="absolute inset-x-0 top-0 -z-10 h-[22%] bg-gradient-to-b from-white/80 via-white/40 to-transparent" />
       {/* …and a light green fade at the bottom. The photo (cut from the design) already turns deep green under
           the grass, so this stays light and the pets stay visible; the text's own shadow keeps it readable. */}
-      <div className="absolute inset-x-0 bottom-0 -z-10 h-[45%] bg-gradient-to-t from-[#06493b]/70 from-20% via-[#06493b]/25 to-transparent" />
+      <div className="absolute inset-x-0 bottom-0 -z-10 h-[45%] bg-gradient-to-t from-[#06493b]/70 from-20% via-[#0f5545]/25 to-transparent" />
       <SolidPaw className="pointer-events-none absolute right-[21.5%] top-[11.5%] -z-10 h-[9%] w-auto -rotate-6 text-white/35" />
       <SolidPaw className="pointer-events-none absolute right-[12%] top-[6.5%] -z-10 h-[9%] w-auto rotate-[10deg] text-white/35" />
 
@@ -208,6 +209,7 @@ export function AuthHero({ className, subtitleKey }: { className?: string; subti
 export function AuthLayout({ children, minimal, wide, heroSubtitleKey, back, heroOnMobile, mobileFooter, fillMobile, phoneArt, roundBack, phoneLanguageOnly, snugPhone, phoneNoControls, phoneMui }: AuthLayoutProps) {
   const language = useLanguageStore((state) => state.language);
   const { goBack } = useHistoryBack(back);
+  const signinLike = phoneMui === "signin" || phoneMui === "reset";
   if (minimal) {
     return <div className="flex min-h-screen w-full flex-col bg-surface-secondary">{children}</div>;
   }
@@ -241,23 +243,23 @@ export function AuthLayout({ children, minimal, wide, heroSubtitleKey, back, her
         <PawPrint aria-hidden="true" className={cn("pointer-events-none absolute bottom-6 right-5 -z-10 h-8 w-8 rotate-12 fill-current text-[#bfe0d4] dark:text-primary/25 lg:hidden", (heroOnMobile || phoneMui) && "hidden")} />
 
         <div className={cn("flex items-center justify-between gap-2 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] sm:gap-3 sm:px-8 sm:py-7 lg:pb-3 lg:pl-[5vw] lg:pr-[clamp(24px,2.2vw,44px)] lg:pt-[clamp(18px,1.7vw,30px)]", phoneMui && "max-lg:!px-5 max-lg:!pb-0 max-lg:!pt-[max(14px,env(safe-area-inset-top))]")}>
-          <div className={cn("flex min-w-0 items-center gap-1.5 sm:gap-2 lg:invisible", phoneMui && "max-lg:gap-2", (phoneMui === "signup" || phoneMui === "signin") && "max-lg:gap-1")}>
+          <div className={cn("flex min-w-0 items-center gap-1.5 sm:gap-2 lg:invisible", phoneMui && "max-lg:gap-2", (phoneMui === "signup" || signinLike) && "max-lg:gap-1")}>
             {back ? (
               roundBack ? (
-                <button type="button" onClick={goBack} aria-label={t(language, "back")} className={cn("-ml-1 mr-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#163a6b] shadow-[0_4px_14px_rgba(14,59,67,0.10)] dark:bg-surface dark:text-accent lg:hidden", phoneMui && "mr-[min(20px,4vw)] h-10 w-10 text-[#33384a] max-[359px]:mr-1")}>
-                  {phoneMui === "signin" ? <ArrowLeft className="h-[22px] w-[22px]" strokeWidth={2.2} /> : <ChevronLeft className="h-6 w-6" />}
+                <button type="button" onClick={goBack} aria-label={t(language, "back")} className={cn("-ml-1 mr-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#163a6b] shadow-[0_4px_14px_rgba(14,59,67,0.10)] dark:bg-surface dark:text-accent lg:hidden", phoneMui && "mr-[min(20px,4vw)] h-10 w-10 text-[#3a5468] max-[359px]:mr-1", signinLike && "!h-11 !w-11 mr-[min(14px,3vw)] text-[#13304a]")}>
+                  {signinLike ? <ArrowLeft className="h-[22px] w-[22px]" strokeWidth={2.2} /> : <ChevronLeft className="h-6 w-6" />}
                 </button>
               ) : (
-                <button type="button" onClick={goBack} aria-label={t(language, "back")} className="-ml-1 flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-[#0e3b43] hover:bg-surface-tertiary dark:text-accent lg:hidden">
+                <button type="button" onClick={goBack} aria-label={t(language, "back")} className="-ml-1 flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-[#13304a] hover:bg-surface-tertiary dark:text-accent lg:hidden">
                   {phoneNoControls ? <ChevronLeft className="h-6 w-6" /> : <ArrowLeft className="h-5 w-5" />}
                 </button>
               )
             ) : null}
-            <BrandMark className={cn("shrink-0", back ? "h-10 w-10" : "h-11 w-11 sm:h-10 sm:w-10", phoneMui === "signup" && "max-[359px]:h-9 max-[359px]:w-9", phoneMui === "signin" && "max-lg:h-10 max-lg:w-10 max-[359px]:h-9 max-[359px]:w-9", phoneMui && phoneMui !== "signup" && phoneMui !== "signin" && "max-lg:h-[49px] max-lg:w-[49px] max-[359px]:h-10 max-[359px]:w-10")} />
+            <BrandMark className={cn("shrink-0", back ? "h-10 w-10" : "h-11 w-11 sm:h-10 sm:w-10", phoneMui === "signup" && "max-[359px]:h-9 max-[359px]:w-9", signinLike && "max-lg:h-[46px] max-lg:w-[46px] max-[359px]:h-10 max-[359px]:w-10", phoneMui && phoneMui !== "signup" && phoneMui !== "signin" && "max-lg:h-[49px] max-lg:w-[49px] max-[359px]:h-10 max-[359px]:w-10")} />
             <span className="min-w-0">
-              <BrandName className={cn("block text-[20px] leading-none sm:text-[19px]", phoneMui && (phoneMui === "signin" ? "max-lg:text-[19px] max-[359px]:text-[17px]" : phoneMui === "signup" ? "max-lg:text-[18px] max-[359px]:text-[17px]" : "max-lg:text-[21px] max-[359px]:text-[18px]"))} />
+              <BrandName className={cn("block text-[20px] leading-none sm:text-[19px]", phoneMui && (signinLike ? "max-lg:text-[19px] max-[359px]:text-[17px]" : phoneMui === "signup" ? "max-lg:text-[18px] max-[359px]:text-[17px]" : "max-lg:text-[21px] max-[359px]:text-[18px]"))} />
               {/* The tagline under the name, as in the phone designs. */}
-              <span className={cn("mt-1 block truncate whitespace-nowrap text-[11px] font-medium leading-none tracking-wide text-[#6b8394] dark:text-accent-subtle max-[379px]:hidden lg:hidden", phoneMui && "hidden")}>{t(language, "brandTaglineShort")}</span>
+              <span className={cn("mt-1 block truncate whitespace-nowrap text-[11px] font-medium leading-none tracking-wide text-[#6b8394] dark:text-accent-subtle max-[379px]:hidden lg:hidden", phoneMui && !signinLike && "hidden", signinLike && "max-lg:mt-1 max-lg:text-[11.5px] max-lg:font-semibold max-lg:tracking-normal max-lg:text-[#13304a] max-[339px]:hidden dark:max-lg:text-accent-subtle")}>{t(language, "brandTaglineShort")}</span>
             </span>
           </div>
           <div className={cn("flex shrink-0 items-center gap-2 sm:gap-3", phoneNoControls && "max-lg:hidden")}>

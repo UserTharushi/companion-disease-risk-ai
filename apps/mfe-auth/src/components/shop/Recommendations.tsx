@@ -212,7 +212,7 @@ export function PetRecommendations({ petId, petName, className }: { petId: strin
   if (!recs?.length) return null;
   return (
     <section className={className}>
-      <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent"><Stethoscope className="h-5 w-5 text-primary" />{tr("shRecsOwnerTitle")}</h3>
+      <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#13304a] dark:text-accent"><Stethoscope className="h-5 w-5 text-primary" />{tr("shRecsOwnerTitle")}</h3>
       <p className="mt-0.5 text-xs text-accent-subtle">{fill(tr("shRecsOwnerDesc"), { pet: petName })}</p>
       <ul className="mt-3 space-y-2.5">
         {recs.map((r) => <OwnerRecRow key={r.id} rec={r} onRemove={() => void ownerRemove(r, tr, language, load)} />)}
@@ -234,7 +234,7 @@ export function ShopRecommendedStrip() {
   if (!recs?.length) return null;
   return (
     <section className="rounded-2xl border border-primary/25 bg-primary/[0.04] p-4 shadow-xs sm:p-5">
-      <h2 className="flex items-center gap-2 text-base font-bold text-[#0e3b43] dark:text-accent"><Stethoscope className="h-5 w-5 text-primary" />{tr("shRecsShopTitle")}</h2>
+      <h2 className="flex items-center gap-2 text-base font-bold text-[#13304a] dark:text-accent"><Stethoscope className="h-5 w-5 text-primary" />{tr("shRecsShopTitle")}</h2>
       <p className="mt-0.5 text-xs text-accent-subtle">{tr("shRecsShopDesc")}</p>
       <ul className="mt-3 grid gap-2.5 md:grid-cols-2">
         {recs.map((r) => <OwnerRecRow key={r.id} rec={r} showPet={petNames.get(r.petId)} onRemove={() => void ownerRemove(r, tr, language, load)} />)}

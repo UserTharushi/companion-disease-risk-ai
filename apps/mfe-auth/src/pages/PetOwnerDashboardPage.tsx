@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useUrlState } from "../lib/use-url-state";
 import { scrollPageTop } from "../lib/scroll";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getAccessToken, getProfileNameForRole, logout, saveProfileName } from "../lib/session";
@@ -79,7 +80,8 @@ import {
   updateOwnerPet,
   type BackendPet,
 } from "../lib/pet-api";
-import { cancelAppointment, createAppointment, deleteInquiry, listAppointments, listClinics, listNearbyClinics, updateAppointment, listInquiries, createInquiry, sendInquiryMessage, type NearbyClinic } from "../lib/clinic-api";
+import { cancelAppointment, removeAppointment, createAppointment, deleteInquiry, listAppointments, listClinics, listNearbyClinics, updateAppointment, listInquiries, createInquiry, sendInquiryMessage, type NearbyClinic } from "../lib/clinic-api";
+import { confirmAction } from "../components/ConfirmHost";
 import { getPredictionHistory, deletePrediction, type PredictionHistoryItem } from "../lib/prediction-api";
 import { listUpcomingVaccinations } from "../lib/vaccination-api";
 import { VetAvatar, useVetPhotos } from "../components/VetAvatar";
@@ -356,10 +358,10 @@ export function PetOwnerDashboardPage() {
   const [predictions, setPredictions] = useState<PredictionDisplay[]>([]);
   const [deletingAssessment, setDeletingAssessment] = useState<PredictionDisplay | null>(null);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
-  const [clinicsView, setClinicsView] = useState<"find" | "appointments" | "messages">("find");
+  const [clinicsView, setClinicsView] = useUrlState<"find" | "appointments" | "messages">("cv", "find", ["find", "appointments", "messages"]);
   const isPhone = useIsPhone();
   // The conversation open under Messages (null = the list of conversations).
-  const [openInquiryId, setOpenInquiryId] = useState<string | null>(null);
+  const [openInquiryId, setOpenInquiryId] = useUrlState<string | null>("thread", null);
   const [showAllChecks, setShowAllChecks] = useState(false);
   const [confirmingPetDelete, setConfirmingPetDelete] = useState<PetRecord | null>(null);
   const [clearingInquiry, setClearingInquiry] = useState<SurgeonInquiryRecord | null>(null);
@@ -1234,10 +1236,10 @@ export function PetOwnerDashboardPage() {
               const inputCls = "h-12 rounded-full !border-[#d9e6e1] bg-white px-5 text-[15px] shadow-none dark:!border-border dark:bg-surface";
               const choice = (on: boolean) => cn(
                 "relative flex h-12 min-w-0 items-center justify-center gap-2.5 rounded-full border text-[15px] transition-colors active:scale-[0.98]",
-                on ? "border-[1.5px] border-[#156b55] bg-[#e5f5ec] font-semibold text-[#13304a] dark:border-primary dark:bg-primary/15 dark:text-accent" : "border-[#d9e6e1] bg-white text-[#2b3445] dark:border-border dark:bg-surface dark:text-accent-muted",
+                on ? "border-[1.5px] border-[#156b55] bg-[#e5f5ec] font-semibold text-[#13304a] dark:border-primary dark:bg-primary/15 dark:text-accent" : "border-[#d9e6e1] bg-white text-[#13304a] dark:border-border dark:bg-surface dark:text-accent-muted",
               );
               const row = (_icon: ReactNode, body: ReactNode) => <div className="min-w-0 space-y-2">{body}</div>;
-              const li = "h-[22px] w-[22px] shrink-0 text-[#1d8a60] dark:text-primary";
+              const li = "h-[22px] w-[22px] shrink-0 text-[#156b55] dark:text-primary";
               const step = petFormStep;
               const stepTitles = [tr("apStepInfo"), tr("apStepMore")];
               const goStep2 = () => {
@@ -1254,10 +1256,10 @@ export function PetOwnerDashboardPage() {
                     <img src={addPetHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:hidden" />
                     <img src={petsCutoutImg} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[42%] max-w-[200px] select-none dark:block" />
                     <div className="pr-[46%]">
-                      <h1 className={cn("flex items-center gap-2.5 font-extrabold tracking-[-0.01em] text-[#123a48] [overflow-wrap:anywhere] dark:text-accent", language === "en" ? "text-[min(5.8vw,24px)]/[1.12]" : "text-[clamp(16px,4.6vw,22px)]/[1.25]")}>
-                        {language === "en" ? <SolidPaw aria-hidden="true" className="h-[1.15em] w-[1.15em] shrink-0 text-[#1d8a60] dark:text-primary" /> : null}{editingPetId ? tr("apEditTitle") : tr("apTitle")}
+                      <h1 className={cn("flex items-center gap-2.5 font-extrabold tracking-[-0.01em] text-[#13304a] [overflow-wrap:anywhere] dark:text-accent", language === "en" ? "text-[min(5.8vw,24px)]/[1.12]" : "text-[clamp(16px,4.6vw,22px)]/[1.25]")}>
+                        {language === "en" ? <SolidPaw aria-hidden="true" className="h-[1.15em] w-[1.15em] shrink-0 text-[#156b55] dark:text-primary" /> : null}{editingPetId ? tr("apEditTitle") : tr("apTitle")}
                       </h1>
-                      <p className={cn("mt-2 font-medium text-[#3d4b5c] dark:text-accent-muted", language === "en" ? "text-[max(12px,min(3.4vw,15px))]/[1.3]" : "text-[12px]/[1.4]")}>{tr("kkAddPetSub")}</p>
+                      <p className={cn("mt-2 font-medium text-[#3a5468] dark:text-accent-muted", language === "en" ? "text-[max(12px,min(3.4vw,15px))]/[1.3]" : "text-[12px]/[1.4]")}>{tr("kkAddPetSub")}</p>
                     </div>
                   </div>
 
@@ -1268,10 +1270,10 @@ export function PetOwnerDashboardPage() {
                       const done = n < step;
                       return (
                         <li key={name} aria-current={on ? "step" : undefined} className="flex min-w-0 items-center gap-2">
-                          <span className={cn("flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold", on || done ? "bg-[#156b55] text-white dark:bg-primary" : "bg-[#e7eceb] text-[#2b3445] dark:bg-surface-tertiary dark:text-accent-muted")}>
+                          <span className={cn("flex h-[25px] w-[25px] shrink-0 items-center justify-center rounded-full text-[13px] font-bold", on || done ? "bg-[#156b55] text-white dark:bg-primary" : "bg-[#e7eceb] text-[#13304a] dark:bg-surface-tertiary dark:text-accent-muted")}>
                             {done ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : n}
                           </span>
-                          <span className={cn("min-w-0 text-[13.5px]", on ? "font-semibold text-[#156b55] dark:text-primary" : "text-[#5b6878] dark:text-accent-subtle")}>{name}</span>
+                          <span className={cn("min-w-0 text-[13.5px]", on ? "font-semibold text-[#156b55] dark:text-primary" : "text-[#3a5468] dark:text-accent-subtle")}>{name}</span>
                           {n < 2 && <span aria-hidden="true" className={cn("ml-1 h-px w-8 shrink-0", done ? "bg-[#156b55]" : "bg-[#cfd8d4] dark:bg-border")} />}
                         </li>
                       );
@@ -1326,10 +1328,10 @@ export function PetOwnerDashboardPage() {
                         </>)}
                         {/* Upload Pet Photo — a tinted row with the photo on its right, as drawn */}
                         <div className="flex items-center gap-3.5 rounded-[20px] bg-[#eef8f3] py-3 pl-4 pr-3 dark:bg-surface-secondary">
-                          <Camera aria-hidden="true" className="h-9 w-9 shrink-0 text-[#1d8a60] dark:text-primary" strokeWidth={1.7} />
+                          <Camera aria-hidden="true" className="h-9 w-9 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.7} />
                           <div className="min-w-0 flex-1">
                             <p className="text-[min(3.8vw,16px)] font-semibold text-[#13304a] dark:text-accent">{tr("kkUploadPhoto")}</p>
-                            <p className="mt-0.5 text-[12.5px]/[1.35] text-[#3d5668] dark:text-accent-subtle">{tr("kkUploadPhotoSub")}</p>
+                            <p className="mt-0.5 text-[12.5px]/[1.35] text-[#3a5468] dark:text-accent-subtle">{tr("kkUploadPhotoSub")}</p>
                             {newPet.photoDataUrl ? <button type="button" onClick={() => setNewPet((p) => ({ ...p, photoDataUrl: "" }))} className="-my-1 py-1 text-[12.5px] font-semibold text-danger">{tr("removeImage")}</button> : null}
                           </div>
                           <Dropzone
@@ -1355,7 +1357,7 @@ export function PetOwnerDashboardPage() {
                           </div>
                         </div>
                         <div className="border-t border-[#e3e9ec] pt-4 dark:border-border">
-                          <p className="flex items-center gap-2.5 text-[15.5px] font-bold text-[#13304a] dark:text-accent"><span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Syringe className="h-4 w-4" /></span>{tr("vaccinationDetails")} <span className="text-[13px] font-normal text-[#5b6878] dark:text-accent-subtle">{tr("apOptional")}</span></p>
+                          <p className="flex items-center gap-2.5 text-[15.5px] font-bold text-[#13304a] dark:text-accent"><span aria-hidden="true" className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Syringe className="h-4 w-4" /></span>{tr("vaccinationDetails")} <span className="text-[13px] font-normal text-[#3a5468] dark:text-accent-subtle">{tr("apOptional")}</span></p>
                           <div className="mt-3 grid gap-3 [&_button[aria-haspopup]]:rounded-full [&_button[role=combobox]]:rounded-full [&_input]:rounded-full">
                             <div className="space-y-1.5"><Label>{tr("vaccineName")}</Label><Input value={newPet.vaccinationName} onChange={(e) => setNewPet((p) => ({ ...p, vaccinationName: e.target.value }))} placeholder={tr("egRabies")} /></div>
                             <div className="grid gap-3">
@@ -1418,7 +1420,7 @@ export function PetOwnerDashboardPage() {
               const SUBT = "text-[#3a5468] dark:text-accent-muted";
               const req = <span aria-hidden="true" className="text-danger-fg"> *</span>;
               const field = "h-12 rounded-full border-[#dfe9e5] bg-surface px-5 text-[15px] dark:border-border";
-              const choice = (on: boolean) => cn("flex h-12 items-center justify-center gap-2 rounded-full border text-[15px] font-medium transition-colors", on ? "border-[#156b55] bg-[#e3f5ec] text-[#0f5a49] dark:border-primary dark:bg-primary/15 dark:text-primary" : "border-[#dfe9e5] bg-surface text-[#13304a] hover:bg-[#f3faf7] dark:border-border dark:text-accent-muted dark:hover:bg-surface-secondary");
+              const choice = (on: boolean) => cn("flex h-12 items-center justify-center gap-2 rounded-full border text-[15px] font-medium transition-colors", on ? "border-[#156b55] bg-[#e3f5ec] text-[#156b55] dark:border-primary dark:bg-primary/15 dark:text-primary" : "border-[#dfe9e5] bg-surface text-[#13304a] hover:bg-[#f3faf7] dark:border-border dark:text-accent-muted dark:hover:bg-surface-secondary");
               const save = async () => {
                 const success = editingPetId ? await handleUpdatePet(editingPetId) : await handleAddPet();
                 if (success) navigate("/pets?tab=pets");
@@ -1557,7 +1559,11 @@ export function PetOwnerDashboardPage() {
                   key: "stay", icon: Luggage, title: nextStay.placeName, subtitle: nextStay.petName,
                   when: nextStay.phase === "current" ? tr("bdStayingNow") : stayDays <= 0 ? tr("today") : stayDays === 1 ? tr("bdTomorrow") : tr("bdInDays").replace("{n}", String(stayDays)),
                   actionLabel: tr("bdTripChecklist"), onAction: () => navigate("/pets?tab=stays&view=mine"),
-                  date: nextStay.checkIn, time: nextStay.petName,
+                  // Row: place name, then "5 Dec – 8 Dec · pet" by the clock and the place's address by the pin
+                  // (both lines used to show the pet's name).
+                  date: nextStay.checkIn,
+                  time: [`${new Date(nextStay.checkIn).toLocaleDateString(locale, { day: "numeric", month: "short" })} – ${new Date(nextStay.checkOut).toLocaleDateString(locale, { day: "numeric", month: "short" })}`, nextStay.petName].join(" · "),
+                  place: nextStay.place?.address || undefined,
                 }] : []),
               ];
               return (
@@ -1597,11 +1603,11 @@ export function PetOwnerDashboardPage() {
                               {tr(attnCheck.risk === "high" ? "highRiskAlert" : "moderateRiskAlert").replace("{pet}", attnCheck.pet).replace("{condition}", attnCheck.title).replace("{n}", String(attnCheck.confidence))}
                             </p>
                             {/* Phones: the design's short line (the full sentence with the confidence is on the report) */}
-                            <p className="mt-0.5 line-clamp-3 text-[11px]/[1.33] font-medium text-[#2b2f3a] dark:text-danger-fg/90 sm:hidden">
+                            <p className="mt-0.5 line-clamp-3 text-[11px]/[1.33] font-medium text-[#13304a] dark:text-danger-fg/90 sm:hidden">
                               {tr("phAttnBody").replace("{pet}", attnCheck.pet).replace("{condition}", attnCheck.title)}
                             </p>
                           </div>
-                          <Button className="shrink-0 max-sm:hidden lg:h-12 lg:rounded-full lg:bg-[#156b55] lg:px-6 lg:text-[15px] lg:shadow-[0_6px_16px_rgba(20,97,79,0.25)] lg:hover:bg-[#0f4f40] lg:dark:bg-primary" onClick={() => { setClinicsView("find"); handleSelectTab("clinics"); }}>
+                          <Button className="shrink-0 max-sm:hidden lg:h-12 lg:rounded-full lg:bg-[#156b55] lg:px-6 lg:text-[15px] lg:shadow-[0_6px_16px_rgba(20,97,79,0.25)] lg:hover:bg-[#0f5545] lg:dark:bg-primary" onClick={() => { setClinicsView("find"); handleSelectTab("clinics"); }}>
                             <CalendarDays className="max-lg:hidden" />{tr("bookAppointment")}<ArrowRight />
                           </Button>
                           {/* Phones: a red "Book now" pill, as in the design */}
@@ -1887,6 +1893,16 @@ export function PetOwnerDashboardPage() {
                       setReschedulingAppt(appt);
                     }}
                     onCancel={(a) => { const appt = appointments.find((x) => x.id === a.id); if (appt) setCancellingOwnAppt(appt); }}
+                    onRemove={async (a) => {
+                      if (!(await confirmAction({ title: tr("h1DelVisitTitle"), description: tr("h1DelVisitDesc"), confirmLabel: tr("delete"), tone: "danger" }))) return;
+                      try {
+                        await removeAppointment(a.id);
+                        setAppointments((prev) => prev.filter((x) => x.id !== a.id));
+                        toast({ title: tr("h1VisitDeleted"), variant: "success" });
+                      } catch (error) {
+                        toast({ title: tr("actionFailed"), description: error instanceof Error ? error.message : undefined, variant: "error" });
+                      }
+                    }}
                     onOpenThread={(id) => { setOpenInquiryId(id); setClinicsView("messages"); scrollPageTop(); }}
                     onFindVet={() => setClinicsView("find")}
                     onReviewed={(id) => setAppointments((prev) => prev.map((x) => (x.id === id ? { ...x, canReview: false, reviewId: "posted" } : x)))}
@@ -1949,7 +1965,7 @@ export function PetOwnerDashboardPage() {
                       <input id="pf-name" className={PROFILE_FIELD} onInput={nameCaseOnInput} value={profile.displayName} aria-invalid={profileErrors.name ? true : undefined} onChange={(e) => setProfile((p) => ({ ...p, displayName: e.target.value }))} />
                     </ProfileField>
                     <div className="space-y-1.5">
-                      <Label htmlFor="pf-dob" className="text-[14px] font-medium text-[#0e3b43] dark:text-accent">{tr("pfDob")}</Label>
+                      <Label htmlFor="pf-dob" className="text-[14px] font-medium text-[#13304a] dark:text-accent">{tr("pfDob")}</Label>
                       <DateField id="pf-dob" aria-label={tr("pfDob")} value={profile.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setProfile((p) => ({ ...p, dateOfBirth: v }))} />
                     </div>
                     <ProfileField id="pf-email" label={tr("pfEmail")} required icon={Mail}>
@@ -2079,7 +2095,7 @@ export function PetOwnerDashboardPage() {
         busy={cancelBusy}
         title={tr("ownerCancelTitle").replace("{pet}", (cancellingOwnAppt && pets.find((pt) => pt.id === cancellingOwnAppt.petId)?.name) || cancellingOwnAppt?.petName || "")}
         description={tr("ownerCancelDesc").replace("{clinic}", cancellingOwnAppt?.clinicName ?? "").replace("{when}", cancellingOwnAppt?.slot ?? "")}
-        confirmLabel={tr("cancelAppointment")}
+        confirmLabel={tr("cancel")}
         onConfirm={() => cancellingOwnAppt && handleCancelAppointment(cancellingOwnAppt.id)}
         onClose={() => setCancellingOwnAppt(null)}
       />

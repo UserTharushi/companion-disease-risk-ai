@@ -122,6 +122,11 @@ export async function cancelAppointment(appointmentId: string): Promise<void> {
   if (!response.ok || !data.success) throw new Error(data.message || "Could not cancel appointment");
 }
 
+/** Remove a past or cancelled visit from the owner's own list (the clinic's record stays). */
+export async function removeAppointment(appointmentId: string): Promise<void> {
+  await request<unknown>(`/api/appointments/${encodeURIComponent(appointmentId)}/remove`, { method: "POST" });
+}
+
 export async function updateSurgeon(
   surgeonId: string,
   payload: { name?: string; specialization?: string; userId?: string | null },

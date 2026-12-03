@@ -18,7 +18,7 @@ const fromKey = (key: string) => {
  * exactly like <input type="date">, so callers did not change.
  */
 export function DateField({
-  value, onChange, min, max, id, disabled, placeholder, className, triggerClassName, clearable = true, size = "md", bare,
+  value, onChange, min, max, id, disabled, placeholder, className, triggerClassName, clearable = true, size = "md", bare, available,
   "aria-label": ariaLabel, "aria-invalid": ariaInvalid,
 }: {
   value: string;
@@ -34,6 +34,8 @@ export function DateField({
   size?: "sm" | "md" | "lg";
   /** No border/background: for fields that sit inside a styled box (search bars). */
   bare?: boolean;
+  /** Days that can be chosen (e.g. days with free appointment times): only these are enabled, shown tinted with a green dot. */
+  available?: string[];
   "aria-label"?: string;
   "aria-invalid"?: boolean;
 }) {
@@ -111,7 +113,8 @@ export function DateField({
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const cells: Array<Date | null> = [...Array(lead).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => new Date(year, month, i + 1))];
   const todayKey = toKey(new Date());
-  const outOfRange = (key: string) => (min && key < min) || (max && key > max);
+  const avail = available ? new Set(available) : null;
+  const outOfRange = (key: string) => (min && key < min) || (max && key > max) || (avail && !avail.has(key));
   const minY = min ? Number(min.slice(0, 4)) : new Date().getFullYear() - 100;
   const maxY = max ? Number(max.slice(0, 4)) : new Date().getFullYear() + 10;
 
@@ -176,7 +179,7 @@ export function DateField({
                   onClick={() => setPane((p) => (p === which ? "days" : which))}
                   className={cn(
                     "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-sm font-semibold transition-colors",
-                    pane === which ? "border-primary bg-primary/10 text-primary" : "border-border text-[#0e3b43] hover:bg-surface-secondary dark:text-accent",
+                    pane === which ? "border-primary bg-primary/10 text-primary" : "border-border text-[#13304a] hover:bg-surface-secondary dark:text-accent",
                   )}
                 >
                   {which === "month" ? view.toLocaleDateString(locale, { month: "long" }) : year}
@@ -246,11 +249,11 @@ export function DateField({
                       aria-pressed={isSel}
                       className={cn(
                         "flex h-9 items-center justify-center rounded-full text-[13px] tabular-nums transition-colors",
-                        isSel ? "bg-primary font-semibold text-primary-fg shadow-sm" : isToday ? "font-semibold text-primary ring-1 ring-primary/40" : "text-accent hover:bg-primary/10",
+                        isSel ? "bg-primary font-semibold text-primary-fg shadow-sm" : isToday ? "font-semibold text-primary ring-1 ring-primary/40" : avail && !off ? "bg-[#eaf6f0] font-semibold text-[#13304a] hover:bg-primary/15 dark:bg-primary/10 dark:text-accent" : "text-accent hover:bg-primary/10",
                         off && "cursor-not-allowed text-accent-faint opacity-40 hover:bg-transparent",
                       )}
                     >
-                      {d.getDate()}
+                      <span className="relative">{d.getDate()}{avail && !off && !isSel ? <span aria-hidden="true" className="absolute -bottom-1.5 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[#156b55] dark:bg-primary" /> : null}</span>
                     </button>
                   );
                 })}

@@ -70,8 +70,8 @@ function MobileWelcomeHero({ tr, latin, className, onStart }: { tr: (key: string
       <img src={heroArt} alt="" className="absolute inset-0 h-full w-full select-none dark:brightness-[0.85]" />
       <div className={cn("absolute bottom-[10%] left-[6.4%] flex flex-col justify-center", latin ? "top-[21%] w-[42%]" : "top-[17%] w-[40%]")}>
         <div key={slide} aria-live="polite" className="animate-in">
-          <h2 className={cn("font-brand font-bold text-[#073b34]", latin ? "text-[clamp(17px,5.3vw,27px)]/[1.13] tracking-[-0.025em]" : "line-clamp-4 text-[clamp(12px,3.4vw,17px)]/[1.28] [overflow-wrap:break-word]")}>{tr(current.title)}</h2>
-          {latin ? <p className="mt-[1.4vw] line-clamp-2 max-w-[39vw] text-[clamp(12px,3.15vw,16px)]/[1.3] font-medium text-[#4b5560] sm:mt-1.5">{tr(current.sub)}</p> : null}
+          <h2 className={cn("font-brand font-bold text-[#13304a]", latin ? "text-[clamp(17px,5.3vw,27px)]/[1.13] tracking-[-0.025em]" : "line-clamp-4 text-[clamp(12px,3.4vw,17px)]/[1.28] [overflow-wrap:break-word]")}>{tr(current.title)}</h2>
+          {latin ? <p className="mt-[1.4vw] line-clamp-2 max-w-[39vw] text-[clamp(12px,3.15vw,16px)]/[1.3] font-medium text-[#3a5468] sm:mt-1.5">{tr(current.sub)}</p> : null}
         </div>
         <button type="button" onClick={onStart} className="relative mt-[min(2.6vw,12px)] inline-flex min-h-[clamp(28px,8.3vw,40px)] w-fit max-w-full items-center gap-2 rounded-full bg-[#156b55] px-[min(3.7vw,18px)] py-1 text-left text-[clamp(12px,3.35vw,16px)] font-semibold leading-tight text-white whitespace-nowrap shadow-[0_4px_10px_rgba(11,104,79,0.22)] transition-transform after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.98]">
           {tr("mwDHeroCta")}{latin ? <ArrowRight className="h-[1.25em] w-[1.25em] shrink-0" /> : null}
@@ -139,7 +139,7 @@ function MobileFeatureRow({ tr, className, onOpen, latin }: { tr: (key: string) 
         <li key={item.key}>
           <button type="button" onClick={onOpen} className={cn("flex h-full w-full items-center border shadow-[0_2px_5px_rgba(14,59,67,0.06)] transition-transform active:scale-[0.97] dark:border-border dark:bg-surface", latin ? "min-h-[113px] flex-col rounded-[20px] px-0.5 pb-2.5 pt-2 text-center" : "gap-2 rounded-2xl px-2.5 py-2 text-left max-[359px]:flex-col max-[359px]:gap-1 max-[359px]:px-1 max-[359px]:text-center", item.card)}>
             <span className={cn("flex shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", latin ? "h-[38px] w-[38px]" : "h-9 w-9", item.tone)}>{item.icon}</span>
-            <span className={cn("flex items-center justify-center text-xs font-semibold leading-[1.2] text-[#10262f] dark:text-accent", latin ? "my-1 min-h-[2.4em] flex-1 whitespace-pre-line px-0.5" : "min-w-0 flex-1 !justify-start [overflow-wrap:break-word] max-[359px]:!justify-center")}>{tr(item.key)}</span>
+            <span className={cn("flex items-center justify-center text-xs font-semibold leading-[1.2] text-[#13304a] dark:text-accent", latin ? "my-1 min-h-[2.4em] flex-1 whitespace-pre-line px-0.5" : "min-w-0 flex-1 !justify-start [overflow-wrap:break-word] max-[359px]:!justify-center")}>{tr(item.key)}</span>
             {latin && <span className={cn("flex h-[22px] w-[22px] items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", item.tone)}><ArrowRight className="h-3 w-3" strokeWidth={2.4} /></span>}
           </button>
         </li>
@@ -175,10 +175,10 @@ export function SplashPage() {
           <span className="flex h-[47px] w-[47px] shrink-0 items-center justify-center rounded-full bg-[#d2f1e1] text-[#156b55] dark:bg-primary/15 dark:text-primary"><SolidPaw className="h-8 w-8" /></span>
           <span aria-hidden="true" className="h-9 w-px shrink-0 bg-[#9aa9a5] dark:bg-border-strong" />
           <div className="min-w-0">
-            <h1 className={cn("font-bold tracking-tight text-[#0a3d33] dark:text-accent", language === "en" ? "text-[17px]/[1.25]" : "text-[15px]/[1.3]")}>
+            <h1 className={cn("font-bold tracking-tight text-[#13304a] dark:text-accent", language === "en" ? "text-[17px]/[1.25]" : "text-[15px]/[1.3]")}>
               <WelcomeHeading text={tr("welcomeTitle")} />
             </h1>
-            <p className="mt-0.5 text-xs text-[#55606a] dark:text-accent-subtle">{tr("mwDWelcomeSub")}</p>
+            <p className="mt-0.5 text-xs text-[#3a5468] dark:text-accent-subtle">{tr("mwDWelcomeSub")}</p>
           </div>
         </div>
 
@@ -186,16 +186,16 @@ export function SplashPage() {
             every size follows the window's width and height, so it stays full without scrolling. */}
         <div className="text-center max-lg:hidden">
           <AuthPawMark />
-          <h1 className={cn("mt-[clamp(10px,2.4vh,26px)] font-extrabold tracking-[-0.01em] text-[#33475a] [text-wrap:balance] dark:text-accent", language === "en" ? "whitespace-nowrap text-[clamp(26px,min(2.85vw,5.4vh),48px)]/[1.15]" : "text-[clamp(22px,min(2.1vw,4vh),34px)]/[1.3]")}>
+          <h1 className={cn("mt-[clamp(10px,2.4vh,26px)] font-extrabold tracking-[-0.01em] text-[#3a5468] [text-wrap:balance] dark:text-accent", language === "en" ? "whitespace-nowrap text-[clamp(26px,min(2.85vw,5.4vh),48px)]/[1.15]" : "text-[clamp(22px,min(2.1vw,4vh),34px)]/[1.3]")}>
             <WelcomeHeading text={tr("welcomeTitle")} />
           </h1>
-          <p className="mx-auto mt-[clamp(6px,1.2vh,14px)] text-[clamp(15px,min(1.5vw,2.8vh),25px)]/[1.35] text-[#46586a] dark:text-accent-muted">{tr("dkWelcomeSub")}</p>
+          <p className="mx-auto mt-[clamp(6px,1.2vh,14px)] text-[clamp(15px,min(1.5vw,2.8vh),25px)]/[1.35] text-[#3a5468] dark:text-accent-muted">{tr("dkWelcomeSub")}</p>
           <HeadingStroke className="mx-auto mt-[clamp(6px,1.3vh,14px)] w-[clamp(70px,7.4vw,124px)] text-[#5cbf8b]" />
         </div>
 
         <div className="mt-[clamp(18px,3.6vh,36px)] space-y-[clamp(12px,2.2vh,22px)] max-lg:hidden">
           <Button
-            className={cn("h-auto min-h-[clamp(52px,min(4.5vw,8.4vh),76px)] w-full gap-[clamp(10px,1.2vw,22px)] whitespace-normal rounded-full bg-gradient-to-b from-[#0c9d79] to-[#055f52] font-semibold shadow-[0_8px_20px_rgba(5,95,82,0.25)] transition hover:brightness-110 active:scale-[0.98] dark:from-primary dark:to-primary", desktopBtn)}
+            className={cn("h-auto min-h-[clamp(52px,min(4.5vw,8.4vh),76px)] w-full gap-[clamp(10px,1.2vw,22px)] whitespace-normal rounded-full bg-gradient-to-b from-[#0c9d79] to-[#0f5545] font-semibold shadow-[0_8px_20px_rgba(5,95,82,0.25)] transition hover:brightness-110 active:scale-[0.98] dark:from-primary dark:to-primary", desktopBtn)}
             onClick={() => { startSession(); navigate("/auth/role"); }}
           >
             <UserPlus className="!h-[1.6em] !w-[1.6em]" />
@@ -204,7 +204,7 @@ export function SplashPage() {
           </Button>
           <Button
             variant="outline"
-            className={cn("h-auto min-h-[clamp(50px,min(4.1vw,7.6vh),70px)] w-full gap-[clamp(10px,1.2vw,22px)] whitespace-normal rounded-full !border-0 ring-[1.5px] ring-inset ring-[#2b8f84] !bg-white/85 font-semibold text-[#156b55] transition hover:!bg-[#effaf6] active:scale-[0.98] dark:ring-primary/50 dark:!bg-surface dark:text-primary", desktopBtn)}
+            className={cn("h-auto min-h-[clamp(50px,min(4.1vw,7.6vh),70px)] w-full gap-[clamp(10px,1.2vw,22px)] whitespace-normal rounded-full !border-0 ring-[1.5px] ring-inset ring-[#156b55] !bg-white/85 font-semibold text-[#156b55] transition hover:!bg-[#effaf6] active:scale-[0.98] dark:ring-primary/50 dark:!bg-surface dark:text-primary", desktopBtn)}
             onClick={() => navigate("/auth/login")}
           >
             <LogIn className="!h-[1.6em] !w-[1.6em]" />
@@ -212,7 +212,7 @@ export function SplashPage() {
           </Button>
         </div>
 
-        <p className={cn("relative mt-[clamp(18px,4.2vh,40px)] flex items-center gap-[clamp(14px,1.4vw,24px)] overflow-hidden whitespace-pre-line rounded-[20px] bg-[#def4ee] px-[clamp(18px,1.9vw,32px)] py-[clamp(12px,2.3vh,22px)] text-left leading-[1.5] text-[#17525a] dark:bg-surface-tertiary dark:text-accent-muted max-lg:hidden", language === "en" ? "text-[clamp(13px,1.06vw,18px)]" : "text-[clamp(13px,0.9vw,15px)]")}>
+        <p className={cn("relative mt-[clamp(18px,4.2vh,40px)] flex items-center gap-[clamp(14px,1.4vw,24px)] overflow-hidden whitespace-pre-line rounded-[20px] bg-[#def4ee] px-[clamp(18px,1.9vw,32px)] py-[clamp(12px,2.3vh,22px)] text-left leading-[1.5] text-[#13304a] dark:bg-surface-tertiary dark:text-accent-muted max-lg:hidden", language === "en" ? "text-[clamp(13px,1.06vw,18px)]" : "text-[clamp(13px,0.9vw,15px)]")}>
           <Info className="h-[2em] w-[2em] shrink-0 text-[#156b55] dark:text-primary" />
           <span className="relative z-10 min-w-0 pr-[2.6vw]">{tr("dkDecisionNote")}</span>
           <SolidPaw className="pointer-events-none absolute right-[3%] top-1/2 h-[clamp(34px,3.1vw,52px)] w-[clamp(34px,3.1vw,52px)] -translate-y-1/2 rotate-6 text-[#bfe9dc] dark:text-primary/20" />
@@ -227,8 +227,8 @@ export function SplashPage() {
         <ShieldCheck aria-hidden="true" className="h-7 w-7 shrink-0 fill-[#156b55] text-white dark:fill-primary [&>path:first-child]:stroke-[#156b55] dark:[&>path:first-child]:stroke-primary" />
         <span aria-hidden="true" className="h-7 w-px shrink-0 bg-[#9aa9a5] dark:bg-border-strong" />
         <span className="relative z-10 min-w-0 flex-1 text-xs leading-[1.4]">
-          <span className="block text-[12.5px] font-medium text-[#0f5545] dark:text-accent"><span className="font-bold text-[#073b34] dark:text-accent">{noteFirst.slice(0, noteComma)}</span>{noteFirst.slice(noteComma)}</span>
-          <span className="block text-[#55606a] dark:text-accent-muted">{noteRest}</span>
+          <span className="block text-[12.5px] font-medium text-[#0f5545] dark:text-accent"><span className="font-bold text-[#13304a] dark:text-accent">{noteFirst.slice(0, noteComma)}</span>{noteFirst.slice(noteComma)}</span>
+          <span className="block text-[#3a5468] dark:text-accent-muted">{noteRest}</span>
         </span>
         <SolidPaw className="pointer-events-none absolute -bottom-2.5 right-[9%] h-[52px] w-[52px] -rotate-[8deg] text-[#c6e4d6] dark:text-primary/15" />
         <ChevronRight aria-hidden="true" className="relative h-5 w-5 shrink-0 text-[#0f5545] dark:text-primary" strokeWidth={2.4} />

@@ -10,8 +10,8 @@ import { cn } from "../../lib/utils";
  * word is live text.
  */
 
-export const VD_NAVY = "text-[#102c4a] dark:text-accent";
-export const VD_SUB = "text-[#4b5d6b] dark:text-accent-subtle";
+export const VD_NAVY = "text-[#13304a] dark:text-accent";
+export const VD_SUB = "text-[#3a5468] dark:text-accent-subtle";
 export const VD_GREEN = "rounded-[22px] bg-gradient-to-br from-[#f1faf5] to-[#dcf3e7] shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:border dark:border-border dark:from-surface dark:to-surface";
 export const VD_CARD = VD_GREEN;
 
@@ -95,7 +95,7 @@ export function VetCardHead({ icon: Icon, title, sub, action, onAction }: { icon
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h3 className={cn("flex items-center gap-3 text-[clamp(17px,1.25vw,20px)] font-semibold", VD_NAVY)}>
-          {Icon ? <Icon className="h-6 w-6 shrink-0 text-[#1b8f6c] dark:text-primary" strokeWidth={1.9} /> : null}{title}
+          {Icon ? <Icon className="h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.9} /> : null}{title}
         </h3>
         {sub ? <p className={cn("mt-0.5 text-[14px]", VD_SUB)}>{sub}</p> : null}
       </div>
@@ -117,12 +117,12 @@ export function VetQuickActions({ title, items }: { title: string; items: Array<
         {items.map((it) => (
           <li key={it.title}>
             <button type="button" onClick={it.onClick} className="flex w-full items-center gap-3 rounded-[16px] bg-surface/85 px-3 py-2.5 text-left transition-colors hover:bg-surface dark:border dark:border-border dark:bg-surface dark:hover:bg-surface-tertiary">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f4ec] text-[#1b8f6c] dark:bg-primary/15 dark:text-primary"><it.icon className="h-5 w-5" strokeWidth={1.9} /></span>
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f4ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><it.icon className="h-5 w-5" strokeWidth={1.9} /></span>
               <span className="min-w-0 flex-1">
                 <span className={cn("block text-[15px] font-medium", VD_NAVY)}>{it.title}</span>
                 <span className={cn("block text-[13px]", VD_SUB)}>{it.sub}</span>
               </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-[#4b5d6b] dark:text-accent-subtle" />
+              <ChevronRight className="h-4 w-4 shrink-0 text-[#3a5468] dark:text-accent-subtle" />
             </button>
           </li>
         ))}
@@ -135,10 +135,10 @@ export function VetQuickActions({ title, items }: { title: string; items: Array<
 export function VetNoteCard({ icon: Icon, title, children }: { icon: LucideIcon; title?: string; children: ReactNode }) {
   return (
     <section className="flex items-start gap-4 rounded-[22px] bg-gradient-to-br from-[#e9f7f0] to-[#dcf2e7] p-4 dark:from-surface-tertiary dark:to-surface-tertiary 2xl:p-5">
-      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/70 text-[#1b8f6c] dark:bg-primary/15 dark:text-primary"><Icon className="h-7 w-7" strokeWidth={1.8} /></span>
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/70 text-[#156b55] dark:bg-primary/15 dark:text-primary"><Icon className="h-7 w-7" strokeWidth={1.8} /></span>
       <div className="min-w-0">
         {title ? <h3 className={cn("text-[16px] font-semibold", VD_NAVY)}>{title}</h3> : null}
-        <div className={cn("text-[13.5px]/[1.45]", title ? "mt-1" : "", "text-[#1f3f4d] dark:text-accent-muted")}>{children}</div>
+        <div className={cn("text-[13.5px]/[1.45]", title ? "mt-1" : "", "text-[#13304a] dark:text-accent-muted")}>{children}</div>
       </div>
     </section>
   );
@@ -178,7 +178,7 @@ export function MintDeskBanner({ art, icon, title, subtitle, className }: {
         <span className="flex h-[clamp(76px,6vw,100px)] w-[clamp(76px,6vw,100px)] shrink-0 items-center justify-center rounded-full bg-[#d4efe3] text-[#156b55] dark:bg-primary/15 dark:text-primary">{icon}</span>
         <div className="min-w-0">
           <h2 className={cn("text-[clamp(24px,1.95vw,32px)]/[1.15] font-bold tracking-tight [overflow-wrap:anywhere]", VD_NAVY)}>{title}</h2>
-          {subtitle ? <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.45] text-[#1f3f4d] dark:text-accent-muted">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.45] text-[#13304a] dark:text-accent-muted">{subtitle}</p> : null}
         </div>
       </div>
     </section>

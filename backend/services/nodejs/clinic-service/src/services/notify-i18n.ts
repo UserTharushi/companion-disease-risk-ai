@@ -22,6 +22,16 @@ type Entry = Record<NotifyLanguage, Copy>;
 
 /** {pet} is substituted where a pet name is known; otherwise the neutral form is used. */
 const MESSAGES: Record<string, Entry> = {
+  shop_stock_low: {
+    en: { title: "Low stock: {item}", body: "Only a few are left in the shop. Add stock from Shop → Items." },
+    si: { title: "තොගය අඩුයි: {item}", body: "සාප්පුවේ ඉතිරිව ඇත්තේ ස්වල්පයක් පමණි. සාප්පුව → භාණ්ඩ වෙතින් තොගය එක් කරන්න." },
+    ta: { title: "இருப்பு குறைவு: {item}", body: "கடையில் சில மட்டுமே உள்ளன. கடை → பொருட்கள் பகுதியில் இருப்பைச் சேர்க்கவும்." },
+  },
+  shop_stock_out: {
+    en: { title: "Out of stock: {item}", body: "Owners can't order it until you add stock in Shop → Items." },
+    si: { title: "තොගය අවසන්: {item}", body: "ඔබ සාප්පුව → භාණ්ඩ තුළ තොගය එක් කරන තුරු හිමිකරුවන්ට එය ඇණවුම් කළ නොහැක." },
+    ta: { title: "இருப்பு தீர்ந்தது: {item}", body: "கடை → பொருட்கள் பகுதியில் இருப்பைச் சேர்க்கும் வரை உரிமையாளர்கள் இதை ஆர்டர் செய்ய முடியாது." },
+  },
   shop_vet_recommendation: {
     en: { title: "Your vet recommended an item for {pet}", body: "Open {pet}'s profile to see what your vet suggested and add it to your cart." },
     si: { title: "ඔබගේ පශු වෛද්‍යවරයා {pet} සඳහා භාණ්ඩයක් නිර්දේශ කළා", body: "ඔබගේ පශු වෛද්‍යවරයා යෝජනා කළ දේ බැලීමට සහ කරත්තයට එක් කිරීමට {pet}ගේ පැතිකඩ විවෘත කරන්න." },
@@ -155,7 +165,7 @@ export function notifyCopy(key: string, language: string, name?: string): Copy {
   const lang = (["en", "si", "ta"].includes(language) ? language : "en") as NotifyLanguage;
   const entry = MESSAGES[key] ?? MESSAGES.inquiry_message_generic;
   const copy = entry[lang];
-  return { title: copy.title.replace(/\{(pet|place|order)\}/g, name ?? ""), body: copy.body.replace(/\{(pet|place|order)\}/g, name ?? "") };
+  return { title: copy.title.replace(/\{(pet|place|order|item)\}/g, name ?? ""), body: copy.body.replace(/\{(pet|place|order|item)\}/g, name ?? "") };
 }
 
 // Cached per process: a language preference changes rarely, and this avoids an

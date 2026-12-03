@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft, BadgeCheck, CalendarDays, Cat, Check, CheckCircle2, Clock, Dog, Eye, EyeOff, Flag, HouseHeart, Loader2, Luggage, MapPin, PawPrint, Pencil,
+  ArrowLeft, BadgeCheck, ChevronRight, CalendarDays, Check, CheckCircle2, Clock, Eye, EyeOff, Flag, HouseHeart, Loader2, Luggage, MapPin, PawPrint, Pencil,
   MessageSquareText, Phone, Plus, RotateCcw, Search, Star, Trash2, User, Wallet, X,
 } from "lucide-react";
 import { toast } from "../../lib/use-toast";
@@ -12,10 +12,11 @@ import { EmptyState, Panel, Skeleton } from "../ui/page";
 import { VetDeskBanner } from "../vet/VetDesk";
 import adminBoardingArt from "../../assets/images/admin-boarding-desk-art.webp";
 import { AdminStatCard } from "../admin/AdminOverview";
-import { PhoneDetailPage, PhoneListHeading, PhonePillTabs, PhoneSearch, VetPageCard } from "../ui/role-phone";
+import { PhoneDetailPage, PhonePillTabs, PhoneSearch } from "../ui/role-phone";
+import { AD_CARD, AD_NAVY, AD_SUB, AdminFilterMenu, AdminHero, AdminNoteCard, AdminPill, PILL } from "../admin/AdminPhone";
+import { BoardingPlacePage } from "./BoardingPlacePage";
 import { SolidPaw } from "../ui/solid-paw";
-import boardingCardArt from "../../assets/images/boarding-card-art.webp";
-import { SortMenu } from "../ui/sort-menu";
+import admStaysArt from "../../assets/images/adm-stays-card-d2.webp";
 import { useIsPhone } from "../../lib/use-phone";
 import { DateRangeFilter, FilterBar, FilterSelect, InfoBar, MoreMenu, StatusChip, inDateRange } from "../admin/AdminUI";
 import { nextOpenDay } from "../../lib/opening-hours";
@@ -93,6 +94,8 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
   const [deleting, setDeleting] = useState<{ kind: "place"; item: BoardingPlace } | { kind: "review"; item: BoardingReview } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const isPhone = useIsPhone();
+  const [petChip, setPetChip] = useState<"all" | "dog" | "cat">("all");
+  const [service, setService] = useState<string>("all");
 
   const reload = () => {
     listManagedPlaces().then(setPlaces).catch(() => setPlaces([]));
@@ -119,6 +122,8 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
     return all
       .filter((p) => status === "all" || p.status === status)
       .filter((p) => kind === "all" || kindOf(p) === kind)
+      .filter((p) => !isPhone || petChip === "all" || p.species.includes(petChip))
+      .filter((p) => !isPhone || service === "all" || (p.features as string[]).includes(service))
       .filter((p) => inDateRange(p.createdAt, from, to))
       .filter((p) => {
         if (!q) return true;
@@ -127,7 +132,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
       })
       // Requests needing a decision first, then live listings, then not approved; by name within each.
       .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));
-  }, [all, status, kind, from, to, query, tr]);
+  }, [all, status, kind, from, to, query, tr, isPhone, petChip, service]);
   const filtered = status !== "all" || kind !== "all" || from !== "" || to !== "" || query.trim() !== "";
 
   const day = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" });
@@ -196,38 +201,23 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
   const runBy = (place: BoardingPlace) =>
     place.clinicName ? fill(tr("bdRunBy"), { name: place.clinicName }) : place.createdByRole === "vet" ? tr("bdSubmittedByVet") : tr("bdAddedByAdmin");
 
-  // Phones: the pet-type menu (beside the search in English, on its own row in Sinhala / Tamil).
-  const kindMenu = (className: string) => (
-    <SortMenu<Kind>
-      label={tr("bdAllTypes")}
-      value={kind}
-      onChange={setKind}
-      className={className}
-      options={[
-        { key: "all", icon: HouseHeart, label: tr("bdAllTypes") },
-        { key: "dog", icon: Dog, label: tr("bdDogsOnly") },
-        { key: "cat", icon: Cat, label: tr("bdCatsOnly") },
-        { key: "both", icon: PawPrint, label: tr("bdDogsCats") },
-      ]}
-    />
-  );
-
   return (
     <div className="animate-in space-y-5 max-sm:space-y-3">
       {isPhone ? (
         <>
-          {/* Phone (Mint Pet Boarding admin design) */}
-          {/* "SathSuwā Pet Boarding Listings.png" */}
-          <VetPageCard art={boardingCardArt} clear={0.583} overflow={0.0552} ratio={0.1738} from="#dff5ee" to="#ddf5ed" icon={HouseHeart} iconStyle="solid" title={tr("bdAdmTitle")} subtitle={tr("phBoardingSub")} />
+          {/* "SathSuwā Pet Boarding Dashboard (1).png" — the admin manages listings (there is no booking system), so the
+              design's stay cards show each listing: who it takes, when it was added, who runs it. */}
+          <AdminHero wide={4} art={admStaysArt} ratio={0.2573} left={0.243} clear={0.58} title={tr("bdAdmTitle")} subtitle={tr("d2StaysSub")} />
           <PhonePillTabs<Status>
+            solid
             value={status}
             onChange={(v) => { setView("listings"); setStatus(v); }}
             tabs={[
-              { key: "all", icon: HouseHeart, label: tr("filterAll"), count: places ? all.length : undefined },
-              { key: "pending", icon: Clock, label: tr("phPendingShort"), count: places ? pendingCount : undefined },
-              { key: "approved", icon: BadgeCheck, label: tr("phApprovedShort"), count: places ? all.filter((p) => p.status === "approved").length : undefined },
-              { key: "rejected", icon: X, label: tr("phRejectedShort"), count: places ? all.filter((p) => p.status === "rejected").length : undefined },
+              { key: "all", icon: CalendarDays, label: tr("filterAll"), count: places ? all.length : undefined },
+              { key: "approved", icon: CheckCircle2, tone: "text-[#22a06b]", label: tr("active"), count: places ? all.filter((p) => p.status === "approved").length : undefined },
+              { key: "rejected", icon: X, tone: "text-[#dc2626]", label: tr("inactive"), count: places ? all.filter((p) => p.status === "rejected").length : undefined },
             ]} />
+
         </>
       ) : (
       <>
@@ -236,8 +226,8 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
         art={adminBoardingArt} artW={646} artH={177} band={0} fade
         icon={<SolidHousePaw className="h-[50%] w-[50%] text-[#156b55] dark:text-primary" />}
       >
-        <h2 className="text-[clamp(26px,2.05vw,34px)]/[1.15] font-bold tracking-tight text-[#102c4a] [overflow-wrap:anywhere] dark:text-accent">{tr("bdAdmTitle")}</h2>
-        <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.4] text-[#1f3f4d] dark:text-accent-muted">{tr("bdAdmSubtitle")}</p>
+        <h2 className="text-[clamp(26px,2.05vw,34px)]/[1.15] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{tr("bdAdmTitle")}</h2>
+        <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.4] text-[#13304a] dark:text-accent-muted">{tr("bdAdmSubtitle")}</p>
         <Button className="mt-3.5 h-11 rounded-full px-6 text-[15px]" onClick={() => setForm({})}><Plus />{tr("vvAddBoarding")}</Button>
       </VetDeskBanner>
 
@@ -256,11 +246,18 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
         <>
           {isPhone ? (
             <>
-            <PhoneSearch value={query} onChange={setQuery} placeholder={tr("bdSearchPh")}>
-              {language === "en" ? kindMenu("[&_button]:h-11 [&_button]:min-w-0 [&_button]:rounded-full [&_button]:border-[#e3ece9] [&_button]:px-3 [&_button]:text-[13px] [&>span:first-child]:sr-only min-w-0 max-w-[38%] [&_button]:max-w-full dark:[&_button]:border-border") : null}
-              <Button aria-label={tr("bdAdmAdd")} className="h-11 w-11 shrink-0 rounded-full px-0" onClick={() => setForm({})}><Plus /></Button>
+            <PhoneSearch value={query} onChange={setQuery} placeholder={tr("d2SearchStays")}>
+              {/* Filter: who the place takes and the services owners filter by (24/7 care, air-conditioned, …). */}
+              <AdminFilterMenu
+                label={tr("d2Filter")}
+                active={petChip !== "all" || service !== "all"}
+                groups={[
+                  { label: tr("bdAllTypes"), value: petChip, onChange: (k) => setPetChip(k as "all" | "dog" | "cat"), options: [{ key: "all", label: tr("filterAll") }, { key: "dog", label: tr("bdDogsOnly") }, { key: "cat", label: tr("bdCatsOnly") }] },
+                  { label: tr("bdFeatures"), value: service, onChange: setService, options: [{ key: "all", label: tr("filterAll") }, ...Object.keys(FEATURE_ICONS).map((f) => ({ key: f, label: tr(`bf_${f}`) }))] },
+                ]}
+              />
+              <button type="button" aria-label={tr("bdAdmAdd")} onClick={() => setForm({})} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#156b55] text-white shadow-[0_4px_10px_rgba(21,107,85,0.28)] dark:bg-primary"><Plus className="h-5 w-5" /></button>
             </PhoneSearch>
-            {language !== "en" ? <div>{kindMenu("[&_button]:h-11 [&_button]:min-w-0 [&_button]:rounded-full [&_button]:border-[#e3ece9] [&_button]:px-3 [&_button]:text-[13px] [&>span:first-child]:sr-only w-full [&_button]:w-full [&_button]:justify-between dark:[&_button]:border-border")}</div> : null}
             </>
           ) : (
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
@@ -313,84 +310,34 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
             </Panel>
           ) : (
             <ul className="space-y-3 max-sm:space-y-2">
-              {shown.map((place, pi) => {
+              {shown.map((place) => {
                 const price = formatPrice(place, tr("bdPerDay"));
                 const busy = busyId === place.id;
                 if (isPhone) {
-                  // Compact row: photo, name, area, rating · pets, status when not live; ⋮ for the rest.
-                  // The "All" tab groups the rows by status under small headings.
-                  const groupStart = status === "all" && (pi === 0 || shown[pi - 1].status !== place.status);
+                  // Card (design): photo with a paw badge | name, then rows — who it takes, when it was added, who runs it;
+                  // status pill + chevron on the right; View details + Approve (waiting) or Contact (live) underneath.
                   return (
-                    <Fragment key={place.id}>
-                    {groupStart && (
-                      <li className={cn(pi > 0 && "pt-1.5")}>
-                        <PhoneListHeading
-                          title={place.status === "pending" ? tr("phPendingShort") : place.status === "approved" ? tr("phApprovedShort") : tr("phRejectedShort")}
-                          count={shown.filter((x) => x.status === place.status).length}
-                        />
-                      </li>
-                    )}
-                    {/* Card (design): photo with a paw badge, name + verified, address, pets chip + rating; status pill; ⋮ */}
-                    <li className="rounded-[18px] border border-[#e8f0ed] bg-surface shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border">
-                      <div className="flex items-start gap-1.5 p-2.5 pr-1">
-                        <button type="button" onClick={() => setDetails(place)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-                          <span className="relative h-[60px] w-[76px] shrink-0 overflow-hidden rounded-[12px] bg-surface-tertiary">
-                            <PlaceCover src={place.thumbnail} alt="" />
-                            <span aria-hidden="true" className="absolute left-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white/95 text-[#156b55]"><SolidPaw className="h-3.5 w-3.5" /></span>
+                    <li key={place.id} className={cn(AD_CARD, "p-3")}>
+                      {/* Photo | name, status, who it takes, date added | ›. Tap opens the listing page. */}
+                      <button type="button" onClick={() => setDetails(place)} className="flex w-full items-center gap-3 text-left">
+                        <span className="block h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[14px] bg-surface-tertiary"><PlaceCover src={place.thumbnail} alt="" /></span>
+                        <span className="min-w-0 flex-1">
+                          <span className={cn("block text-[14px] font-bold leading-snug [overflow-wrap:anywhere]", AD_NAVY)}>{place.name}</span>
+                          <span className="mt-0.5 flex">
+                            {place.status === "approved" ? <AdminPill tone={PILL.active} dot="bg-[#22a06b]">{tr("active")}</AdminPill>
+                              : place.status === "pending" ? <AdminPill tone={PILL.pending} icon={Clock}>{tr("phPendingShort")}</AdminPill>
+                                : <AdminPill tone={PILL.red} icon={X}>{tr("inactive")}</AdminPill>}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            {/* the verified tick follows the name's last word, as in the design */}
-                            <span className="line-clamp-2 text-[14px] font-bold leading-snug text-[#0d2a4a] dark:text-accent">
-                              {place.status === "approved" ? (
-                                <>
-                                  {place.name.split(" ").slice(0, -1).join(" ")}{" "}
-                                  {/* last word + tick never split, so the tick can't sit on a line of its own */}
-                                  <span className="whitespace-nowrap">{place.name.split(" ").slice(-1)[0]}<BadgeCheck aria-label={tr("bdVerified")} className="-mt-0.5 ml-1 inline h-4 w-4 fill-[#22a06b] align-middle text-white dark:fill-primary" /></span>
-                                </>
-                              ) : place.name}
-                            </span>
-                            <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[12.5px] text-[#2d3b55] dark:text-accent-subtle"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{place.address}</span></span>
-                            <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#e3f5ec] px-2 py-0.5 text-xs font-medium text-[#14532d] dark:bg-primary/15 dark:text-primary">
-                                {kindOf(place) === "cat" ? <Cat className="h-3.5 w-3.5" /> : <SolidPaw className="h-3.5 w-3.5" />}{place.species.map((sp) => tr(sp === "dog" ? "bdDogs" : "bdCats")).join(" & ")}
-                              </span>
-                              {place.rating.count && place.rating.overall !== null
-                                ? <span className="inline-flex min-w-0 items-center gap-0.5"><Star className="h-3.5 w-3.5 shrink-0 fill-star text-star" /><span className="font-semibold text-[#0d2a4a] dark:text-accent">{place.rating.overall.toFixed(1)}</span><span className="text-[#5a6678] dark:text-accent-subtle">{place.rating.count === 1 ? tr("ppReview1") : tr("ppReviews").replace("{n}", String(place.rating.count))}</span></span>
-                                : <span className="text-[#5a6678] dark:text-accent-subtle">{tr("bdNew")}</span>}
-                            </span>
-                          </span>
-                        </button>
-                        {/* Status pill top right (design), ⋮ under it — the name keeps the width beside them */}
-                        <span className="flex shrink-0 flex-col items-end gap-0.5 self-stretch pr-1.5">
-                          <span className={cn("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium",
-                            place.status === "approved" ? "bg-[#e3f5ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg"
-                              : place.status === "pending" ? "bg-[#fdebd0] text-[#c2410c] dark:bg-warning/15 dark:text-warning-fg" : "bg-danger-light text-danger-fg")}>
-                            {place.status === "approved" ? <CheckCircle2 className="h-3.5 w-3.5 fill-current text-[#156b55] [&>path]:stroke-white" /> : place.status === "pending" ? <Clock className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
-                            <span className={language === "en" ? "max-[359px]:hidden" : "sr-only"}>{place.status === "approved" ? tr("phApprovedShort") : place.status === "pending" ? tr("bdStatPending") : tr("bdNotApproved")}</span>
-                          </span>
-                          <MoreMenu
-                            label={tr("moreActions")}
-                            actions={[
-                              { icon: Eye, label: place.status === "pending" ? tr("bdReviewAction") : tr("bdViewDetails"), onSelect: () => setDetails(place) },
-                              { icon: Pencil, label: tr("edit"), onSelect: () => setForm({ place }) },
-                              place.status === "pending" ? { icon: X, label: tr("reject"), onSelect: () => { setRejecting(place); setRejectNote(""); }, danger: true } : null,
-                              place.status === "rejected" ? { icon: Check, label: tr("bdApproveListing"), onSelect: () => void decide(place, "approved") } : null,
-                              { icon: Trash2, label: tr("bdRemoveListing"), onSelect: () => setDeleting({ kind: "place", item: place }), danger: true },
-                            ]}
-                          />
+                          <span className={cn("mt-1 flex min-w-0 items-center gap-1.5 text-[12px]", AD_SUB)}><SolidPaw className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{tr(kindOf(place) === "both" ? "bdDogsCats" : kindOf(place) === "cat" ? "bdCatsOnly" : "bdDogsOnly")}</span></span>
                         </span>
-                      </div>
+                        <ChevronRight className="h-5 w-5 shrink-0 text-[#13304a] dark:text-accent-faint" />
+                      </button>
                       {place.status === "pending" && (
-                        <div className="flex gap-2 border-t border-[#eef3f1] px-2.5 py-2.5 dark:border-border">
-                          <Button variant="dangerOutline" className="h-auto min-h-10 min-w-0 flex-1 whitespace-normal rounded-full px-2 py-1.5 text-[14px] leading-tight max-[360px]:[&>svg]:hidden" disabled={busy} onClick={() => { setRejecting(place); setRejectNote(""); }}><X />{tr("reject")}</Button>
-                          <Button variant="success" className="h-auto min-h-10 min-w-0 flex-1 whitespace-normal rounded-full px-2 py-1.5 text-[14px] leading-tight max-[360px]:[&>svg]:hidden" disabled={busy} onClick={() => void decide(place, "approved")}><Check />{tr("approve")}</Button>
+                        <div className="mt-2.5 flex justify-end border-t border-[#edf3f0] pt-2.5 dark:border-border">
+                          <button type="button" disabled={busy} onClick={() => void decide(place, "approved")} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#156b55] px-4 text-[12.5px] font-semibold text-white disabled:opacity-60 dark:bg-primary"><Check className="h-4 w-4 shrink-0" />{tr("approve")}</button>
                         </div>
                       )}
-                      {place.status === "rejected" && place.reviewNote && (
-                        <p className="mx-2.5 mb-2.5 rounded-lg bg-danger-light px-3 py-2 text-[13px] text-danger-fg">{place.reviewNote}</p>
-                      )}
                     </li>
-                    </Fragment>
                   );
                 }
                 return (
@@ -408,27 +355,27 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
 
                       {/* Name, place, tags, who runs it */}
                       <div className="min-w-0">
-                        <p className="truncate text-[16px] font-bold text-[#0e3b43] dark:text-accent">{place.name}</p>
-                        <p className="mt-1 flex items-center gap-2 text-[13px] text-[#4b6475] dark:text-accent-muted"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{place.address}</span></p>
+                        <p className="truncate text-[16px] font-bold text-[#13304a] dark:text-accent">{place.name}</p>
+                        <p className="mt-1 flex items-center gap-2 text-[13px] text-[#3a5468] dark:text-accent-muted"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{place.address}</span></p>
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {tags(place).map((label, i) => (
                             <span key={label} className={cn("rounded-full px-3 py-1 text-xs font-medium dark:bg-surface-tertiary dark:text-accent-muted", TAG_TINTS[i % TAG_TINTS.length])}>{label}</span>
                           ))}
                         </div>
-                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#4b6475] dark:text-accent-muted">
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#3a5468] dark:text-accent-muted">
                           <span className="inline-flex min-w-0 items-center gap-1.5"><User className="h-4 w-4 shrink-0" /><span className="truncate">{place.ownerName ? fill(tr("bdOwnedBy"), { name: place.ownerName }) : runBy(place)}</span></span>
                           <span className="hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
                           {place.rating.count && place.rating.overall !== null ? (
-                            <span className="inline-flex items-center gap-1"><Star className="h-4 w-4 fill-star text-star" /><span className="font-semibold text-[#0e3b43] dark:text-accent">{place.rating.overall.toFixed(1)}</span><span>({place.rating.count === 1 ? tr("bdOneReview") : fill(tr("bdNReviews"), { n: String(place.rating.count) })})</span></span>
+                            <span className="inline-flex items-center gap-1"><Star className="h-4 w-4 fill-star text-star" /><span className="font-semibold text-[#13304a] dark:text-accent">{place.rating.overall.toFixed(1)}</span><span>({place.rating.count === 1 ? tr("bdOneReview") : fill(tr("bdNReviews"), { n: String(place.rating.count) })})</span></span>
                           ) : <RatingInline rating={place.rating} />}
                         </div>
                       </div>
 
                       {/* What it takes, price, contact */}
                       <div className="min-w-0 space-y-1.5 border-[#e3efea] text-[13px] dark:border-border lg:border-l lg:pl-5">
-                        <p className="flex items-start gap-2.5"><User className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#0e3b43] dark:text-accent" strokeWidth={1.75} /><span className="min-w-0"><span className="block text-xs text-[#0e3b43] dark:text-accent">{tr("bdCapacity")}</span><span className="block text-xs text-accent-subtle">{capacityText(place)}</span></span></p>
-                        <p className="flex items-start gap-2.5"><Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#0e3b43] dark:text-accent" strokeWidth={1.75} /><span className="min-w-0"><span className="block text-xs text-[#0e3b43] dark:text-accent">{tr("bdPrice")}</span><span className="block text-xs text-accent-subtle">{price ?? tr("bdNoPrice")}</span></span></p>
-                        <p className="flex items-start gap-2.5"><Phone className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#0e3b43] dark:text-accent" strokeWidth={1.75} /><span className="min-w-0"><span className="block text-xs text-[#0e3b43] dark:text-accent">{tr("bdContactLabel")}</span><span className="flex items-center gap-1 truncate text-xs text-accent-subtle"><Phone className="h-3 w-3 shrink-0" />{place.phone || "-"}</span></span></p>
+                        <p className="flex items-start gap-2.5"><User className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#13304a] dark:text-accent" strokeWidth={1.75} /><span className="min-w-0"><span className="block text-xs text-[#13304a] dark:text-accent">{tr("bdCapacity")}</span><span className="block text-xs text-accent-subtle">{capacityText(place)}</span></span></p>
+                        <p className="flex items-start gap-2.5"><Clock className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#13304a] dark:text-accent" strokeWidth={1.75} /><span className="min-w-0"><span className="block text-xs text-[#13304a] dark:text-accent">{tr("bdPrice")}</span><span className="block text-xs text-accent-subtle">{price ?? tr("bdNoPrice")}</span></span></p>
+                        <p className="flex items-start gap-2.5"><Phone className="mt-0.5 h-[18px] w-[18px] shrink-0 text-[#13304a] dark:text-accent" strokeWidth={1.75} /><span className="min-w-0"><span className="block text-xs text-[#13304a] dark:text-accent">{tr("bdContactLabel")}</span><span className="flex items-center gap-1 truncate text-xs text-accent-subtle"><Phone className="h-3 w-3 shrink-0" />{place.phone || "-"}</span></span></p>
                       </div>
 
                       {/* Status, and either who is staying or when it was asked for */}
@@ -437,9 +384,9 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                         <p className="flex items-start gap-2 text-[13px]">
                           <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-accent-subtle" />
                           {place.status === "approved" ? (
-                            <span className="min-w-0"><span className="block text-xs text-accent-subtle">{tr("bdNextAvailable")}</span><span className="block font-medium text-[#0e3b43] dark:text-accent">{rowDay(nextOpenDay(place.openingHours))}</span></span>
+                            <span className="min-w-0"><span className="block text-xs text-accent-subtle">{tr("bdNextAvailable")}</span><span className="block font-medium text-[#13304a] dark:text-accent">{rowDay(nextOpenDay(place.openingHours))}</span></span>
                           ) : (
-                            <span className="min-w-0"><span className="block text-xs text-accent-subtle">{place.status === "pending" ? tr("bdRequestedOnLabel") : tr("bdUpdatedOn")}</span><span className="block font-medium text-[#0e3b43] dark:text-accent">{rowDay(new Date(place.updatedAt))}</span></span>
+                            <span className="min-w-0"><span className="block text-xs text-accent-subtle">{place.status === "pending" ? tr("bdRequestedOnLabel") : tr("bdUpdatedOn")}</span><span className="block font-medium text-[#13304a] dark:text-accent">{rowDay(new Date(place.updatedAt))}</span></span>
                           )}
                         </p>
                       </div>
@@ -454,8 +401,8 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                             </>
                           ) : (
                             <>
-                              <button type="button" className={cn(OUTLINE_BTN, "border-[#d6e6e0] text-[#0e3b43] hover:bg-[#f3f9f7] dark:border-border dark:text-accent")} onClick={() => setDetails(place)}><Eye className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("bdViewDetails")}</button>
-                              <button type="button" className={cn(OUTLINE_BTN, "border-[#d6e6e0] text-[#0e3b43] hover:bg-[#f3f9f7] dark:border-border dark:text-accent")} onClick={() => setForm({ place })}><Pencil className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("edit")}</button>
+                              <button type="button" className={cn(OUTLINE_BTN, "border-[#d6e6e0] text-[#13304a] hover:bg-[#f3f9f7] dark:border-border dark:text-accent")} onClick={() => setDetails(place)}><Eye className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("bdViewDetails")}</button>
+                              <button type="button" className={cn(OUTLINE_BTN, "border-[#d6e6e0] text-[#13304a] hover:bg-[#f3f9f7] dark:border-border dark:text-accent")} onClick={() => setForm({ place })}><Pencil className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("edit")}</button>
                             </>
                           )}
                         </div>
@@ -484,6 +431,9 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
             </InfoBar>
           ) : isPhone ? null : (
             <InfoBar linkLabel={tr("bdReportedReviews")} onLink={() => setView("reports")}>{tr("bdAdmInfo")}</InfoBar>
+          )}
+          {isPhone && places !== null && (
+            <AdminNoteCard icon={<span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#156b55] shadow-sm dark:bg-surface dark:text-primary"><HouseHeart className="h-6 w-6" /></span>} title={tr("d2BestCare")} sub={tr("d2BestCareSub")} />
           )}
         </>
       ) : (
@@ -540,7 +490,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
       {/* Phones: the listing as its own page (back arrow, content, actions fixed at the bottom) */}
       <PhoneDetailPage
         open={isPhone && Boolean(details)}
-        title={details?.name ?? ""}
+        title={tr("d3Details")}
         backLabel={tr("back")}
         onClose={() => setDetails(null)}
         footer={details ? (
@@ -560,72 +510,9 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
           </div>
         ) : null}
       >
-        {details && (
-          <>
-                {/* Photo with the listing status */}
-                <div className="relative h-44 overflow-hidden rounded-2xl bg-surface-tertiary">
-                  <PlaceCover src={details.thumbnail} alt={details.name} />
-                  <span className="absolute bottom-2.5 left-2.5 rounded-full bg-white/95 shadow-sm dark:bg-surface"><PlaceStatus status={details.status} /></span>
-                </div>
-                <div className="space-y-3 pt-1">
-                  <div className="space-y-0.5">
-                    <h2 className="text-[18px]/[1.3] font-bold text-[#0e3b43] dark:text-accent">{details.name}</h2>
-                    <p className="flex items-start gap-1.5 text-[13px] text-accent-subtle"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />{details.address}</p>
-                  </div>
-                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-accent-subtle">
-                    <RatingInline rating={details.rating} /><span aria-hidden="true">·</span><span>{runBy(details)}</span>
-                  </p>
-
-                  {/* Facts as rows of one card */}
-                  <dl className="divide-y divide-[#eef3f1] rounded-2xl border border-[#e3efea] bg-surface px-3 text-[14px] dark:divide-border dark:border-border">
-                    {([
-                      [PawPrint, tr("bdTakes"), tr(kindOf(details) === "both" ? "bdDogsCats" : kindOf(details) === "cat" ? "bdCatsOnly" : "bdDogsOnly")],
-                      [Wallet, tr("bdPrice"), formatPrice(details, tr("bdPerNight")) ?? tr("bdNoPrice")],
-                      [User, tr("bdCapacity"), capacityText(details)],
-                      [Phone, tr("bdContactLabel"), [details.phone, details.email].filter(Boolean).join(" · ") || "-"],
-                    ] as const).map(([Icon, label, value]) => (
-                      <div key={label} className="flex items-center gap-3 py-2.5">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Icon className="h-4 w-4" /></span>
-                        <dt className="w-20 shrink-0 text-xs text-accent-subtle">{label}</dt>
-                        <dd className="min-w-0 flex-1 text-right font-medium text-accent [overflow-wrap:anywhere]">{value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-
-                  {details.description && (
-                    <section className="rounded-2xl border border-[#e3efea] bg-surface p-3.5 dark:border-border">
-                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdDescription")}</h4>
-                      <p className="mt-1 line-clamp-5 whitespace-pre-line text-[13px] leading-relaxed text-accent-muted">{details.description}</p>
-                    </section>
-                  )}
-                  {details.features.length > 0 && (
-                    <section className="rounded-2xl border border-[#e3efea] bg-surface p-3.5 dark:border-border">
-                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdFeatures")}</h4>
-                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                        {details.features.map((f) => {
-                          const Icon = FEATURE_ICONS[f];
-                          return <li key={f} className="inline-flex items-center gap-1 rounded-full bg-[#f1f8f5] px-2.5 py-1 text-xs font-medium text-[#0e4c5f] dark:bg-surface-secondary dark:text-accent-muted"><Icon className="h-3.5 w-3.5 text-[#156b55] dark:text-primary" />{tr(`bf_${f}`)}</li>;
-                        })}
-                      </ul>
-                    </section>
-                  )}
-                  {details.vaccinesRequired.length > 0 && (
-                    <section className="rounded-2xl border border-[#e3efea] bg-surface p-3.5 dark:border-border">
-                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdVaccinesRequired")}</h4>
-                      <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                        {details.vaccinesRequired.map((v) => <li key={v} className="rounded-full bg-[#eef5fc] px-2.5 py-1 text-xs font-medium text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg">{tr(`bv_${v}`)}</li>)}
-                      </ul>
-                    </section>
-                  )}
-                  {details.openingHours && (
-                    <section className="rounded-2xl border border-[#e3efea] bg-surface p-3.5 dark:border-border">
-                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("dropOffHours")}</h4>
-                      <OpeningHoursSummary hours={details.openingHours} className="mt-1 !bg-transparent px-0 py-0" />
-                    </section>
-                  )}
-                </div>
-          </>
-        )}
+        {/* The same page owners see (photo, name card, About, availability, reviews, photos), without the owner's
+            own actions (save, book / log a stay, plan a stay, vaccine check, report). */}
+        {details ? <BoardingPlacePage key={details.id} placeId={details.id} pets={[]} ownerName="" onBack={() => setDetails(null)} adminView /> : null}
       </PhoneDetailPage>
 
       {/* Details, also the place to approve a pending listing after reading it. */}
@@ -666,13 +553,13 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
 
                   {details.description && (
                     <section>
-                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdDescription")}</h4>
+                      <h4 className="text-[14px] font-bold text-[#13304a] dark:text-accent">{tr("bdDescription")}</h4>
                       <p className="mt-1 line-clamp-5 whitespace-pre-line text-[13px] leading-relaxed text-accent-muted">{details.description}</p>
                     </section>
                   )}
                   {details.features.length > 0 && (
                     <section>
-                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdFeatures")}</h4>
+                      <h4 className="text-[14px] font-bold text-[#13304a] dark:text-accent">{tr("bdFeatures")}</h4>
                       <ul className="mt-1.5 flex flex-wrap gap-1.5">
                         {details.features.map((f) => {
                           const Icon = FEATURE_ICONS[f];
@@ -683,7 +570,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                   )}
                   {details.vaccinesRequired.length > 0 && (
                     <section>
-                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("bdVaccinesRequired")}</h4>
+                      <h4 className="text-[14px] font-bold text-[#13304a] dark:text-accent">{tr("bdVaccinesRequired")}</h4>
                       <ul className="mt-1.5 flex flex-wrap gap-1.5">
                         {details.vaccinesRequired.map((v) => <li key={v} className="rounded-full bg-[#eef5fc] px-2.5 py-1 text-xs font-medium text-[#1d6fb0] dark:bg-info/15 dark:text-info-fg">{tr(`bv_${v}`)}</li>)}
                       </ul>
@@ -691,7 +578,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                   )}
                   {details.openingHours && (
                     <section>
-                      <h4 className="text-[14px] font-bold text-[#0e3b43] dark:text-accent">{tr("dropOffHours")}</h4>
+                      <h4 className="text-[14px] font-bold text-[#13304a] dark:text-accent">{tr("dropOffHours")}</h4>
                       <OpeningHoursSummary hours={details.openingHours} className="mt-1 !bg-transparent px-0 py-0" />
                     </section>
                   )}

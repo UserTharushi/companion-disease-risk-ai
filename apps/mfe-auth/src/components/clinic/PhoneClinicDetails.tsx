@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useUrlState } from "../../lib/use-url-state";
 import {
   Bone, BriefcaseMedical, Check, Hospital, CalendarDays, ChevronDown, ChevronRight, Clock, Image as ImageIcon, MapPin, Microscope, Navigation, PawPrint, Phone,
   Mail, ScanLine, Scissors, Siren, Smile, Star, Stethoscope, Syringe, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { t, useLanguageStore } from "../../lib/language";
-import { formatTime, hasOpeningHours, openStatus, summarizeHours } from "../../lib/opening-hours";
+import { hasOpeningHours, openStatus, summarizeHours } from "../../lib/opening-hours";
 import type { OpeningHours } from "../../lib/opening-hours";
 import { OpeningHoursTable } from "../OpeningHours";
 import { PlaceCover } from "../boarding/BoardingUI";
@@ -38,7 +39,7 @@ export function PhoneClinicDetails({ clinic, photos, onOpenPhoto, vetPhoto, book
   const language = useLanguageStore((s) => s.language);
   const tr = (k: string) => t(language, k);
   const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useUrlState<Tab>("ct", initialTab);
   const [allHours, setAllHours] = useState(false);
   const status = openStatus(clinic.openingHours);
   const hasMap = typeof clinic.latitude === "number" && typeof clinic.longitude === "number";
@@ -68,38 +69,41 @@ export function PhoneClinicDetails({ clinic, photos, onOpenPhoto, vetPhoto, book
           <span aria-hidden="true" className="pointer-events-none absolute bottom-1.5 right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-[#1d9a63] text-white ring-2 ring-white"><Check className="h-4 w-4" strokeWidth={3} /></span>
         </div>
         <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5 py-1">
-          <h1 className={cn("font-extrabold text-[#123a48] [overflow-wrap:anywhere] dark:text-accent", en ? "text-[min(4.4vw,18.5px)]/[1.22]" : "text-[min(3.9vw,16px)]/[1.3]")}>{clinic.name}</h1>
+          {/* Name on its own, then one line each: open status (with today's closing time), rating — only when
+              the clinic has reviews — and distance. */}
+          <h1 className={cn("font-extrabold text-[#13304a] [overflow-wrap:anywhere] dark:text-accent", en ? "text-[min(4.4vw,18.5px)]/[1.3]" : "text-[min(3.9vw,16px)]/[1.35]")}>{clinic.name}</h1>
           {openLabel ? (
-            <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[12px] font-semibold", status.state === "closed" ? "bg-danger-light text-danger-fg" : "bg-[#e3f4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg")}>
-              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-current" />{openLabel}
+            <span className={cn("inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[11.5px] font-semibold", status.state === "closed" ? "bg-danger-light text-danger-fg" : "bg-[#e3f4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg")}>
+              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+              {openLabel}
             </span>
           ) : null}
           {clinic.ratingCount && clinic.ratingAvg !== undefined ? (
             <button type="button" onClick={() => setTab("reviews")} className="inline-flex flex-wrap items-center gap-x-1 text-left text-[12.5px]">
               <Star className="h-4 w-4 fill-star text-star" />
-              <span className="font-bold text-[#123a48] dark:text-accent">{clinic.ratingAvg.toFixed(1)}</span>
-              <span className="text-[#4b6475] dark:text-accent-muted">{tr(clinic.ratingCount === 1 ? "pdReviewCount1" : "pdReviewCountN").replace("{n}", String(clinic.ratingCount))}</span>
+              <span className="font-bold text-[#13304a] dark:text-accent">{clinic.ratingAvg.toFixed(1)}</span>
+              <span className="text-[#3a5468] dark:text-accent-muted">{tr(clinic.ratingCount === 1 ? "pdReviewCount1" : "pdReviewCountN").replace("{n}", String(clinic.ratingCount))}</span>
             </button>
-          ) : <p className="text-[12px] text-[#4b6475] dark:text-accent-muted">{tr("phNoRatingYet")}</p>}
+          ) : null}
           {distance !== null ? <span className="inline-flex items-center gap-1 text-[12px] text-[#3a5468] dark:text-accent-muted"><MapPin className="h-3.5 w-3.5 text-[#156b55] dark:text-primary" />{distance.toFixed(1)} km</span> : null}
         </div>
       </section>
 
       {/* Address, then phone | email on one row (as drawn), each with a mint icon disc */}
       <section className={cn(card, "rounded-[22px] px-3 py-1.5")}>
-        <a href={directions} target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center gap-2.5 py-1.5 text-[12.5px]/[1.35] text-[#24394d] dark:text-accent-muted">
+        <a href={directions} target="_blank" rel="noreferrer" className="flex min-h-[44px] items-center gap-2.5 py-1.5 text-[12.5px]/[1.35] text-[#3a5468] dark:text-accent-muted">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eef8f3] text-[#156b55] dark:bg-primary/15 dark:text-primary"><MapPin className="h-4 w-4" /></span>
           <span className="min-w-0 [overflow-wrap:anywhere]">{clinic.address}</span>
         </a>
         {clinic.phone || clinic.email ? (
           <div className="flex min-w-0 flex-wrap items-center border-t border-[#e8f0ed] dark:border-border">
             {clinic.phone ? (
-              <a href={tel ?? undefined} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 py-1.5 pr-2 text-[12.5px] text-[#24394d] dark:text-accent-muted">
+              <a href={tel ?? undefined} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 py-1.5 pr-2 text-[12.5px] text-[#3a5468] dark:text-accent-muted">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eef8f3] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Phone className="h-4 w-4" /></span><span className="truncate">{clinic.phone}</span>
               </a>
             ) : null}
             {clinic.email ? (
-              <a href={`mailto:${clinic.email}`} className={cn("flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 py-1.5 text-[12.5px] text-[#24394d] dark:text-accent-muted", clinic.phone && "border-l border-[#e8f0ed] pl-2.5 dark:border-border")}>
+              <a href={`mailto:${clinic.email}`} className={cn("flex min-h-[44px] min-w-0 flex-1 items-center gap-2.5 py-1.5 text-[12.5px] text-[#3a5468] dark:text-accent-muted", clinic.phone && "border-l border-[#e8f0ed] pl-2.5 dark:border-border")}>
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#eef8f3] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Mail className="h-4 w-4" /></span><span className="truncate">{clinic.email}</span>
               </a>
             ) : null}
@@ -131,7 +135,7 @@ export function PhoneClinicDetails({ clinic, photos, onOpenPhoto, vetPhoto, book
           return (
             <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setTab(k)}
               className={cn("relative inline-flex h-9 min-w-0 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border px-2 text-[min(3vw,12.5px)] font-medium transition-colors",
-                on ? "border-transparent bg-[#156b55] text-white shadow-sm dark:bg-primary dark:text-[#04211c]" : "border-[#e1ebe7] bg-surface text-[#123a48] shadow-[0_2px_8px_rgba(14,59,67,0.05)] dark:border-border dark:text-accent")}>
+                on ? "border-transparent bg-[#156b55] text-white shadow-sm dark:bg-primary dark:text-[#04211c]" : "border-[#e1ebe7] bg-surface text-[#13304a] shadow-[0_2px_8px_rgba(14,59,67,0.05)] dark:border-border dark:text-accent")}>
               <Icon className={cn("h-3.5 w-3.5 shrink-0", "max-[369px]:hidden")} />{tr(label)}
               {on ? <span aria-hidden="true" className="absolute bottom-1 left-1/2 h-[2px] w-[44%] -translate-x-1/2 rounded-full bg-white/90" /> : null}
             </button>
@@ -147,7 +151,7 @@ export function PhoneClinicDetails({ clinic, photos, onOpenPhoto, vetPhoto, book
             <div className="flex gap-2.5 py-3.5 pl-3.5 pr-[40%]">
               <Hospital aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
               <div className="min-w-0">
-              <h2 className="text-[14.5px] font-bold text-[#123a48] dark:text-accent">{tr("pdAboutClinic")}</h2>
+              <h2 className="text-[14.5px] font-bold text-[#13304a] dark:text-accent">{tr("pdAboutClinic")}</h2>
               <ExpandableText
                 text={tr(vets === 1 ? "phAboutOneVet" : "phAboutVets").replace("{clinic}", clinic.name).replace("{n}", String(vets))}
                 more={tr("pdReadMore")}
@@ -158,48 +162,21 @@ export function PhoneClinicDetails({ clinic, photos, onOpenPhoto, vetPhoto, book
               </div>
             </div>
           </section>
-          {services.length ? (
-            <section className={cn(card, "rounded-[22px] px-3 pb-3 pt-2.5")}>
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-[14.5px] font-bold text-[#123a48] dark:text-accent"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef8f3] dark:bg-primary/15"><PawPrint className="h-4 w-4 fill-current text-[#156b55] dark:text-primary" /></span>{tr("phServicesTitle")}</h2>
-                {services.length > 4 ? <button type="button" onClick={() => setTab("services")} className="inline-flex min-h-8 items-center gap-0.5 text-[12.5px] font-semibold text-[#123a48] dark:text-accent">{tr("aiSeeAll")}<ChevronRight className="h-4 w-4" /></button> : null}
-              </div>
-              <ul className="mt-2 grid grid-cols-4 gap-1.5">
-                {services.slice(0, 4).map((sv) => {
-                  const Icon = serviceIcon(sv);
-                  return (
-                    <li key={sv} className="flex min-w-0 flex-col items-center gap-1 text-center">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#eef8f3] dark:bg-surface-secondary"><Icon aria-hidden="true" className="h-5 w-5 text-[#156b55] dark:text-primary" strokeWidth={1.8} /></span>
-                      <span className="line-clamp-2 w-full break-words text-[11px]/[1.25] text-[#123a48] dark:text-accent">{sv}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : null}
 
 
           {/* Map strip with "View on Map" (opens directions) */}
           <a href={directions} target="_blank" rel="noreferrer" className="relative block h-[110px] overflow-hidden rounded-[20px] border border-[#e3efea] bg-[#eef6f3] dark:border-border dark:bg-surface-secondary">
             {hasMap ? <MapStrip lat={clinic.latitude!} lng={clinic.longitude!} /> : <span className="absolute inset-y-0 left-4 flex max-w-[55%] items-center text-xs text-accent-subtle"><span className="line-clamp-2">{clinic.address}</span></span>}
-            <span className="absolute right-3 top-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-semibold text-[#0e3b43] shadow-md dark:bg-surface dark:text-accent"><Navigation className="h-4 w-4" />{tr("pcViewOnMap")}</span>
-            {hasMap ? <span className="absolute bottom-1 left-2 text-[10px] text-[#4b6475]">© OpenStreetMap</span> : null}
+            <span className="absolute right-3 top-3 inline-flex h-8 items-center gap-1.5 rounded-full bg-white px-3 text-[12px] font-semibold text-[#13304a] shadow-md dark:bg-surface dark:text-accent"><Navigation className="h-4 w-4" />{tr("pcViewOnMap")}</span>
+            {hasMap ? <span className="absolute bottom-1 left-2 text-[10px] text-[#3a5468]">© OpenStreetMap</span> : null}
           </a>
 
           {/* Opening hours: one row, the week on demand (not in the design; owners need it before they go) */}
           <section className={cn(card, "px-3")}>
-            <div className="flex items-start gap-3 py-3">
+            <div className="flex items-center gap-3 py-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Clock className="h-[18px] w-[18px]" /></span>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <p className="text-[13.5px] font-bold text-[#0e3b43] dark:text-accent">{tr("openingHours")}</p>
-                  {hasOpeningHours(clinic.openingHours) && status.state !== "unknown" && (
-                    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold", status.state === "closed" ? "bg-danger-light text-danger-fg" : "bg-[#dff4ec] text-[#156b55] dark:bg-success/15 dark:text-success-fg")}>
-                      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-                      {status.state === "open" ? tr("closesAt").replace("{time}", formatTime(status.closesAt, locale)) : status.state === "always" ? tr("open24h") : tr("closedNow")}
-                    </span>
-                  )}
-                </div>
+                <p className="text-[13.5px] font-bold text-[#13304a] dark:text-accent">{tr("openingHours")}</p>
                 {!hasOpeningHours(clinic.openingHours) ? (
                   <p className="mt-0.5 text-xs text-accent-subtle">{tr("hoursNotAdded")}</p>
                 ) : clinic.openingHours?.alwaysOpen ? (
@@ -226,7 +203,7 @@ export function PhoneClinicDetails({ clinic, photos, onOpenPhoto, vetPhoto, book
       {tab === "services" && (
         <div className="space-y-3.5">
           <section className={cn(card, "p-4")}>
-            <h2 className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("phServicesTitle")}</h2>
+            <h2 className="text-[15px] font-bold text-[#13304a] dark:text-accent">{tr("phServicesTitle")}</h2>
             {services.length ? (
               <ul className="mt-3 grid grid-cols-3 gap-2 min-[400px]:grid-cols-4">
                 {services.map((s) => {
@@ -234,7 +211,7 @@ export function PhoneClinicDetails({ clinic, photos, onOpenPhoto, vetPhoto, book
                   return (
                     <li key={s} className={tile}>
                       <Icon aria-hidden="true" className="h-6 w-6 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
-                      <span className="line-clamp-2 w-full break-words text-[11.5px]/[1.25] text-[#0e3b43] dark:text-accent">{s}</span>
+                      <span className="line-clamp-2 w-full break-words text-[11.5px]/[1.25] text-[#13304a] dark:text-accent">{s}</span>
                     </li>
                   );
                 })}
@@ -242,7 +219,7 @@ export function PhoneClinicDetails({ clinic, photos, onOpenPhoto, vetPhoto, book
             ) : <p className="mt-2 text-[13px] text-accent-subtle">{tr("phNoServicesListed")}</p>}
           </section>
           <section className={cn(card, "p-4")}>
-            <h2 className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("phVetsTitle")}</h2>
+            <h2 className="text-[15px] font-bold text-[#13304a] dark:text-accent">{tr("phVetsTitle")}</h2>
             {clinic.surgeons.length ? (
               <ul className="mt-3 divide-y divide-border">
                 {clinic.surgeons.map((s) => (
@@ -297,7 +274,7 @@ function ExpandableText({ text, more, less, lines = 2, left }: { text: string; m
   }, [text, open]);
   return (
     <>
-      <p ref={ref} className={cn("mt-1 text-[12.5px]/[1.45] text-[#24485a] dark:text-accent-muted", !open && (lines === 3 ? "line-clamp-3" : "line-clamp-2"))}>{text}</p>
+      <p ref={ref} className={cn("mt-1 text-[12.5px]/[1.45] text-[#3a5468] dark:text-accent-muted", !open && (lines === 3 ? "line-clamp-3" : "line-clamp-2"))}>{text}</p>
       {(clamped || open) && (
         <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className={cn("mt-0.5 flex items-center gap-1 py-1.5 text-[12.5px] font-semibold", "text-[#156b55] dark:text-primary", left ? "mr-auto" : "ml-auto")}>
           {open ? less : more}<ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} />
@@ -311,8 +288,8 @@ export function Fact({ icon: Icon, title, detail, onClick }: { icon: typeof Star
   return (
     <button type="button" onClick={onClick} className="flex min-w-0 flex-col items-center gap-0.5 px-1.5 text-center">
       <Icon className="h-5 w-5 fill-[#156b55]/15 text-[#156b55] dark:text-primary" />
-      <span className="mt-0.5 w-full truncate text-[14px] font-bold text-[#0e3b43] dark:text-accent">{title}</span>
-      <span className="w-full truncate text-[12.5px] text-[#4b6475] dark:text-accent-muted">{detail}</span>
+      <span className="mt-0.5 w-full truncate text-[14px] font-bold text-[#13304a] dark:text-accent">{title}</span>
+      <span className="w-full truncate text-[12.5px] text-[#3a5468] dark:text-accent-muted">{detail}</span>
     </button>
   );
 }
@@ -398,13 +375,16 @@ function serviceIcon(name: string): LucideIcon {
 
 /** The clinic's main photo, full width; a count pill when there are more (tap opens the viewer). */
 function HeroPhoto({ photos, name, onOpen, compact }: { photos: string[] | null; name: string; onOpen: (i: number) => void; compact?: boolean }) {
-  if (photos === null) return <div className={cn("w-full animate-pulse rounded-[22px] bg-surface-tertiary", compact ? "h-full min-h-[120px]" : "aspect-[4/3]")} />;
-  if (photos.length === 0) return <div aria-hidden="true" className={cn("w-full overflow-hidden rounded-[22px]", compact ? "h-full min-h-[120px]" : "h-[36vw] max-h-[170px]")}><PlaceCover alt="" /></div>;
+  if (photos === null) return <div className={cn("w-full animate-pulse rounded-[22px] bg-surface-tertiary", compact ? "aspect-[4/3]" : "aspect-[4/3]")} />;
+  if (photos.length === 0) return <div aria-hidden="true" className={cn("w-full overflow-hidden rounded-[22px]", compact ? "aspect-[4/3]" : "h-[36vw] max-h-[170px]")}><PlaceCover alt="" /></div>;
   return (
     // The whole photo, never cropped: a blurred copy fills the frame behind it when its shape differs.
-    <button type="button" onClick={() => onOpen(0)} aria-label={name} className={cn("relative block w-full overflow-hidden bg-slate-900", compact ? "h-full min-h-[120px] rounded-[18px]" : "aspect-[16/10] rounded-[22px]")}>
-      <img src={photos[0]} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-xl" />
-      <img src={photos[0]} alt={name} className="relative h-full w-full object-contain" />
+    <button type="button" onClick={() => onOpen(0)} aria-label={name} className={cn("relative block w-full overflow-hidden bg-slate-900", compact ? "aspect-[4/3] rounded-[18px]" : "aspect-[16/10] rounded-[22px]")}>
+      {compact
+        // Beside the name: every clinic's photo in the same 4:3 frame (a tall photo used to stretch the frame)
+        ? <img src={photos[0]} alt={name} className="absolute inset-0 h-full w-full object-cover" />
+        : <><img src={photos[0]} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-70 blur-xl" />
+          <img src={photos[0]} alt={name} className="relative h-full w-full object-contain" /></>}
       {photos.length > 1 && <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-slate-900/55 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-[2px]"><ImageIcon className="h-3.5 w-3.5" />{photos.length}</span>}
     </button>
   );

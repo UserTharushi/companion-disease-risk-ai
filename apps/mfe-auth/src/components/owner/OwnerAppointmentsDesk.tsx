@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useUrlState } from "../../lib/use-url-state";
 import { ArrowRight, Building2, Calendar, CalendarClock, CalendarDays, CircleX, History, Info, MapPin, Mars, PawPrint, Star, Venus } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { PetAvatar } from "../PetAvatar";
@@ -20,9 +21,9 @@ type Pet = { name: string; species: string; breed: string; sex?: string; photoDa
 type Clinic = { name: string; address: string };
 
 const NAVY = "text-[#0f2a4d] dark:text-accent";
-const BODY = "text-[#3f5a92] dark:text-accent-muted";
+const BODY = "text-[#3a5468] dark:text-accent-muted";
 const GREEN = "text-[#156b55] dark:text-primary";
-const CTA = "bg-gradient-to-br from-[#0c8a74] to-[#087865] text-white dark:from-primary dark:to-primary";
+const CTA = "bg-gradient-to-br from-[#0c8a74] to-[#156b55] text-white dark:from-primary dark:to-primary";
 
 function Banner({ tr, latin }: { tr: Tr; latin: boolean }) {
   // Both pictures are 1353x166 at 1x: the 154px card plus 12px for the dog's head. From 1600px it is the design's own
@@ -38,7 +39,7 @@ function Banner({ tr, latin }: { tr: Tr; latin: boolean }) {
         <img src={artPlain} alt="" aria-hidden="true" className={cn(narrow, "-z-10")} />
         <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 hidden w-[55%] bg-gradient-to-r from-surface via-surface/85 to-transparent dark:block" />
         <div className="flex h-full items-center gap-7 px-6 max-[1599px]:gap-5">
-          <span className="hidden h-[clamp(76px,6.1vw,101px)] w-[clamp(76px,6.1vw,101px)] shrink-0 items-center justify-center rounded-[24px] bg-gradient-to-br from-[#c3eadb] to-[#d3f1e6] text-[#0b6f5f] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)] dark:from-primary/20 dark:to-primary/10 dark:text-primary xl:flex">
+          <span className="hidden h-[clamp(76px,6.1vw,101px)] w-[clamp(76px,6.1vw,101px)] shrink-0 items-center justify-center rounded-[24px] bg-gradient-to-br from-[#c3eadb] to-[#d3f1e6] text-[#156b55] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)] dark:from-primary/20 dark:to-primary/10 dark:text-primary xl:flex">
             <CalendarDays className="h-[60%] w-[60%]" strokeWidth={2} />
           </span>
           <div className={cn("min-w-0", latin ? "max-w-[230px] xl:max-w-[330px] min-[1400px]:max-w-[420px] min-[1600px]:max-w-none" : "max-w-[230px] xl:max-w-[300px] min-[1400px]:max-w-[400px] min-[1600px]:max-w-[480px]")}>
@@ -74,7 +75,7 @@ export function OwnerAppointmentsDesk({ tr, locale, appointments, groupOf, sorte
   dialogs: ReactNode;
 }) {
   const latin = locale.startsWith("en");
-  const [tab, setTab] = useState<Group>("upcoming");
+  const [tab, setTab] = useUrlState<Group>("at", "upcoming");
   const [help, setHelp] = useState(false);
   const count = (g: Group) => appointments.filter((a) => groupOf(a) === g).length;
   const shown = sorted.filter((a) => groupOf(a) === tab);
@@ -144,7 +145,7 @@ export function OwnerAppointmentsDesk({ tr, locale, appointments, groupOf, sorte
                       {a.canReview ? <button type="button" onClick={() => onRate(a)} className={cn("inline-flex min-h-8 items-center gap-1.5 text-[14px] font-semibold hover:underline", GREEN)}><Star className="h-4 w-4 fill-star text-star" />{tr("crRateVisit")}</button>
                         : null}
                     </span>
-                    <button type="button" onClick={() => onOpen(a)} className={cn("inline-flex min-h-[54px] items-center gap-2.5 rounded-full border-[1.5px] border-[#3c9a86] bg-white px-[30px] py-1 text-[16.5px] font-medium shadow-[0_2px_6px_rgba(14,59,67,0.05)] transition hover:bg-[#effaf6] dark:border-primary/60 dark:bg-transparent dark:hover:bg-surface-tertiary max-[1399px]:min-h-11 max-[1399px]:px-4 max-[1399px]:text-[14.5px]", NAVY)}>{tr("dkViewDetails")}<ArrowRight className={cn("h-5 w-5 shrink-0", GREEN)} /></button>
+                    <button type="button" onClick={() => onOpen(a)} className={cn("inline-flex min-h-[54px] items-center gap-2.5 rounded-full border-[1.5px] border-[#156b55] bg-white px-[30px] py-1 text-[16.5px] font-medium shadow-[0_2px_6px_rgba(14,59,67,0.05)] transition hover:bg-[#effaf6] dark:border-primary/60 dark:bg-transparent dark:hover:bg-surface-tertiary max-[1399px]:min-h-11 max-[1399px]:px-4 max-[1399px]:text-[14.5px]", NAVY)}>{tr("dkViewDetails")}<ArrowRight className={cn("h-5 w-5 shrink-0", GREEN)} /></button>
                   </div>
                   {menu(a)}
                 </div>

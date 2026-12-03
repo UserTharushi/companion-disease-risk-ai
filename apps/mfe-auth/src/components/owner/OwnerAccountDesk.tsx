@@ -41,7 +41,7 @@ function SolidPawIcon({ className }: { className?: string }) {
 
 export function OwnerAccountDesk({
   tr, locale, name, photoUrl, roleLabel, email, phone, dateOfBirth, address, lastLoginAt, stats, editing, editForm,
-  onEdit, onCloseEdit, onEditPhoto, onLogout,
+  onEdit, onCloseEdit, onEditPhoto, onLogout, title, subtitle, details, statIcons, help = true, extra,
 }: {
   tr: Tr; locale: string; name: string; photoUrl?: string; roleLabel: string;
   email: string; phone: string; dateOfBirth: string; address: string; lastLoginAt?: string;
@@ -51,6 +51,14 @@ export function OwnerAccountDesk({
   /** The existing profile form (ProfileDetailsCard), shown while editing. */
   editForm: ReactNode;
   onEdit: () => void; onCloseEdit: () => void; onEditPhoto: () => void; onLogout: () => void;
+  /** The vet (and any other role) reuses this page: its own banner words, its own profile fields (label, value)
+   *  instead of the owner's date of birth / address, its own stat icons, no shop help desk, and extra cards under
+   *  Profile Information (the vet's clinic boarding card). */
+  title?: string; subtitle?: string;
+  details?: Array<[string, string]>;
+  statIcons?: LucideIcon[];
+  help?: boolean;
+  extra?: ReactNode;
 }) {
   const [section, setSection] = useState<Section>("profile");
   const [changing, setChanging] = useState(false);
@@ -60,13 +68,13 @@ export function OwnerAccountDesk({
   const dob = dateOfBirth ? new Date(`${dateOfBirth}T00:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "";
   const lastLogin = lastLoginAt ? new Date(lastLoginAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   const openHelp = () => { listOrders().then(setOrders).catch(() => setOrders([])); setHelpOpen(true); };
-  const STAT_ICONS: LucideIcon[] = [PawPrint, CalendarDays, MessageCircleMore];
+  const STAT_ICONS: LucideIcon[] = statIcons ?? [PawPrint, CalendarDays, MessageCircleMore];
   const MENU: Array<[Section, LucideIcon, string]> = [
     ["profile", UserRound, tr("dacProfileInfo")],
     ["contact", Mail, tr("dacContact")],
     ["notifications", Bell, tr("dacNotifications")],
     ["security", ShieldCheck, tr("dacSecurity")],
-    ["help", Headphones, tr("dacHelp")],
+    ...(help ? [["help", Headphones, tr("dacHelp")] as [Section, LucideIcon, string]] : []),
   ];
 
   const value = (v: string) => (v ? <span className={cn("text-[16px]", NAVY)}>{v}</span> : <span className="text-[15px] italic text-accent-faint">{tr("pfNotGiven")}</span>);
@@ -92,8 +100,8 @@ export function OwnerAccountDesk({
         <div className="flex min-h-[clamp(128px,10.6vw,164px)] max-w-[52%] items-center gap-6 py-4 pl-6 pr-2">
           <span className={cn(DISC, "h-[100px] w-[100px] bg-[#d6efe4]")}><SolidPawIcon className="h-[52px] w-[52px]" /></span>
           <div className="min-w-0">
-            <h1 className={cn("text-[clamp(26px,2.2vw,34px)]/[1.15] font-bold tracking-tight [overflow-wrap:anywhere]", NAVY)}>{tr("dacTitle")}</h1>
-            <p className={cn("mt-1.5 text-[15.5px]/[1.4]", SUBT)}>{tr("dacSub")}</p>
+            <h1 className={cn("text-[clamp(26px,2.2vw,34px)]/[1.15] font-bold tracking-tight [overflow-wrap:anywhere]", NAVY)}>{title ?? tr("dacTitle")}</h1>
+            <p className={cn("mt-1.5 text-[15.5px]/[1.4]", SUBT)}>{subtitle ?? tr("dacSub")}</p>
           </div>
         </div>
       </section>
@@ -146,6 +154,13 @@ export function OwnerAccountDesk({
             <>
               <section className={cn(CARD, "p-6")}>
                 {head(UserRound, tr("dacProfileInfo"), tr("dacProfileInfoSub"), editBtn)}
+                {details ? (
+                  <dl className="mt-5 grid grid-cols-2 gap-x-8 gap-y-5">
+                    {details.map(([label, v]) => (
+                      <div key={label} className={cn("min-w-0", v.length > 60 && "col-span-2")}><dt className={cn("text-[14.5px]", SUBT)}>{label}</dt><dd className="mt-1 whitespace-pre-line break-words">{value(v)}</dd></div>
+                    ))}
+                  </dl>
+                ) : (<>
                 <dl className="mt-5 grid grid-cols-2 gap-x-8 border-b border-[#e8efec] pb-5 dark:border-border">
                   <div className="space-y-5 border-r border-[#e8efec] pr-8 dark:border-border">
                     <div><dt className={cn("text-[14.5px]", SUBT)}>{tr("dacFullName")}</dt><dd className="mt-1">{value(name)}</dd></div>
@@ -160,14 +175,16 @@ export function OwnerAccountDesk({
                   <span className={cn(DISC, "h-12 w-12 bg-[#eef6f3] dark:bg-surface-secondary")}><MapPin className="h-5 w-5" /></span>
                   <div className="min-w-0"><p className={cn("text-[14.5px]", SUBT)}>{tr("dacAddress")}</p><p className="mt-0.5">{value(address)}</p></div>
                 </div>
+                </>)}
               </section>
+              {extra}
 
             </>
           ) : section === "contact" ? (
             <section className={cn(CARD, "p-6")}>
               {head(Mail, tr("dacContact"), tr("dacContactSub"), editBtn)}
               <dl className="mt-5 divide-y divide-[#e8efec] dark:divide-border">
-                {([[Mail, tr("dacEmail"), email], [Phone, tr("dacPhone"), phone ? formatPhone(phone) : ""], [MapPin, tr("dacAddress"), address]] as const).map(([Icon, label, v]) => (
+                {([[Mail, tr("dacEmail"), email], [Phone, tr("dacPhone"), phone ? formatPhone(phone) : ""], ...(details ? [] : [[MapPin, tr("dacAddress"), address]])] as Array<[LucideIcon, string, string]>).map(([Icon, label, v]) => (
                   <div key={label} className="flex items-center gap-4 py-4">
                     <span className={cn(DISC, "h-12 w-12 bg-[#eef6f3] dark:bg-surface-secondary")}><Icon className="h-5 w-5" /></span>
                     <div className="min-w-0"><dt className={cn("text-[14.5px]", SUBT)}>{label}</dt><dd className="mt-0.5 break-words">{value(v)}</dd></div>
@@ -210,7 +227,7 @@ export function OwnerAccountDesk({
             </>
           )}
 
-          {!editing && section !== "help" && (
+          {!editing && help && section !== "help" && (
             <div className="flex items-center gap-4 rounded-[20px] bg-[#e8f6f0] px-5 py-3.5 dark:bg-surface-secondary">
               <ShieldCheck className="h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
               <p className={cn("min-w-0 flex-1 text-[15px]", NAVY)}>{tr("dacNeedHelp")}</p>

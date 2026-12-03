@@ -27,3 +27,17 @@ export function PhoneAuthFooter({ kind, children }: { kind: keyof typeof WAVES; 
     </div>
   );
 }
+
+/**
+ * Phones: a design's own footer picture (waves, paws and the hand-written line), across the whole screen. The words
+ * are part of the picture, so Sinhala / Tamil get the same picture without them (the handwriting font has no
+ * Sinhala / Tamil letters); `base` is the picture's bottom colour, carried on under the home indicator.
+ */
+export function PhoneArtFooter({ art, plain, base, english, className }: { art: string; plain: string; base: string; english: boolean; className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn("relative left-1/2 mt-auto w-screen shrink-0 -translate-x-1/2 lg:hidden", className)} style={{ backgroundColor: base }}>
+      <img src={english ? art : plain} alt="" className="block h-auto w-full select-none dark:[filter:brightness(0.55)_saturate(1.2)]" />
+      <div style={{ height: "env(safe-area-inset-bottom)" }} />
+    </div>
+  );
+}

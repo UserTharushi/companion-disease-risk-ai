@@ -28,7 +28,6 @@ export function BookingConfirmDialog({
     <Dialog open={open} onOpenChange={(o) => { if (!o && !busy) onCancel(); }}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary"><CalendarDays className="h-6 w-6" /></div>
           <DialogTitle>{tr("confirmBookingTitle")}</DialogTitle>
           <DialogDescription>{tr("confirmBookingIntro")}</DialogDescription>
         </DialogHeader>
@@ -37,15 +36,15 @@ export function BookingConfirmDialog({
           <div className="mt-4 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface-secondary/50 text-sm">
             <div className={row}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><PawPrint className="h-4 w-4 fill-current" /></span>
-              <span className="min-w-0 flex-1"><span className="block text-xs text-accent-subtle">{tr("petSingular")}</span><span className="block truncate font-semibold text-accent">{details.pet}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs text-accent-subtle">{tr("petSingular")}</span><span className="block break-words font-semibold text-accent">{details.pet}</span></span>
             </div>
             <div className={row}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"><Hospital className="h-4 w-4" /></span>
-              <span className="min-w-0 flex-1"><span className="block text-xs text-accent-subtle">{tr("clinic")}</span><span className="block truncate font-semibold text-accent">{details.clinic}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs text-accent-subtle">{tr("clinic")}</span><span className="block break-words font-semibold text-accent">{details.clinic}</span></span>
             </div>
             <div className={row}>
               <VetAvatar name={details.vet} photoUrl={details.vetPhoto} className="h-9 w-9 text-xs" />
-              <span className="min-w-0 flex-1"><span className="block text-xs text-accent-subtle">{tr("veterinarian")}</span><span className="block truncate font-semibold text-accent">{details.vet}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-xs text-accent-subtle">{tr("veterinarian")}</span><span className="block break-words font-semibold text-accent">{details.vet}</span></span>
             </div>
             <div className={row}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fde9c8] text-[#c2700c] dark:bg-warning/15 dark:text-warning-fg"><CalendarDays className="h-4 w-4" /></span>

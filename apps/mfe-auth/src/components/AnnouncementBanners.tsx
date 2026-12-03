@@ -74,7 +74,10 @@ export function AnnouncementBanners({ className }: { className?: string }) {
               ) : (
                 <p className={cn("font-semibold", warning ? "text-warning-fg" : "text-info-fg")}>{tr("announcementLabel")}</p>
               )}
-              <p className="mt-0.5 break-words text-sm text-accent-muted max-sm:line-clamp-2 max-sm:text-[12.5px]/[1.3]">{a.body}</p>
+              {/* A message that only repeats the title is not shown twice. */}
+              {a.title && a.title.trim().toLowerCase().replace(/[.!]+$/, "") === a.body.trim().toLowerCase().replace(/[.!]+$/, "") ? null : (
+                <p className="mt-0.5 break-words text-sm text-accent-muted max-sm:line-clamp-2 max-sm:text-[12.5px]/[1.3]">{a.body}</p>
+              )}
             </div>
             <button
               type="button"

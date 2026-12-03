@@ -63,7 +63,7 @@ export function GoogleSignInButton({ language, label, onToken, onFail, className
         onClick={withoutGoogle}
         tabIndex={usable ? -1 : undefined}
         aria-hidden={usable || undefined}
-        className="flex h-full w-full items-center justify-center gap-3 rounded-full bg-white px-4 text-[14.5px] font-medium text-[#163a44] ring-1 ring-inset ring-[#2b8f6f] transition-colors group-focus-within:ring-2 group-hover:bg-[#f2faf6] dark:bg-surface dark:text-accent dark:ring-primary dark:group-hover:bg-surface-secondary lg:text-[16px]"
+        className="flex h-full w-full items-center justify-center gap-3 rounded-full bg-white px-4 text-[14.5px] font-medium text-[#13304a] ring-1 ring-inset ring-[#156b55] transition-colors group-focus-within:ring-2 group-hover:bg-[#f2faf6] dark:bg-surface dark:text-accent dark:ring-primary dark:group-hover:bg-surface-secondary lg:text-[16px]"
       >
         <GoogleMark className="h-[21px] w-[21px] shrink-0 lg:h-6 lg:w-6" />{label}
       </button>

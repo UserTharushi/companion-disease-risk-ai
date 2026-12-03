@@ -1,8 +1,11 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { FormShell } from "../ui/form-shell";
+import { ShopTiles } from "./PhoneShop";
+import { tileMatches, tileOf, SHOP_TILES, type ShopTile } from "./ShopUI";
 import { nameCaseOnInput } from "../../lib/name-case";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  ArrowLeft, ArrowUpDown, CalendarDays, Check, ChevronLeft, Download, History, ChevronRight, CircleCheck, CircleX, Clock, Copy, CreditCard, Eye, FileImage, Gift, Heart, ImagePlus, Info, Landmark, LayoutGrid, Loader2, MapPin, Package, Pencil, Phone, Plus, Save,
+  ArrowLeft, ArrowUpDown, CalendarDays, Check, ChevronLeft, History, ChevronRight, CircleCheck, CircleX, Clock, Copy, CreditCard, Eye, FileImage, Gift, Heart, ImagePlus, Info, Landmark, LayoutGrid, Loader2, MapPin, Package, Pencil, Phone, Plus, Save,
   Search, Settings, ShoppingBag, ShoppingCart, Trash2, Truck, User, Wallet, X,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -17,10 +20,14 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
-import { EmptyState, FeatureBanner, Skeleton } from "../ui/page";
+import { EmptyState, Skeleton } from "../ui/page";
 import { useIsPhone } from "../../lib/use-phone";
-import { PhoneListHeading, PhoneChips, PhoneDetailPage, PhonePillTabs, PhoneSearch, VetPageCard } from "../ui/role-phone";
-import shopCardArt from "../../assets/images/shop-card-art.webp";
+import { PhoneDetailPage, PhonePillTabs, PhoneSearch } from "../ui/role-phone";
+import { AD_CARD, AD_NAVY, AD_SUB, AdminDeskBanner, AdminFilterMenu, AdminHero, AdminNoteCard } from "../admin/AdminPhone";
+import { AdminStatCard } from "../admin/AdminOverview";
+import admShopDesk from "../../assets/images/adm-shop-desk-d2.webp";
+import admShopStrip from "../../assets/images/adm-shop-strip-d2.webp";
+import admShopArt from "../../assets/images/adm-shop-card-d2.webp";
 import { SelectField } from "../ui/select-field";
 import { DateRangeFilter, FilterSelect, MoreMenu, SortHeader, inDateRange, type SortDir } from "../admin/AdminUI";
 import { textareaClass } from "../boarding/StayDialogs";
@@ -30,7 +37,7 @@ import { CardBrandLogo } from "./CardBrandLogo";
 import { HIGHLIGHT_ICON } from "./ProductPage";
 
 type View = "orders" | "products" | "settings";
-type OrderFilter = "all" | "attention" | OrderStatus;
+type OrderFilter = "all" | "attention" | "open" | OrderStatus;
 type PayFilter = "all" | "bank_transfer" | "card";
 type SortKey = "order" | "customer" | "total" | "payment" | "status" | "date";
 
@@ -96,17 +103,41 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
   return (
     <div className="animate-in space-y-5 max-sm:space-y-3">
       {isPhone
-        ? <VetPageCard art={shopCardArt} clear={0.533} overflow={0.0734} ratio={0.1572} from="#e8f7f1" to="#cdf0e2" icon={ShoppingCart} iconStyle="solid" title={tr(view === "products" ? "shProdBannerTitle" : "shAdmTitle")} subtitle={tr(view === "products" ? "shProdBannerSub" : "phAdmShopSub")} />
-        : view === "products"
-        ? <FeatureBanner icon={ShoppingBag} title={tr("shProdBannerTitle")} subtitle={tr("shProdBannerSub")} />
-        : <FeatureBanner icon={ShoppingBag} title={tr("shAdmTitle")} subtitle={tr("shAdmBannerSub")} />}
+        ? (
+          /* "SathSuwā Pet Shop Dashboard.png": art card; its button switches between orders, products and settings
+             (the design's "Shop Smart"). */
+          <AdminHero wide={3}
+            art={admShopArt} ratio={0.3424} left={0.22} clear={0.57}
+            title={tr(view === "products" ? "shProdBannerTitle" : view === "settings" ? "shTabSettings" : "shAdmTitle")}
+            subtitle={tr(view === "products" ? "shProdBannerSub" : view === "settings" ? "d2ShopSettingsSub" : "d2ShopSub")}
+          />
+        )
+        : (
+          /* "Pastel Green Pet Shop Dashboard.png": the design's banner, title and line, Add Product. */
+          <AdminDeskBanner
+            art={admShopDesk} ratio={0.1451} left={0.105} clear={0.63}
+            title={tr(view === "products" ? "shProdBannerTitle" : view === "settings" ? "shTabSettings" : "shAdmTitle")}
+            subtitle={tr(view === "products" ? "shProdBannerSub" : view === "settings" ? "d2ShopSettingsSub" : "shAdmBannerSub")}
+            action={view === "orders" ? <Button className="h-11 rounded-full px-5" onClick={() => setView("products")}><Plus />{tr("d2AddProduct")}</Button> : undefined}
+          />
+        )}
       {settings && !settings.bankReady && (
         <p className="rounded-xl bg-warning-light px-4 py-3 text-sm text-warning-fg">{tr("shSetupFirst")}</p>
       )}
 
       {/* Icon tabs, as in the design (phones: the app's thin underline tabs) */}
       {isPhone ? (
-        <PhonePillTabs<View> wideIcons value={view} onChange={setView} tabs={tabs.map((t) => ({ key: t.value, label: t.label, icon: t.value === "settings" ? Settings : t.icon, count: t.count }))} />
+        <PhonePillTabs<View>
+          solid
+          label={tr("shTitle")}
+          value={view}
+          onChange={setView}
+          tabs={[
+            { key: "orders", icon: ShoppingCart, label: tr("shTabOrdersAdmin"), count: toCheck || undefined },
+            { key: "products", icon: Package, label: tr("d3Items"), count: products ? products.length : undefined },
+            { key: "settings", icon: Settings, label: tr("shTabSettings") },
+          ]}
+        />
       ) : (
       <div role="tablist" aria-label={tr("shTitle")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto max-sm:rounded-full max-sm:p-1 [scrollbar-width:none]">
         {tabs.map(({ value, label, icon: Icon, count }) => {
@@ -120,7 +151,7 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
               onClick={() => setView(value)}
               className={cn(
                 "flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold transition-colors sm:flex-none sm:gap-2 sm:px-5 sm:text-[15px] max-sm:min-h-10 max-sm:min-w-0 max-sm:whitespace-normal max-sm:rounded-full max-sm:px-2 max-sm:text-[13px] max-sm:leading-tight max-[359px]:text-[12px] max-sm:[&>svg]:h-4 max-sm:[&>svg]:w-4 max-[359px]:[&>svg]:hidden",
-                active ? "bg-[#156b55] text-white shadow-sm dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent",
+                active ? "bg-[#156b55] text-white shadow-sm dark:bg-primary" : "text-[#13304a] hover:bg-surface-secondary dark:text-accent",
               )}
             >
               <Icon className="h-5 w-5" strokeWidth={1.75} />{label}
@@ -131,7 +162,7 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
       </div>
       )}
 
-      {view === "orders" && <AdminOrders orders={orders} onChanged={() => { loadOrders(); loadProducts(); }} />}
+      {view === "orders" && <AdminOrders orders={orders} onChanged={() => { loadOrders(); loadProducts(); }} onProducts={() => setView("products")} />}
       {view === "products" && <AdminProducts products={products} onChanged={loadProducts} />}
       {view === "settings" && <AdminSettings settings={settings} onSaved={setSettings} />}
     </div>
@@ -150,7 +181,7 @@ function nextStep(status: OrderStatus): { to: OrderStatus; labelKey: string; ico
 }
 const CANCELLABLE: OrderStatus[] = ["awaiting_payment", "payment_submitted", "paid", "packed"];
 
-function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChanged: () => void }) {
+function AdminOrders({ orders, onChanged, onProducts }: { orders: ShopOrder[] | null; onChanged: () => void; onProducts?: () => void }) {
   const { tr, language, locale } = useShopTr();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<OrderFilter>("all");
@@ -193,7 +224,7 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
 
   const isPhone = useIsPhone();
   // Phones, "All": orders grouped by what they need (newest first within each group).
-  const listed = isPhone && filter === "all" ? [...shown].sort((a, b) => orderGroup(a) - orderGroup(b)) : shown;
+  const listed = shown;
   const pages = Math.max(1, Math.ceil(listed.length / PAGE_SIZE));
   const current = Math.min(page, pages);
   const rows = listed.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
@@ -237,42 +268,44 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
   const PayIcon = ({ o }: { o: ShopOrder }) => o.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} /> : <Landmark className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} />;
   const payLabel = (o: ShopOrder) => tr(o.paymentMethod === "card" ? "shAdmPayCard" : "shAdmPayBank");
   const grid = "lg:grid lg:grid-cols-[150px_minmax(0,1.25fr)_minmax(0,1.2fr)_110px_minmax(0,1fr)_170px_110px_120px] lg:items-center lg:gap-3";
-  // Export: the orders matching the current filters, as a CSV file.
-  const exportCsv = () => {
-    const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-    const lines = [
-      [tr("shColOrder"), tr("shColDate"), tr("shColCustomer"), tr("phone"), tr("shColItems"), tr("shColTotal"), tr("shColPayment"), tr("shColStatus")].map(cell).join(","),
-      ...shown.map((o) => [
-        o.orderNumber, new Date(o.createdAt).toISOString().slice(0, 16).replace("T", " "), o.ownerName || o.delivery.name, o.delivery.phone,
-        o.items.map((i) => `${i.qty} x ${i.name}`).join("; "), o.total, payLabel(o), tr(`shAdmSt_${o.status}`),
-      ].map(cell).join(",")),
-    ];
-    const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `sathsuwa-orders-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+
 
   return (
     <section className={isPhone ? undefined /* phones: no outer panel — cards sit on the page, as in the design */ : "rounded-[20px] border border-[#e3efea] bg-surface p-3 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:p-4"}>
+      {/* Desktop: Total / Pending / Completed, as drawn (they also filter) */}
+      {!isPhone && (
+        <div className="mb-4 grid grid-cols-3 gap-3">
+          <AdminStatCard tint="mint" icon={ShoppingBag} value={orders ? orders.length : "–"} label={tr("d2TotalOrders")} onClick={() => setFilter("all")} />
+          <AdminStatCard tint="sun" icon={Clock} value={orders ? orders.filter((o) => match(o, "open")).length : "–"} label={tr("d2PendingOrders")} onClick={() => setFilter("open")} />
+          <AdminStatCard tint="blue" icon={CircleCheck} value={orders ? orders.filter((o) => o.status === "delivered").length : "–"} label={tr("d2CompletedOrders")} onClick={() => setFilter("delivered")} />
+        </div>
+      )}
       {/* Filters */}
       {isPhone ? (
-        <div className="space-y-2.5">
-          <PhoneSearch value={query} onChange={setQuery} placeholder={tr("shSearchOrdersPh")}>
-            <button type="button" aria-label={tr("shExport")} title={tr("shExport")} disabled={!shown.length} onClick={exportCsv} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#e3ece9] bg-surface text-[#0d2a4a] shadow-[0_2px_8px_rgba(14,59,67,0.05)] disabled:text-accent-faint dark:border-border dark:text-accent"><Download className="h-5 w-5" /></button>
-          </PhoneSearch>
-          <PhoneChips<OrderFilter>
-            value={filter}
-            onChange={setFilter}
+        <div className="space-y-3">
+          {/* Four tinted tiles that also filter, then the status pills, search + Filter (payment) + export. */}
+          <PhonePillTabs<OrderFilter>
+            solid
             label={tr("shAllStatuses")}
-            options={[
-              { key: "all", label: tr("filterAll"), count: (orders ?? []).length },
-              { key: "attention", label: tr("shNeedsAction"), count: (orders ?? []).filter((o) => match(o, "attention")).length },
-              ...(["awaiting_payment", "shipped", "delivered", "cancelled"] as const).map((st) => ({ key: st, label: tr(`shAdmSt_${st}`), count: (orders ?? []).filter((o) => o.status === st).length })),
+            value={filter === "attention" || filter === "awaiting_payment" || filter === "payment_submitted" || filter === "paid" || filter === "packed" || filter === "shipped" ? "open" : filter}
+            onChange={setFilter}
+            tabs={[
+              { key: "all", icon: LayoutGrid, label: tr("filterAll") },
+              { key: "open", icon: Clock, tone: "text-[#f59e0b]", label: tr("phPendingShort") },
+              { key: "delivered", icon: CircleCheck, tone: "text-[#22a06b]", label: tr("shAdmSt_delivered") },
+              { key: "cancelled", icon: CircleX, tone: "text-[#e5484d]", label: tr("shAdmSt_cancelled") },
             ]}
           />
+          <PhoneSearch value={query} onChange={setQuery} placeholder={tr("d2SearchOrders")}>
+            <AdminFilterMenu
+              label={tr("d2Filter")}
+              active={pay !== "all" || filter === "attention"}
+              groups={[
+                { label: tr("shColStatus"), value: filter === "attention" ? "attention" : "any", onChange: (k) => setFilter(k === "attention" ? "attention" : "all"), options: [{ key: "any", label: tr("shAllStatuses") }, { key: "attention", label: tr("shNeedsAction") }] },
+                { label: tr("shColPayment"), value: pay, onChange: (k) => setPay(k as PayFilter), options: [{ key: "all", label: tr("shAllPayments") }, { key: "bank_transfer", label: tr("shAdmPayBank") }, { key: "card", label: tr("shAdmPayCard") }] },
+              ]}
+            />
+          </PhoneSearch>
         </div>
       ) : (
       <div className="flex flex-wrap gap-2.5">
@@ -318,61 +351,65 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
       ) : (
         <>
           {/* Column headings (wide screens) */}
-          <div className={cn("mt-4 hidden rounded-xl bg-[#f3f9f7] px-4 py-2.5 text-xs font-semibold text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted", grid)}>
+          <div className={cn("mt-4 hidden rounded-xl bg-[#f3f9f7] px-4 py-2.5 text-xs font-semibold text-[#13304a] dark:bg-surface-secondary dark:text-accent-muted", grid)}>
             {head("order", "shColOrder")}{head("customer", "shColCustomer")}<span className="font-semibold">{tr("shColItems")}</span>{head("total", "shColTotal")}
             {head("payment", "shColPayment")}{head("status", "shColStatus")}{head("date", "shColDate")}<span className="font-semibold">{tr("shColActions")}</span>
           </div>
           <ul className="mt-2.5 space-y-2.5 max-sm:mt-3 max-sm:space-y-2">
-            {rows.map((o, oi) => {
+            {rows.map((o) => {
               const placed = when(o.createdAt);
               const name = o.ownerName || o.delivery.name;
               const step = nextStep(o.status);
               if (isPhone) {
+                // Order card (design): order number pill + status; first product photo | name, ⋮, qty • price, date,
+                // payment; View order details | the next step.
                 const first = o.items[0];
-                const groupStart = filter === "all" && (oi === 0 || orderGroup(rows[oi - 1]) !== orderGroup(o));
+                const nextLabel = o.status === "payment_submitted" ? tr("shCheckPayment") : step ? tr(step.labelKey) : null;
                 return (
-                  <Fragment key={o.id}>
-                  {groupStart && (
-                    <li className={cn(oi > 0 && "pt-1.5")}>
-                      <PhoneListHeading title={tr(ORDER_GROUP_LABEL[orderGroup(o)])} count={listed.filter((x) => orderGroup(x) === orderGroup(o)).length} />
-                    </li>
-                  )}
-                  {/* Order card (design): number + status; date and customer; the first item | Total; View Order Details */}
-                  <li className="rounded-[18px] border border-[#e8f0ed] bg-surface p-3 shadow-[0_4px_14px_rgba(14,59,67,0.05)] dark:border-border">
-                    <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                      <span className="whitespace-nowrap text-[15px] font-bold text-[#0d2a4a] dark:text-accent">#{o.orderNumber}</span>
+                  <li key={o.id} className={cn(AD_CARD, "p-3")}>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-[#e6f5ee] px-2.5 py-1 text-[12.5px] font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary"><ShoppingBag className="h-3.5 w-3.5 shrink-0" />#{o.orderNumber}</span>
                       <AdminStatus status={o.status} small phone />
                     </div>
-                    <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px] text-[#2d3b55] dark:text-accent-subtle">
-                      <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{placed.date}</span>
-                      <span className="inline-flex min-w-0 items-center gap-1"><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{name}</span></span>
-                    </p>
-                    <div className="mt-2 flex items-center gap-2.5">
-                      <span className="h-14 w-16 shrink-0 overflow-hidden rounded-[12px] bg-[#eaf6f0] p-1 dark:bg-surface-secondary"><ProductImage src={first?.thumbnail} category="accessories" alt="" className="h-full w-full object-contain" /></span>
-                      <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 text-[13.5px] font-medium leading-snug text-[#0d2a4a] dark:text-accent">{first?.name}{o.items.length > 1 ? <span className="font-normal text-accent-subtle"> {fill(tr("shMoreItems"), { n: String(o.items.length - 1) })}</span> : null}</span>
-                        {first ? <span className="mt-0.5 block text-[12.5px] text-[#2d3b55] dark:text-accent-subtle">{fill(tr("shQtyPrice"), { n: String(first.qty), price: formatLKR(first.price, language) })}</span> : null}
+                    <div className="mt-2.5 flex items-start gap-3">
+                      <span className="relative h-[84px] w-[84px] shrink-0 overflow-hidden rounded-[16px] bg-[#eef7f2] p-1.5 dark:bg-surface-secondary">
+                        <ProductImage src={first?.thumbnail} category="accessories" alt="" className="h-full w-full object-contain" />
+                        {o.items.length > 1 ? <span className="absolute bottom-1 right-1 rounded-full bg-[#156b55] px-1.5 text-[11px] font-bold text-white">+{o.items.length - 1}</span> : null}
                       </span>
-                      <span className="shrink-0 border-l border-[#e6ecea] pl-2.5 text-right dark:border-border">
-                        <span className="block text-xs text-[#2d3b55] dark:text-accent-subtle">{tr("shTotal")}</span>
-                        <span className="block text-[15px] font-bold tabular-nums text-[#156b55] dark:text-primary">{formatLKR(o.total, language)}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-start gap-1">
+                          <span className={cn("line-clamp-2 min-w-0 flex-1 text-[14.5px] font-bold leading-snug", AD_NAVY)}>{first?.name}</span>
+                          <span className="-mr-2 -mt-1 [&_button]:h-8 [&_button]:w-7 [&_button]:border-0 [&_button]:bg-transparent [&_button]:shadow-none">
+                            <MoreMenu
+                              label={tr("moreActions")}
+                              actions={[
+                                { icon: Copy, label: tr("shCopyOrder"), onSelect: () => void copyNumber(o) },
+                                CANCELLABLE.includes(o.status) ? { icon: X, label: tr("shCancelOrder"), onSelect: () => setNoteFor({ order: o, kind: "cancel" }), danger: true } : null,
+                              ]}
+                            />
+                          </span>
+                        </span>
+                        {first ? <span className={cn("mt-0.5 block text-[12.5px]", AD_SUB)}>{fill(tr("d2QtyPrice"), { n: String(first.qty), price: formatLKR(o.total, language) })}</span> : null}
+                        <span className={cn("mt-1 flex min-w-0 items-center gap-1.5 text-[12px]", AD_SUB)}><CalendarDays className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{placed.date} · {o.ownerName || o.delivery.name}</span></span>
+                        <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px]", AD_SUB)}><PayIcon o={o} /><span className="truncate">{payLabel(o)}</span></span>
                       </span>
                     </div>
-                    <div className="mt-2.5 flex gap-2">
-                      <button type="button" onClick={() => setViewing(o)} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full border border-[#8fcfb4] px-2 py-1 text-center text-[13px] font-medium leading-tight text-[#156b55] dark:border-primary dark:text-primary"><Eye className="h-4 w-4 shrink-0" /><span className="min-w-0">{tr("shViewOrderDetails")}</span></button>
-                      {o.status === "payment_submitted" && (
-                        <button type="button" onClick={() => setChecking(o)} className="inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-2 py-1 text-center text-[13px] font-medium leading-tight text-white dark:bg-primary"><Check className="h-4 w-4 shrink-0" /><span className="min-w-0">{tr("shCheckPayment")}</span></button>
-                      )}
+                    <div className={cn("mt-2.5 grid gap-2.5", nextLabel ? "grid-cols-2" : "grid-cols-1")}>
+                      <button type="button" onClick={() => setViewing(o)} className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#bfe3d1] bg-surface px-1.5 py-1 text-center text-[12px] font-semibold leading-tight text-[#156b55] dark:border-border dark:text-primary"><Eye className="h-3.5 w-3.5 shrink-0 max-[379px]:hidden" /><span className="min-w-0 truncate">{tr("shViewOrderDetails")}</span></button>
+                      {nextLabel ? (
+                        <button type="button" disabled={busy === o.id} onClick={() => (o.status === "payment_submitted" ? setChecking(o) : step && void advance(o, step.to))} className="inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-2 py-1 text-center text-[12.5px] font-semibold leading-tight text-white shadow-[0_4px_10px_rgba(21,107,85,0.25)] disabled:opacity-60 dark:bg-primary">
+                          {o.status === "payment_submitted" ? <Check className="h-4 w-4 shrink-0" /> : step ? <step.icon className="h-4 w-4 shrink-0" /> : null}<span className="min-w-0">{nextLabel}</span>
+                        </button>
+                      ) : null}
                     </div>
                   </li>
-                  </Fragment>
                 );
               }
               return (
                 <li key={o.id} className={cn("grid grid-cols-2 gap-3 rounded-xl border border-[#e3efea] bg-surface px-4 py-3.5 dark:border-border", grid)}>
                   {/* Order */}
                   <div className="col-span-2 min-w-0 lg:col-span-1">
-                    <p className="flex items-center gap-1.5 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+                    <p className="flex items-center gap-1.5 text-[14px] font-semibold text-[#13304a] dark:text-accent">
                       #{o.orderNumber}
                       <button type="button" onClick={() => void copyNumber(o)} aria-label={tr("shCopyOrder")} className="rounded p-1 text-accent-faint hover:bg-surface-secondary hover:text-accent"><Copy className="h-3.5 w-3.5" /></button>
                     </p>
@@ -382,7 +419,7 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
                   <div className="col-span-2 flex min-w-0 items-center gap-2.5 lg:col-span-1">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{name.trim().charAt(0).toUpperCase() || "?"}</span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[14px] font-medium text-[#0e3b43] dark:text-accent">{name}</span>
+                      <span className="block truncate text-[14px] font-medium text-[#13304a] dark:text-accent">{name}</span>
                       <span className="flex items-center gap-1 text-xs text-accent-subtle"><Phone className="h-3 w-3 shrink-0" /><span className="truncate">{o.delivery.phone}</span></span>
                     </span>
                   </div>
@@ -398,16 +435,16 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
                     {o.items.length > 3 && <span className="rounded-full bg-surface-secondary px-2 py-1 text-xs text-accent-muted">{fill(tr("shMoreItems"), { n: String(o.items.length - 3) })}</span>}
                   </div>
                   {/* Total */}
-                  <p className="text-[14px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{formatLKR(o.total, language)}</p>
+                  <p className="text-[14px] font-bold tabular-nums text-[#13304a] dark:text-accent">{formatLKR(o.total, language)}</p>
                   {/* Payment */}
-                  <p className="flex min-w-0 items-center gap-2 text-[12px] text-[#4b6475] dark:text-accent-muted">
+                  <p className="flex min-w-0 items-center gap-2 text-[12px] text-[#3a5468] dark:text-accent-muted">
                     <PayIcon o={o} />
                     <span className="truncate">{payLabel(o)}</span>
                   </p>
                   {/* Status */}
                   <div><AdminStatus status={o.status} /></div>
                   {/* Date */}
-                  <p className="hidden text-xs text-[#4b6475] dark:text-accent-muted lg:block">{placed.date}<br />{placed.time}</p>
+                  <p className="hidden text-xs text-[#3a5468] dark:text-accent-muted lg:block">{placed.date}<br />{placed.time}</p>
                   {/* Actions */}
                   <div className="col-span-2 flex items-center justify-end gap-1 lg:col-span-1">
                     <Button size="sm" className="h-9 flex-1 rounded-full px-6 lg:flex-none" onClick={() => setViewing(o)}>{tr("shView")}</Button>
@@ -445,6 +482,25 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
         </>
       )}
 
+      {!isPhone && onProducts && (
+        /* "Happy Shopping!" strip at the foot of the design */
+        <div className="relative isolate mt-4 grid overflow-hidden rounded-[20px] bg-[#eaf7f1] dark:bg-surface-tertiary">
+          <img src={admShopStrip} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-full w-auto max-w-none select-none dark:opacity-50" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 pr-[34%]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-[#156b55] shadow-sm dark:bg-surface dark:text-primary"><ShoppingBag className="h-5 w-5" /></span>
+            <div className="min-w-0 flex-1 basis-48">
+              <p className={cn("text-[16px] font-bold", AD_NAVY)}>{tr("d2HappyShop")}</p>
+              <p className={cn("text-[13px]", AD_SUB)}>{tr("d2HappyShopSub")}</p>
+            </div>
+            <Button className="h-10 shrink-0 rounded-full px-5" onClick={onProducts}>{tr("shTabProducts")}<ChevronRight /></Button>
+          </div>
+        </div>
+      )}
+      {isPhone && onProducts && (
+        <div className="mt-3">
+          <AdminNoteCard icon={<span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-[#156b55] shadow-sm dark:bg-surface dark:text-primary"><ShoppingBag className="h-6 w-6" /></span>} title={tr("d2ShopNote")} sub={tr("d2ShopNoteSub")} action={tr("shTabProducts")} onClick={onProducts} />
+        </div>
+      )}
       <OrderDetailsDialog
         order={viewing}
         busy={busy === viewing?.id}
@@ -475,16 +531,10 @@ function AdminOrders({ orders, onChanged }: { orders: ShopOrder[] | null; onChan
   );
 }
 
-/** Phone grouping: what needs doing first, finished and cancelled last. */
-const ORDER_GROUP_LABEL = ["shNeedsAction", "shAdmSt_awaiting_payment", "shAdmSt_shipped", "shAdmSt_delivered", "shAdmSt_cancelled"];
-function orderGroup(o: ShopOrder): number {
-  if (["payment_submitted", "paid", "packed"].includes(o.status)) return 0;
-  return o.status === "awaiting_payment" ? 1 : o.status === "shipped" ? 2 : o.status === "delivered" ? 3 : 4;
-}
-
 function match(o: ShopOrder, f: OrderFilter) {
   if (f === "all") return true;
   if (f === "attention") return ["payment_submitted", "paid", "packed"].includes(o.status);
+  if (f === "open") return o.status !== "delivered" && o.status !== "cancelled";
   return o.status === f;
 }
 
@@ -522,8 +572,8 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
             <section className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#eef8f4] to-[#e1f2ea] p-3.5 dark:from-surface-secondary dark:to-surface">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface text-[#156b55] shadow-xs dark:text-primary"><ShoppingCart className="h-5 w-5" /></span>
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shOrderDetails")}</p>
-                <p className="flex items-center gap-1.5 text-xs text-[#4b6475] dark:text-accent-muted"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{new Date(order.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+                <p className="text-[15px] font-bold text-[#13304a] dark:text-accent">{tr("shOrderDetails")}</p>
+                <p className="flex items-center gap-1.5 text-xs text-[#3a5468] dark:text-accent-muted"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{new Date(order.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</p>
               </div>
               <AdminStatus status={order.status} small />
             </section>
@@ -533,10 +583,10 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                   <li key={item.productId} className="flex items-center gap-3 rounded-2xl border border-[#e3efea] bg-surface p-2.5 dark:border-border">
                     <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-surface-secondary">
                       <ProductImage src={item.thumbnail} category="accessories" alt={item.name} className="h-full w-full" />
-                      <span className="absolute left-1 top-1 rounded-md bg-white/95 px-1 text-xs font-bold text-[#0e3b43] shadow-xs">{item.qty}×</span>
+                      <span className="absolute left-1 top-1 rounded-md bg-white/95 px-1 text-xs font-bold text-[#13304a] shadow-xs">{item.qty}×</span>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#0e3b43] dark:text-accent">{item.name}</span>
+                      <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#13304a] dark:text-accent">{item.name}</span>
                       <span className="block text-xs text-accent-subtle">{item.qty} × {formatLKR(item.price, language)}</span>
                     </span>
                     <span className="shrink-0 text-[14px] font-bold tabular-nums text-[#156b55] dark:text-primary">{formatLKR(item.price * item.qty, language)}</span>
@@ -546,10 +596,10 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
 
               {/* Totals */}
               <dl className="rounded-2xl bg-[#f1f8f5] px-3.5 py-3 text-[14px] dark:bg-surface-secondary">
-                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
-                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#3a5468] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#3a5468] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
                 <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#dcebe5] pt-2 dark:border-border">
-                  <dt className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shTotal")}</dt>
+                  <dt className="text-[15px] font-bold text-[#13304a] dark:text-accent">{tr("shTotal")}</dt>
                   <dd className="rounded-full bg-[#d5efe4] px-3 py-1 text-[16px] font-bold tabular-nums text-[#156b55] dark:bg-primary/15 dark:text-primary">{formatLKR(order.total, language)}</dd>
                 </div>
               </dl>
@@ -559,7 +609,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                 <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Truck className="h-[18px] w-[18px]" /></span>
                   <div className="min-w-0">
-                    <p className="font-bold text-[#0e3b43] dark:text-accent">{tr("shDeliveryDetails")}</p>
+                    <p className="font-bold text-[#13304a] dark:text-accent">{tr("shDeliveryDetails")}</p>
                     <p className="mt-0.5 text-accent">{order.delivery.name}</p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-accent-muted"><Phone className="h-3.5 w-3.5 shrink-0" />{order.delivery.phone}</p>
                     <p className="mt-0.5 flex items-start gap-1.5 text-accent-muted"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{order.delivery.address}, {order.delivery.city}</span></p>
@@ -569,7 +619,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                 <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary">{order.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-[#0e3b43] dark:text-accent">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-[#13304a] dark:text-accent">
                       {tr("shPayment")}
                       {order.paymentMethod === "card" ? <span className="rounded-full bg-info-light px-2 py-0.5 text-xs font-semibold text-info-fg">{tr("shTestModeShort")}</span> : null}
                     </p>
@@ -587,14 +637,14 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
               {/* History as a timeline */}
               {order.history.length > 0 && (
                 <div className="rounded-2xl border border-[#e3efea] p-3 dark:border-border">
-                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#0e3b43] dark:text-accent"><History className="h-[18px] w-[18px] text-[#156b55] dark:text-primary" />{tr("shOrderHistory")}</p>
+                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#13304a] dark:text-accent"><History className="h-[18px] w-[18px] text-[#156b55] dark:text-primary" />{tr("shOrderHistory")}</p>
                   <ol className="mt-2.5">
                     {order.history.map((h, i) => (
                       <li key={i} className="relative flex gap-3 pb-3 last:pb-0">
                         {i < order.history.length - 1 && <span aria-hidden="true" className="absolute left-[9px] top-5 h-[calc(100%-12px)] border-l-2 border-dashed border-[#cfe3dc] dark:border-border" />}
                         <span className={cn("relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white", h.status === "cancelled" ? "bg-[#d92d20]" : "bg-[#22a06b]")}>{h.status === "cancelled" ? <X className="h-3 w-3" strokeWidth={3} /> : <Check className="h-3 w-3" strokeWidth={3} />}</span>
                         <span className="min-w-0 text-[13px]">
-                          <span className="block font-semibold text-[#0e3b43] dark:text-accent">{tr(`shSt_${h.status}`)}</span>
+                          <span className="block font-semibold text-[#13304a] dark:text-accent">{tr(`shSt_${h.status}`)}</span>
                           <span className="block text-xs text-accent-subtle">{new Date(h.at).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {tr(h.by === "owner" ? "shByOwner" : h.by === "admin" ? "shByAdmin" : "shBySystem")}</span>
                           {h.note ? <span className="mt-0.5 block text-xs text-accent-muted">{h.note}</span> : null}
                         </span>
@@ -619,7 +669,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface text-[#156b55] shadow-xs dark:text-primary"><ShoppingCart className="h-6 w-6" /></span>
                 <div className="min-w-0 flex-1">
                   <DialogTitle className="text-[18px]/[1.25]">{tr("shOrderDetails")}</DialogTitle>
-                  <DialogDescription className="mt-0.5 text-[13px] text-[#4b6475] dark:text-accent-muted">
+                  <DialogDescription className="mt-0.5 text-[13px] text-[#3a5468] dark:text-accent-muted">
                     <span className="block font-medium">{fill(tr("shOrderNo"), { order: `#${order.orderNumber}` })}</span>
                     <span className="mt-0.5 flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 shrink-0" />{new Date(order.createdAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}</span>
                   </DialogDescription>
@@ -635,10 +685,10 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                   <li key={item.productId} className="flex items-center gap-3 rounded-2xl border border-[#e3efea] bg-surface p-2.5 dark:border-border">
                     <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-surface-secondary">
                       <ProductImage src={item.thumbnail} category="accessories" alt={item.name} className="h-full w-full" />
-                      <span className="absolute left-1 top-1 rounded-md bg-white/95 px-1 text-xs font-bold text-[#0e3b43] shadow-xs">{item.qty}×</span>
+                      <span className="absolute left-1 top-1 rounded-md bg-white/95 px-1 text-xs font-bold text-[#13304a] shadow-xs">{item.qty}×</span>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#0e3b43] dark:text-accent">{item.name}</span>
+                      <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#13304a] dark:text-accent">{item.name}</span>
                       <span className="block text-xs text-accent-subtle">{item.qty} × {formatLKR(item.price, language)}</span>
                     </span>
                     <span className="shrink-0 text-[14px] font-bold tabular-nums text-[#156b55] dark:text-primary">{formatLKR(item.price * item.qty, language)}</span>
@@ -648,10 +698,10 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
 
               {/* Totals */}
               <dl className="rounded-2xl bg-[#f1f8f5] px-3.5 py-3 text-[14px] dark:bg-surface-secondary">
-                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
-                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#4b6475] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#3a5468] dark:text-accent-muted"><ShoppingCart className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shSubtotal")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.subtotal, language)}</dd></div>
+                <div className="flex items-center justify-between gap-3 py-0.5"><dt className="flex items-center gap-2 text-[#3a5468] dark:text-accent-muted"><Truck className="h-4 w-4 text-[#156b55] dark:text-primary" />{tr("shDelivery")}</dt><dd className="tabular-nums text-accent">{formatLKR(order.deliveryFee, language)}</dd></div>
                 <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#dcebe5] pt-2 dark:border-border">
-                  <dt className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shTotal")}</dt>
+                  <dt className="text-[15px] font-bold text-[#13304a] dark:text-accent">{tr("shTotal")}</dt>
                   <dd className="rounded-full bg-[#d5efe4] px-3 py-1 text-[16px] font-bold tabular-nums text-[#156b55] dark:bg-primary/15 dark:text-primary">{formatLKR(order.total, language)}</dd>
                 </div>
               </dl>
@@ -661,7 +711,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                 <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Truck className="h-[18px] w-[18px]" /></span>
                   <div className="min-w-0">
-                    <p className="font-bold text-[#0e3b43] dark:text-accent">{tr("shDeliveryDetails")}</p>
+                    <p className="font-bold text-[#13304a] dark:text-accent">{tr("shDeliveryDetails")}</p>
                     <p className="mt-0.5 text-accent">{order.delivery.name}</p>
                     <p className="mt-0.5 flex items-center gap-1.5 text-accent-muted"><Phone className="h-3.5 w-3.5 shrink-0" />{order.delivery.phone}</p>
                     <p className="mt-0.5 flex items-start gap-1.5 text-accent-muted"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span>{order.delivery.address}, {order.delivery.city}</span></p>
@@ -671,7 +721,7 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
                 <div className="flex gap-2.5 rounded-2xl border border-[#e3efea] p-3 text-[13px] dark:border-border">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary">{order.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px]" /> : <Landmark className="h-[18px] w-[18px]" />}</span>
                   <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-[#0e3b43] dark:text-accent">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-bold text-[#13304a] dark:text-accent">
                       {tr("shPayment")}
                       {order.paymentMethod === "card" ? <span className="rounded-full bg-info-light px-2 py-0.5 text-xs font-semibold text-info-fg">{tr("shTestModeShort")}</span> : null}
                     </p>
@@ -689,14 +739,14 @@ function OrderDetailsDialog({ order, busy, onClose, onCheck, onAdvance, onCancel
               {/* History as a timeline */}
               {order.history.length > 0 && (
                 <div className="rounded-2xl border border-[#e3efea] p-3 dark:border-border">
-                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#0e3b43] dark:text-accent"><History className="h-[18px] w-[18px] text-[#156b55] dark:text-primary" />{tr("shOrderHistory")}</p>
+                  <p className="flex items-center gap-2 text-[14px] font-bold text-[#13304a] dark:text-accent"><History className="h-[18px] w-[18px] text-[#156b55] dark:text-primary" />{tr("shOrderHistory")}</p>
                   <ol className="mt-2.5">
                     {order.history.map((h, i) => (
                       <li key={i} className="relative flex gap-3 pb-3 last:pb-0">
                         {i < order.history.length - 1 && <span aria-hidden="true" className="absolute left-[9px] top-5 h-[calc(100%-12px)] border-l-2 border-dashed border-[#cfe3dc] dark:border-border" />}
                         <span className={cn("relative mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white", h.status === "cancelled" ? "bg-[#d92d20]" : "bg-[#22a06b]")}>{h.status === "cancelled" ? <X className="h-3 w-3" strokeWidth={3} /> : <Check className="h-3 w-3" strokeWidth={3} />}</span>
                         <span className="min-w-0 text-[13px]">
-                          <span className="block font-semibold text-[#0e3b43] dark:text-accent">{tr(`shSt_${h.status}`)}</span>
+                          <span className="block font-semibold text-[#13304a] dark:text-accent">{tr(`shSt_${h.status}`)}</span>
                           <span className="block text-xs text-accent-subtle">{new Date(h.at).toLocaleString(locale, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {tr(h.by === "owner" ? "shByOwner" : h.by === "admin" ? "shByAdmin" : "shBySystem")}</span>
                           {h.note ? <span className="mt-0.5 block text-xs text-accent-muted">{h.note}</span> : null}
                         </span>
@@ -831,7 +881,9 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
   const [sort, setSort] = useState<ProductSort>("recent");
   const [page, setPage] = useState(1);
   const [hearting, setHearting] = useState<string | null>(null);
+  const [tile, setTile] = useState<ShopTile>("all");
 
+  const isPhoneNow = useIsPhone();
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: products?.length ?? 0 };
     for (const p of products ?? []) c[p.category] = (c[p.category] ?? 0) + 1;
@@ -841,7 +893,7 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = (products ?? [])
-      .filter((p) => category === "all" || p.category === category)
+      .filter((p) => (isPhoneNow ? tileMatches(tile, p) : category === "all" || p.category === category))
       .filter((p) => status === "all" || (status === "active" ? p.active : status === "hidden" ? !p.active : stockLevel(p) === status))
       .filter((p) => !q || [p.name, p.nameSi ?? "", p.nameTa ?? "", p.brand ?? "", tr(`shCat_${p.category}`)].join(" ").toLowerCase().includes(q));
     const by: Record<ProductSort, (a: ShopProduct, b: ShopProduct) => number> = {
@@ -852,12 +904,19 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
       stock: (a, b) => a.stock - b.stock,
     };
     return list.sort(by[sort]);
-  }, [products, query, category, status, sort, tr]);
-  useEffect(() => { setPage(1); }, [query, category, status, sort]);
+  }, [products, query, category, status, sort, tr, tile, isPhoneNow]);
+  useEffect(() => { setPage(1); }, [query, category, status, sort, tile]);
 
-  const isPhone = useIsPhone();
+  const isPhone = isPhoneNow;
+  const stockCounts = {
+    all: products?.length ?? 0,
+    active: (products ?? []).filter((p) => p.active).length,
+    low: (products ?? []).filter((p) => stockLevel(p) === "low").length,
+    out: (products ?? []).filter((p) => stockLevel(p) === "out").length,
+  };
+  const tileCounts = Object.fromEntries(SHOP_TILES.map((t) => [t.key, (products ?? []).filter((p) => tileMatches(t.key, p)).length])) as Record<ShopTile, number>;
   // Phones, all categories: products grouped by category, in the shop's category order.
-  const listed = isPhone && category === "all" ? [...shown].sort((a, b) => SHOP_CATEGORIES.indexOf(a.category) - SHOP_CATEGORIES.indexOf(b.category)) : shown;
+  const listed = isPhone && tile === "all" ? [...shown].sort((a, b) => SHOP_CATEGORIES.indexOf(a.category) - SHOP_CATEGORIES.indexOf(b.category)) : shown;
   const pages = Math.max(1, Math.ceil(listed.length / PRODUCT_PAGE));
   const current = Math.min(page, pages);
   const rows = listed.slice((current - 1) * PRODUCT_PAGE, current * PRODUCT_PAGE);
@@ -895,18 +954,26 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
           <PhoneSearch value={query} onChange={setQuery} placeholder={tr("shProdSearchPh")}>
             <Button aria-label={tr("shAddProductBtn")} title={tr("shAddProductBtn")} className="h-10 w-10 shrink-0 rounded-full px-0" onClick={() => setEditing("new")}><Plus /></Button>
           </PhoneSearch>
-          <PhoneChips<StockFilter>
-            value={status}
-            onChange={setStatus}
-            label={tr("shAllStatuses")}
-            options={[
-              { key: "all", label: tr("filterAll") },
-              { key: "active", label: tr("shPStActive") },
-              { key: "hidden", label: tr("shPStHidden") },
-              { key: "low", label: tr("shLowStock") },
-              { key: "out", label: tr("shOutStock") },
-            ]}
-          />
+          {/* Stock filter: four equal cells (label over its count) in one row. */}
+          <div role="radiogroup" aria-label={tr("shAllStatuses")} className="grid grid-cols-4 gap-1.5">
+            {([
+              { key: "all", label: tr("filterAll"), n: stockCounts.all, tone: "text-[#156b55]" },
+              { key: "active", label: tr("f1Active"), n: stockCounts.active, tone: "text-[#1f9254]" },
+              { key: "low", label: tr("shLowStock"), n: stockCounts.low, tone: "text-[#c46f09]" },
+              { key: "out", label: tr("shOutStock"), n: stockCounts.out, tone: "text-[#d92d20]" },
+            ] as const).map((o) => {
+              const on = status === o.key;
+              return (
+                <button key={o.key} type="button" role="radio" aria-checked={on} onClick={() => setStatus(o.key)}
+                  className={cn("flex min-w-0 flex-col items-center justify-center rounded-2xl px-1 py-1.5 text-center leading-tight transition-colors",
+                    on ? "bg-[#156b55] text-white shadow-[0_4px_10px_rgba(21,107,85,0.25)] dark:bg-primary" : "bg-surface text-[#13304a] shadow-[0_2px_8px_rgba(14,59,67,0.06)] dark:border dark:border-border dark:text-accent")}>
+                  <span className={cn("text-[16px] font-bold tabular-nums", on ? "text-white" : o.tone)}>{o.n}</span>
+                  <span className="line-clamp-2 text-[11.5px] font-medium">{o.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <ShopTiles value={tile} onChange={setTile} counts={tileCounts} />
         </div>
       ) : (
       <div className="flex flex-wrap gap-2.5">
@@ -938,7 +1005,7 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
           { value: "name", label: tr("shSortName") },
           { value: "stock", label: tr("shSortStock") },
         ]} />
-        <Button className="h-11 rounded-xl px-6" onClick={() => setEditing("new")}><Plus />{tr("shAddProductBtn")}</Button>
+        <Button className="h-11 rounded-full px-6" onClick={() => setEditing("new")}><Plus />{tr("shAddProductBtn")}</Button>
       </div>
       )}
 
@@ -951,7 +1018,7 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
       ) : (
         <div className="mt-5 grid gap-4 lg:grid-cols-[230px_minmax(0,1fr)] max-sm:mt-2.5 max-sm:gap-2.5">
           {/* Category panel (phones: a swipe row of small chips) */}
-          <aside className="flex flex-col rounded-2xl border border-[#e3efea] bg-surface p-2.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border max-sm:-mx-4 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-4 max-sm:py-0 max-sm:shadow-none">
+          <aside className="flex flex-col rounded-2xl border border-[#e3efea] bg-surface p-2.5 max-lg:!hidden shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border max-sm:-mx-4 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-4 max-sm:py-0 max-sm:shadow-none">
             <nav aria-label={tr("shAdmAllCategories")} className="flex gap-1 overflow-x-auto lg:flex-col">
               {catItems.map(({ value, label, icon: Icon }) => {
                 const active = category === value;
@@ -963,10 +1030,10 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
                     onClick={() => setCategory(value)}
                     className={cn(
                       "flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-left text-[13px] transition-colors max-sm:min-h-8 max-sm:gap-1.5 max-sm:rounded-full max-sm:border max-sm:border-[#dfece7] max-sm:px-3 max-sm:text-[13px] max-sm:dark:border-border",
-                      active ? "bg-[#e6f4ee] font-semibold text-[#0e3b43] dark:bg-primary/15 dark:text-accent" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent-muted",
+                      active ? "bg-[#e6f4ee] font-semibold text-[#13304a] dark:bg-primary/15 dark:text-accent" : "text-[#13304a] hover:bg-surface-secondary dark:text-accent-muted",
                     )}
                   >
-                    <Icon className="h-[18px] w-[18px] shrink-0 text-[#4b6475] dark:text-accent-muted" strokeWidth={1.6} />
+                    <Icon className="h-[18px] w-[18px] shrink-0 text-[#3a5468] dark:text-accent-muted" strokeWidth={1.6} />
                     <span className="flex-1 whitespace-nowrap">{label}</span>
                     <span className="text-xs tabular-nums text-accent-subtle">{counts[value] ?? 0}</span>
                   </button>
@@ -987,40 +1054,47 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
                   const level = stockLevel(p);
                   const badge = STOCK_BADGE[level];
                   if (isPhone) {
-                    // Compact row: photo, name, category · pets, price and stock; actions in ⋮.
-                    const groupStart = category === "all" && (pi === 0 || rows[pi - 1].category !== p.category);
+                    // Card: photo on a soft square, two-line name, the category as its tinted tile chip · pets, price and
+                    // the stock as a coloured pill with the count; the featured heart and ⋮ on the right.
+                    const groupStart = tile === "all" && (pi === 0 || rows[pi - 1].category !== p.category);
+                    const t = SHOP_TILES.find((x) => x.key === tileOf(p))!;
+                    const stockText = level === "out" ? tr("shOutStock") : level === "low" ? `${tr("shLowStock")} · ${p.stock}` : fill(tr("shNInStock"), { n: String(p.stock) });
                     return (
                       <Fragment key={p.id}>
                       {groupStart && (
-                        <li className={cn("flex items-center gap-2 px-1 text-[13px] font-bold text-[#0e3b43] dark:text-accent", pi > 0 && "pt-2")}>
+                        <li className={cn("flex items-center gap-2 px-1 text-[14px] font-bold text-[#13304a] dark:text-accent", pi > 0 && "pt-2")}>
+                          <span className={cn("flex h-6 w-6 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", t.circle || "bg-[#e3f4ec]", t.ink || "text-[#156b55]")}><t.icon className="h-3.5 w-3.5" /></span>
                           {tr(`shCat_${p.category}`)}
-                          <span className="rounded-full bg-surface-secondary px-2 text-xs font-semibold tabular-nums text-accent-subtle">{listed.filter((x) => x.category === p.category).length}</span>
+                          <span className="rounded-full bg-[#e8f3ee] px-2 text-[11.5px] font-semibold tabular-nums text-[#156b55] dark:bg-primary/15 dark:text-primary">{listed.filter((x) => x.category === p.category).length}</span>
                         </li>
                       )}
-                      <li className="flex items-center gap-3 rounded-2xl border border-[#e3efea] bg-surface p-2.5 pr-1 shadow-[0_2px_10px_rgba(14,59,67,0.05)] dark:border-border">
+                      <li className="flex items-center gap-3 rounded-[18px] bg-surface p-2.5 pr-1.5 shadow-[0_4px_14px_rgba(14,59,67,0.06)] dark:border dark:border-border">
                         <button type="button" onClick={() => setEditing(p)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                          <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#eef3f1] bg-white dark:border-border"><ProductImage src={p.thumbnail} category={p.category} alt="" className="h-full w-full object-contain" /></span>
+                          <span className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl bg-[#f4f9f7] p-1.5 dark:bg-surface-secondary"><ProductImage src={p.thumbnail} category={p.category} alt="" className="h-full w-full object-contain" /></span>
                           <span className="min-w-0 flex-1">
-                            <span className="flex min-w-0 items-center gap-1">
-                              <span className="truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{p.name}</span>
-                              {p.featured ? <Heart aria-label={tr("shFeatured")} className="h-3.5 w-3.5 shrink-0 fill-danger text-danger" /> : null}
+                            <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-[#13304a] dark:text-accent">{p.name}</span>
+                            <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[11.5px] text-[#3a5468] dark:text-accent-subtle">
+                              <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-px font-medium dark:bg-primary/15 dark:text-primary", t.circle || "bg-[#e3f4ec]", t.ink || "text-[#156b55]")}><t.icon className="h-3 w-3" />{tr(`shCat_${p.category}`)}</span>
+                              <span className="truncate">{species(p)}</span>
                             </span>
-                            <span className="block truncate text-xs text-accent-subtle">{tr(`shCat_${p.category}`)} · {species(p)}</span>
-                            <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                              <span className="whitespace-nowrap text-[14px] font-bold text-[#156b55] dark:text-primary">{formatLKR(p.price, language)}</span>
-                              <span className={cn("whitespace-nowrap rounded-full border px-1.5 text-xs font-semibold", badge.cls)}>{level === "in" ? fill(tr("shNInStock"), { n: String(p.stock) }) : tr(badge.key)}</span>
-                              {!p.active && <span className="rounded-full border border-border bg-surface-secondary px-1.5 text-xs font-semibold text-accent-subtle">{tr("shPStHidden")}</span>}
+                            <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                              <span className="whitespace-nowrap text-[15px] font-bold text-[#156b55] dark:text-primary">{formatLKR(p.price, language)}</span>
+                              <span className={cn("whitespace-nowrap rounded-full border px-2 py-px text-[11px] font-semibold", badge.cls)}>{stockText}</span>
                             </span>
                           </span>
                         </button>
-                        <MoreMenu
-                          label={tr("moreActions")}
-                          actions={[
-                            { icon: Pencil, label: tr("edit"), onSelect: () => setEditing(p) },
-                            { icon: Heart, label: tr(p.featured ? "shFeatureOff" : "shFeatureOn"), onSelect: () => void toggleFeatured(p) },
-                            { icon: Trash2, label: tr("delete"), onSelect: () => void remove(p), danger: true },
-                          ]}
-                        />
+                        <span className="flex shrink-0 flex-col items-center">
+                          <button type="button" aria-pressed={!!p.featured} aria-label={tr(p.featured ? "shFeatureOff" : "shFeatureOn")} disabled={hearting === p.id} onClick={() => void toggleFeatured(p)} className="flex h-9 w-9 items-center justify-center rounded-full text-[#3a5468] disabled:opacity-50 dark:text-accent-muted">
+                            <Heart className={cn("h-[18px] w-[18px]", p.featured && "fill-danger text-danger")} strokeWidth={1.8} />
+                          </button>
+                          <MoreMenu
+                            label={tr("moreActions")}
+                            actions={[
+                              { icon: Pencil, label: tr("edit"), onSelect: () => setEditing(p) },
+                              { icon: Trash2, label: tr("delete"), onSelect: () => void remove(p), danger: true },
+                            ]}
+                          />
+                        </span>
                       </li>
                       </Fragment>
                     );
@@ -1039,7 +1113,7 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
                           title={tr(p.featured ? "shFeatureOff" : "shFeatureOn")}
                           disabled={hearting === p.id}
                           onClick={() => void toggleFeatured(p)}
-                          className="-mr-1.5 -mt-1.5 flex h-9 w-9 items-center justify-center rounded-full text-[#4b6475] transition-colors hover:bg-surface-secondary disabled:opacity-50 dark:text-accent-muted"
+                          className="-mr-1.5 -mt-1.5 flex h-9 w-9 items-center justify-center rounded-full text-[#3a5468] transition-colors hover:bg-surface-secondary disabled:opacity-50 dark:text-accent-muted"
                         >
                           <Heart className={cn("h-[18px] w-[18px]", p.featured && "fill-danger text-danger")} strokeWidth={1.8} />
                         </button>
@@ -1047,11 +1121,11 @@ function AdminProducts({ products, onChanged }: { products: ShopProduct[] | null
                       <div className="mx-auto mt-1 flex h-24 w-full items-center justify-center">
                         <ProductImage src={p.thumbnail} category={p.category} alt="" className={cn("h-24 w-24 rounded-xl", p.thumbnail && "object-contain")} />
                       </div>
-                      <p className="mt-3 line-clamp-2 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{p.name}</p>
+                      <p className="mt-3 line-clamp-2 text-[14px] font-semibold text-[#13304a] dark:text-accent">{p.name}</p>
                       <p className="mt-0.5 text-xs text-accent-subtle">{tr(`shCat_${p.category}`)}<span className="mx-1.5" aria-hidden="true">•</span>{species(p)}</p>
                       <p className="mt-2.5 text-[16px] font-bold text-[#156b55] dark:text-primary">{formatLKR(p.price, language)}</p>
                       <div className="mt-auto flex items-center justify-between gap-2 pt-1.5">
-                        <span className="flex items-center gap-1.5 text-xs text-[#4b6475] dark:text-accent-muted"><Package className="h-3.5 w-3.5" strokeWidth={1.6} />{fill(tr("shNInStock"), { n: String(p.stock) })}</span>
+                        <span className="flex items-center gap-1.5 text-xs text-[#3a5468] dark:text-accent-muted"><Package className="h-3.5 w-3.5" strokeWidth={1.6} />{fill(tr("shNInStock"), { n: String(p.stock) })}</span>
                         <span className="flex items-center">
                           <Button size="sm" variant="ghost" className="h-9 w-9 p-0 text-[#156b55] dark:text-primary" aria-label={tr("edit")} onClick={() => setEditing(p)}><Pencil /></Button>
                           <Button size="sm" variant="dangerGhost" className="h-9 w-9 p-0" aria-label={tr("delete")} onClick={() => void remove(p)}><Trash2 /></Button>
@@ -1124,13 +1198,8 @@ function ProductForm({ target, onClose, onSaved }: { target: ShopProduct | "new"
   }
 
   return (
-    <Dialog open={Boolean(target)} onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{target === "new" ? tr("shAddProduct") : tr("shEditProduct")}</DialogTitle>
-          <DialogDescription>{tr("shProductFormDesc")}</DialogDescription>
-        </DialogHeader>
-        <div className="mt-4 max-h-[60vh] space-y-4 overflow-y-auto pr-1">
+    <FormShell admin open={Boolean(target)} onClose={() => { if (!busy) onClose(); }} title={target === "new" ? tr("shAddProduct") : tr("f1EditItem")} subtitle={target === "new" ? tr("f1AddItemSub") : tr("shProductFormDesc")} className="max-w-2xl">
+        <div className="mt-4 space-y-4 max-lg:mt-0 lg:max-h-[60vh] lg:overflow-y-auto lg:pr-1">
           <div className="space-y-1.5"><Label htmlFor="pf-name">{tr("shProductName")} *</Label><Input id="pf-name" value={form.name} maxLength={120} onChange={(e) => set("name", e.target.value)} /></div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5"><Label htmlFor="pf-si">{tr("shNameSi")}</Label><Input id="pf-si" value={form.nameSi ?? ""} maxLength={120} onChange={(e) => set("nameSi", e.target.value)} /></div>
@@ -1220,12 +1289,11 @@ function ProductForm({ target, onClose, onSaved }: { target: ShopProduct | "new"
           </div>
           {error ? <p role="alert" className="rounded-lg bg-danger-light px-3 py-2 text-sm text-danger-fg">{error}</p> : null}
         </div>
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button variant="secondary" disabled={busy} onClick={onClose}>{tr("cancel")}</Button>
-          <Button disabled={!valid || busy} onClick={() => void save()}>{busy ? <Loader2 className="animate-spin" /> : <Save />}{tr("save")}</Button>
+        <div className="mt-5 flex flex-col-reverse gap-2 max-lg:grid max-lg:grid-cols-2 sm:flex-row sm:justify-end">
+          <Button variant="secondary" className="max-lg:h-11 max-lg:rounded-full" disabled={busy} onClick={onClose}>{tr("cancel")}</Button>
+          <Button className="max-lg:h-11 max-lg:rounded-full" disabled={!valid || busy} onClick={() => void save()}>{busy ? <Loader2 className="animate-spin" /> : <Save />}{tr("save")}</Button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </FormShell>
   );
 }
 
@@ -1244,9 +1312,9 @@ const BLANK_SETTINGS: SettingsForm = { bankName: "", accountName: "", accountNum
 function IconField({ id, label, icon: Icon, hint, children }: { id: string; label: string; icon: typeof Landmark; hint?: string; children: React.ReactElement }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{label} <span className="text-danger" aria-hidden="true">*</span></Label>
+      <Label htmlFor={id} className="text-[13px] font-semibold text-[#13304a] dark:text-accent">{label} <span className="text-danger" aria-hidden="true">*</span></Label>
       <div className="relative">
-        <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#4b6475] dark:text-accent-muted" strokeWidth={1.6} aria-hidden="true" />
+        <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#3a5468] dark:text-accent-muted" strokeWidth={1.6} aria-hidden="true" />
         {children}
       </div>
       {hint && <p className="text-xs text-accent-subtle">{hint}</p>}
@@ -1262,7 +1330,7 @@ function CardHead({ icon: Icon, title, desc, size = "md" }: { icon: typeof Landm
         <Icon className={size === "lg" ? "h-6 w-6" : "h-5 w-5"} strokeWidth={1.7} />
       </span>
       <div className="min-w-0 pt-0.5">
-        <h3 className={cn("font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] max-sm:font-bold", size === "lg" ? "text-lg sm:text-xl" : "text-[15px]")}>{title}</h3>
+        <h3 className={cn("font-semibold text-[#13304a] dark:text-accent max-sm:text-[15px] max-sm:font-bold", size === "lg" ? "text-lg sm:text-xl" : "text-[15px]")}>{title}</h3>
         <p className="mt-0.5 text-[13px] text-accent-subtle">{desc}</p>
       </div>
     </div>
@@ -1315,7 +1383,7 @@ function AdminSettings({ settings, onSaved }: { settings: ShopSettings | null; o
           <CardHead icon={Landmark} title={tr("shBankCardTitle")} desc={tr("shBankCardDesc")} />
           <div className="mt-5 grid gap-x-7 gap-y-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="ss-bank" className="text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{tr("shSetBank")} <span className="text-danger" aria-hidden="true">*</span></Label>
+              <Label htmlFor="ss-bank" className="text-[13px] font-semibold text-[#13304a] dark:text-accent">{tr("shSetBank")} <span className="text-danger" aria-hidden="true">*</span></Label>
               <SelectField
                 id="ss-bank"
                 size="lg"
@@ -1348,7 +1416,7 @@ function AdminSettings({ settings, onSaved }: { settings: ShopSettings | null; o
 
         {/* What owners will see */}
         <aside className={cn(card, "bg-[#f6fbf9] dark:bg-surface-secondary")} aria-live="polite">
-          <p className="flex items-center gap-3 text-[14px] font-semibold text-[#0e3b43] dark:text-accent">
+          <p className="flex items-center gap-3 text-[14px] font-semibold text-[#13304a] dark:text-accent">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Eye className="h-5 w-5" strokeWidth={1.7} /></span>
             {tr("shPreviewTitle")}
           </p>
@@ -1356,13 +1424,13 @@ function AdminSettings({ settings, onSaved }: { settings: ShopSettings | null; o
             <div className="flex gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Landmark className="h-4 w-4" strokeWidth={1.8} /></span>
               <div className="min-w-0 text-[13px]">
-                <p className="font-semibold text-[#0e3b43] dark:text-accent">{tr("shPreviewBank")}</p>
+                <p className="font-semibold text-[#13304a] dark:text-accent">{tr("shPreviewBank")}</p>
                 <p className="mt-0.5 text-xs text-accent-subtle">{tr("shPreviewIntro")}</p>
                 <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-1">
                   {preview.map(([k, v]) => (
                     <div key={k} className="contents">
                       <dt className="font-medium text-[#156b55] dark:text-primary">{tr(k)}</dt>
-                      <dd className="break-words text-[#0e3b43] dark:text-accent">{v.trim() || "—"}</dd>
+                      <dd className="break-words text-[#13304a] dark:text-accent">{v.trim() || "—"}</dd>
                     </div>
                   ))}
                 </dl>

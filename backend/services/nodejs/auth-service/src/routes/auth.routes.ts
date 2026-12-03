@@ -299,6 +299,16 @@ authRouter.post("/users/:uid/registration-decision", async (req, res) => {
   }
 });
 
+// Service-to-service: the ids of every active administrator (clinic-service tells them when a shop item runs low).
+authRouter.get("/admins", async (req, res) => {
+  const serviceKey = process.env.SERVICE_KEY || "internal-dev-key";
+  if (req.headers["x-service-key"] !== serviceKey) {
+    return res.status(403).json({ success: false, message: "Service key required" });
+  }
+  const admins = await UserModel.find({ role: "admin", status: { $nin: ["inactive", "pending", "rejected"] } }).select("_id").lean().catch(() => []);
+  res.json({ success: true, data: { ids: admins.map((a) => String(a._id)) } });
+});
+
 // Service-to-service: monitoring agent looks up a user's language preference
 authRouter.get("/users/:uid/language", async (req, res) => {
   const serviceKey = process.env.SERVICE_KEY || "internal-dev-key";

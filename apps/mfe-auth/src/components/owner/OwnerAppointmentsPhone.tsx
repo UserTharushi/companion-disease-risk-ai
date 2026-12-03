@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { ArrowRight, CalendarDays, ChevronRight, CircleX, History, Info, MapPin, Star, Stethoscope, X } from "lucide-react";
+import { useUrlState } from "../../lib/use-url-state";
+import { ArrowRight, CalendarDays, ChevronRight, CircleX, History, Info, MapPin, Star, Stethoscope, Trash2, X } from "lucide-react";
 import { SolidPaw } from "../ui/solid-paw";
 import { cn } from "../../lib/utils";
 import { PetAvatar } from "../PetAvatar";
@@ -18,12 +19,12 @@ type Tr = (k: string) => string;
 type Pet = { name: string; species: string; photoDataUrl?: string; sex?: string; age?: string };
 type Clinic = { address: string };
 
-const NAVY = "text-[#123a40] dark:text-accent";
-const SUB = "text-[#4b5d6b] dark:text-accent-subtle";
+const NAVY = "text-[#13304a] dark:text-accent";
+const SUB = "text-[#3a5468] dark:text-accent-subtle";
 const GROUPS: ApptGroup[] = ["upcoming", "past", "cancelled"];
 const TAB_ICON = { upcoming: CalendarDays, past: History, cancelled: CircleX } as const;
 
-export function OwnerAppointmentsPhone({ tr, locale, sorted, groupOf, petOf, clinicOf, canMove, onOpen, onReschedule, onCancel, onRate, onFindVet, dialogs }: {
+export function OwnerAppointmentsPhone({ tr, locale, sorted, groupOf, petOf, clinicOf, canMove, onOpen, onReschedule, onCancel, onRemove, onRate, onFindVet, dialogs }: {
   tr: Tr;
   locale: string;
   sorted: OwnerAppt[];
@@ -35,12 +36,14 @@ export function OwnerAppointmentsPhone({ tr, locale, sorted, groupOf, petOf, cli
   onOpen: (a: OwnerAppt) => void;
   onReschedule: (a: OwnerAppt) => void;
   onCancel: (a: OwnerAppt) => void;
+  /** Remove a past / cancelled visit from the list (asks first). */
+  onRemove: (a: OwnerAppt) => void;
   onRate: (a: OwnerAppt) => void;
   onFindVet: () => void;
   dialogs: ReactNode;
 }) {
   const en = locale.startsWith("en");
-  const [tab, setTab] = useState<ApptGroup>("upcoming");
+  const [tab, setTab] = useUrlState<ApptGroup>("at", "upcoming");
   const [open, setOpen] = useState<Record<ApptGroup, boolean>>({ upcoming: false, past: false, cancelled: false });
   const list = (g: ApptGroup) => sorted.filter((a) => groupOf(a) === g);
   // Each tab shows only its own visits (Past = past only, Cancelled = cancelled only).
@@ -88,19 +91,26 @@ export function OwnerAppointmentsPhone({ tr, locale, sorted, groupOf, petOf, cli
         {g === "cancelled" && a.cancelReason ? (
           <p className={cn("mt-2 flex items-start gap-1.5 rounded-[12px] bg-[#fdf1f1] px-2.5 py-1.5 text-[11.5px]/[1.35] dark:bg-danger-light", SUB)}><Info className="mt-px h-3.5 w-3.5 shrink-0 text-danger-fg" /><span className="min-w-0">{a.cancelReason}</span></p>
         ) : null}
-        {/* Foot: what happened / what to do (left) and View Details (right) */}
-        <div className="mt-2.5 flex items-center gap-2 border-t border-[#edf2f0] pt-2.5 dark:border-border">
-          <div className="flex min-w-0 flex-1 items-center">
-            {g === "past" && a.canReview ? (
-              <button type="button" onClick={() => onRate(a)} className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full bg-[#fff1d6] px-3 text-[12px] font-semibold text-[#9a6206] dark:bg-warning/15 dark:text-warning-fg"><Star className="h-3.5 w-3.5 shrink-0 fill-current" /><span className="truncate">{tr("crRateVisit")}</span></button>
-            ) : g !== "upcoming" ? (
-              <span className={cn("inline-flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold", st.cls)}><st.icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /><span className="min-w-0">{tr(st.key)}</span></span>
-            ) : can.cancel ? (
-              <button type="button" onClick={() => onCancel(a)} className="inline-flex h-8 items-center gap-1 rounded-full bg-[#fdecec] px-3 text-[12px] font-semibold text-[#c62828] dark:bg-danger-light dark:text-danger-fg"><X className="h-3.5 w-3.5" />{tr("cancel")}</button>
-            ) : null}
+        {/* Foot. Upcoming: Cancel | View details as two equal pills (same size, shape and weight — tonal red and solid
+            green). Past / cancelled: the status (or Rate visit) on the left, View details on the right. */}
+        {g === "upcoming" && can.cancel ? (
+          <div className="mt-2.5 grid grid-cols-2 gap-2 border-t border-[#edf2f0] pt-2.5 dark:border-border">
+            <button type="button" onClick={() => onCancel(a)} className="inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-full bg-[#fdecec] px-2 text-[12.5px] font-semibold text-[#c62828] dark:bg-danger-light dark:text-danger-fg"><X className="h-4 w-4 shrink-0" /><span className="truncate">{tr("cancel")}</span></button>
+            <button type="button" onClick={() => onOpen(a)} className="inline-flex h-9 min-w-0 items-center justify-center gap-1.5 rounded-full bg-[#156b55] px-2 text-[12.5px] font-semibold text-white dark:bg-primary dark:text-primary-fg"><span className="truncate">{tr("dkViewDetails")}</span><ChevronRight className="h-4 w-4 shrink-0" /></button>
           </div>
-          <button type="button" onClick={() => onOpen(a)} className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#156b55] px-3 text-[12px] font-semibold text-white dark:bg-primary dark:text-primary-fg">{tr("dkViewDetails")}<ChevronRight className="h-4 w-4" /></button>
-        </div>
+        ) : (
+          <div className="mt-2.5 flex items-center gap-2 border-t border-[#edf2f0] pt-2.5 dark:border-border">
+            <div className="flex min-w-0 flex-1 items-center">
+              {g === "past" && a.canReview ? (
+                <button type="button" onClick={() => onRate(a)} className="inline-flex h-9 min-w-0 items-center gap-1.5 rounded-full bg-[#fff1d6] px-3 text-[12.5px] font-semibold text-[#9a6206] dark:bg-warning/15 dark:text-warning-fg"><Star className="h-3.5 w-3.5 shrink-0 fill-current" /><span className="truncate">{tr("crRateVisit")}</span></button>
+              ) : g !== "upcoming" ? (
+                <span className={cn("inline-flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold", st.cls)}><st.icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} /><span className="min-w-0">{tr(st.key)}</span></span>
+              ) : null}
+            </div>
+            <button type="button" onClick={() => onRemove(a)} aria-label={tr("delete")} title={tr("delete")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#fdecec] text-[#c62828] dark:bg-danger-light dark:text-danger-fg"><Trash2 className="h-4 w-4" /></button>
+            <button type="button" onClick={() => onOpen(a)} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#156b55] px-3.5 text-[12.5px] font-semibold text-white dark:bg-primary dark:text-primary-fg">{tr("dkViewDetails")}<ChevronRight className="h-4 w-4" /></button>
+          </div>
+        )}
       </li>
     );
   };
@@ -128,7 +138,7 @@ export function OwnerAppointmentsPhone({ tr, locale, sorted, groupOf, petOf, cli
           return (
             <button key={g} type="button" role="tab" aria-selected={on} onClick={() => jump(g)}
               className={cn("relative flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-full px-1 text-[min(3.2vw,13px)] font-semibold leading-tight transition-colors",
-                on ? "bg-[#156b55] text-white shadow-[0_3px_10px_rgba(21,107,85,0.3)] dark:bg-primary dark:text-primary-fg" : "text-[#123a40] dark:text-accent",
+                on ? "bg-[#156b55] text-white shadow-[0_3px_10px_rgba(21,107,85,0.3)] dark:bg-primary dark:text-primary-fg" : "text-[#13304a] dark:text-accent",
                 !on && i > 0 && tab !== GROUPS[i - 1] && "before:absolute before:left-0 before:top-1/2 before:h-5 before:w-px before:-translate-y-1/2 before:bg-[#dbe5e2] dark:before:bg-border")}>
               <Icon className={cn("h-4 w-4 shrink-0", en ? "max-[399px]:hidden" : "hidden")} />
               <span className={cn("min-w-0", en ? "whitespace-nowrap" : "text-center [overflow-wrap:anywhere]")}>{tr(`oaF_${g}`)}&nbsp;<span className={cn("font-medium", on ? "text-white/85" : SUB)}>({list(g).length})</span></span>

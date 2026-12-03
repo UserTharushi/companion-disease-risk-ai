@@ -93,10 +93,10 @@ export function OwnerMessagesDesk({
                     <VetAvatar name={th.surgeonName} photoUrl={vetPhotoFor(th.clinicId, th.surgeonId)} className="h-14 w-14 shrink-0" />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-start justify-between gap-2">
-                        <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-bold text-[#102c44] dark:text-accent"><span className="truncate">{th.surgeonName}</span><BadgeCheck aria-hidden="true" className="h-[18px] w-[18px] shrink-0 fill-[#1f9a62] text-white dark:fill-success dark:text-surface" /></span>
-                        <span className="shrink-0 pt-0.5 text-[13px] text-[#5b6f7e] dark:text-accent-subtle">{last ? listWhen(last.createdAt) : ""}</span>
+                        <span className="flex min-w-0 items-center gap-1.5 text-[16px] font-bold text-[#13304a] dark:text-accent"><span className="truncate">{th.surgeonName}</span><BadgeCheck aria-hidden="true" className="h-[18px] w-[18px] shrink-0 fill-[#1f9a62] text-white dark:fill-success dark:text-surface" /></span>
+                        <span className="shrink-0 pt-0.5 text-[13px] text-[#3a5468] dark:text-accent-subtle">{last ? listWhen(last.createdAt) : ""}</span>
                       </span>
-                      <span className="flex items-center gap-1 truncate text-[13px] text-[#5b6f7e] dark:text-accent-subtle">{tr("veterinarian")} · <PawPrint className="h-3 w-3 shrink-0" />{th.petName}</span>
+                      <span className="flex items-center gap-1 truncate text-[13px] text-[#3a5468] dark:text-accent-subtle">{tr("veterinarian")} · <PawPrint className="h-3 w-3 shrink-0" />{th.petName}</span>
                       <span className="mt-1 flex items-end gap-2">
                         <span className={cn("line-clamp-2 min-w-0 flex-1 text-[14px] leading-snug", n > 0 ? "font-medium text-[#13304a] dark:text-accent" : "text-[#3a5468] dark:text-accent-muted")}>
                           {last ? `${last.senderRole === "owner" ? `${tr("threadYouLabel")}: ` : ""}${last.body}` : ""}
@@ -151,7 +151,7 @@ function DeskConversation({
       <header className="flex items-center gap-4 border-b border-[#e7efec] px-5 py-3.5 dark:border-border">
         <VetAvatar name={thread.surgeonName} photoUrl={vetPhoto} className="h-16 w-16 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="flex min-w-0 items-center gap-2 text-[22px]/[1.2] font-bold text-[#102c44] dark:text-accent"><span className="truncate">{thread.surgeonName}</span><BadgeCheck aria-hidden="true" className="h-6 w-6 shrink-0 fill-[#1f9a62] text-white dark:fill-success dark:text-surface" /></p>
+          <p className="flex min-w-0 items-center gap-2 text-[22px]/[1.2] font-bold text-[#13304a] dark:text-accent"><span className="truncate">{thread.surgeonName}</span><BadgeCheck aria-hidden="true" className="h-6 w-6 shrink-0 fill-[#1f9a62] text-white dark:fill-success dark:text-surface" /></p>
           <p className="mt-0.5 truncate text-[15px] text-[#3a5468] dark:text-accent-muted">{tr("veterinarian")} · {thread.clinicName} · <span className="font-medium">{thread.petName}</span></p>
         </div>
         <DropdownMenu.Root>
@@ -181,13 +181,13 @@ function DeskConversation({
             const newDay = i === 0 || dayKey(m.createdAt) !== dayKey(thread.messages[i - 1].createdAt);
             return (
               <div key={i}>
-                {newDay ? <p className="mb-4 mt-1 text-center text-[14px] font-medium text-[#24324a] dark:text-accent-muted">{dayLabel(m.createdAt)}</p> : null}
+                {newDay ? <p className="mb-4 mt-1 text-center text-[14px] font-medium text-[#13304a] dark:text-accent-muted">{dayLabel(m.createdAt)}</p> : null}
                 <div className={cn("flex items-start gap-3", mine && "flex-row-reverse")}>
                   {mine ? you : <VetAvatar name={thread.surgeonName} photoUrl={vetPhoto} className="h-12 w-12 shrink-0 ring-2 ring-surface" />}
                   <div className={cn("min-w-0 max-w-[62%] rounded-[18px] px-4 py-3 text-[15px] leading-relaxed shadow-[0_3px_10px_rgba(14,59,67,0.06)]", mine ? "rounded-tr-md bg-[#156b55] text-white dark:bg-primary dark:text-[#04211c]" : "rounded-tl-md border border-[#e7efec] bg-surface text-[#13304a] dark:border-border dark:text-accent")}>
                     <span className="sr-only">{mine ? tr("threadYouLabel") : thread.surgeonName}: </span>
                     <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.body}</p>
-                    <p className={cn("mt-1.5 text-[13px]", mine ? "text-right text-white/85 dark:text-[#04211c]/80" : "text-[#5b6f7e] dark:text-accent-subtle")}>{time(m.createdAt)}</p>
+                    <p className={cn("mt-1.5 text-[13px]", mine ? "text-right text-white/85 dark:text-[#04211c]/80" : "text-[#3a5468] dark:text-accent-subtle")}>{time(m.createdAt)}</p>
                   </div>
                 </div>
               </div>
@@ -210,12 +210,12 @@ function DeskConversation({
               placeholder={tr("omTypeMessage")}
               className="max-h-32 min-h-[56px] min-w-0 flex-1 resize-none rounded-[18px] border border-[#dfe8e5] bg-surface px-5 py-4 text-[15px] text-accent outline-none placeholder:text-[#6b7f8e] focus:border-primary focus:ring-2 focus:ring-primary/20 dark:border-border"
             />
-            <button type="submit" disabled={!value.trim() || sending === thread.id} aria-label={tr("send")} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[18px] bg-[#156b55] text-white shadow-[0_6px_14px_rgba(17,115,95,0.28)] transition-colors hover:bg-[#156b55] disabled:bg-surface-tertiary disabled:text-accent-faint disabled:shadow-none dark:bg-primary dark:text-[#04211c]">
+            <button type="submit" disabled={!value.trim() || sending === thread.id} aria-label={tr("send")} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#156b55] text-white shadow-[0_6px_14px_rgba(17,115,95,0.28)] transition-colors hover:bg-[#0f5545] disabled:bg-surface-tertiary disabled:text-accent-faint disabled:shadow-none dark:bg-primary dark:text-[#04211c]">
               <Send className="h-6 w-6" />
             </button>
           </form>
         )}
-        {!closed ? <p className="mt-2 px-1 text-[13px] text-[#5b6f7e] dark:text-accent-subtle">{thread.remainingMessages} {tr("messagesRemaining")}</p> : null}
+        {!closed ? <p className="mt-2 px-1 text-[13px] text-[#3a5468] dark:text-accent-subtle">{thread.remainingMessages} {tr("messagesRemaining")}</p> : null}
         <p className="mt-2.5 flex items-center gap-3 rounded-[14px] bg-[#eef7f3] px-4 py-3 text-[14px] text-[#13304a] dark:bg-surface-tertiary dark:text-accent-muted">
           <Info className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />{tr("omUrgentNote")}
         </p>

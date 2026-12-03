@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { HeroCard } from "./phone-art-hero";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ChevronRight, PawPrint, Search, type LucideIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -52,11 +53,11 @@ export function GreetingHero({ photoUrl, initial, icon: Icon, greeting, name, su
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#d5efe4] text-xl font-bold text-[#156b55] ring-2 ring-white dark:bg-primary/15 dark:text-primary dark:ring-surface">{initial || "?"}</span>
         )}
         <div className="min-w-0 flex-1">
-          {greeting ? <p className="text-xs text-[#3d5868] dark:text-accent-muted">{greeting}</p> : null}
-          <h2 className="truncate text-[16.5px]/[1.3] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{name}</h2>
-          {subtitle ? <p className="text-xs/[1.4] text-[#3d5868] dark:text-accent-muted">{subtitle}</p> : null}
+          {greeting ? <p className="text-xs text-[#3a5468] dark:text-accent-muted">{greeting}</p> : null}
+          <h2 className="truncate text-[16.5px]/[1.3] font-bold tracking-tight text-[#13304a] dark:text-accent">{name}</h2>
+          {subtitle ? <p className="text-xs/[1.4] text-[#3a5468] dark:text-accent-muted">{subtitle}</p> : null}
           {roleLabel || meta ? (
-            <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#3d5868] dark:text-accent-muted">
+            <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#3a5468] dark:text-accent-muted">
               {roleLabel ? (
                 <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white/80 px-2 py-0.5 font-semibold text-[#156b55] ring-1 ring-[#cfe8de] dark:bg-primary/15 dark:text-primary dark:ring-transparent">
                   {RoleIcon ? <RoleIcon className="h-3.5 w-3.5 shrink-0" /> : null}<span className="truncate">{roleLabel}</span>
@@ -133,7 +134,7 @@ export function PhoneChips<K extends string>({ value, onChange, options, label }
             onClick={() => onChange(o.key)}
             className={cn(
               "inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3.5 py-1 text-left text-[13px] leading-tight transition-colors",
-              on ? "border-[#156b55] bg-[#eaf7f0] font-medium text-[#14532d] dark:border-primary dark:bg-primary/15 dark:text-primary" : "border-[#e3ece9] bg-surface text-[#1f2f45] shadow-[0_2px_6px_rgba(14,59,67,0.04)] dark:border-border dark:text-accent",
+              on ? "border-[#156b55] bg-[#eaf7f0] font-medium text-[#156b55] dark:border-primary dark:bg-primary/15 dark:text-primary" : "border-[#e3ece9] bg-surface text-[#13304a] shadow-[0_2px_6px_rgba(14,59,67,0.04)] dark:border-border dark:text-accent",
             )}
           >
             {o.dot ? <span className="h-2 w-2 rounded-full bg-[#156b55] dark:bg-primary" /> : null}
@@ -200,7 +201,7 @@ export function PhoneTabs<K extends string>({ tabs, value, onChange, label, fill
  * bottom-right, so the pets look exactly as drawn, and the dog breaks out over the card's top edge.
  * `overflow` / `ratio` are the art's height above the card / the card's height, each ÷ the art's width.
  */
-export function VetPageCard({ art, overflow, ratio, clear, from, to, icon: Icon, iconImage, iconStyle = "circle", title, subtitle, wide }: {
+export function VetPageCard({ art, overflow, ratio, clear, from, to, icon: Icon, iconImage, iconStyle = "circle", title, subtitle, wide, titleClass, iconClass }: {
   art: string;
   /** where the art's pets and decorations begin, as a share of the card width (measured from the picture):
    *  in Sinhala / Tamil the text column stops before it */
@@ -218,6 +219,10 @@ export function VetPageCard({ art, overflow, ratio, clear, from, to, icon: Icon,
   iconStyle?: "circle" | "solid" | "tile";
   /** the text may run a little further right (the admin greeting, whose art leaves more room) */
   wide?: boolean;
+  /** English title size when a design draws it larger (Dec 1 vet designs). */
+  titleClass?: string;
+  /** Size of the icon disc when a design draws it larger. */
+  iconClass?: string;
   title: string;
   subtitle: string;
 }) {
@@ -241,14 +246,14 @@ export function VetPageCard({ art, overflow, ratio, clear, from, to, icon: Icon,
             ? <img src={iconImage} alt="" aria-hidden="true" className={cn("h-12 w-11 shrink-0 select-none object-contain", !latin && "max-[399px]:hidden")} />
             : Icon ? (
               // Sinhala / Tamil titles are long single words: below 400px the icon gives its room to the text.
-              <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center", !latin && "max-[399px]:hidden",
+              <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center", iconClass, !latin && "max-[399px]:hidden",
                 iconStyle === "solid" ? "rounded-[14px] bg-gradient-to-br from-[#25a882] to-[#156b55] text-white shadow-[0_4px_10px_rgba(23,104,79,0.25)]"
                   : iconStyle === "tile" ? "rounded-[14px] bg-[#d2efe2] text-[#156b55]"
                     : "rounded-full bg-[#d2efe2] text-[#156b55]")}><Icon className="h-[22px] w-[22px]" /></span>
             ) : null}
           <div className="min-w-0">
-            <h2 className={cn("font-bold tracking-tight text-[#0d2a4a] [overflow-wrap:anywhere]", latin ? "line-clamp-2 text-[16px]/[1.2] max-[359px]:text-[14px]" : "text-[15px]/[1.25]")}>{title}</h2>
-            <p className={cn("mt-0.5 text-xs/[1.3] text-[#2d3b55]", latin && "line-clamp-2 max-[359px]:line-clamp-1")}>{subtitle}</p>
+            <h2 className={cn("font-bold tracking-tight text-[#0d2a4a] [overflow-wrap:anywhere]", latin ? titleClass ?? "line-clamp-2 text-[16px]/[1.2] max-[359px]:text-[14px]" : "text-[15px]/[1.25]")}>{title}</h2>
+            <p className={cn("mt-0.5 text-[#3a5468]", latin && titleClass ? "mt-1 line-clamp-3 text-[min(3.15vw,13px)]/[1.35]" : "text-xs/[1.3]", latin && !titleClass && "line-clamp-2 max-[359px]:line-clamp-1")}>{subtitle}</p>
           </div>
         </div>
       </div>
@@ -273,7 +278,7 @@ export function PhoneSearch({ value, onChange, placeholder, children }: { value:
   return (
     <div className="flex items-center gap-2">
       <div className="relative min-w-0 flex-1">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#2d3b55] dark:text-accent-faint" />
+        <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#3a5468] dark:text-accent-faint" />
         <input
           type="search"
           value={value}
@@ -303,7 +308,7 @@ export function PhoneCard({ icon: Icon, title, action, className, children }: { 
     <section className={cn("rounded-2xl border border-[#e3efea] bg-surface p-3 shadow-xs dark:border-border", className)}>
       {title ? (
         <div className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-2">
-          <h3 className="flex min-w-[55%] flex-1 items-center gap-2 text-[15px] font-bold text-[#0e3b43] dark:text-accent">
+          <h3 className="flex min-w-[55%] flex-1 items-center gap-2 text-[15px] font-bold text-[#13304a] dark:text-accent">
             {Icon ? <Icon className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" /> : null}<span className="min-w-0 truncate">{title}</span>
           </h3>
           {action}
@@ -329,7 +334,7 @@ export function ViewAll({ onClick, children }: { onClick: () => void; children: 
  * Long Sinhala/Tamil labels wrap inside equal pills instead of running off the screen.
  */
 export function PhonePillTabs<K extends string>({ tabs, value, onChange, label, plainCount = false, solid = false }: {
-  tabs: Array<{ key: K; label: string; icon?: LucideIcon; count?: number }>;
+  tabs: Array<{ key: K; label: string; icon?: LucideIcon; count?: number; /** Icon colour while not chosen. */ tone?: string }>;
   value: K;
   onChange: (k: K) => void;
   label?: string;
@@ -371,7 +376,7 @@ export function PhonePillTabs<K extends string>({ tabs, value, onChange, label, 
       {tabs.map((t) => {
         const on = t.key === value;
         const Icon = t.icon;
-        const count = t.count !== undefined ? <span className={cn("tabular-nums", plainCount || wraps ? "ml-1" : "-ml-0.5", on ? "text-white" : "text-[#1f2f45] dark:text-accent")}>{plainCount ? t.count : `(${t.count})`}</span> : null;
+        const count = t.count !== undefined ? <span className={cn("tabular-nums", plainCount || wraps ? "ml-1" : "-ml-0.5", on ? "text-white" : "text-[#13304a] dark:text-accent")}>{plainCount ? t.count : `(${t.count})`}</span> : null;
         return (
           <button
             key={t.key}
@@ -383,10 +388,10 @@ export function PhonePillTabs<K extends string>({ tabs, value, onChange, label, 
               "inline-flex min-w-0 items-center justify-center rounded-full border font-medium transition-colors",
               wraps ? "min-h-10 max-w-full flex-1 basis-auto px-3 py-1 text-center text-[13px] leading-tight"
                 : cn("h-10 flex-1 shrink-0 basis-auto whitespace-nowrap", fit === 2 ? "gap-1 px-2.5 text-[12.5px]" : "gap-1.5 px-3 text-[13px]"),
-              on ? cn("border-transparent text-white shadow-[0_4px_10px_rgba(23,104,79,0.22)]", solid ? "bg-[#156b55] dark:bg-primary" : "bg-[#156b55] dark:from-primary dark:to-primary") : "border-[#e6eeeb] bg-surface text-[#1f2f45] shadow-[0_2px_8px_rgba(14,59,67,0.05)] dark:border-border dark:text-accent",
+              on ? cn("border-transparent text-white shadow-[0_4px_10px_rgba(23,104,79,0.22)]", solid ? "bg-[#156b55] dark:bg-primary" : "bg-[#156b55] dark:from-primary dark:to-primary") : "border-[#e6eeeb] bg-surface text-[#13304a] shadow-[0_2px_8px_rgba(14,59,67,0.05)] dark:border-border dark:text-accent",
             )}
           >
-            {Icon && fit === 0 ? <Icon className={cn("h-4 w-4 shrink-0", on ? "text-white" : "text-[#156b55] dark:text-primary")} /> : null}
+            {Icon && fit === 0 ? <Icon className={cn("h-4 w-4 shrink-0", on ? "text-white" : t.tone ?? "text-[#156b55] dark:text-primary")} /> : null}
             {t.label}{count}
           </button>
         );
@@ -400,8 +405,10 @@ export function PhonePillTabs<K extends string>({ tabs, value, onChange, label, 
  * arrow and the title, scrolling content, and the actions fixed at the bottom.
  * Opening it adds a history entry, so the phone's back button / gesture closes it.
  */
-export function PhoneDetailPage({ open, title, onClose, children, footer, backLabel = "Back" }: {
+export function PhoneDetailPage({ open, title, onClose, children, footer, backLabel = "Back", bare }: {
   open: boolean;
+  /** The page draws its own header and footer (a design page); only the scroll area is provided. */
+  bare?: boolean;
   backLabel?: string;
   title: ReactNode;
   onClose: () => void;
@@ -426,16 +433,70 @@ export function PhoneDetailPage({ open, title, onClose, children, footer, backLa
     };
   }, [open]);
   if (!open) return null;
+  if (bare) {
+    return createPortal(
+      <div role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} className="fixed inset-0 z-[45] flex flex-col overflow-y-auto overflow-x-hidden bg-[#f4faf7] animate-in dark:bg-background">{children}</div>,
+      document.body,
+    );
+  }
   return createPortal(
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-[45] flex flex-col bg-[#f3f8f6] animate-in dark:bg-background">
       <header className="flex shrink-0 items-center gap-1 border-b border-[#e3efea] bg-surface px-1 pb-1.5 pt-[calc(env(safe-area-inset-top)+0.375rem)] dark:border-border">
-        <button type="button" onClick={() => window.history.back()} aria-label={backLabel} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#0e3b43] hover:bg-surface-secondary dark:text-accent">
+        <button type="button" onClick={() => window.history.back()} aria-label={backLabel} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#13304a] hover:bg-surface-secondary dark:text-accent">
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <h1 className="min-w-0 flex-1 truncate pr-3 text-[17px] font-bold text-[#0e3b43] dark:text-accent">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate pr-3 text-[17px] font-bold text-[#13304a] dark:text-accent">{title}</h1>
       </header>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">{children}</div>
       {footer ? <div className="shrink-0 border-t border-[#e3efea] bg-surface px-4 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3 dark:border-border [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal [&_button]:px-2 [&_button]:py-1.5 [&_button]:leading-tight">{footer}</div> : null}
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * Phones: an add / edit form as its own page (Add vet, Add clinic, Add boarding place, Add item) — a round back
+ * button over the hero card with the page's title and line, then the form in one white card. It sits above the
+ * app like PhoneDetailPage, so the phone's back gesture closes it.
+ */
+export function AddFormPage({ open, onClose, title, subtitle, children, admin }: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  backLabel?: string;
+  /** Admin app: the admin Overview's hero. */
+  admin?: boolean;
+}) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let poppedByUser = false;
+    window.history.pushState({ sathsuwaDetail: true }, "");
+    // AppShell reads this: its back arrow and tabs close the page first.
+    document.body.dataset.addPage = "1";
+    const onPop = () => { poppedByUser = true; closeRef.current(); };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      delete document.body.dataset.addPage;
+      if (!poppedByUser && window.history.state?.sathsuwaDetail) window.history.back();
+    };
+  }, [open]);
+  if (!open) return null;
+  return createPortal(
+    // z-[19]: under the floating header (z-20) and the tab bar (z-30), over the page.
+    <div role="dialog" aria-modal="true" aria-label={title} onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 8)}
+      className="fixed inset-0 z-[19] overflow-y-auto overflow-x-hidden bg-[#f3f9f6] animate-in dark:bg-background lg:hidden">
+      {/* Once the form scrolls, a solid band sits behind the header so its words stay readable. */}
+      <div aria-hidden="true" className={cn("pointer-events-none fixed inset-x-0 top-0 z-[1] h-[calc(env(safe-area-inset-top)+64px)] bg-[#eef7f3] shadow-[0_2px_10px_rgba(14,59,67,0.08)] transition-opacity dark:bg-surface", scrolled ? "opacity-100" : "opacity-0")} />
+      <div className="relative min-h-full px-4 pb-[calc(env(safe-area-inset-bottom)+110px)] pt-20">
+        <HeroCard title={title} subtitle={subtitle} admin={admin} />
+        <section className="mt-3 rounded-[22px] bg-surface p-4 shadow-[0_6px_20px_rgba(14,59,67,0.06)] dark:border dark:border-border">{children}</section>
+      </div>
     </div>,
     document.body,
   );

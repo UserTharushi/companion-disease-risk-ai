@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { Camera, Check, ChevronRight, Clock, Heart, Loader2, Lock, LogOut, Mail, PawPrint, Pencil, Phone, ShieldCheck, Upload, User, X, type LucideIcon } from "lucide-react";
+import { HeroCard } from "../ui/phone-art-hero";
+import { Camera, Check, ChevronRight, Clock, Heart, Loader2, Lock, LogOut, Mail, MapPin, Moon, PawPrint, Pencil, Phone, ShieldCheck, Sun, Upload, User, X, type LucideIcon } from "lucide-react";
+import { useThemeStore } from "../../lib/theme";
 import profileHeroArt from "../../assets/images/profile-hero-nn.webp";
 import { useIsPhone } from "../../lib/use-phone";
 import { cn } from "../../lib/utils";
@@ -51,7 +53,7 @@ export function openProfileEdit(photo = false) {
   window.dispatchEvent(new CustomEvent(PROFILE_EDIT_EVENT, { detail: { photo } }));
 }
 
-export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIcon, stats, email, phone, lastLoginAt, onSignOut, underHeader, children }: {
+export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIcon, stats, email, phone, lastLoginAt, onSignOut, underHeader, children, phoneHero, heroLine, address, appearance }: {
   name: string;
   photoUrl?: string;
   roleLabel: string;
@@ -73,6 +75,14 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
   /** Phones: the page's header floats over the hero (`AppShell tintHeader`), as on the other owner pages. */
   underHeader?: boolean;
   children?: ReactNode;
+  /** Phones: a role's own hero art (admin, "SathSuwā Pet Profile Dashboard.png") and where its words stop. */
+  phoneHero?: { art: string; clear: number; ratio?: number; card?: boolean; admin?: boolean };
+  /** Phones: one line under the role chip in that hero. */
+  heroLine?: string;
+  /** Phones: an address row in Contact information. */
+  address?: string;
+  /** Phones: an Appearance (theme) row in the settings card. */
+  appearance?: boolean;
 }) {
   const { tr, locale, language } = useTr();
   const isPhone = useIsPhone();
@@ -83,6 +93,9 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
     [Clock, tr("pfLastLogin"), formatLogin(lastLoginAt, locale, language)],
   ];
   const initial = (name.trim().replace(/^dr\.?\s+/i, "")[0] || "?").toUpperCase();
+  const theme = useThemeStore((st) => st.theme);
+  const setTheme = useThemeStore((st) => st.setTheme);
+  const darkNow = theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   if (isPhone) {
     const soft = "rounded-[22px] bg-surface shadow-[0_6px_20px_rgba(14,59,67,0.06)] dark:border dark:border-border";
     return (
@@ -92,9 +105,29 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
             (owner asked: no stat cards), then contact, security and Log out. */}
         {/* The design's own hero, cut whole from the PNG (dog and cat on the right, soft mint on the left), drawn
             full width at its own shape; the photo, name and role sit on its left, stopping before the dog (59%). */}
+        {phoneHero?.card ? (
+          /* "SathSuwā Veterinarian Dashboard.png" card: photo with the camera button, name and role on the left. */
+          <HeroCard
+            admin={phoneHero.admin}
+            stroke={false}
+            lead={(
+              <span className="relative mb-1.5 inline-block w-fit">
+                <Avatar className="h-14 w-14 bg-surface ring-[3px] ring-white shadow-[0_4px_12px_rgba(14,59,67,0.14)] dark:ring-surface">
+                  {photoUrl ? <AvatarImage src={photoUrl} alt={name} className="object-cover" /> : null}
+                  <AvatarFallback className="bg-[#e6f4ee] text-xl font-semibold text-[#156b55]">{initial}</AvatarFallback>
+                </Avatar>
+                <button type="button" onClick={() => openProfileEdit(true)} aria-label={tr("phPfChangePhoto")} className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#156b55] text-white dark:border-surface">
+                  <Camera className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+            title={name}
+            subtitle={<span className="inline-flex max-w-full items-center gap-1 rounded-full bg-white px-2 py-[2px] font-medium text-[#156b55] shadow-[0_2px_8px_rgba(14,59,67,0.08)] dark:bg-surface dark:text-primary"><RoleIcon className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0 truncate">{roleLabel}</span></span>}
+          />
+        ) : (
         <section className={cn("relative isolate -mx-4", underHeader ? "-mt-20" : "-mt-4")}>
-          <img src={profileHeroArt} alt="" aria-hidden="true" className="block h-auto w-full select-none dark:opacity-60" />
-          <div className="absolute inset-x-0 bottom-[6%] top-[27%] flex items-center gap-3 pl-4 pr-[41%]">
+          <img src={phoneHero?.art ?? profileHeroArt} alt="" aria-hidden="true" className="block h-auto w-full select-none dark:opacity-60" />
+          <div className="absolute inset-x-0 bottom-[6%] top-[27%] flex items-center gap-3 pl-4" style={{ paddingRight: `${((1 - (phoneHero?.clear ?? 0.59)) * 100).toFixed(1)}%` }}>
             <span className="relative shrink-0">
               <Avatar className="h-[min(23vw,96px)] w-[min(23vw,96px)] bg-surface ring-4 ring-white shadow-[0_6px_16px_rgba(14,59,67,0.14)] dark:ring-surface">
                 {photoUrl ? <AvatarImage src={photoUrl} alt={name} className="object-cover" /> : null}
@@ -105,29 +138,31 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
               </button>
             </span>
             <div className="min-w-0 flex-1">
-              <p className={cn("line-clamp-3 font-bold leading-tight text-[#102c4a] [overflow-wrap:anywhere] dark:text-accent", language === "en" ? "text-[min(4.4vw,18px)]" : "text-[min(3.8vw,15px)]")}>{name}</p>
+              <p className={cn("line-clamp-3 font-bold leading-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent", language === "en" ? "text-[min(4.4vw,18px)]" : "text-[min(3.8vw,15px)]")}>{name}</p>
               <span className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[12px] font-medium text-[#156b55] shadow-[0_2px_8px_rgba(14,59,67,0.08)] dark:bg-surface dark:text-primary">
                 <RoleIcon className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0 truncate">{roleLabel}</span>
               </span>
+              {heroLine ? <p className="mt-1.5 line-clamp-2 text-[11.5px]/[1.35] text-[#3a5468] dark:text-accent-subtle">{heroLine}</p> : null}
             </div>
           </div>
         </section>
+        )}
 
         {/* Contact Information with an Edit pill (opens the edit form below). */}
         <section className={cn(soft, "px-4 pb-2 pt-3.5")}>
           <div className="flex items-center gap-3">
             <User className="h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
-            <h3 className="min-w-0 flex-1 text-[16px] font-semibold text-[#102c4a] dark:text-accent">{tr("mnContactInfo")}</h3>
+            <h3 className="min-w-0 flex-1 text-[16px] font-semibold text-[#13304a] dark:text-accent">{tr("mnContactInfo")}</h3>
             <button type="button" onClick={() => openProfileEdit()} className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#e3f5ec] px-3.5 text-[13.5px] font-semibold text-[#156b55] dark:bg-primary/15 dark:text-primary">
               <Pencil className="h-4 w-4" />{tr("mnEdit")}
             </button>
           </div>
           <dl className="mt-1">
-            {contact.slice(0, 2).map(([Icon, label, value]) => (
+            {[...contact.slice(0, 2), ...(address !== undefined ? [[MapPin, tr("address"), address] as [LucideIcon, string, string]] : [])].map(([Icon, label, value]) => (
               <div key={label} className="flex items-center gap-3 py-2.5">
                 <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
                 <dt className="sr-only">{label}</dt>
-                <dd className={cn("min-w-0 break-words text-[14px]", value ? "text-[#102c4a] dark:text-accent" : "italic text-accent-faint")}>{value || tr("pfNotGiven")}</dd>
+                <dd className={cn("min-w-0 break-words text-[14px]", value ? "text-[#13304a] dark:text-accent" : "italic text-accent-faint")}>{value || tr("pfNotGiven")}</dd>
               </div>
             ))}
           </dl>
@@ -140,13 +175,27 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
           <button type="button" onClick={() => setChanging(true)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><ShieldCheck className="h-6 w-6" /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-semibold text-[#102c4a] dark:text-accent">{tr("mnSecurity")}</span>
-              <span className="block text-[12px] text-[#4b5d6b] dark:text-accent-subtle">{tr("mnSecuritySub")}</span>
+              <span className="block text-[15px] font-semibold text-[#13304a] dark:text-accent">{tr("mnSecurity")}</span>
+              <span className="block text-[12px] text-[#3a5468] dark:text-accent-subtle">{tr("mnSecuritySub")}</span>
             </span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-[#102c4a] dark:text-accent-faint" />
+            <ChevronRight className="h-5 w-5 shrink-0 text-[#13304a] dark:text-accent-faint" />
           </button>
           <div className="mx-4 border-t border-[#e6ecea] dark:border-border" />
           <PushToggle className="rounded-none border-0 px-4 py-3.5 [&_p:first-child]:text-[15px] [&_p:last-child]:text-[12px]" />
+          {appearance ? (
+            <>
+              <div className="mx-4 border-t border-[#e6ecea] dark:border-border" />
+              <button type="button" onClick={() => setTheme(darkNow ? "light" : "dark")} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary">{darkNow ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-[#13304a] dark:text-accent">{tr("d2Appearance")}</span>
+                  <span className="block text-[12px] text-[#3a5468] dark:text-accent-subtle">{tr("d2AppearanceSub")}</span>
+                </span>
+                <span className="shrink-0 rounded-full bg-[#e3f5ec] px-2.5 py-1 text-[12px] font-semibold text-[#156b55] dark:bg-primary/15 dark:text-primary">{tr(darkNow ? "dark" : "light")}</span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-[#13304a] dark:text-accent-faint" />
+              </button>
+            </>
+          ) : null}
         </section>
 
         {onSignOut ? (
@@ -160,7 +209,7 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
   }
   return (
     <section className={cn(card, "h-fit overflow-hidden")}>
-      <div className="relative h-[104px] bg-gradient-to-br from-[#3aa892] via-[#156b55] to-[#11665a] dark:from-primary/40 dark:via-primary/30 dark:to-primary/20">
+      <div className="relative h-[104px] bg-gradient-to-br from-[#3aa892] via-[#156b55] to-[#156b55] dark:from-primary/40 dark:via-primary/30 dark:to-primary/20">
         <PawPrint aria-hidden="true" className="absolute left-10 top-9 h-6 w-6 -rotate-12 fill-current text-white/15" />
         <Heart aria-hidden="true" className="absolute right-24 top-11 h-5 w-5 text-white/25" />
         <PawPrint aria-hidden="true" className="absolute right-12 top-5 h-7 w-7 rotate-12 fill-current text-white/15" />
@@ -173,7 +222,7 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
           </Avatar>
         </div>
         <div className="mt-2 text-center">
-          <p className="break-words text-xl font-bold text-[#0e3b43] dark:text-accent">{name}</p>
+          <p className="break-words text-xl font-bold text-[#13304a] dark:text-accent">{name}</p>
           <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#e6f4ee] px-3.5 py-1.5 text-[13px] font-medium text-[#156b55] dark:bg-primary/15 dark:text-primary">
             <RoleIcon className="h-4 w-4" />{roleLabel}
           </span>
@@ -182,7 +231,7 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
         <div className="mt-5 grid grid-cols-3 divide-x divide-[#e3efea] rounded-2xl bg-[#f3f9f7] py-4 text-center dark:divide-border dark:bg-surface-secondary">
           {stats.map(([value, label]) => (
             <div key={label} className="min-w-0 px-1">
-              <p className="text-xl font-bold tabular-nums text-[#0e3b43] dark:text-accent">{value}</p>
+              <p className="text-xl font-bold tabular-nums text-[#13304a] dark:text-accent">{value}</p>
               <p className="truncate text-xs text-accent-subtle">{label}</p>
             </div>
           ))}
@@ -193,7 +242,7 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
             <div key={label} className="flex items-center gap-3.5 py-3.5">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f3f9f7] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Icon className="h-[18px] w-[18px]" /></span>
               <div className="min-w-0">
-                <dt className="text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{label}</dt>
+                <dt className="text-[13px] font-semibold text-[#13304a] dark:text-accent">{label}</dt>
                 <dd className={cn("break-words text-[14px]", value ? "text-[#156b55] dark:text-primary" : "italic text-accent-faint")}>{value || tr("pfNotGiven")}</dd>
               </div>
             </div>
@@ -240,7 +289,7 @@ export function ProfileDetailsCard({ children, photo, onCancel, onSave, saving, 
       <div className="flex items-start gap-3.5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><PawPrint className="h-5 w-5 fill-current" /></span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[16px]">{tr("pfDetails")}</h3>
+          <h3 className="text-lg font-semibold text-[#13304a] dark:text-accent max-sm:text-[16px]">{tr("pfDetails")}</h3>
           <p className="text-[13px] text-accent-subtle max-sm:text-xs">{tr("pfDetailsSub")}</p>
         </div>
         {isPhone ? (
@@ -274,7 +323,7 @@ export function ProfileField({ id, label, required, icon: Icon, error, className
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <Label htmlFor={id} className="text-[14px] font-medium text-[#0e3b43] dark:text-accent">
+      <Label htmlFor={id} className="text-[14px] font-medium text-[#13304a] dark:text-accent">
         {label}{required ? <span className="ml-0.5 text-danger" aria-hidden="true">*</span> : null}
       </Label>
       <div className={cn("relative", Icon && "[&_input]:pl-11")}>
@@ -291,7 +340,7 @@ export function BioField({ value, onChange }: { value: string; onChange: (v: str
   const { tr } = useTr();
   return (
     <div className="space-y-1.5 sm:col-span-2">
-      <Label htmlFor="pf-bio" className="text-[14px] font-medium text-[#0e3b43] dark:text-accent">{tr("pfBio")}</Label>
+      <Label htmlFor="pf-bio" className="text-[14px] font-medium text-[#13304a] dark:text-accent">{tr("pfBio")}</Label>
       <textarea
         id="pf-bio"
         rows={3}
@@ -335,7 +384,7 @@ function PhotoRow({ name, value, onChange, onClear, open: openProp, onOpenChange
       <div className="flex items-start gap-3.5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><PawPrint className="h-5 w-5 fill-current" /></span>
         <div>
-          <p className="text-[15px] font-medium text-[#0e3b43] dark:text-accent">{tr("pfPhoto")}</p>
+          <p className="text-[15px] font-medium text-[#13304a] dark:text-accent">{tr("pfPhoto")}</p>
           <p className="text-xs text-accent-subtle">{tr("pfPhotoSub")}</p>
         </div>
       </div>
@@ -345,7 +394,7 @@ function PhotoRow({ name, value, onChange, onClear, open: openProp, onOpenChange
             {value ? <AvatarImage src={value} alt={name} className="object-cover" /> : null}
             <AvatarFallback className="bg-[#eef6f3] text-2xl text-[#156b55] dark:bg-primary/15 dark:text-primary">{(name.trim()[0] || "?").toUpperCase()}</AvatarFallback>
           </Avatar>
-          <button type="button" onClick={() => setOpen(true)} aria-label={tr("pfUpload")} className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full border-2 border-surface bg-[#156b55] text-white hover:bg-[#165c4e] dark:bg-primary">
+          <button type="button" onClick={() => setOpen(true)} aria-label={tr("pfUpload")} className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full border-2 border-surface bg-[#156b55] text-white hover:bg-[#0f5545] dark:bg-primary">
             <Camera className="h-4 w-4" />
           </button>
         </span>

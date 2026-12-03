@@ -255,7 +255,7 @@ export function PlaceRow({ place, onOpen }: { place: BoardingPlace; onOpen: () =
         )}
       </button>
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-1.5">
-        <button type="button" onClick={onOpen} className="text-left text-[19px]/[1.25] font-bold text-[#102c44] [overflow-wrap:anywhere] hover:text-[#156b55] dark:text-accent dark:hover:text-primary" title={place.name}>{place.name}</button>
+        <button type="button" onClick={onOpen} className="text-left text-[19px]/[1.25] font-bold text-[#13304a] [overflow-wrap:anywhere] hover:text-[#156b55] dark:text-accent dark:hover:text-primary" title={place.name}>{place.name}</button>
         <p className="flex min-w-0 items-center gap-1.5 text-[14px] text-[#3a5468] dark:text-accent-muted">
           <MapPin className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />
           <span className="truncate">{[typeof place.distanceKm === "number" ? `${place.distanceKm.toFixed(1)} ${tr("kmAway")}` : "", place.address].filter(Boolean).join(" · ")}</span>
@@ -278,7 +278,7 @@ export function PlaceRow({ place, onOpen }: { place: BoardingPlace; onOpen: () =
       <div className="flex w-[clamp(170px,15vw,220px)] shrink-0 flex-col justify-center gap-2.5">
         {price ? (
           <p className="rounded-[14px] bg-[#eef7f3] px-3 py-2 text-center dark:bg-surface-tertiary">
-            <span className="block text-[16px] font-bold text-[#102c44] dark:text-accent">{price}</span>
+            <span className="block text-[16px] font-bold text-[#13304a] dark:text-accent">{price}</span>
             <span className="block text-[13px] text-[#3a5468] dark:text-accent-muted">{tr("bdPerNightWord")}</span>
           </p>
         ) : null}

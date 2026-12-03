@@ -252,7 +252,7 @@ export function Dropzone({
           {value
             ? <img src={value} alt={tr("uploadPreview")} className="h-full w-full rounded-full object-cover" />
             : <Camera className="h-[34%] w-[34%] text-[#156b55] dark:text-primary" strokeWidth={2.2} />}
-          <span aria-hidden="true" className="absolute bottom-[4%] right-[2%] flex h-[26%] w-[26%] items-center justify-center rounded-full bg-[#1d8a60] text-white ring-2 ring-white dark:bg-primary dark:ring-surface">
+          <span aria-hidden="true" className="absolute bottom-[4%] right-[2%] flex h-[26%] w-[26%] items-center justify-center rounded-full bg-[#156b55] text-white ring-2 ring-white dark:bg-primary dark:ring-surface">
             {value ? <Camera className="h-[60%] w-[60%]" /> : <Plus className="h-[70%] w-[70%]" strokeWidth={3} />}
           </span>
         </button>

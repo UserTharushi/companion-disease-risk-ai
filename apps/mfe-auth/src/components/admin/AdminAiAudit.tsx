@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight, ArrowUpRight, Bone, Brain, Bug, Check, ChevronLeft, ChevronRight, ChevronRight as Chevron, ClipboardCheck, Ear, FileText, Footprints, HeartPulse, History,
-  BarChart3, Info, Pencil, Plus, Search, ShieldCheck, Sparkles, Stethoscope, Target, ThumbsUp, Trash2, Trophy, type LucideIcon,
+  BarChart3, Pencil, Plus, Search, ShieldCheck, Sparkles, Stethoscope, Target, ThumbsUp, Trash2, Trophy, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useIsPhone } from "../../lib/use-phone";
@@ -10,8 +10,9 @@ import type { AuditEntry } from "../../lib/admin-api";
 import type { FeedbackSummary } from "../../lib/prediction-api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { EmptyState, FeatureBanner, Skeleton } from "../ui/page";
-import { PhonePillTabs, VetPageCard } from "../ui/role-phone";
-import aiCardArt from "../../assets/images/ai-card-art.webp";
+import { PhonePillTabs } from "../ui/role-phone";
+import { AdminHero } from "./AdminPhone";
+import admAiArt from "../../assets/images/adm-ai-card-d2.webp";
 import { fill } from "../ConfirmHost";
 import { DateRangeFilter, FilterSelect, InfoBar, SortHeader, inDateRange, type SortDir } from "./AdminUI";
 
@@ -100,7 +101,7 @@ function Ring({ value, color }: { value: number; color: string }) {
         <circle cx="44" cy="44" r={r} fill="none" strokeWidth="7" className="stroke-surface-tertiary" />
         <circle cx="44" cy="44" r={r} fill="none" strokeWidth="7" strokeLinecap="round" stroke={color} strokeDasharray={`${c * Math.min(1, value)} ${c}`} />
       </svg>
-      <span className="text-[15px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{(value * 100).toFixed(1)}%</span>
+      <span className="text-[15px] font-bold tabular-nums text-[#13304a] dark:text-accent">{(value * 100).toFixed(1)}%</span>
     </span>
   );
 }
@@ -119,8 +120,9 @@ export function AdminAiAudit({ modelInfo, feedback, audit }: { modelInfo: ModelI
       {isPhone ? (
         <>
           {/* Phone: "SathSuwā AI Pet Health Dashboard.png" (Nov 19) — the design's card art, as on the other admin pages */}
-          <VetPageCard art={aiCardArt} clear={0.585} overflow={0.0561} ratio={0.1663} from="#e0f6ee" to="#e1f6ee" icon={Brain} title={tr("aiTitle")} subtitle={tr("phAiSub")} />
-          <PhonePillTabs<Tab> value={tab} onChange={setTab} label={tr("aiTitle")} tabs={tabs.map((t) => ({ key: t.value, label: t.label, icon: t.icon }))} />
+          {/* "SathSuwā AI Performance Dashboard.png" */}
+          <AdminHero wide={4} art={admAiArt} ratio={0.2494} left={0.355} clear={0.665} title={tr("aiTitle")} subtitle={tr("d2AiSub")} />
+          <PhonePillTabs<Tab> solid value={tab} onChange={setTab} label={tr("aiTitle")} tabs={tabs.map((t, i) => ({ key: t.value, label: t.label, icon: t.icon, tone: ["text-[#156b55]", "text-[#2563a8]", "text-[#6d3fd0]"][i] }))} />
         </>
       ) : (
       <>
@@ -129,7 +131,7 @@ export function AdminAiAudit({ modelInfo, feedback, audit }: { modelInfo: ModelI
         {tabs.map(({ value, label, icon: Icon }) => (
           <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
             className={cn("flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 text-[14px] font-medium transition-colors sm:flex-none sm:px-5 max-sm:min-h-10 max-sm:flex-none max-sm:rounded-none max-sm:border-b-2 max-sm:border-transparent max-sm:px-0.5 max-sm:text-[14px] max-sm:[&>svg]:hidden",
-              tab === value ? "bg-[#156b55] text-white shadow-sm dark:bg-primary max-sm:border-[#156b55] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#156b55] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle")}>
+              tab === value ? "bg-[#156b55] text-white shadow-sm dark:bg-primary max-sm:border-[#156b55] max-sm:bg-transparent max-sm:font-semibold max-sm:text-[#156b55] max-sm:shadow-none max-sm:dark:bg-transparent max-sm:dark:text-primary" : "text-[#13304a] hover:bg-surface-secondary dark:text-accent max-sm:text-accent-subtle")}>
             <Icon className="h-5 w-5" strokeWidth={1.75} />{label}
           </button>
         ))}
@@ -166,10 +168,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
   const name = (c: string) => { const n = CONDITION_NAMES[c]; return n ? n[language as "en" | "si" | "ta"] ?? n.en : c; };
   const recent = (audit ?? []).slice(0, 4);
   const isPhone = useIsPhone();
-  const [allRows, setAllRows] = useState(false);
-  // The design gives the name about half the row (names on one line); SI/TA names are long single words.
-  const phoneCols = language === "en" ? "grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]";
-  useEffect(() => { setAllRows(false); }, [set]);
+  const r2 = (v: number) => v.toFixed(2);
 
   return (
     <>
@@ -190,23 +189,22 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
               );
               const arrow = <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><ArrowUpRight className="h-4 w-4" /></span>;
               return language === "en" ? (
-                <button key={c.key} type="button" onClick={() => setDetails(c.key)} aria-label={`${c.title} · ${tr("aiViewDetails")}`} className={cn(card, "relative isolate flex min-w-0 flex-col items-start overflow-hidden rounded-[18px] px-2.5 pb-2.5 pt-3 text-left")}>
+                <button key={c.key} type="button" onClick={() => setDetails(c.key)} aria-label={`${c.title} · ${tr("aiViewDetails")}`} className={cn(card, "relative isolate flex min-w-0 flex-col items-center overflow-hidden rounded-[20px] px-2 pb-3 pt-3.5 text-center")}>
                   {wave}
-                  <span className={cn("flex h-10 w-10 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", c.tile)}><Icon className="h-5 w-5" strokeWidth={1.8} /></span>
-                  <span className="mt-2 line-clamp-2 min-h-[2.5em] w-full text-xs font-semibold leading-tight text-[#0e3b43] dark:text-accent">{c.title}</span>
-                  <span className="mt-0.5 text-[22px] font-bold leading-tight tabular-nums text-[#0e3b43] dark:text-accent">{c.value != null ? c.value.toFixed(3) : "—"}</span>
-                  <span className="w-full truncate pr-7 text-xs text-accent-subtle">{c.metric}</span>
-                  <span className="absolute bottom-2 right-2">{arrow}</span>
+                  <span className={cn("flex h-11 w-11 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", c.tile)}><Icon className="h-[22px] w-[22px]" strokeWidth={1.8} /></span>
+                  <span className="mt-2 text-[21px] font-extrabold leading-tight tabular-nums text-[#13304a] dark:text-accent">{c.value != null ? c.value.toFixed(3) : "—"}</span>
+                  <span className="mt-0.5 line-clamp-2 w-full text-[12px] font-semibold leading-tight text-[#13304a] dark:text-accent">{c.title}</span>
+                  <span className="mt-0.5 w-full truncate text-[11.5px] text-accent-subtle">{c.metric}</span>
                 </button>
               ) : (
                 <button key={c.key} type="button" onClick={() => setDetails(c.key)} aria-label={`${c.title} · ${tr("aiViewDetails")}`} className={cn(card, "relative isolate flex min-w-0 items-center gap-3 overflow-hidden rounded-[18px] px-3 py-2.5 text-left")}>
                   {wave}
                   <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", c.tile)}><Icon className="h-5 w-5" strokeWidth={1.8} /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-semibold leading-snug text-[#0e3b43] dark:text-accent">{c.title}</span>
+                    <span className="block text-[13px] font-semibold leading-snug text-[#13304a] dark:text-accent">{c.title}</span>
                     <span className="block text-xs leading-snug text-accent-subtle">{c.metric}</span>
                   </span>
-                  <span className="shrink-0 text-[20px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{c.value != null ? c.value.toFixed(3) : "—"}</span>
+                  <span className="shrink-0 text-[20px] font-bold tabular-nums text-[#13304a] dark:text-accent">{c.value != null ? c.value.toFixed(3) : "—"}</span>
                   {arrow}
                 </button>
               );
@@ -223,10 +221,10 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
                 <div className="min-w-0">
                   <div className="flex items-center gap-3">
                     <span className={cn("flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl dark:bg-primary/15 dark:text-primary", c.tile)}><c.icon className="h-7 w-7" strokeWidth={1.7} /></span>
-                    <p className="font-semibold text-[#0e3b43] dark:text-accent">{c.title}</p>
+                    <p className="font-semibold text-[#13304a] dark:text-accent">{c.title}</p>
                   </div>
                   <p className="mt-3 text-xs text-accent-subtle">{c.metric}</p>
-                  <p className="text-[28px] font-semibold leading-tight tabular-nums text-[#0e3b43] dark:text-accent">{c.value != null ? c.value.toFixed(3) : "—"}</p>
+                  <p className="text-[28px] font-semibold leading-tight tabular-nums text-[#13304a] dark:text-accent">{c.value != null ? c.value.toFixed(3) : "—"}</p>
                 </div>
                 {c.value != null ? <Ring value={c.value} color={c.ring} /> : null}
               </div>
@@ -246,13 +244,13 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
         {/* Per-class table (phones: hidden while there are no metrics — the note above says why) */}
         <section className={cn(card, "p-4 sm:p-5", modelInfo && !cm && "max-sm:hidden")}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="flex items-center gap-2 text-[17px] font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] max-sm:font-bold">
+            <h3 className="flex items-center gap-2 text-[17px] font-semibold text-[#13304a] dark:text-accent max-sm:text-[15px] max-sm:font-bold">
               {isPhone ? <BarChart3 aria-hidden="true" className="h-5 w-5 shrink-0 text-[#1f9254] dark:text-primary" strokeWidth={2.4} /> : null}{tr("aiByClass")}
             </h3>
             <div className={cn("inline-flex rounded-full border border-[#e3efea] p-1 dark:border-border", isPhone && "w-full")} role="tablist">
               {(["real", "synthetic"] as const).map((k) => (
                 <button key={k} type="button" role="tab" aria-selected={set === k} onClick={() => setSet(k)}
-                  className={cn("rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors", isPhone && "min-h-9 flex-1 px-2", set === k ? "bg-[#156b55] text-white dark:bg-primary" : "text-[#0e3b43] hover:bg-surface-secondary dark:text-accent")}>
+                  className={cn("rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors", isPhone && "min-h-9 flex-1 px-2", set === k ? "bg-[#156b55] text-white dark:bg-primary" : "text-[#13304a] hover:bg-surface-secondary dark:text-accent")}>
                   {fill(tr(k === "real" ? "aiReal" : "aiSynthetic"), { n: String(k === "real" ? REAL_CLASSES.length : SYNTH_CLASSES.length) })}
                 </button>
               ))}
@@ -264,48 +262,58 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
             <EmptyState icon={Brain} title={tr("aiNoModel")} />
           ) : isPhone ? (
             <div className="mt-3">
-              <div className={cn("grid gap-2 rounded-lg", phoneCols, "bg-[#f3f9f7] px-2.5 py-2 text-xs font-medium text-[#4b6475] dark:bg-surface-secondary dark:text-accent-muted")}>
-                <span className="break-normal">{tr("aiColCondition")}</span><span className="break-normal">{tr("aiColF1")}</span><span className="break-normal">{tr("aiColPrecision")}</span>
+              <div className="flex items-center gap-4 text-[12px] text-[#3a5468] dark:text-accent-subtle">
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#22a06b]" />{tr("aiColF1")}</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#4a90e2]" />{tr("aiColPrecision")}</span>
               </div>
-              <ul className="divide-y divide-[#eef4f1] dark:divide-border">
-                {(allRows ? rows : rows.slice(0, 3)).map((c, i) => {
-                  const r = report[c];
+              {/* y axis 0 – 1 with faint guide lines; each class two bars, its icon and name under them */}
+              <div className="relative mt-3 h-[150px]">
+                {[1, 0.75, 0.5, 0.25, 0].map((g) => (
+                  <span key={g} aria-hidden="true" className="absolute left-0 right-0 flex items-center gap-1.5" style={{ bottom: `${g * 100}%`, transform: "translateY(50%)" }}>
+                    <span className="w-6 text-right text-[11px] tabular-nums text-accent-faint">{g === 0 ? "0" : g.toFixed(2).replace(/0$/, "")}</span>
+                    <span className="h-px flex-1 border-t border-dashed border-[#e3ece9] dark:border-border" />
+                  </span>
+                ))}
+                <ul className="absolute inset-y-0 left-7 right-0 flex items-end justify-around gap-1">
+                  {rows.map((c) => {
+                    const r = report[c];
+                    return (
+                      <li key={c} className="flex h-full min-w-0 flex-1 items-end justify-center gap-[3px]" title={`${name(c)} · ${tr("aiColF1")} ${r["f1-score"].toFixed(2)} · ${tr("aiColPrecision")} ${r.precision.toFixed(2)}`}>
+                        <span className="w-[9px] rounded-t-[4px] bg-[#22a06b]" style={{ height: `${Math.max(2, r["f1-score"] * 100)}%` }} />
+                        <span className="w-[9px] rounded-t-[4px] bg-[#4a90e2]" style={{ height: `${Math.max(2, r.precision * 100)}%` }} />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+              <ul className="mt-2 flex justify-around gap-1 pl-7">
+                {rows.map((c, i) => {
                   const tone = ROW_TONES[i % ROW_TONES.length];
                   const Icon = CONDITION_NAMES[c]?.icon ?? Stethoscope;
-                  const bar = (v: number) => (
-                    <span className="min-w-0">
-                      <span className="block text-[14px] font-semibold tabular-nums text-[#0e3b43] dark:text-accent">{v.toFixed(2)}</span>
-                      <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-surface-tertiary"><span className={cn("block h-full rounded-full", tone.bar)} style={{ width: `${Math.round(v * 100)}%` }} /></span>
-                    </span>
-                  );
                   return (
-                    <li key={c} className={cn("grid items-center gap-2 px-2 py-3", phoneCols)}>
-                      <span className="flex min-w-0 items-center gap-2 text-[14px] text-[#0e3b43] dark:text-accent">
-                        {/* SI/TA names are long: below 400px the disc gives way so words don't break mid-letter */}
-                        <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", tone.icon, language !== "en" && "max-[399px]:hidden")}><Icon className="h-[18px] w-[18px]" /></span>
-                        <span className={cn("min-w-0 leading-tight [overflow-wrap:break-word]", language === "ta" && "text-[13px]")}>{name(c)}</span>
-                      </span>
-                      {bar(r["f1-score"])}{bar(r.precision)}
+                    <li key={c} className="flex min-w-0 flex-1 flex-col items-center text-center">
+                      <span className={cn("flex h-8 w-8 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", tone.icon)}><Icon className="h-4 w-4" /></span>
+                      <span className="mt-1 line-clamp-2 w-full break-words text-[11px] leading-tight text-[#3a5468] dark:text-accent-subtle">{name(c)}</span>
                     </li>
                   );
                 })}
               </ul>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#eef4f1] pt-2.5 dark:border-border">
-                <p className="flex items-center gap-1.5 text-xs text-accent-subtle"><Info className="h-3.5 w-3.5 shrink-0" />{fill(tr("aiShowingClasses"), { from: "1", to: String(allRows ? rows.length : Math.min(3, rows.length)), n: String(rows.length) })}</p>
-                {rows.length > 3 && (
-                  <button type="button" onClick={() => setAllRows((v) => !v)} className="inline-flex h-9 items-center gap-1 rounded-full border border-[#156b55] px-3 text-[13px] font-semibold text-[#156b55] dark:border-primary dark:text-primary">
-                    {tr(allRows ? "aiShowFewer" : "aiViewAllResults")}<ArrowRight className={cn("h-3.5 w-3.5", allRows && "-rotate-90")} />
-                  </button>
-                )}
-              </div>
-              {/* the synthetic classes score ~1.0 only because their rows are synthetic — say so on phones too */}
+              {/* the numbers themselves, for reading exactly */}
+              <ul className="mt-3 divide-y divide-[#eef4f1] border-t border-[#eef4f1] dark:divide-border dark:border-border">
+                {rows.map((c) => (
+                  <li key={c} className="flex items-center justify-between gap-2 py-1.5 text-[12px]">
+                    <span className="min-w-0 truncate text-[#13304a] dark:text-accent">{name(c)}</span>
+                    <span className="shrink-0 tabular-nums text-accent-subtle"><span className="font-semibold text-[#1f9254]">{r2(report[c]["f1-score"])}</span> · <span className="font-semibold text-[#2f62b8]">{r2(report[c].precision)}</span></span>
+                  </li>
+                ))}
+              </ul>
               {set === "synthetic" ? <p className="mt-2.5 rounded-xl bg-warning-light px-3 py-2 text-xs text-warning-fg">{tr("aiSynthNote")}</p> : null}
             </div>
           ) : (
             <div className="mt-4 overflow-x-auto">
               <table className="w-full min-w-[560px] text-[13px]">
                 <thead>
-                  <tr className="bg-[#f3f9f7] text-left text-xs font-medium text-[#4b6475] dark:bg-surface-secondary dark:text-accent-muted">
+                  <tr className="bg-[#f3f9f7] text-left text-xs font-medium text-[#3a5468] dark:bg-surface-secondary dark:text-accent-muted">
                     <th className="rounded-l-lg px-3 py-2.5 font-medium">{tr("aiColCondition")}</th>
                     <th className="px-3 py-2.5 font-medium">{tr("aiColF1")}</th>
                     <th className="px-3 py-2.5 font-medium">{tr("aiColPrecision")}</th>
@@ -320,7 +328,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
                     const cell = (v: number) => (
                       <td className="px-3 py-3">
                         <span className="flex items-center gap-2.5">
-                          <span className="w-9 tabular-nums text-[#0e3b43] dark:text-accent">{v.toFixed(2)}</span>
+                          <span className="w-9 tabular-nums text-[#13304a] dark:text-accent">{v.toFixed(2)}</span>
                           <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-tertiary"><span className={cn("block h-full rounded-full", tone.bar)} style={{ width: `${Math.round(v * 100)}%` }} /></span>
                         </span>
                       </td>
@@ -328,7 +336,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
                     return (
                       <tr key={c} className="border-b border-[#eef4f1] last:border-0 dark:border-border">
                         <td className="px-3 py-3">
-                          <span className="flex items-center gap-2.5 text-[#0e3b43] dark:text-accent">
+                          <span className="flex items-center gap-2.5 text-[#13304a] dark:text-accent">
                             <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", tone.icon)}><Icon className="h-4 w-4" /></span>
                             {name(c)}
                           </span>
@@ -346,7 +354,10 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
 
         {/* Recent admin actions */}
         <section className={cn(card, "p-4 sm:p-5")}>
-          <h3 className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] max-sm:font-bold">{tr("aiRecentActions")}</h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[17px] font-semibold text-[#13304a] dark:text-accent max-sm:text-[15px] max-sm:font-bold">{isPhone ? tr("d2RecentLogs") : tr("aiRecentActions")}</h3>
+            {isPhone && recent.length > 0 ? <button type="button" onClick={onOpenLog} className="inline-flex min-h-9 shrink-0 items-center gap-1 text-[13px] font-semibold text-[#156b55] dark:text-primary">{tr("viewAll")}<ArrowRight className="h-4 w-4" /></button> : null}
+          </div>
           {audit === null ? (
             <div className="mt-4 space-y-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-16 rounded-xl" />)}</div>
           ) : recent.length === 0 ? (
@@ -360,7 +371,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
                     <button type="button" onClick={onOpenLog} className="flex w-full items-center gap-3.5 rounded-xl px-1 py-3 text-left transition-colors hover:bg-surface-secondary">
                       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", look.cls)}><look.icon className="h-5 w-5" /></span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{e.action}</span>
+                        <span className="block truncate text-[14px] font-semibold text-[#13304a] dark:text-accent">{e.action}</span>
                         <span className="block truncate text-[13px] text-accent-muted">{e.target}</span>
                         <span className="block text-xs text-accent-subtle">{when(e.at)}</span>
                       </span>
@@ -377,7 +388,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
       {/* Owners' "helpful?" answers and vet-confirmed diagnoses (the learning loop). */}
       {feedback && feedback.feedback_count + feedback.diagnosed_count > 0 ? (
         <section className={cn(card, "p-4 sm:p-5")}>
-          <h3 className="text-[17px] font-semibold text-[#0e3b43] dark:text-accent max-sm:text-[15px] max-sm:font-bold">{tr("aiFeedbackTitle")}</h3>
+          <h3 className="text-[17px] font-semibold text-[#13304a] dark:text-accent max-sm:text-[15px] max-sm:font-bold">{tr("aiFeedbackTitle")}</h3>
           <p className="text-[13px] text-accent-subtle">{tr("feedbackAnalyticsDetail")}</p>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             {[
@@ -388,7 +399,7 @@ function Performance({ modelInfo, feedback, audit, onOpenLog }: { modelInfo: Mod
               <div key={k.label} className="flex items-center gap-3 rounded-2xl border border-[#e3efea] p-4 dark:border-border">
                 <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl dark:bg-primary/15 dark:text-primary", k.tone)}><k.icon className="h-5 w-5" /></span>
                 <span className="min-w-0">
-                  <span className="block text-2xl font-bold tabular-nums text-[#0e3b43] dark:text-accent">{k.value}</span>
+                  <span className="block text-2xl font-bold tabular-nums text-[#13304a] dark:text-accent">{k.value}</span>
                   <span className="block text-[13px] text-accent-subtle">{k.label} · {k.hint}</span>
                 </span>
               </div>
@@ -520,7 +531,7 @@ function ActionsList({ audit }: { audit: AuditEntry[] | null }) {
                 <li key={e.id} className="flex items-center gap-3.5 rounded-xl border border-[#e3efea] px-4 py-3 dark:border-border">
                   <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full", look.cls)}><look.icon className="h-5 w-5" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{e.action}</span>
+                    <span className="block truncate text-[14px] font-semibold text-[#13304a] dark:text-accent">{e.action}</span>
                     <span className="block truncate text-[13px] text-accent-muted">{e.target}</span>
                     <span className="block text-xs text-accent-subtle">{when(e.at)}</span>
                   </span>
@@ -571,7 +582,7 @@ function AuditLogTable({ audit }: { audit: AuditEntry[] | null }) {
                 return (
                   <li key={e.id} className="py-2.5">
                     <p className="flex items-center justify-between gap-2">
-                      <span className="min-w-0 truncate text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{e.action}</span>
+                      <span className="min-w-0 truncate text-[14px] font-semibold text-[#13304a] dark:text-accent">{e.action}</span>
                       <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", TYPE_LOOK[kind].cls)}>{tr(`aiType_${kind}`)}</span>
                     </p>
                     {e.target ? <p className="truncate text-[13px] text-accent-muted">{e.target}</p> : null}
@@ -584,7 +595,7 @@ function AuditLogTable({ audit }: { audit: AuditEntry[] | null }) {
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[640px] text-[13px]">
               <thead>
-                <tr className="bg-[#f3f9f7] text-left text-xs font-semibold text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted">
+                <tr className="bg-[#f3f9f7] text-left text-xs font-semibold text-[#13304a] dark:bg-surface-secondary dark:text-accent-muted">
                   <th className="rounded-l-lg px-3 py-2.5"><SortHeader column="when" label={tr("aiColWhen")} sort={sort} onSort={onSort} ariaLabel={fill(tr("sortByCol"), { col: tr("aiColWhen") })} /></th>
                   <th className="px-3 py-2.5"><SortHeader column="action" label={tr("aiColAction")} sort={sort} onSort={onSort} ariaLabel={fill(tr("sortByCol"), { col: tr("aiColAction") })} /></th>
                   <th className="px-3 py-2.5">{tr("aiColTarget")}</th>
@@ -598,7 +609,7 @@ function AuditLogTable({ audit }: { audit: AuditEntry[] | null }) {
                   return (
                     <tr key={e.id} className="border-b border-[#eef4f1] last:border-0 dark:border-border">
                       <td className="whitespace-nowrap px-3 py-3 text-accent-muted">{when(e.at)}</td>
-                      <td className="px-3 py-3 font-medium text-[#0e3b43] dark:text-accent">{e.action}</td>
+                      <td className="px-3 py-3 font-medium text-[#13304a] dark:text-accent">{e.action}</td>
                       <td className="max-w-[320px] truncate px-3 py-3 text-accent-muted" title={e.target}>{e.target}</td>
                       <td className="px-3 py-3"><span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", TYPE_LOOK[kind].cls)}>{tr(`aiType_${kind}`)}</span></td>
                       <td className="px-3 py-3 text-accent-muted">{role(e.actorRole)}</td>

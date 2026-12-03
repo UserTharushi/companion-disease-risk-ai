@@ -261,9 +261,9 @@ export function ClinicReviewDialog({ open, clinicName, clinicAddress, clinicPhot
             {clinicPhoto ? <img src={clinicPhoto} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-primary"><Building2 className="h-8 w-8" /></span>}
           </span>
           <div className="min-w-0 flex-1">
-            <DialogTitle className="pr-0 text-[17px]/[1.25] font-bold text-[#0e3b43] dark:text-accent sm:text-[18px]/[1.25]">{review ? tr("bdEditReview") : clinicName}</DialogTitle>
+            <DialogTitle className="pr-0 text-[17px]/[1.25] font-bold text-[#13304a] dark:text-accent sm:text-[18px]/[1.25]">{review ? tr("bdEditReview") : clinicName}</DialogTitle>
             {clinicAddress ? <p className="mt-1 flex items-start gap-1.5 text-[12.5px] text-accent-subtle"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="line-clamp-2">{clinicAddress}</span></p> : null}
-            <DialogDescription className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#eef6f3] px-3 py-1 text-xs font-medium text-[#0e3b43] dark:bg-surface-secondary dark:text-accent-muted">
+            <DialogDescription className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#eef6f3] px-3 py-1 text-xs font-medium text-[#13304a] dark:bg-surface-secondary dark:text-accent-muted">
               <CalendarDays className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span className="truncate">{when ? tr("crVisitOn").replace("{pet}", pet).replace("{date}", fmtDate(when, locale)) : pet}</span>
             </DialogDescription>
@@ -272,10 +272,10 @@ export function ClinicReviewDialog({ open, clinicName, clinicAddress, clinicPhot
 
         <div className="mt-5 space-y-4">
           <div className="flex flex-col items-center gap-1.5 rounded-2xl bg-[#eef6f3] px-3 py-4 dark:bg-surface-secondary">
-            <p className="text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tr("crOverallRating")}</p>
+            <p className="text-[14px] font-semibold text-[#13304a] dark:text-accent">{tr("crOverallRating")}</p>
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
               <StarInput value={overall} onChange={setOverall} label={tr("crOverallRating")} size="lg" />
-              <span className="text-[22px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{overall ? overall.toFixed(1) : "–"}<span className="text-[15px] font-semibold text-accent-subtle"> / 5</span></span>
+              <span className="text-[22px] font-bold tabular-nums text-[#13304a] dark:text-accent">{overall ? overall.toFixed(1) : "–"}<span className="text-[15px] font-semibold text-accent-subtle"> / 5</span></span>
             </div>
           </div>
 
@@ -286,12 +286,12 @@ export function ClinicReviewDialog({ open, clinicName, clinicAddress, clinicPhot
                 <li key={a} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3 first:pt-0">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Icon className="h-5 w-5" /></span>
                   <span className="min-w-[9rem] flex-1">
-                    <span className="block text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tr(`crAspect_${a}`)}</span>
+                    <span className="block text-[14px] font-semibold text-[#13304a] dark:text-accent">{tr(`crAspect_${a}`)}</span>
                     <span className="block text-xs leading-snug text-accent-subtle">{tr(`crAspectHint_${a}`)}</span>
                   </span>
                   <span className="ml-auto flex items-center gap-2">
                     <StarInput value={ratings[a]} onChange={(v) => setRatings((r) => ({ ...r, [a]: v }))} label={tr(`crAspect_${a}`)} size="sm" />
-                    <span className="w-[3.25rem] text-right text-[13px] font-bold tabular-nums text-[#0e3b43] dark:text-accent">{score(ratings[a])}</span>
+                    <span className="w-[3.25rem] text-right text-[13px] font-bold tabular-nums text-[#13304a] dark:text-accent">{score(ratings[a])}</span>
                   </span>
                 </li>
               );
@@ -301,7 +301,7 @@ export function ClinicReviewDialog({ open, clinicName, clinicAddress, clinicPhot
           <div className="flex gap-3 border-t border-border pt-4">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><ThumbsUp className="h-5 w-5" /></span>
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tr("crRecommendQ")}</p>
+              <p className="text-[14px] font-semibold text-[#13304a] dark:text-accent">{tr("crRecommendQ")}</p>
               <div className="mt-2 flex flex-wrap gap-2.5" role="radiogroup" aria-label={tr("crRecommendQ")}>
                 <button type="button" role="radio" aria-checked={recommend === true} onClick={() => setRecommend(true)} className={choice(recommend === true)}><ThumbsUp className="h-4 w-4" />{tr("bdYes")}</button>
                 <button type="button" role="radio" aria-checked={recommend === false} onClick={() => setRecommend(false)} className={choice(recommend === false)}><ThumbsDown className="h-4 w-4" />{tr("bdNo")}</button>
@@ -310,7 +310,7 @@ export function ClinicReviewDialog({ open, clinicName, clinicAddress, clinicPhot
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="clinic-review-text" className="text-[14px] font-semibold text-[#0e3b43] dark:text-accent">{tr("crYourReviewOptional")}</Label>
+            <Label htmlFor="clinic-review-text" className="text-[14px] font-semibold text-[#13304a] dark:text-accent">{tr("crYourReviewOptional")}</Label>
             <div className="relative">
               <textarea id="clinic-review-text" rows={4} maxLength={max} value={text} onChange={(e) => setText(e.target.value)} placeholder={tr("crReviewPhShort")} className={cn(textareaClass, "rounded-2xl pb-7")} />
               <span className="pointer-events-none absolute bottom-2 right-3 text-xs tabular-nums text-accent-faint">{text.length}/{max}</span>

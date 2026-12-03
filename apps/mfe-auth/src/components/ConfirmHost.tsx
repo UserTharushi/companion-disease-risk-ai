@@ -68,20 +68,20 @@ export function ConfirmHost() {
 
   return (
     <Dialog open={Boolean(pending)} onOpenChange={(open) => { if (!open) answer(false); }}>
-      <DialogContent className="max-w-md rounded-3xl max-sm:px-5 max-sm:pb-5 max-sm:pt-6">
+      <DialogContent className="max-w-sm rounded-[26px] px-5 pb-5 pt-6">
         {pending && (
           <>
             {/* Phones: centred icon, question and details, then two equal buttons side by side. */}
-            <DialogHeader className="max-sm:items-center max-sm:text-center">
-              <div className={cn("mb-2 flex h-14 w-14 items-center justify-center rounded-full max-sm:mx-auto", tone.ring)}><Icon className="h-7 w-7" /></div>
-              <DialogTitle className="text-[18px]/[1.3] max-sm:px-4">{pending.title}</DialogTitle>
-              {pending.description ? <DialogDescription className="text-[14px]/[1.5]">{pending.description}</DialogDescription> : null}
+            <DialogHeader className="items-center text-center">
+              <div className={cn("mb-1 flex h-12 w-12 items-center justify-center rounded-full", tone.ring)}><Icon className="h-6 w-6" /></div>
+              <DialogTitle className="px-4 text-[16.5px]/[1.3] text-[#13304a] dark:text-accent">{pending.title}</DialogTitle>
+              {pending.description ? <DialogDescription className="text-[13px]/[1.5] text-[#3a5468] dark:text-accent-muted">{pending.description}</DialogDescription> : null}
             </DialogHeader>
-            <div className="mt-6 grid grid-cols-2 gap-2.5">
-              <Button variant="secondary" className="h-auto min-h-12 whitespace-normal rounded-full px-3 py-2 text-[14.5px] font-semibold leading-tight" onClick={() => answer(false)}>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <Button variant="secondary" className="h-auto min-h-11 whitespace-normal rounded-full bg-[#e6f4ee] px-2 py-2 text-[13px] font-semibold leading-tight text-[#156b55] hover:bg-[#d8efe5] dark:bg-primary/15 dark:text-primary" onClick={() => answer(false)}>
                 {pending.cancelLabel ?? t(language, "goBack")}
               </Button>
-              <Button variant={tone.button} className="h-auto min-h-12 whitespace-normal rounded-full px-3 py-2 text-[14.5px] font-semibold leading-tight shadow-sm" onClick={() => answer(true)} autoFocus={pending.tone !== "danger"}>
+              <Button variant={tone.button} className="h-auto min-h-11 whitespace-normal rounded-full px-2 py-2 text-[13px] font-semibold leading-tight shadow-sm" onClick={() => answer(true)} autoFocus={pending.tone !== "danger"}>
                 {pending.confirmLabel}
               </Button>
             </div>

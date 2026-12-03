@@ -18,7 +18,7 @@ import { Skeleton } from "../ui/page";
 export type CardTint = "mint" | "blue" | "lavender" | "peach" | "sun" | "rose";
 
 const TINT: Record<CardTint, { card: string; icon: string; grad: string; disc: string }> = {
-  mint: { card: "bg-[#f1faf6] border-[#d6ebe4]", icon: "bg-[#d5efe4] text-[#17826a]", grad: "from-[#eefaf4] to-[#d6f1e3]", disc: "from-[#25a882] to-[#156b55]" },
+  mint: { card: "bg-[#f1faf6] border-[#d6ebe4]", icon: "bg-[#d5efe4] text-[#156b55]", grad: "from-[#eefaf4] to-[#d6f1e3]", disc: "from-[#25a882] to-[#156b55]" },
   blue: { card: "bg-[#f1f7fe] border-[#d9e8f8]", icon: "bg-[#dcebfa] text-[#1d6fb0]", grad: "from-[#eef4fd] to-[#d9e7fb]", disc: "from-[#4a8be0] to-[#2a64b8]" },
   lavender: { card: "bg-[#f6f3ff] border-[#e4dcfb]", icon: "bg-[#ece8fe] text-[#6c4fd6]", grad: "from-[#f4f1fe] to-[#e3dcfc]", disc: "from-[#8f79ea] to-[#6a52d4]" },
   peach: { card: "bg-[#fff7ef] border-[#f7e3cf]", icon: "bg-[#fde9d6] text-[#c46f1c]", grad: "from-[#fff4ea] to-[#fde0c6]", disc: "from-[#f5a05a] to-[#dc7424]" },
@@ -47,9 +47,9 @@ export function AdminStatCard({ tint, icon: Icon, value, label, hint, onClick, l
         <Icon className="h-6 w-6 max-sm:h-[18px] max-sm:w-[18px] sm:h-7 sm:w-7" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
-        {labelFirst ? <span className="block text-[13px] font-semibold leading-snug text-[#0e3b43] dark:text-accent-muted max-sm:hidden">{label}</span> : null}
-        <span className="block text-2xl font-bold leading-tight tabular-nums text-[#0e3b43] dark:text-accent max-sm:text-[18px]">{value}</span>
-        <span className={cn("block text-[13px] font-medium leading-snug text-[#0e3b43] dark:text-accent-muted max-sm:text-xs max-sm:leading-tight max-sm:text-accent-subtle", labelFirst && "sm:hidden")}>{label}</span>
+        {labelFirst ? <span className="block text-[13px] font-semibold leading-snug text-[#13304a] dark:text-accent-muted max-sm:hidden">{label}</span> : null}
+        <span className="block text-2xl font-bold leading-tight tabular-nums text-[#13304a] dark:text-accent max-sm:text-[18px]">{value}</span>
+        <span className={cn("block text-[13px] font-medium leading-snug text-[#13304a] dark:text-accent-muted max-sm:text-xs max-sm:leading-tight max-sm:text-accent-subtle", labelFirst && "sm:hidden")}>{label}</span>
         {hint ? <span className="mt-0.5 block text-xs text-accent-subtle max-sm:hidden">{hint}</span> : null}
       </span>
       {onClick ? <ChevronRight className="h-5 w-5 shrink-0 self-start text-accent-faint transition-transform group-hover:translate-x-0.5 max-sm:hidden" /> : null}
@@ -74,7 +74,7 @@ export function QuickAction({ tint, icon: Icon, title, desc, onClick }: {
     <button type="button" onClick={onClick} className={cn("group flex w-full items-center gap-3 rounded-2xl border p-3.5 text-left shadow-xs transition-shadow hover:shadow-md", TINT[tint].card, DARK_CARD)}>
       <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl", TINT[tint].icon, DARK_ICON)}><Icon className="h-5 w-5" /></span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold text-[#0e3b43] dark:text-accent">{title}</span>
+        <span className="block truncate text-[13px] font-semibold text-[#13304a] dark:text-accent">{title}</span>
         <span className="block truncate text-xs text-accent-subtle">{desc}</span>
       </span>
       <ChevronRight className="h-4 w-4 shrink-0 text-accent-faint transition-transform group-hover:translate-x-0.5" />
@@ -180,7 +180,7 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
 
   // Plot geometry (viewBox units; the SVG scales to the panel width). Phones
   // draw at about their real width so the 12px axis text stays readable.
-  const W = isPhone ? 330 : 640, H = isPhone ? 190 : 196, L = isPhone ? 26 : 34, R = isPhone ? 14 : 12, T = 10, B = 26;
+  const W = isPhone ? 330 : 640, H = isPhone ? 176 : 196, L = isPhone ? 26 : 34, R = isPhone ? 14 : 12, T = 10, B = 26;
   const x = (i: number) => L + (days.length === 1 ? 0 : (i / (days.length - 1)) * (W - L - R));
   const y = (v: number) => T + (1 - v / top) * (H - T - B);
   const labelEvery = days.length > 10 ? Math.ceil(days.length / (isPhone ? 5 : 7)) : 1;
@@ -189,15 +189,16 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
   const axisLabel = (d: Date) => (isPhone && days.length <= 7 ? d.toLocaleDateString(locale, { weekday: "short" }) : fmt(d));
 
   return (
-    <section className="flex h-full flex-col rounded-[20px] border border-border bg-surface p-5 shadow-xs max-sm:rounded-[18px] max-sm:border-[#e8f0ed] max-sm:p-3.5 max-sm:shadow-[0_4px_14px_rgba(14,59,67,0.05)] max-sm:dark:border-border [--series-appointments:#1d8a6a] [--series-messages:#3b6fd6] [--series-orders:#c46f1c] dark:[--series-appointments:#35a77e] dark:[--series-messages:#5b8ee6] dark:[--series-orders:#c97a28]">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
+    <section className="flex h-full flex-col rounded-[20px] border border-border bg-surface p-5 shadow-xs max-sm:rounded-[18px] max-sm:border-[#e8f0ed] max-sm:p-3.5 max-sm:shadow-[0_4px_14px_rgba(14,59,67,0.05)] max-sm:dark:border-border [--series-appointments:#1d8a6a] [--series-messages:#3b6fd6] [--series-orders:#c46f1c] max-lg:[--series-appointments:#14855e] max-lg:[--series-messages:#2f74db] max-lg:[--series-orders:#f0922b] dark:[--series-appointments:#35a77e] dark:[--series-messages:#5b8ee6] dark:[--series-orders:#c97a28]">
+      {/* Phones ("Mint Pet Health Dashboard.png"): title and the period pill on one row (English), legend centred. */}
+      <header className={cn("flex items-start justify-between gap-3", isPhone ? (language === "en" ? "flex-nowrap gap-2" : "flex-col gap-2.5") : "flex-wrap")}>
+        <div className={cn("flex items-start gap-3", isPhone && "min-w-0 flex-1 gap-2.5", isPhone && language !== "en" && "w-full")}>
           {isPhone
             ? <ChartColumnIncreasing className="mt-0.5 h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={2.6} />
             : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><ChartLine className="h-5 w-5" /></span>}
-          <div>
-            <h3 className="text-[16px] font-bold text-[#0e3b43] dark:text-accent">{tr("platformOverview")}</h3>
-            <p className="text-[13px] text-accent-subtle">{tr("platformOverviewDesc")}</p>
+          <div className="min-w-0">
+            <h3 className={cn("font-bold text-[#13304a] dark:text-accent", isPhone ? cn("text-[15px]/[1.25]", language === "en" && "capitalize") : "text-[16px]")}>{tr("platformOverview")}</h3>
+            <p className={cn("text-accent-subtle", isPhone ? "mt-0.5 text-[12px]/[1.35]" : "text-[13px]")}>{tr("platformOverviewDesc")}</p>
           </div>
         </div>
         <SortMenu<Range>
@@ -214,12 +215,12 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
       </header>
 
       {/* Legend: colour plus name, and the period total so identity never rests on colour alone. */}
-      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-accent-muted max-sm:mt-3 max-sm:gap-x-3.5 max-sm:text-xs">
+      <ul className={cn("mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-accent-muted max-sm:mt-3 max-sm:gap-x-3.5 max-sm:text-xs", isPhone && "justify-center text-[#3a5468] dark:text-accent-muted")}>
         {SERIES.map((s) => (
           <li key={s.key} className="flex items-center gap-2">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: `var(--series-${s.key})` }} />
             {tr(s.label)}
-            <span className="font-semibold tabular-nums text-accent">{data[s.key].reduce((a, b) => a + b, 0)}</span>
+            <span className={cn("font-semibold tabular-nums text-accent", isPhone && "sr-only")}>{data[s.key].reduce((a, b) => a + b, 0)}</span>
           </li>
         ))}
       </ul>
@@ -235,19 +236,25 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
             {/* Recessive grid and axis labels */}
             {[0, 1, 2, 3, 4].map((g) => (
               <g key={g}>
-                <line x1={L} x2={W - R} y1={y(g * step)} y2={y(g * step)} className="stroke-border" strokeWidth={1} strokeDasharray={g === 0 ? undefined : "3 4"} />
+                <line x1={L} x2={W - R} y1={y(g * step)} y2={y(g * step)} className="stroke-border" strokeWidth={1} strokeDasharray={g === 0 || isPhone ? undefined : "3 4"} opacity={isPhone && g > 0 ? 0.6 : 1} />
                 <text x={L - 8} y={y(g * step) + 4} textAnchor="end" className="fill-accent-faint text-xs">{g * step}</text>
               </g>
             ))}
             {days.map((d, i) => (i % labelEvery === 0 || i === days.length - 1) && (
               <text key={i} x={x(i)} y={H - 6} textAnchor="middle" className="fill-accent-faint text-xs">{axisLabel(d)}</text>
             ))}
-            {/* Soft area under the first series, as in the design */}
+            {/* Phones: faint day columns, as in the design */}
+            {isPhone && days.length <= 7 && days.map((_, i) => <line key={`c${i}`} x1={x(i)} x2={x(i)} y1={y(top)} y2={y(0)} className="stroke-border" strokeWidth={1} opacity={0.45} />)}
+            <defs>
+              <linearGradient id="adm-area-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--series-appointments)" stopOpacity={isPhone ? 0.22 : 0.08} /><stop offset="1" stopColor="var(--series-appointments)" stopOpacity={isPhone ? 0.02 : 0.08} /></linearGradient>
+              <linearGradient id="adm-area-o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--series-orders)" stopOpacity={0.16} /><stop offset="1" stopColor="var(--series-orders)" stopOpacity={0.01} /></linearGradient>
+            </defs>
+            {/* Soft area under the first series, as in the design (phones: under shop orders too) */}
             <path
               d={`${smoothPath(data.appointments.map((v, i) => [x(i), y(v)]))} L${x(days.length - 1)},${y(0)} L${x(0)},${y(0)} Z`}
-              style={{ fill: "var(--series-appointments)" }}
-              opacity={0.08}
+              fill="url(#adm-area-a)"
             />
+            {isPhone && <path d={`${smoothPath(data.orders.map((v, i) => [x(i), y(v)]))} L${x(days.length - 1)},${y(0)} L${x(0)},${y(0)} Z`} fill="url(#adm-area-o)" />}
             {SERIES.map((s) => (
               <g key={s.key} style={{ color: `var(--series-${s.key})` }}>
                 <path d={smoothPath(data[s.key].map((v, i) => [x(i), y(v)]))} fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
@@ -298,7 +305,7 @@ export function PlatformActivityChart({ appointments }: { appointments: Appointm
             isPhone ? (
               <div className="pointer-events-none absolute inset-x-0 top-[8%] flex flex-col items-center">
                 <img src={chartEmpty} alt="" aria-hidden="true" className="w-[44%] max-w-[170px] select-none mix-blend-multiply dark:opacity-70 dark:mix-blend-normal" />
-                <p className="mt-1 text-center text-[13px] text-[#2d3b55] dark:text-accent-subtle">{tr("chartNoActivity")}</p>
+                <p className="mt-1 text-center text-[13px] text-[#3a5468] dark:text-accent-subtle">{tr("chartNoActivity")}</p>
               </div>
             ) : (
               <p className="absolute inset-x-0 top-1/3 text-center text-sm text-accent-subtle">{tr("chartNoActivity")}</p>
@@ -333,11 +340,11 @@ export function AdminDeskStat({ tone, icon: Icon, value, label, hint, onClick }:
     <button type="button" onClick={onClick} className="group flex min-w-0 items-center gap-3 rounded-[20px] bg-surface p-3.5 text-left xl:gap-4 xl:p-4 shadow-[0_6px_22px_rgba(14,59,67,0.06)] transition-shadow hover:shadow-[0_8px_26px_rgba(14,59,67,0.12)] dark:border dark:border-border 2xl:p-5">
       <span className={cn("flex h-[clamp(56px,4.2vw,72px)] w-[clamp(56px,4.2vw,72px)] shrink-0 items-center justify-center rounded-full dark:bg-primary/15 dark:text-primary", DESK_TONE[tone])}><Icon className="h-[46%] w-[46%]" strokeWidth={1.8} /></span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[clamp(22px,1.7vw,28px)] font-bold leading-none tabular-nums text-[#102c4a] dark:text-accent">{value}</span>
+        <span className="block text-[clamp(22px,1.7vw,28px)] font-bold leading-none tabular-nums text-[#13304a] dark:text-accent">{value}</span>
         <span className="mt-1.5 block truncate text-[15px] font-medium text-[#156b55] dark:text-primary">{label}</span>
-        <span className="mt-0.5 block truncate text-[13px] text-[#4b5d6b] dark:text-accent-subtle">{hint}</span>
+        <span className="mt-0.5 block truncate text-[13px] text-[#3a5468] dark:text-accent-subtle">{hint}</span>
       </span>
-      <ChevronRight className="h-5 w-5 shrink-0 text-[#4b5d6b] transition-transform group-hover:translate-x-0.5 dark:text-accent-subtle" />
+      <ChevronRight className="h-5 w-5 shrink-0 text-[#3a5468] transition-transform group-hover:translate-x-0.5 dark:text-accent-subtle" />
     </button>
   );
 }
@@ -366,7 +373,7 @@ export function RecentActivities({ items, loading }: { items: Activity[]; loadin
   return (
     <section className="flex h-full flex-col rounded-[20px] bg-surface p-5 shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:border dark:border-border">
       <header className="flex items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#0e3b43] dark:text-accent">
+        <h3 className="flex items-center gap-2.5 text-[16px] font-bold text-[#13304a] dark:text-accent">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><CalendarDays className="h-5 w-5" /></span>
           {tr("mnRecentActivities")}
         </h3>
@@ -387,8 +394,8 @@ export function RecentActivities({ items, loading }: { items: Activity[]; loadin
               <>
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f4ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><a.icon className="h-5 w-5" /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14.5px] font-semibold text-[#102c4a] dark:text-accent">{a.title}</span>
-                  <span className="block truncate text-[13px] text-[#4b5d6b] dark:text-accent-subtle">{a.detail}<span className="mx-1.5">•</span>{timeAgo(a.at, language)}</span>
+                  <span className="block truncate text-[14.5px] font-semibold text-[#13304a] dark:text-accent">{a.title}</span>
+                  <span className="block truncate text-[13px] text-[#3a5468] dark:text-accent-subtle">{a.detail}<span className="mx-1.5">•</span>{timeAgo(a.at, language)}</span>
                 </span>
               </>
             );
@@ -410,10 +417,10 @@ export function RecentActivities({ items, loading }: { items: Activity[]; loadin
 export function AdminQuickTiles({ title, items }: { title: string; items: Array<{ icon: LucideIcon; label: string; onClick: () => void }> }) {
   return (
     <section className="rounded-[20px] bg-surface p-5 shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:border dark:border-border">
-      <h3 className="text-[16px] font-bold text-[#0e3b43] dark:text-accent">{title}</h3>
+      <h3 className="text-[16px] font-bold text-[#13304a] dark:text-accent">{title}</h3>
       <div className="mt-3 grid grid-cols-4 gap-2.5">
         {items.map((it) => (
-          <button key={it.label} type="button" onClick={it.onClick} className="flex min-h-[88px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#e3efea] bg-[#f6fbf9] px-1.5 py-2.5 text-center text-[12.5px]/[1.25] font-medium text-[#1f3f4d] transition-colors hover:border-[#156b55]/40 hover:bg-[#eef8f3] dark:border-border dark:bg-surface-secondary dark:text-accent-muted">
+          <button key={it.label} type="button" onClick={it.onClick} className="flex min-h-[88px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#e3efea] bg-[#f6fbf9] px-1.5 py-2.5 text-center text-[12.5px]/[1.25] font-medium text-[#13304a] transition-colors hover:border-[#156b55]/40 hover:bg-[#eef8f3] dark:border-border dark:bg-surface-secondary dark:text-accent-muted">
             <it.icon className="h-6 w-6 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
             <span className="[overflow-wrap:anywhere]">{it.label}</span>
           </button>

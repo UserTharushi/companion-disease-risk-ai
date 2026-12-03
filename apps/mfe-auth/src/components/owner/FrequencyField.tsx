@@ -37,7 +37,7 @@ export function FrequencyField({ value, onChange, tr, triggerClassName, inputCla
       />
       {custom && (
         <div className="flex items-center gap-2">
-          <span className="shrink-0 text-[13px] font-medium text-[#3a4a5c] dark:text-accent-muted">{tr("freqEvery")}</span>
+          <span className="shrink-0 text-[13px] font-medium text-[#3a5468] dark:text-accent-muted">{tr("freqEvery")}</span>
           <input
             type="number"
             inputMode="numeric"

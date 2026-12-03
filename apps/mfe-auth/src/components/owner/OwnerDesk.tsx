@@ -32,7 +32,7 @@ export function OwnerGreetingBanner({ greeting, name, subtitle }: { greeting: st
           <SkyIcon className="h-[72px] w-[72px] shrink-0" />
           <div className="min-w-0">
             <h2 className="text-[clamp(24px,1.95vw,32px)]/[1.2] font-bold tracking-tight text-[#11344a] [overflow-wrap:anywhere] dark:text-accent">{greeting}, {name}!</h2>
-            <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.45] text-[#1f3f4d] dark:text-accent-muted">{subtitle}</p>
+            <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.45] text-[#13304a] dark:text-accent-muted">{subtitle}</p>
           </div>
         </div>
       </div>
@@ -56,7 +56,7 @@ export function LeafBanner({ icon, title, subtitle, titleClass }: { icon: ReactN
           <span aria-hidden="true" className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full bg-white/85 text-[#156b55] shadow-[0_6px_18px_rgba(21,107,85,0.14)] dark:bg-primary/15 dark:text-primary">{icon}</span>
           <div className="min-w-0">
             <h2 className={cn("text-[clamp(24px,1.95vw,32px)]/[1.2] font-bold tracking-tight text-[#11344a] [overflow-wrap:anywhere] dark:text-accent", titleClass)}>{title}</h2>
-            {subtitle ? <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.45] text-[#1f3f4d] dark:text-accent-muted">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.45] text-[#13304a] dark:text-accent-muted">{subtitle}</p> : null}
           </div>
         </div>
       </div>
@@ -79,8 +79,8 @@ export function MyPetsBanner({ title, subtitle }: { title: string; subtitle: str
         <img src={myPetsArt} alt="" aria-hidden="true" className={cn(art, "-z-10 dark:opacity-70")} />
         <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 w-[55%] bg-gradient-to-r from-white/75 via-white/45 to-transparent dark:from-surface/90 dark:via-surface/70" />
         <div className="relative flex min-h-[150px] max-w-[48%] flex-col justify-center py-6 pl-10 pr-4 2xl:min-h-[172px]">
-          <h2 className="text-[clamp(26px,2.1vw,34px)]/[1.15] font-bold tracking-tight text-[#0e3b43] [overflow-wrap:anywhere] dark:text-accent">{title}</h2>
-          <p className="mt-2 text-[15px]/[1.45] text-[#1f3f4d] dark:text-accent-muted 2xl:text-[16px]">{subtitle}</p>
+          <h2 className="text-[clamp(26px,2.1vw,34px)]/[1.15] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{title}</h2>
+          <p className="mt-2 text-[15px]/[1.45] text-[#13304a] dark:text-accent-muted 2xl:text-[16px]">{subtitle}</p>
           <svg aria-hidden="true" viewBox="0 0 240 12" className="mt-2 h-3 w-[240px] max-w-full text-white dark:text-primary/50"><path d="M2 9 C 70 1, 160 1, 238 7" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" /></svg>
         </div>
       </div>
@@ -94,8 +94,8 @@ export function OwnerSidebarCard({ text }: { text: string }) {
   return (
     <div aria-hidden="true" className="relative overflow-hidden rounded-[20px] bg-gradient-to-b from-[#eefaf4] to-[#e4f6ec] text-center dark:from-surface-tertiary dark:to-surface-tertiary">
       <SolidPaw className="absolute left-4 top-3 h-7 w-7 -rotate-12 text-[#156b55]/15 dark:text-primary/20" />
-      <p className="relative px-4 pt-9 text-[15px]/[1.35] font-semibold text-[#0e3b43] [text-wrap:balance] dark:text-accent">
-        {text} <Heart className="mb-0.5 inline h-4 w-4 fill-[#1b8f6c] text-[#1b8f6c] dark:fill-primary dark:text-primary" />
+      <p className="relative px-4 pt-9 text-[15px]/[1.35] font-semibold text-[#13304a] [text-wrap:balance] dark:text-accent">
+        {text} <Heart className="mb-0.5 inline h-4 w-4 fill-[#156b55] text-[#156b55] dark:fill-primary dark:text-primary" />
       </p>
       <img src={sidePets} alt="" className="mt-2 block w-full select-none dark:opacity-80" />
     </div>
@@ -109,13 +109,13 @@ export function NeedHelpCard({ title, body, action, onAction }: { title: string;
       <img src={helpCat} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-[158px] w-auto select-none dark:opacity-80" />
       <div className="max-w-[62%]">
         <h3 className="flex items-center gap-2.5 text-[20px] font-extrabold text-[#156b55] dark:text-primary">
-          <SolidPaw className="h-7 w-7 shrink-0 text-[#1b8f6c] dark:text-primary" />{title}
+          <SolidPaw className="h-7 w-7 shrink-0 text-[#156b55] dark:text-primary" />{title}
         </h3>
         <p className="mt-1.5 text-[14.5px]/[1.45] text-[#13304a] dark:text-accent-muted">{body}</p>
         <button
           type="button"
           onClick={onAction}
-          className={cn("mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#0f5c4c] px-6 py-2 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgba(27,111,94,0.25)] transition-colors hover:bg-[#0f5545] dark:bg-primary")}
+          className={cn("mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#156b55] px-6 py-2 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgba(27,111,94,0.25)] transition-colors hover:bg-[#0f5545] dark:bg-primary")}
         >
           {action}<ArrowRight className="h-4 w-4" />
         </button>

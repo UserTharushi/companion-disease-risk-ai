@@ -56,6 +56,8 @@ export interface AppointmentDocument extends Document {
   notes?: string;
   /** Vet's optional message when declining or cancelling; sent to the owner. */
   cancelReason?: string;
+  /** The owner removed this past / cancelled visit from their own list; the clinic's record stays. */
+  ownerHidden?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -115,6 +117,7 @@ const AppointmentSchema = new Schema<AppointmentDocument>(
     status: { type: String, enum: ["pending", "confirmed", "cancelled", "completed"], default: "pending" },
     notes: { type: String },
     cancelReason: { type: String, trim: true, maxlength: 300 },
+    ownerHidden: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

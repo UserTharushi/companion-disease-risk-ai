@@ -25,7 +25,7 @@ export type DeskClinic = {
   vets: number; openTimes: number;
 };
 const NAVY = "text-[#0f2a4d] dark:text-accent";
-const BODY = "text-[#2f4a68] dark:text-accent-muted";
+const BODY = "text-[#3a5468] dark:text-accent-muted";
 const PILL = "rounded-full border border-[#e3eff0] bg-white shadow-[0_4px_14px_rgba(14,59,67,0.06)] dark:border-border dark:bg-surface";
 const MINT_DISC = "flex shrink-0 items-center justify-center rounded-full bg-[#d6f3e7] text-[#156b55] dark:bg-primary/15 dark:text-primary";
 
@@ -106,7 +106,7 @@ export function ClinicFinderDesk({
         <div className="mt-4 flex flex-wrap gap-3">
           <div className={cn(PILL, "relative flex h-[46px] min-w-[240px] flex-1 items-center pl-[58px] pr-4 focus-within:border-[#156b55] focus-within:ring-2 focus-within:ring-[#156b55]/15")}>
             <span aria-hidden="true" className={cn("absolute -left-px -top-[3px] flex h-[50px] w-[50px] items-center justify-center rounded-full bg-white shadow-[0_3px_12px_rgba(14,59,67,0.12)] dark:bg-surface-tertiary", NAVY)}><Search className="h-[22px] w-[22px]" /></span>
-            <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} onKeyDown={onKeyDown} placeholder={tr("searchClinicsPh")} aria-label={tr("searchClinicsPh")} className="h-full w-full min-w-0 text-ellipsis bg-transparent text-[15.5px] text-[#0f2a4d] outline-none placeholder:text-[#3d5573] dark:text-accent dark:placeholder:text-accent-faint" />
+            <input type="search" value={query} onChange={(e) => onQuery(e.target.value)} onKeyDown={onKeyDown} placeholder={tr("searchClinicsPh")} aria-label={tr("searchClinicsPh")} className="h-full w-full min-w-0 text-ellipsis bg-transparent text-[15.5px] text-[#0f2a4d] outline-none placeholder:text-[#3a5468] dark:text-accent dark:placeholder:text-accent-faint" />
           </div>
           <SelectField
             className="min-w-[150px] min-[1400px]:min-w-[188px]"
@@ -165,7 +165,7 @@ export function ClinicFinderDesk({
                 label={tr("sortBy")}
                 value={sort}
                 onChange={onSort}
-                className="ml-auto [&>span:first-child]:text-[15px] [&>span:first-child]:text-[#2f4a68] dark:[&>span:first-child]:text-accent-muted [&_button]:h-10 [&_button]:min-w-[8.4rem] [&_button]:!rounded-full [&_button]:px-4 [&_button]:text-[15px]"
+                className="ml-auto [&>span:first-child]:text-[15px] [&>span:first-child]:text-[#3a5468] dark:[&>span:first-child]:text-accent-muted [&_button]:h-10 [&_button]:min-w-[8.4rem] [&_button]:!rounded-full [&_button]:px-4 [&_button]:text-[15px]"
                 options={[
                   { key: "nearest", icon: Navigation, label: tr("sortNearest"), hint: tr("sortNearestHint") },
                   { key: "name", icon: ArrowDownAZ, label: tr("sortName"), hint: tr("sortNameHint") },
@@ -190,7 +190,7 @@ export function ClinicFinderDesk({
                       <button type="button" onClick={open} aria-label={c.name} className="group relative min-h-[112px] w-[170px] shrink-0 self-stretch overflow-hidden rounded-[18px] bg-surface-tertiary 2xl:w-[204px]">
                         <PlaceCover src={c.thumbnail} alt="" className="absolute inset-0 transition-transform duration-300 group-hover:scale-[1.04]" />
                         {status.state !== "unknown" && (
-                          <span className={cn("absolute bottom-2 left-2 inline-flex items-center max-w-[calc(100%-16px)] gap-2 rounded-full py-1 pl-2 pr-3 text-left font-medium text-white", latin ? "text-[13px]" : "text-xs", status.state === "closed" ? "bg-[#b42318]/90" : status.state === "open" && status.soon ? "bg-[#c2700c]/90" : "bg-[#136b4c]/90")}>
+                          <span className={cn("absolute bottom-2 left-2 inline-flex items-center max-w-[calc(100%-16px)] gap-2 rounded-full py-1 pl-2 pr-3 text-left font-medium text-white", latin ? "text-[13px]" : "text-xs", status.state === "closed" ? "bg-[#b42318]/90" : status.state === "open" && status.soon ? "bg-[#c2700c]/90" : "bg-[#156b55]/90")}>
                             <span aria-hidden="true" className={cn("h-3 w-3 shrink-0 rounded-full", status.state === "closed" ? "bg-white/80" : status.state === "open" && status.soon ? "bg-[#ffe08a]" : "bg-[#8be51c]")} />
                             {status.state === "always" ? tr("open24h") : status.state === "closed" ? tr("closedNow") : status.soon ? tr("closesAt").replace("{time}", formatTime(status.closesAt, locale)) : tr("openNow")}
                           </span>
@@ -234,7 +234,7 @@ export function ClinicFinderDesk({
                             <div className="flex flex-wrap justify-end gap-3">
                               <button type="button" onClick={open} className="inline-flex min-h-[46px] items-center gap-2.5 rounded-full border-[1.5px] border-[#5cc3a2] bg-white px-5 py-1.5 text-[15px] font-semibold text-[#0b4f7a] transition hover:bg-[#effaf6] dark:bg-transparent dark:text-accent dark:hover:bg-surface-tertiary">{tr("dkViewDetails")}<ArrowRight className="h-4 w-4 text-[#156b55] dark:text-primary" /></button>
                               {typeof c.latitude === "number" && typeof c.longitude === "number" && (
-                                <a href={`https://www.google.com/maps/dir/?api=1&destination=${c.latitude},${c.longitude}`} target="_blank" rel="noreferrer" className="inline-flex min-h-[46px] items-center gap-2.5 rounded-full bg-gradient-to-br from-[#25a882] to-[#156b55] px-5 py-1.5 text-[15px] font-semibold text-white shadow-[0_6px_14px_rgba(11,93,80,0.2)] transition hover:brightness-110 dark:from-primary dark:to-primary">{tr("dkGetDirections")}<ArrowRight className="h-4 w-4" /></a>
+                                <a href={`https://www.google.com/maps/dir/?api=1&destination=${c.latitude},${c.longitude}`} target="_blank" rel="noreferrer" className="inline-flex min-h-[46px] items-center gap-2.5 rounded-full bg-[#156b55] px-5 py-1.5 text-[15px] font-semibold text-white shadow-[0_6px_14px_rgba(11,93,80,0.2)] transition hover:brightness-110 dark:from-primary dark:to-primary">{tr("dkGetDirections")}<ArrowRight className="h-4 w-4" /></a>
                               )}
                             </div>
                           </div>
@@ -273,7 +273,7 @@ export function ClinicFinderDesk({
           <img src={helpArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-full w-full scale-[1.03] select-none object-cover object-right-bottom dark:brightness-[0.4]" />
           <h3 className={cn("flex items-center gap-4 text-[20px] font-bold", NAVY)}><Lightbulb className="h-8 w-8 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.8} />{tr("dkNeedHelpT")}</h3>
           <p className={cn("mt-2 text-[14.5px]/[1.4]", latin ? "max-w-[62%]" : "max-w-[56%]", BODY)}>{tr("dkNeedHelpClinic")}</p>
-          <button type="button" onClick={onChat} className="mt-4 inline-flex min-h-[46px] max-w-[66%] items-center gap-2 rounded-full bg-gradient-to-br from-[#25a882] to-[#156b55] px-4 py-1.5 text-left text-[14px]/[1.25] 2xl:gap-2.5 2xl:px-5 2xl:text-[15px]/[1.25] font-semibold text-white shadow-[0_6px_14px_rgba(11,93,80,0.22)] transition hover:brightness-110 dark:from-primary dark:to-primary"><MessageCircleMore className="h-5 w-5 shrink-0" />{tr("dkChatWithAi")}<ArrowRight className="h-4 w-4 shrink-0" /></button>
+          <button type="button" onClick={onChat} className="mt-4 inline-flex min-h-[46px] max-w-[66%] items-center gap-2 rounded-full bg-[#156b55] px-4 py-1.5 text-left text-[14px]/[1.25] 2xl:gap-2.5 2xl:px-5 2xl:text-[15px]/[1.25] font-semibold text-white shadow-[0_6px_14px_rgba(11,93,80,0.22)] transition hover:brightness-110 dark:from-primary dark:to-primary"><MessageCircleMore className="h-5 w-5 shrink-0" />{tr("dkChatWithAi")}<ArrowRight className="h-4 w-4 shrink-0" /></button>
         </section>
         <section className="relative isolate overflow-hidden rounded-[22px] border border-[#c9ebdd] bg-gradient-to-br from-[#e9faf4] to-[#c9efe0] px-5 py-4 dark:border-border dark:from-surface-tertiary dark:to-surface-tertiary">
           <SolidPaw className="absolute bottom-4 right-4 -z-10 h-14 w-14 text-[#8fdcbf] dark:text-primary/30" />

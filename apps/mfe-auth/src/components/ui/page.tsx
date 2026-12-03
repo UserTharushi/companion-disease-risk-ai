@@ -170,7 +170,7 @@ export function SectionHeader({ title, subtitle, action, icon: Icon = PawPrint }
           </span>
           <div className="min-w-0">
             <h2 className="text-lg font-bold tracking-tight text-accent sm:text-[22px]">{title}</h2>
-            {subtitle ? <p className="mt-0.5 text-sm text-[#5a7389] dark:text-accent-subtle sm:text-[14px]">{subtitle}</p> : null}
+            {subtitle ? <p className="mt-0.5 text-sm text-[#3a5468] dark:text-accent-subtle sm:text-[14px]">{subtitle}</p> : null}
           </div>
         </div>
         {action ? <div className="relative z-10 flex flex-wrap items-center gap-2">{action}</div> : null}
@@ -412,7 +412,7 @@ export function HeroBanner({ icon: Icon, iconClassName, eyebrow, title, subtitle
         </span>
         <div className="min-w-0 xl:max-w-[52%]">
           {eyebrow ? <p className="text-[13px] font-semibold text-primary">{eyebrow}</p> : null}
-          <h2 className="text-[22px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent sm:text-[26px]/[1.2]">{title}</h2>
+          <h2 className="text-[22px]/[1.2] font-bold tracking-tight text-[#13304a] dark:text-accent sm:text-[26px]/[1.2]">{title}</h2>
           {subtitle ? <p className="mt-1 text-[14px] text-accent-subtle sm:text-[15px]">{subtitle}</p> : null}
           {children}
         </div>
@@ -446,8 +446,8 @@ export function MobileHero({ icon: Icon, title, subtitle, body }: {
           <Icon className="h-5 w-5" strokeWidth={2} />
         </span>
         <div className="min-w-0">
-          <h2 className="text-[16px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent">{title}</h2>
-          {subtitle ? <p className="mt-0.5 line-clamp-2 text-xs/[1.35] text-[#3d5868] dark:text-accent-muted">{subtitle}</p> : null}
+          <h2 className="text-[16px]/[1.2] font-bold tracking-tight text-[#13304a] dark:text-accent">{title}</h2>
+          {subtitle ? <p className="mt-0.5 line-clamp-2 text-xs/[1.35] text-[#3a5468] dark:text-accent-muted">{subtitle}</p> : null}
         </div>
       </div>
       {/* The longer explanation is kept for screen readers; on a phone it only pushed the page down. */}
@@ -492,8 +492,8 @@ export function PhoneHero({ icon: Icon, title, subtitle, art = "line", solidIcon
           <Icon className="h-[22px] w-[22px]" strokeWidth={1.9} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className={cn("text-[17px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent", art === "paw" ? "pr-10" : "pr-[24%]")}>{title}</h2>
-          {subtitle ? <p className={cn("mt-0.5 line-clamp-2 text-xs/[1.4] text-[#3d5868] dark:text-accent-muted", art === "paw" ? "pr-10" : "pr-[36%]")}>{subtitle}</p> : null}
+          <h2 className={cn("text-[17px]/[1.2] font-bold tracking-tight text-[#13304a] dark:text-accent", art === "paw" ? "pr-10" : "pr-[24%]")}>{title}</h2>
+          {subtitle ? <p className={cn("mt-0.5 line-clamp-2 text-xs/[1.4] text-[#3a5468] dark:text-accent-muted", art === "paw" ? "pr-10" : "pr-[36%]")}>{subtitle}</p> : null}
           {children}
         </div>
       </div>
@@ -505,7 +505,7 @@ export function PhoneHero({ icon: Icon, title, subtitle, art = "line", solidIcon
 export function PhoneSectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex min-h-9 items-center justify-between gap-2">
-      <h3 className="flex min-w-0 items-center gap-2 text-[15px] font-bold leading-tight text-[#0e3b43] dark:text-accent">
+      <h3 className="flex min-w-0 items-center gap-2 text-[15px] font-bold leading-tight text-[#13304a] dark:text-accent">
         <span className="min-w-0">{children}</span>
         {action ? null : <span aria-hidden="true" className="h-0.5 w-4 shrink-0 rounded-full bg-accent-faint/50" />}
       </h3>
@@ -541,7 +541,7 @@ export function FeatureBanner({ icon: Icon, iconShape = "tile", iconClassName, e
       <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 hidden w-[55%] bg-gradient-to-r from-surface via-surface/85 to-transparent dark:lg:block" />
       <div className="flex items-center gap-4 max-sm:gap-3 sm:gap-5 lg:max-w-[56%]">
         {onBack ? (
-          <button type="button" onClick={onBack} aria-label={backLabel} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/80 text-[#0e3b43] shadow-xs transition-colors hover:bg-white sm:h-16 sm:w-16 dark:bg-primary/15 dark:text-accent">
+          <button type="button" onClick={onBack} aria-label={backLabel} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/80 text-[#13304a] shadow-xs transition-colors hover:bg-white sm:h-16 sm:w-16 dark:bg-primary/15 dark:text-accent">
             <ArrowLeft className="h-6 w-6" />
           </button>
         ) : iconShape === "tile" ? (
@@ -561,8 +561,8 @@ export function FeatureBanner({ icon: Icon, iconShape = "tile", iconClassName, e
         )}
         <div className="min-w-0">
           {eyebrow ? <p className="text-[13px] font-semibold text-primary">{eyebrow}</p> : null}
-          <h2 className="text-[24px]/[1.2] font-bold tracking-tight text-[#0e3b43] dark:text-accent max-sm:text-[17px]/[1.25] sm:text-[30px]/[1.2]">{title}</h2>
-          {subtitle ? <p className="mt-1.5 text-[14px] text-[#4b6475] dark:text-accent-subtle max-sm:mt-0.5 max-sm:text-[12.5px] max-sm:leading-snug sm:text-[15px]">{subtitle}</p> : null}
+          <h2 className="text-[24px]/[1.2] font-bold tracking-tight text-[#13304a] dark:text-accent max-sm:text-[17px]/[1.25] sm:text-[30px]/[1.2]">{title}</h2>
+          {subtitle ? <p className="mt-1.5 text-[14px] text-[#3a5468] dark:text-accent-subtle max-sm:mt-0.5 max-sm:text-[12.5px] max-sm:leading-snug sm:text-[15px]">{subtitle}</p> : null}
         </div>
       </div>
       {children ? <div className="lg:max-w-[56%]">{children}</div> : null}
@@ -593,7 +593,7 @@ export function GreetingHeader({ greeting, name, subtitle, eyebrow }: {
       <div className="relative z-10 min-w-0">
         {eyebrow ? <p className="text-sm font-semibold text-primary">{eyebrow}</p> : null}
         <h2 className="text-xl font-bold tracking-tight text-accent sm:text-[24px]">{greeting}, {name}</h2>
-        <p className="mt-1 text-[13px] text-[#5a7389] dark:text-accent-subtle sm:text-base">{subtitle}</p>
+        <p className="mt-1 text-[13px] text-[#3a5468] dark:text-accent-subtle sm:text-base">{subtitle}</p>
       </div>
       <img src={greetingPets} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 hidden h-[104px] w-auto select-none [mask-image:linear-gradient(to_right,transparent,#000_14%,#000_86%,transparent)] dark:opacity-80 lg:block" />
     </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CalendarX2, Loader2 } from "lucide-react";
 import { t, useLanguageStore } from "../lib/language";
 import { Button } from "./ui/button";
+import { cn } from "../lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 
 /**
@@ -24,16 +25,17 @@ export function CancelAppointmentDialog({
 }) {
   const language = useLanguageStore((s) => s.language);
   const tr = (k: string) => t(language, k);
+  const latin = language === "en";
   const [reason, setReason] = useState("");
   useEffect(() => { if (open) setReason(""); }, [open]);
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
-      <DialogContent className="max-w-md rounded-3xl max-sm:px-5 max-sm:pb-5 max-sm:pt-6">
-        <DialogHeader className="max-sm:items-center max-sm:text-center">
-          <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-danger-light text-danger-fg max-sm:mx-auto"><CalendarX2 className="h-7 w-7" /></div>
-          <DialogTitle className="text-[18px]/[1.3] max-sm:px-4">{title}</DialogTitle>
-          <DialogDescription className="text-[14px]/[1.5]">{description}</DialogDescription>
+      <DialogContent className="max-w-sm rounded-[26px] px-5 pb-5 pt-6">
+        <DialogHeader className="items-center text-center">
+          <div className="mb-1 flex h-12 w-12 items-center justify-center rounded-full bg-[#fdecec] text-[#c62828] ring-8 ring-[#fdecec]/45 dark:bg-danger-light dark:text-danger-fg dark:ring-danger-light/30"><CalendarX2 className="h-6 w-6" /></div>
+          <DialogTitle className="px-4 text-[16.5px]/[1.3] text-[#13304a] dark:text-accent">{title}</DialogTitle>
+          <DialogDescription className="text-[13px]/[1.5] text-[#3a5468] dark:text-accent-muted">{description}</DialogDescription>
         </DialogHeader>
         {withReason && (
           <div className="mt-5 space-y-1.5 rounded-2xl bg-surface-secondary p-3">
@@ -50,9 +52,10 @@ export function CancelAppointmentDialog({
             <p className="flex justify-between gap-2 text-xs text-accent-subtle"><span>{tr("messageToOwnerHint")}</span><span className="shrink-0 tabular-nums">{reason.length}/300</span></p>
           </div>
         )}
-        <div className="mt-6 grid grid-cols-2 gap-2.5">
-          <Button variant="secondary" className="h-auto min-h-12 whitespace-normal rounded-full px-3 py-2 text-[14.5px] font-semibold leading-tight" onClick={onClose} disabled={busy}>{tr("keepIt")}</Button>
-          <Button variant="danger" className="h-auto min-h-12 whitespace-normal rounded-full px-3 py-2 text-[14.5px] font-semibold leading-tight shadow-sm" onClick={() => onConfirm(reason.trim())} disabled={busy}>
+        {/* Two equal pills on one row: keep (tonal green) | cancel (solid red). Labels stay on one line in English. */}
+        <div className="mt-5 grid grid-cols-2 gap-2.5">
+          <Button variant="secondary" className={cn("h-auto min-h-11 rounded-full bg-[#e6f4ee] px-2 py-2 text-[13px] font-semibold leading-tight text-[#156b55] hover:bg-[#d8efe5] dark:bg-primary/15 dark:text-primary", latin ? "whitespace-nowrap" : "whitespace-normal")} onClick={onClose} disabled={busy}>{tr("keepIt")}</Button>
+          <Button variant="danger" className={cn("h-auto min-h-11 rounded-full px-2 py-2 text-[13px] font-semibold leading-tight shadow-sm", latin ? "whitespace-nowrap" : "whitespace-normal")} onClick={() => onConfirm(reason.trim())} disabled={busy}>
             {busy && <Loader2 className="animate-spin" />}{confirmLabel}
           </Button>
         </div>

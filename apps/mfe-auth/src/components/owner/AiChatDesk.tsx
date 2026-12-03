@@ -17,7 +17,7 @@ import chatDog from "../../assets/images/chat-dog.webp";
 
 type Tr = (k: string) => string;
 const NAVY = "text-[#0f2a4d] dark:text-accent";
-const BODY = "text-[#3d5573] dark:text-accent-muted";
+const BODY = "text-[#3a5468] dark:text-accent-muted";
 const CARD = "rounded-[22px] border border-[#dcefe9] bg-white/90 shadow-[0_6px_20px_rgba(14,59,67,0.05)] dark:border-border dark:bg-surface";
 
 /** The care topic's icon: a house with a plus, as drawn in the design. */
@@ -96,7 +96,7 @@ export function ChatQuestionBox({ tr, field, canSend, onSubmit, count }: { tr: T
       <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }} className="flex items-center gap-3 rounded-[35px] border border-[#d8ece6] bg-white py-[7px] pl-4 pr-2 shadow-[0_4px_16px_rgba(14,59,67,0.06)] transition focus-within:border-[#156b55] focus-within:ring-2 focus-within:ring-[#156b55]/15 dark:border-border dark:bg-surface">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f1f6fb] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Sparkles className="h-5 w-5" /></span>
         {field}
-        <button type="submit" disabled={!canSend} aria-label={tr("send")} className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#12806a] to-[#0f5545] text-white shadow-[0_6px_14px_rgba(11,93,80,0.28)] transition hover:brightness-110 disabled:cursor-not-allowed dark:from-primary dark:to-primary">
+        <button type="submit" disabled={!canSend} aria-label={tr("send")} className="flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full bg-[#156b55] text-white shadow-[0_6px_14px_rgba(11,93,80,0.28)] transition hover:brightness-110 disabled:cursor-not-allowed dark:from-primary dark:to-primary">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[26px] w-[26px]"><path fill="currentColor" d="M21.6 2.7a.8.8 0 0 0-.85-.17L2.9 9.5a.8.8 0 0 0 .03 1.5l6.1 2.1 8.2-7-6.6 8 2 6.3a.8.8 0 0 0 1.5.06l7.67-16.9a.8.8 0 0 0-.2-.86z" /><path fill="currentColor" d="m9 14.6 1.2 4.6-2.9 2c-.5.3-1-.1-.9-.6z" opacity=".8" /></svg>
         </button>
       </form>
@@ -207,7 +207,7 @@ export function AiChatAside({ tr, onFindClinic }: { tr: Tr; onFindClinic: () => 
           <span className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full bg-[#bfe9d8] dark:bg-primary/15"><Heart className="h-9 w-9 fill-[#156b55] text-[#156b55] dark:fill-primary dark:text-primary" /></span>
           <div className="min-w-0 pr-14">
             <h3 className="text-[16px]/[1.35] font-bold text-[#0c3f4a] dark:text-accent">{tr("healthyPetsHappierLine")}</h3>
-            <p className="mt-1 text-[14px]/[1.5] text-[#2f5566] dark:text-accent-muted">{tr("hereToHelpCare")}</p>
+            <p className="mt-1 text-[14px]/[1.5] text-[#3a5468] dark:text-accent-muted">{tr("hereToHelpCare")}</p>
           </div>
         </div>
       </section>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useUrlState } from "../../lib/use-url-state";
 import { SolidPaw } from "../ui/solid-paw";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { goToPayhere, payhereBases, payhereEmail } from "../../lib/payhere";
@@ -11,7 +12,7 @@ import { toast } from "../../lib/use-toast";
 import { useCart } from "../../lib/cart";
 import { useWishlist } from "../../lib/wishlist";
 import {
-  SHOP_CATEGORIES, cancelOrder, confirmReceived, formatLKR, getShopSettings, listOrders, listProducts, retryPayhere, sendPaymentSlip,
+  SHOP_CATEGORIES, ShopError, cancelOrder, confirmReceived, formatLKR, getShopSettings, listOrders, listProducts, retryPayhere, sendPaymentSlip,
   type ShopOrder, type ShopProduct, type ShopSettings,
 } from "../../lib/shop-api";
 import { Button } from "../ui/button";
@@ -38,7 +39,7 @@ type ShopSort = "featured" | "priceLow" | "priceHigh" | "rating" | "newest";
  */
 export function ShopSection() {
   const { tr, locale, language } = useShopTr();
-  const [view, setView] = useState<View>("shop");
+  const [view, setView] = useUrlState<View>("sv", "shop", ["shop", "orders"]);
   const [products, setProducts] = useState<ShopProduct[] | null>(null);
   // A failed load must not read as "the shop has no products".
   const [productsFailed, setProductsFailed] = useState(false);
@@ -143,18 +144,18 @@ export function ShopSection() {
         {/* Search pill and the round mint filter button (design) */}
         <div className="flex items-center gap-2.5">
           <div className="relative min-w-0 flex-1">
-            <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#102c4a] dark:text-accent-subtle" strokeWidth={2.2} />
+            <Search aria-hidden="true" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#13304a] dark:text-accent-subtle" strokeWidth={2.2} />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={tr("psSearch")}
               aria-label={tr("shSearchPh")}
-              className="h-[min(10.7vw,44px)] w-full rounded-full border border-transparent bg-surface pl-12 pr-3 text-[14px] text-accent shadow-[0_4px_16px_rgba(14,59,67,0.07)] placeholder:text-[#5f6d7c] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-border"
+              className="h-[min(10.7vw,44px)] w-full rounded-full border border-transparent bg-surface pl-12 pr-3 text-[14px] text-accent shadow-[0_4px_16px_rgba(14,59,67,0.07)] placeholder:text-[#3a5468] focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 dark:border-border"
             />
           </div>
           <button type="button" onClick={() => setFiltersOpen(true)} aria-label={tr("psFilters")} className={cn("relative flex h-[min(10.7vw,44px)] w-[min(12.2vw,50px)] shrink-0 items-center justify-center rounded-full bg-[#dcf1e5] shadow-[0_3px_10px_rgba(14,59,67,0.06)] dark:bg-primary/15", (species !== "all" || savedOnly) && "ring-2 ring-[#156b55] dark:ring-primary")}>
-            <SlidersHorizontal className="h-[22px] w-[22px] text-[#0f4d3b] dark:text-primary" strokeWidth={2.2} />
+            <SlidersHorizontal className="h-[22px] w-[22px] text-[#156b55] dark:text-primary" strokeWidth={2.2} />
           </button>
         </div>
 
@@ -167,15 +168,15 @@ export function ShopSection() {
         ) : (
           <section id="all-products" className="scroll-mt-20 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className={cn("flex min-w-0 overflow-hidden font-extrabold tracking-[-0.01em] text-[#102c4a] dark:text-accent", language === "en" ? "items-center gap-3 text-[min(4.6vw,19px)]" : "flex-col text-[16px]/[1.3]")}>
+              <h2 className={cn("flex min-w-0 overflow-hidden font-extrabold tracking-[-0.01em] text-[#13304a] dark:text-accent", language === "en" ? "items-center gap-3 text-[min(4.6vw,19px)]" : "flex-col text-[16px]/[1.3]")}>
                 <span className="flex min-w-0 items-center gap-2">{language === "en" ? <SolidPaw aria-hidden="true" className="h-[1em] w-[1em] shrink-0 text-[#156b55] dark:text-primary" /> : null}<span className="truncate">{savedOnly ? tr("psSaved") : tile === "all" ? tr("psAllProducts") : tr(tileLabelKey(tile))}</span></span>
-                <span className={cn("shrink-0 text-[13px] font-normal text-[#5a6678] dark:text-accent-subtle", language === "en" && "border-l border-[#c9d3da] pl-3 dark:border-border")}>{tr("phItemsN").replace("{n}", String(shown.length))}</span>
+                <span className={cn("shrink-0 text-[13px] font-normal text-[#3a5468] dark:text-accent-subtle", language === "en" && "border-l border-[#c9d3da] pl-3 dark:border-border")}>{tr("phItemsN").replace("{n}", String(shown.length))}</span>
               </h2>
               <SortMenu<ShopSort>
                 label={tr("sortBy")}
                 value={sortKey}
                 onChange={setSortKey}
-                className="min-w-0 max-w-[46%] shrink-0 [&>span]:hidden [&_button]:h-9 [&_button]:min-w-0 [&_button]:max-w-full [&_button]:rounded-full [&_button]:border-transparent [&_button]:bg-surface [&_button]:pl-4 [&_button]:pr-3 [&_button]:text-[13.5px] [&_button]:font-medium [&_button]:text-[#102c4a] [&_button]:shadow-[0_4px_14px_rgba(14,59,67,0.08)] dark:[&_button]:border-border dark:[&_button]:text-accent"
+                className="min-w-0 max-w-[46%] shrink-0 [&>span]:hidden [&_button]:h-9 [&_button]:min-w-0 [&_button]:max-w-full [&_button]:rounded-full [&_button]:border-transparent [&_button]:bg-surface [&_button]:pl-4 [&_button]:pr-3 [&_button]:text-[13.5px] [&_button]:font-medium [&_button]:text-[#13304a] [&_button]:shadow-[0_4px_14px_rgba(14,59,67,0.08)] dark:[&_button]:border-border dark:[&_button]:text-accent"
                 options={[
                   { key: "featured", icon: Star, label: tr("phSortFeatured") },
                   { key: "priceLow", icon: ArrowUpNarrowWide, label: tr("phSortPriceLow") },
@@ -240,7 +241,7 @@ export function ShopSection() {
           {/* Search, category, saved items, orders and cart */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative min-w-0 flex-1 basis-60">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#3a4a5c] dark:text-accent-subtle" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-[#3a5468] dark:text-accent-subtle" />
               <input
                 type="search"
                 value={query}
@@ -261,7 +262,7 @@ export function ShopSection() {
                 {openOrders ? <span className="absolute -top-1 right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#156b55] px-1 text-xs font-bold tabular-nums text-white ring-2 ring-white dark:bg-primary dark:ring-surface">{openOrders}</span> : null}
               </button>
               <button type="button" onClick={() => navigate("/pets/shop/checkout")} className={pill} aria-label={tr("shMyCart")}>
-                <ShoppingCart className="h-5 w-5 text-[#0e3b43] dark:text-accent" /><span className={cn("hidden sm:inline", language === "en" && "capitalize")}>{tr("shMyCart")}</span>
+                <ShoppingCart className="h-5 w-5 text-[#13304a] dark:text-accent" /><span className={cn("hidden sm:inline", language === "en" && "capitalize")}>{tr("shMyCart")}</span>
                 <span key={cartCount} className="flex h-7 min-w-[2.25rem] animate-bump items-center justify-center rounded-full bg-[#e3f4ec] px-2 text-[14px] font-bold tabular-nums text-[#156b55] dark:bg-primary/15 dark:text-primary">({cartCount})</span>
               </button>
             </div>
@@ -280,7 +281,7 @@ export function ShopSection() {
                   className={cn(
                     "flex h-[96px] w-[112px] shrink-0 flex-col items-center justify-center gap-2 rounded-[18px] border px-1.5 text-center text-[14px] font-medium transition-all xl:w-auto",
                     active
-                      ? "border-transparent bg-[#136b55] font-semibold text-white shadow-[0_8px_18px_rgba(19,107,85,0.25)] dark:bg-primary"
+                      ? "border-transparent bg-[#156b55] font-semibold text-white shadow-[0_8px_18px_rgba(19,107,85,0.25)] dark:bg-primary"
                       : "border-[#eef3f1] bg-white text-[#13304a] shadow-[0_4px_14px_rgba(14,59,67,0.06)] hover:-translate-y-0.5 hover:border-primary/30 dark:border-border dark:bg-surface dark:text-accent",
                   )}
                 >
@@ -321,7 +322,7 @@ export function ShopSection() {
 
               <section id="all-products" className="scroll-mt-4">
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <h2 className="flex flex-wrap items-center gap-x-2.5 text-[18px] font-bold text-[#0e3b43] dark:text-accent">
+                  <h2 className="flex flex-wrap items-center gap-x-2.5 text-[18px] font-bold text-[#13304a] dark:text-accent">
                     {savedOnly ? <Heart className="h-6 w-6 text-[#156b55] dark:text-primary" strokeWidth={1.8} /> : <LayoutGrid className="h-6 w-6 text-[#156b55] dark:text-primary" strokeWidth={1.8} />}
                     {savedOnly ? tr("shWishlist") : tile === "all" ? tr("shAllProducts") : tr(tileLabelKey(tile))}
                     <span className="text-sm font-medium text-accent-faint">{tr("shProductCount").replace("{n}", String(shown.length))}</span>
@@ -465,7 +466,7 @@ function MyOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onShop, onH
         <li key={o.id} className="rounded-2xl border border-border bg-surface p-4 shadow-xs sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shOrderNo").replace("{order}", o.orderNumber)}</p>
+              <p className="text-[15px] font-bold text-[#13304a] dark:text-accent">{tr("shOrderNo").replace("{order}", o.orderNumber)}</p>
               <p className="text-xs text-accent-subtle">{new Date(o.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })} · {tr("shItems").replace("{n}", String(o.items.reduce((n, i) => n + i.qty, 0)))}</p>
             </div>
             <StatusPill status={o.status} />
@@ -512,7 +513,7 @@ function MyOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onShop, onH
               {o.status === "awaiting_payment" && o.gateway === "payhere" && (
                 <Button size="sm" onClick={async () => {
                   try { goToPayhere(await retryPayhere(o.id, { email: await payhereEmail(), ...payhereBases() })); }
-                  catch (err) { toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" }); }
+                  catch (err) { toast({ title: tr("actionFailed"), description: err instanceof ShopError && err.code === "payhere_domain" ? tr("h1PayhereDomain") : err instanceof Error ? err.message : undefined, variant: "error" }); }
                 }}><CreditCard />{tr("shPayNow")}</Button>
               )}
               {o.status === "awaiting_payment" && o.gateway !== "payhere" && (
@@ -534,7 +535,7 @@ function CategoryMenu({ value, onChange, compact }: { value: ShopTile; onChange:
   const { tr, language } = useShopTr();
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger className={cn("group inline-flex h-12 items-center justify-between gap-3 rounded-full border border-[#dfece7] bg-surface pl-5 pr-4 text-[14px] font-medium text-[#0e3b43] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent", compact ? "h-11 w-[36%] max-w-[160px] shrink-0 gap-0.5 pl-3 pr-2 text-[13px]" : "min-w-[168px]")}>
+      <DropdownMenu.Trigger className={cn("group inline-flex h-12 items-center justify-between gap-3 rounded-full border border-[#dfece7] bg-surface pl-5 pr-4 text-[14px] font-medium text-[#13304a] shadow-xs outline-none transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-primary data-[state=open]:border-primary dark:border-border dark:text-accent", compact ? "h-11 w-[36%] max-w-[160px] shrink-0 gap-0.5 pl-3 pr-2 text-[13px]" : "min-w-[168px]")}>
         <span className={cn("truncate", !compact && language === "en" && "capitalize")}>{value === "all" ? tr(compact ? "phCategoryShort" : "shAllCategories") : tr(tileLabelKey(value))}</span>
         <ChevronDown className="h-4 w-4 text-accent-faint transition-transform group-data-[state=open]:rotate-180" aria-hidden="true" />
       </DropdownMenu.Trigger>
@@ -567,7 +568,7 @@ function ShopDeskBanner({ title, subtitle, titleCase }: { title: string; subtitl
 /** The design's green shopping bag with a white paw. */
 function ShopBagMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 66 74" className={cn("text-[#138766] dark:text-primary", className)} aria-hidden="true">
+    <svg viewBox="0 0 66 74" className={cn("text-[#156b55] dark:text-primary", className)} aria-hidden="true">
       <path d="M22 22v-6a11 11 0 0 1 22 0v6" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
       <rect x="4" y="20" width="58" height="52" rx="12" fill="currentColor" />
       <g fill="#fff">

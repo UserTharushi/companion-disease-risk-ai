@@ -117,7 +117,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 const json = (method: string, data: unknown): RequestInit => ({ method, body: JSON.stringify(data) });
 
-export const getShopSettings = () => request<ShopSettings>("/settings");
+// The host tells the server whether PayHere has approved this address (else the card option is the test checkout).
+export const getShopSettings = () => request<ShopSettings>(`/settings?host=${encodeURIComponent(window.location.hostname)}`);
 export const saveShopSettings = (s: Omit<ShopSettings, "bankReady">) => request<ShopSettings>("/settings", json("PUT", s));
 
 export function listProducts(filter: { category?: ShopCategory; species?: "dog" | "cat"; q?: string; all?: boolean } = {}) {

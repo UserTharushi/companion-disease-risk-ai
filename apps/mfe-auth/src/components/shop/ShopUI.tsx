@@ -249,7 +249,7 @@ export type ShopTile = "all" | "dogFood" | "catFood" | Exclude<ShopCategory, "fo
 export const SHOP_TILES: Array<{ key: ShopTile; icon: LucideIcon; circle: string; ink: string }> = [
   { key: "all", icon: LayoutGrid, circle: "", ink: "" },
   { key: "dogFood", icon: Dog, circle: "bg-[#fdebd8]", ink: "text-[#d9822b]" },
-  { key: "catFood", icon: Cat, circle: "bg-[#d8f0e7]", ink: "text-[#1f8a70]" },
+  { key: "catFood", icon: Cat, circle: "bg-[#d8f0e7]", ink: "text-[#156b55]" },
   { key: "treats", icon: Bone, circle: "bg-[#fde3e7]", ink: "text-[#d9485f]" },
   { key: "accessories", icon: Ribbon, circle: "bg-[#dcebfb]", ink: "text-[#2f73c9]" },
   { key: "grooming", icon: SprayCan, circle: "bg-[#e1ecfb]", ink: "text-[#3b6fd6]" },
@@ -277,7 +277,7 @@ export function CategoryBadge({ product, className }: { product: ShopProduct; cl
   // Food for every pet is just "Food".
   const label = product.category === "food" && product.species === "all" ? tr("shCat_food") : tr(tileLabelKey(tile.key));
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-lg py-0.5 pl-0.5 pr-2 text-[13px] font-medium text-[#0e3b43] dark:text-accent-muted", className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-lg py-0.5 pl-0.5 pr-2 text-[13px] font-medium text-[#13304a] dark:text-accent-muted", className)}>
       <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md dark:bg-primary/15 dark:text-primary", tile.circle, tile.ink)}><tile.icon className="h-3.5 w-3.5" strokeWidth={2.2} /></span>
       <span className="truncate">{label}</span>
     </span>
@@ -391,8 +391,7 @@ export function CartAddedPanel({ cartCount }: { cartCount: number }) {
       )}
     >
       <div className="flex items-center gap-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-success text-white"><Check className="h-[18px] w-[18px]" strokeWidth={3} /></span>
-        <p className="min-w-0 flex-1 text-[15px] font-bold text-[#0e3b43] dark:text-accent">{tr("shAddedToast")}</p>
+        <p className="min-w-0 flex-1 text-[15px] font-bold text-[#13304a] dark:text-accent">{tr("shAddedToast")}</p>
         <button type="button" onClick={hide} aria-label={tr("supClose")} className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-accent-subtle hover:bg-surface-secondary"><X className="h-5 w-5" /></button>
       </div>
       <div className="mt-3 flex items-center gap-3 rounded-2xl bg-[#f4faf8] p-2.5 dark:bg-surface-secondary">
@@ -405,9 +404,9 @@ export function CartAddedPanel({ cartCount }: { cartCount: number }) {
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        <Button variant="outline" className="h-auto min-h-12 whitespace-normal rounded-full border-2 border-[#156b55] px-3 py-2 text-center text-[14px] font-semibold leading-tight text-[#156b55] hover:bg-primary/5 dark:border-primary dark:text-primary" onClick={hide}>{tr("shContinueShopping")}</Button>
-        <Button className="h-auto min-h-12 whitespace-normal rounded-full bg-[#156b55] px-3 py-2 text-center text-[14px] font-semibold leading-tight hover:bg-[#0f5545] dark:bg-primary" onClick={() => { hide(); navigate("/pets/shop/checkout"); }}>
-          <ShoppingCart className="h-[18px] w-[18px] shrink-0" />{tr("shViewCart")}
+        <Button variant="outline" className={cn("h-auto min-h-11 rounded-full border-2 border-[#156b55] px-2 py-2 text-center text-[13px] font-semibold leading-tight text-[#156b55] hover:bg-primary/5 dark:border-primary dark:text-primary", language === "en" ? "whitespace-nowrap" : "whitespace-normal")} onClick={hide}>{tr("shContinueShopping")}</Button>
+        <Button className={cn("h-auto min-h-11 rounded-full bg-[#156b55] px-2 py-2 text-center text-[13px] font-semibold leading-tight hover:bg-[#0f5545] dark:bg-primary", language === "en" ? "whitespace-nowrap" : "whitespace-normal")} onClick={() => { hide(); navigate("/pets/shop/checkout"); }}>
+          <ShoppingCart className="h-[18px] w-[18px] shrink-0 max-[389px]:hidden" />{tr("shViewCart")}
           <span className="rounded-full bg-white/25 px-1.5 text-xs tabular-nums">{cartCount}</span>
         </Button>
       </div>
@@ -452,7 +451,7 @@ export function PhoneProductCard({ product: p, onOpen, onAdd }: { product: ShopP
         <WishlistButton productId={p.id} className="absolute right-1 top-1 h-7 w-7 bg-white/85 dark:bg-surface/80 [&>svg]:h-4 [&>svg]:w-4" />
       </div>
       <button type="button" onClick={onOpen} className="mt-1.5 flex min-w-0 flex-1 flex-col text-left">
-        <span className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0e3b43] [overflow-wrap:anywhere] dark:text-accent">{name}</span>
+        <span className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{name}</span>
         {sub ? <span className="mt-0.5 truncate text-xs text-accent-subtle">{sub}</span> : null}
         <span className="mt-auto flex flex-wrap items-center justify-between gap-x-1.5 pt-1">
           <span className="text-[14px] font-bold text-[#156b55] dark:text-primary">{formatLKR(p.price, language)}</span>

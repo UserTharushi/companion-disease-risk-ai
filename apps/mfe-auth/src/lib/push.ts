@@ -32,11 +32,12 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
   if (!("serviceWorker" in navigator)) return null;
   try {
     const existing = await navigator.serviceWorker.getRegistration();
-    if (existing) return existing;
-    // Never wait forever: no worker within 5 s means push can't be used here.
+    // A worker that is still installing (first visit) can't take a push subscription yet: wait until it is active.
+    if (existing?.active) return existing;
+    // Never wait forever: no active worker within 15 s means push can't be used here.
     return await Promise.race([
       navigator.serviceWorker.ready,
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+      new Promise<ServiceWorkerRegistration | null>((resolve) => setTimeout(() => resolve(existing ?? null), 15000)),
     ]);
   } catch {
     return null;
@@ -44,7 +45,9 @@ async function registration(): Promise<ServiceWorkerRegistration | null> {
 }
 
 export async function pushState(): Promise<PushState> {
-  const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  // The dev server (vite, :3001) removes service workers on purpose, so push only works on a production build
+  // (:3002, the ngrok link).
+  const supported = !import.meta.env.DEV && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
   if (!supported) return isIos() && !isStandalone() ? "needs-install" : "unsupported";
   if (Notification.permission === "denied") return "denied";
   const reg = await registration();

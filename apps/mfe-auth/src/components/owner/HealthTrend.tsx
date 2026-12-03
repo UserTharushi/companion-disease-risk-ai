@@ -115,7 +115,7 @@ export function HealthTrend({ history, language, locale, petName, onOpen, onChec
     <div className="flex items-start gap-3">
       <TrendingUp className="mt-0.5 h-6 w-6 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
       <div>
-        <h3 className="text-lg font-semibold text-[#0e3b43] dark:text-accent">{L(["Health trend", "සෞඛ්‍ය ප්‍රවණතාව", "சுகாதாரப் போக்கு"])}</h3>
+        <h3 className="text-lg font-semibold text-[#13304a] dark:text-accent">{L(["Health trend", "සෞඛ්‍ය ප්‍රවණතාව", "சுகாதாரப் போக்கு"])}</h3>
         <p className="mt-0.5 text-[13px] text-accent-subtle">{L(["How the risk score and your answers changed across health checks", "සෞඛ්‍ය පරීක්ෂා අතර අවදානම් ලකුණු සහ ඔබේ පිළිතුරු වෙනස් වූ ආකාරය", "சுகாதாரச் சோதனைகளுக்கு இடையே அபாய மதிப்பும் உங்கள் பதில்களும் மாறிய விதம்"])}</p>
       </div>
     </div>
@@ -186,7 +186,7 @@ export function HealthTrend({ history, language, locale, petName, onOpen, onChec
       <p className="mt-1 text-xs text-accent-faint">{L(["Risk score out of 100. Dot colour is the risk level; tap a dot to open that report.", "අවදානම් ලකුණු 100න්. තිතේ වර්ණය අවදානම් මට්ටමයි; එම වාර්තාව විවෘත කිරීමට තිතක් තට්ටු කරන්න.", "அபாய மதிப்பு 100-இல். புள்ளியின் நிறம் அபாய நிலை; அந்த அறிக்கையைத் திறக்க ஒரு புள்ளியைத் தட்டவும்."])}</p>
 
       <div className="mt-4 border-t border-[#e3efea] pt-4 dark:border-border">
-        <p className="text-sm font-semibold text-[#0e3b43] dark:text-accent">{L(["What changed", "වෙනස් වූ දේ", "என்ன மாறியது"])}</p>
+        <p className="text-sm font-semibold text-[#13304a] dark:text-accent">{L(["What changed", "වෙනස් වූ දේ", "என்ன மாறியது"])}</p>
         {signals.length ? (
           <ul className="mt-2 space-y-2">
             {signals.map((s) => {
