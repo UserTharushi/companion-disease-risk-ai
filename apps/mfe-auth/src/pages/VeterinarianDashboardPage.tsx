@@ -5,6 +5,7 @@ import { AppShell } from "../components/AppShell";
 import { factorLabel, symptomLabel, vitalValueLabel } from "../lib/clinical-labels";
 import { BioField, PROFILE_FIELD, ProfileDetailsCard, ProfileField, ProfileSummaryCard, openProfileEdit } from "../components/profile/ProfileLayout";
 import { PhoneField, formatPhone, isValidPhone, normalizePhone } from "../components/ui/phone-field";
+import { townOf } from "../components/owner/appt-status";
 import { OwnerAccountDesk } from "../components/owner/OwnerAccountDesk";
 import { nameCaseOnInput } from "../lib/name-case";
 import { AnnouncementBanners } from "../components/AnnouncementBanners";
@@ -40,7 +41,6 @@ import { listVaccinations } from "../lib/vaccination-api";
 import { getPrediction, getPredictionHistory, recordVetDiagnosis, type StoredPrediction } from "../lib/prediction-api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../components/ui/dialog";
 import { getMyProfile, updateMyProfile } from "../lib/auth-api";
-import { VetBoardingPanel } from "../components/boarding/VetBoardingPanel";
 import { VetRecommendations } from "../components/shop/Recommendations";
 import type { Appointment as BackendAppointment, SurgeonInquiry, VetClinic } from "@companion-ai/shared-types";
 import {
@@ -97,6 +97,8 @@ interface AppointmentRow {
   breed?: string;
   photoUrl?: string;
   clinicName: string;
+  /** The clinic's town (last part of its address), for short one-line rows. */
+  clinicTown?: string;
   surgeonName: string;
   datetime: string | null;
   status: BackendAppointment["status"];
@@ -330,6 +332,7 @@ export function VeterinarianDashboardPage() {
           breed: petById.get(appt.petId)?.breed,
           photoUrl: petPhoto(petById.get(appt.petId)),
           clinicName: clinicById.get(appt.clinicId)?.name ?? "-",
+          clinicTown: townOf(clinicById.get(appt.clinicId)?.address),
           surgeonName: surgeonById.get(appt.surgeonId)?.name ?? "-",
           datetime: slotById.get(appt.slotId)?.datetime ?? appt.datetime ?? null,
           status: appt.status,
@@ -943,6 +946,77 @@ export function VeterinarianDashboardPage() {
     );
   }
 
+  // ── Overview, shared by phone and desktop (owner, Dec 3: both show the same sections) ──
+  const visitAtFor = (p: PatientRow) => Math.max(new Date(lastVisitFor(p.id)?.datetime ?? 0).getTime(), new Date(p.lastRisk?.at ?? 0).getTime());
+  const recentPatients = [...patients].sort((a, b) => visitAtFor(b) - visitAtFor(a)).slice(0, 3);
+  const recentPillFor = (p: PatientRow) => {
+    if (p.vaccineStatus === "overdue") return { label: tr("vdVaxOverdue"), cls: "bg-[#fde3d3] text-[#c2410c] dark:bg-danger-light dark:text-danger-fg" };
+    if (p.vaccineStatus === "due-soon") return { label: tr("vdVaxDue"), cls: "bg-[#fdebd3] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg" };
+    const lv = p.lastRisk?.level;
+    if (lv === "high") return { label: tr("riskHighPill"), cls: "bg-[#fde2e2] text-[#c62828] dark:bg-danger-light dark:text-danger-fg" };
+    if (lv === "medium" || lv === "moderate") return { label: tr("riskModeratePill"), cls: "bg-[#fdebd3] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg" };
+    if (lv === "low") return { label: tr("riskLowPill"), cls: "bg-[#ddf3e9] text-[#156b55] dark:bg-success/15 dark:text-success-fg" };
+    return { label: tr("phNotChecked"), cls: "bg-[#eceff1] text-[#6b7a88] dark:bg-surface-tertiary dark:text-accent-subtle" };
+  };
+  const openPatientFor = (petId: string) => {
+    const patient = patients.find((p) => p.id === petId);
+    if (!patient) return undefined;
+    return () => (isPhone ? openPatientPage(patient) : void openPatientRecord(patient));
+  };
+  /** An upcoming visit as its own card, as in the owner's Overview "Upcoming" (owner, Dec 3): date block | divider |
+   *  pet (and reason), time, clinic | Confirmed pill. Each visit is a separate card; tapping opens the patient. */
+  const upcomingCard = (appt: AppointmentRow) => {
+    const d = new Date(appt.datetime!);
+    const open = openPatientFor(appt.petId);
+    const reason = appt.notes?.trim();
+    return (
+      <li key={appt.id}>
+        <button type="button" disabled={!open} onClick={open} className="flex w-full items-stretch gap-3 rounded-[20px] bg-surface p-2.5 text-left shadow-[0_4px_16px_rgba(14,59,67,0.07)] active:scale-[0.99] disabled:cursor-default dark:border dark:border-border lg:gap-4 lg:p-3">
+          <span className="flex w-[min(15vw,62px)] shrink-0 flex-col items-center justify-center rounded-[14px] bg-[#eaf6f0] py-2 text-[#156b55] dark:bg-primary/15 dark:text-primary lg:!w-[72px]">
+            <span className="text-[11px] font-semibold uppercase leading-none lg:!text-[12px]">{d.toLocaleDateString(locale, { month: "short" })}</span>
+            <span className="mt-1 text-[min(5.2vw,21px)] font-extrabold leading-none text-[#13304a] dark:text-accent lg:!text-[24px]">{d.getDate()}</span>
+            <span className="mt-1 text-[11px] font-medium leading-none lg:!text-[12px]">{d.toLocaleDateString(locale, { weekday: "short" })}</span>
+          </span>
+          <span aria-hidden="true" className="my-1 w-px shrink-0 bg-[#e1ebe7] dark:bg-border" />
+          <span className="min-w-0 flex-1 py-0.5">
+            <span className="flex items-start justify-between gap-2">
+              <span className="min-w-0 text-[min(3.4vw,14px)]/[1.3] font-bold text-[#13304a] dark:text-accent lg:!text-[16px]">{reason ? `${appt.petName} – ${reason}` : appt.petName}</span>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#dcf3e7] px-2 py-[3px] text-[11px] font-semibold text-[#156b55] dark:bg-success-light dark:text-success-fg lg:!text-[12.5px]">
+                <CircleCheck className="h-3.5 w-3.5 fill-[#156b55] text-white dark:fill-success dark:text-surface" />{tr("kkConfirmed")}
+              </span>
+            </span>
+            <span className="mt-1 flex items-center gap-1.5 text-[12px] text-[#3a5468] dark:text-accent-muted lg:!text-[14px]"><Clock className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}</span></span>
+            <span className="mt-0.5 flex items-start gap-1.5 text-[12px]/[1.35] text-[#3a5468] dark:text-accent-muted lg:!text-[14px]"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{appt.clinicName}</span></span>
+          </span>
+        </button>
+      </li>
+    );
+  };
+  const upcomingEmpty = (
+    <p className="flex items-center gap-1.5 rounded-[18px] bg-surface px-4 py-3.5 text-[12.5px] text-[#3a5468] shadow-[0_3px_14px_rgba(14,59,67,0.06)] dark:text-accent-muted lg:text-[14px]"><CalendarDays className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />{loading ? tr("loadingData") : tr("noUpcoming")}</p>
+  );
+  const recentRows = recentPatients.length === 0 ? (
+    <p className="mt-3 text-[12.5px] text-[#3a5468] dark:text-accent-muted lg:text-[14px]">{loading ? tr("loadingData") : tr("vdNoRecent")}</p>
+  ) : (
+    <ul className="mt-2 divide-y divide-[#edf2f0] dark:divide-border">
+      {recentPatients.map((p) => {
+        const pill = recentPillFor(p);
+        return (
+          <li key={p.id}>
+            <button type="button" onClick={openPatientFor(p.id)} className="flex w-full items-center gap-3 py-2.5 text-left lg:gap-4 lg:py-3">
+              <PetAvatar name={p.petName} species={p.species} photoUrl={p.photoUrl} size="lg" className="h-12 w-12 shrink-0 rounded-full lg:h-[62px] lg:w-[62px]" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14.5px] font-semibold text-[#13304a] dark:text-accent lg:text-[16px]">{p.petName}</span>
+                <span className="block truncate text-[12px] text-[#3a5468] dark:text-accent-muted lg:text-[14px]">{[p.breed || speciesWord(p.species), `${p.ageYears} ${tr("ageShort")}`].join(" • ")}</span>
+              </span>
+              <span className={cn("shrink-0 rounded-full px-2.5 py-1 text-[11.5px] font-medium lg:px-3.5 lg:py-1.5 lg:text-[13.5px]", pill.cls)}>{pill.label}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+
   // The profile form, shared by the phone profile and the desktop account page (shown there while editing).
   const vetDetailsCard = (
     <ProfileDetailsCard
@@ -1072,47 +1146,30 @@ export function VeterinarianDashboardPage() {
                 )}
               </section>
 
-              {/* Upcoming Appointments: calendar icon, title, View All; the next confirmed visits as date block | divider |
-                  pet, time, clinic | Manage. */}
-              <section className="rounded-[22px] border-2 border-white bg-surface px-4 py-3.5 shadow-[0_6px_20px_rgba(14,59,67,0.06)] dark:border-border">
-                <div className="flex items-center gap-3">
-                  <CalendarDays className="h-[26px] w-[26px] shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.9} />
+              {/* Upcoming Appointments: heading, then each visit as its own card (as in the owner's appointments). */}
+              <section className="space-y-2.5">
+                <div className="flex items-center gap-3 px-0.5">
+                  <CalendarDays className="h-[24px] w-[24px] shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.9} />
                   <h3 className={cn("min-w-0 flex-1 font-semibold text-[#13304a] dark:text-accent", en ? "whitespace-nowrap text-[min(4.1vw,16px)]" : "text-[14px]")}>{tr("e1Upcoming")}</h3>
-                  {upcomingAppointments.length > 0 && (
+                  {upcomingAppointments.length > 2 && (
                     <button type="button" onClick={() => goToAppointments("upcoming")} className="inline-flex min-h-9 shrink-0 items-center gap-1 text-[12.5px] font-semibold text-[#156b55] dark:text-primary">
                       <span className={en ? undefined : "sr-only"}>{tr("e1ViewAll")}</span><ArrowRight className="h-4 w-4" />
                     </button>
                   )}
                 </div>
-                {upcomingAppointments.length === 0 ? (
-                  <p className="mt-2.5 flex items-center gap-1.5 rounded-2xl bg-[#f2faf6] px-3 py-3 text-[12.5px] text-[#3a5468] dark:bg-surface-secondary dark:text-accent-muted"><CalendarDays className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" />{loading ? tr("loadingData") : tr("noUpcoming")}</p>
-                ) : (
-                  <ul className="mt-2.5 space-y-2.5">
-                    {upcomingAppointments.slice(0, 2).map((appt) => {
-                      const d = new Date(appt.datetime!);
-                      return (
-                        <li key={appt.id}>
-                          <button type="button" onClick={() => goToAppointments("upcoming")} className="flex w-full items-center gap-3 text-left">
-                            <span className="flex w-[58px] shrink-0 flex-col items-center rounded-2xl bg-[#e8f6ef] py-1.5 text-[#13304a] dark:bg-primary/10 dark:text-accent">
-                              <span className="text-[11px]">{d.toLocaleDateString(locale, { weekday: "short" })}</span>
-                              <span className="text-[20px] font-extrabold leading-none tabular-nums">{d.getDate()}</span>
-                              <span className="text-[11px]">{d.toLocaleDateString(locale, { month: "short" })}</span>
-                            </span>
-                            <span aria-hidden="true" className="w-[2px] self-stretch rounded-full bg-[#9fd8bd] dark:bg-primary/40" />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[15px] font-semibold text-[#13304a] dark:text-accent">{appt.notes?.trim() ? `${appt.petName} – ${appt.notes.trim()}` : appt.petName}</span>
-                              <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#3a5468] dark:text-accent-subtle"><Clock className="h-3.5 w-3.5 shrink-0" />{d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })}</span>
-                              <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] text-[#3a5468] dark:text-accent-subtle"><MapPin className="mt-px h-3.5 w-3.5 shrink-0 self-start" /><span className="min-w-0 break-words leading-snug">{appt.clinicName}</span></span>
-                            </span>
-                            {en
-                              ? <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#e3f5ec] px-2.5 text-[11.5px] font-semibold text-[#156b55] dark:bg-primary/15 dark:text-primary">{tr("e1Manage")}<ArrowRight className="h-3.5 w-3.5" /></span>
-                              : <ChevronRight className="h-5 w-5 shrink-0 text-[#3a5468] dark:text-accent-faint" />}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+                {upcomingAppointments.length === 0 ? upcomingEmpty : <ul className="space-y-2.5">{upcomingAppointments.slice(0, 2).map(upcomingCard)}</ul>}
+              </section>
+
+              {/* Recent Patients (also on desktop). */}
+              <section className="rounded-[22px] border-2 border-white bg-surface px-4 py-3.5 shadow-[0_6px_20px_rgba(14,59,67,0.06)] dark:border-border">
+                <div className="flex items-center gap-3">
+                  <PawPrint className="h-[24px] w-[24px] shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.9} />
+                  <h3 className={cn("min-w-0 flex-1 font-semibold text-[#13304a] dark:text-accent", en ? "whitespace-nowrap text-[min(4.1vw,16px)]" : "text-[14px]")}>{tr("vdRecentPatients")}</h3>
+                  <button type="button" onClick={() => handleSelectSection("patients")} className="inline-flex min-h-9 shrink-0 items-center gap-1 text-[12.5px] font-semibold text-[#156b55] dark:text-primary">
+                    <span className={en ? undefined : "sr-only"}>{tr("e1ViewAll")}</span><ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+                {recentRows}
               </section>
 
               {/* Stay organized: stethoscope + paw, a divider, title and line, and a large pale paw; opens the requests. */}
@@ -1137,19 +1194,6 @@ export function VeterinarianDashboardPage() {
           // "SathSuwā Veterinary Dashboard Overview nn.png": greeting banner (the sky of the time of day in the
           // disc), four stat cards, Today's Schedule beside Recent Patients, then Upcoming Follow-ups and the
           // "Keep Pets Healthy" card. Every number and row is this vet's own data.
-          const visitAt = (p: PatientRow) => Math.max(new Date(lastVisitFor(p.id)?.datetime ?? 0).getTime(), new Date(p.lastRisk?.at ?? 0).getTime());
-          const recent = [...patients].sort((a, b) => visitAt(b) - visitAt(a)).slice(0, 3);
-          const recentPill = (p: PatientRow) => {
-            if (p.vaccineStatus === "overdue") return { label: tr("vdVaxOverdue"), cls: "bg-[#fde3d3] text-[#c2410c] dark:bg-danger-light dark:text-danger-fg" };
-            if (p.vaccineStatus === "due-soon") return { label: tr("vdVaxDue"), cls: "bg-[#fdebd3] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg" };
-            const lv = p.lastRisk?.level;
-            if (lv === "high") return { label: tr("riskHighPill"), cls: "bg-[#fde2e2] text-[#c62828] dark:bg-danger-light dark:text-danger-fg" };
-            if (lv === "medium" || lv === "moderate") return { label: tr("riskModeratePill"), cls: "bg-[#fdebd3] text-[#b45309] dark:bg-warning/15 dark:text-warning-fg" };
-            if (lv === "low") return { label: tr("riskLowPill"), cls: "bg-[#ddf3e9] text-[#156b55] dark:bg-success/15 dark:text-success-fg" };
-            return { label: tr("phNotChecked"), cls: "bg-[#eceff1] text-[#6b7a88] dark:bg-surface-tertiary dark:text-accent-subtle" };
-          };
-          const upper = (text: string) => (language === "en" ? text.charAt(0).toUpperCase() + text.slice(1) : text);
-          const shownFollowUps = followUps.slice(0, 2);
           return (
             <div className="space-y-5 animate-in">
               {/* The owner's greeting panel (same art, sun / moon by the hour), so both dashboards open alike. */}
@@ -1164,103 +1208,64 @@ export function VeterinarianDashboardPage() {
                 <VetDeskStat tone="violet" icon={MessageSquare} value={loading ? "…" : openInquiries.length} label={tr("vdStatUnread")} hint={tr("vdHintUnread")} onClick={() => handleSelectSection("messages")} />
               </div>
 
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.98fr)]">
-                <section className={cn(VD_CARD, "flex flex-col p-5")}>
-                  <VetCardHead icon={Calendar} title={tr("vdTodaySchedule")} action={tr("viewAll")} onAction={() => goToAppointments("upcoming")} />
-                  {todaysAppointments.length === 0 ? (
-                    <div className="flex flex-1 flex-col items-center justify-center py-3 text-center">
-                      <img src={apptsEmptyArt} alt="" aria-hidden="true" className="h-[120px] w-auto select-none dark:opacity-80" />
-                      <p className={cn("mt-2 text-[17px] font-semibold", VD_NAVY)}>{loading ? tr("loadingData") : tr("vdNoToday")}</p>
-                      {!loading && <p className={cn("mt-1 text-[14px]", VD_SUB)}>{tr("vdNoTodayDesc")}</p>}
-                      <button type="button" onClick={() => goToAppointments("upcoming")} className="mt-4 inline-flex min-h-[44px] items-center gap-2.5 rounded-full bg-[#156b55] px-6 text-[15px] font-semibold text-white shadow-[0_6px_16px_rgba(17,96,74,0.22)] hover:brightness-110 dark:bg-primary dark:text-primary-fg">
-                        <Calendar className="h-5 w-5" />{tr("vtViewSchedule")}
-                      </button>
+              {/* The same sections as on phones (owner, Dec 3): Needs your attention beside Upcoming Appointments
+                  (each visit its own card, as in the owner's appointments), then Recent Patients beside Stay organized. */}
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <div className="min-w-0 space-y-5">
+                  <section className={cn(VD_CARD, "p-5")}>
+                    <VetCardHead icon={Bell} title={tr("needsAttention")} action={attentionItems.length > 3 ? tr("viewAll") : undefined} onAction={() => handleSelectSection("follow-ups")} />
+                    {attentionItems.length === 0 ? (
+                      <p className={cn("mt-4 flex items-center gap-2 text-[14px]", VD_SUB)}><Check className="h-4 w-4 text-[#156b55] dark:text-primary" />{loading ? tr("loadingData") : tr("allCaughtUp")}</p>
+                    ) : (
+                      <ul className="mt-2 divide-y divide-[#edf2f0] dark:divide-border">
+                        {attentionItems.slice(0, 3).map((item) => {
+                          const TAG = { danger: "bg-[#fde0e2] text-[#c62828]", primary: "bg-[#e1eefc] text-[#1d5fa0]", info: "bg-[#ece6fd] text-[#6b3fd1]" } as const;
+                          return (
+                            <li key={item.key}>
+                              <button type="button" onClick={item.onClick} className="flex w-full items-center gap-4 py-3 text-left">
+                                <span className="h-[60px] w-[60px] shrink-0 overflow-hidden rounded-full bg-[#fff1dc] dark:bg-surface-secondary">
+                                  {item.photo ? <img src={item.photo} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-[#c2410c]"><item.icon className="h-6 w-6" /></span>}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className={cn("block truncate text-[16px] font-semibold", VD_NAVY)}>{item.name}</span>
+                                  <span className={cn("mt-1 inline-flex max-w-full items-center gap-1 rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold dark:bg-surface-secondary dark:text-accent", TAG[item.tone])}><item.icon className="h-3.5 w-3.5 shrink-0" />{item.tag}</span>
+                                  {item.detail ? <span className={cn("mt-1 line-clamp-2 block text-[13.5px]", VD_SUB)}>{item.detail}</span> : null}
+                                </span>
+                                <ChevronRight className="h-5 w-5 shrink-0 text-[#3a5468] dark:text-accent-subtle" />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+
+                  <section className={cn(VD_CARD, "p-5")}>
+                    <VetCardHead icon={PawPrint} title={tr("vdRecentPatients")} action={tr("viewAll")} onAction={() => handleSelectSection("patients")} />
+                    {recentRows}
+                  </section>
+
+                </div>
+                <div className="min-w-0 space-y-5">
+                  <section className={cn(VD_CARD, "p-5")}>
+                    <VetCardHead icon={CalendarDays} title={tr("e1Upcoming")} action={upcomingAppointments.length > 2 ? tr("viewAll") : undefined} onAction={() => goToAppointments("upcoming")} />
+                    <div className="mt-4">{upcomingAppointments.length === 0 ? upcomingEmpty : <ul className="space-y-2.5">{upcomingAppointments.slice(0, 2).map(upcomingCard)}</ul>}</div>
+                  </section>
+
+                  <section className="relative isolate flex min-h-[150px] items-center overflow-hidden rounded-[22px] bg-gradient-to-r from-[#e4f6ed] to-[#d2f0e1] dark:from-surface-tertiary dark:to-surface-tertiary">
+                    <img src={vetKeepCat} alt="" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 h-full w-auto max-w-none select-none dark:opacity-60" />
+                    <div className="flex max-w-[64%] items-center gap-5 py-5 pl-5">
+                      <span className="flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full bg-white/60 dark:bg-primary/10"><ShieldPaw className="h-12 w-12" /></span>
+                      <div className="min-w-0">
+                        <h3 className={cn("text-[clamp(17px,1.3vw,21px)]/[1.25] font-semibold", VD_NAVY)}>{tr("e1StayTitle")}</h3>
+                        <p className="mt-1 text-[14px] text-[#13304a] dark:text-accent-muted">{tr("e1StaySub")}</p>
+                        <button type="button" onClick={() => goToAppointments("requests")} className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#156b55] px-5 text-[14px] font-semibold text-white hover:brightness-110 dark:bg-primary dark:text-primary-fg">
+                          {tr("vdStatRequests")}<ArrowRight className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
-                  ) : (
-                    <ul className="mt-4 divide-y divide-[#edf2f0] dark:divide-border">
-                      {todaysAppointments.slice(0, 4).map((appt) => {
-                        const patient = patients.find((p) => p.id === appt.petId);
-                        return (
-                          <li key={appt.id} className="flex items-center gap-3.5 py-3">
-                            <span className="w-[74px] shrink-0 text-[15px] font-semibold tabular-nums text-[#156b55] dark:text-primary">{formatTime(appt.datetime)}</span>
-                            <PetAvatar name={appt.petName} species={appt.species} photoUrl={appt.photoUrl ?? patient?.photoUrl} size="md" className="h-12 w-12 rounded-full" />
-                            <div className="min-w-0 flex-1">
-                              <p className={cn("truncate text-[16px] font-semibold", VD_NAVY)}>{appt.petName}</p>
-                              <p className={cn("truncate text-[13.5px]", VD_SUB)}>{appt.notes || appt.ownerName || appt.clinicName}</p>
-                            </div>
-                            <span className={cn("shrink-0 rounded-full px-3 py-1 text-[13px] font-semibold", APPT_PILL[appt.status])}>{statusLabel(appt.status)}</span>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
-
-                <section className={cn(VD_CARD, "p-5")}>
-                  <VetCardHead icon={PawPrint} title={tr("vdRecentPatients")} action={tr("viewAll")} onAction={() => handleSelectSection("patients")} />
-                  {recent.length === 0 ? (
-                    <p className={cn("mt-6 text-[14px]", VD_SUB)}>{loading ? tr("loadingData") : tr("vdNoRecent")}</p>
-                  ) : (
-                    <ul className="mt-3 divide-y divide-[#edf2f0] dark:divide-border">
-                      {recent.map((p) => {
-                        const pill = recentPill(p);
-                        return (
-                          <li key={p.id}>
-                            <button type="button" onClick={() => void openPatientRecord(p)} className="flex w-full items-center gap-4 py-3 text-left">
-                              <PetAvatar name={p.petName} species={p.species} photoUrl={p.photoUrl} size="lg" className="h-[62px] w-[62px] rounded-full" />
-                              <span className="min-w-0 flex-1">
-                                <span className={cn("block truncate text-[16px] font-semibold", VD_NAVY)}>{p.petName}</span>
-                                <span className={cn("block truncate text-[14px]", VD_SUB)}>{[p.breed || speciesWord(p.species), `${p.ageYears} ${tr("ageShort")}`].join(" • ")}</span>
-                              </span>
-                              <span className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-[13.5px] font-medium", pill.cls)}>{pill.label}</span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
-
-                <section className={cn(VD_CARD, "p-5")}>
-                  <VetCardHead icon={Bell} title={tr("vdUpcomingFollowUps")} action={tr("viewAll")} onAction={() => handleSelectSection("follow-ups")} />
-                  {shownFollowUps.length === 0 ? (
-                    <p className={cn("mt-4 text-[14px]", VD_SUB)}>{loading ? tr("loadingData") : tr("vdNoFollowUps")}</p>
-                  ) : (
-                    <ul className="mt-2 divide-y divide-[#edf2f0] dark:divide-border">
-                      {shownFollowUps.map((row) => {
-                        const p = patients.find((x) => x.id === row.patientId);
-                        const due = row.group === "overdue" || row.group === "due-soon" ? p?.nextVaccine?.dueAt : undefined;
-                        return (
-                          <li key={row.id}>
-                            <button type="button" onClick={() => { if (p) void openPatientRecord(p); }} className="flex w-full items-center gap-4 py-3 text-left">
-                              <PetAvatar name={row.petName} species={row.species} photoUrl={p?.photoUrl} size="lg" className="h-[60px] w-[60px] rounded-full" />
-                              <span className="min-w-0 flex-1">
-                                <span className={cn("block truncate text-[16px] font-semibold", VD_NAVY)}>{row.petName}</span>
-                                <span className={cn("block truncate text-[14px]", VD_SUB)}>{[tr(FOLLOW_UP_KIND[row.group].label), due ? formatDate(due) : row.detail].filter(Boolean).join(" • ")}</span>
-                              </span>
-                              {due ? <span className={cn("shrink-0 rounded-full px-3.5 py-1.5 text-[13.5px] font-medium", row.group === "overdue" ? "bg-[#fde3d3] text-[#c2410c] dark:bg-danger-light dark:text-danger-fg" : "bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary")}>{upper(relativeTime(due))}</span> : null}
-                              <ChevronRight className="h-5 w-5 shrink-0 text-[#3a5468] dark:text-accent-subtle" />
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </section>
-
-                <section className="relative isolate flex min-h-[150px] items-center overflow-hidden rounded-[22px] bg-gradient-to-r from-[#e4f6ed] to-[#d2f0e1] dark:from-surface-tertiary dark:to-surface-tertiary">
-                  <img src={vetKeepCat} alt="" aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 h-full w-auto max-w-none select-none dark:opacity-60" />
-                  <div className="flex max-w-[64%] items-center gap-5 py-5 pl-5">
-                    <span className="flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full bg-white/60 dark:bg-primary/10"><ShieldPaw className="h-12 w-12" /></span>
-                    <div className="min-w-0">
-                      <h3 className={cn("text-[clamp(17px,1.3vw,21px)]/[1.25] font-semibold", VD_NAVY)}>{tr("vdKeepTitle")}</h3>
-                      <p className="mt-1 text-[14px] text-[#13304a] dark:text-accent-muted">{tr("vdKeepSub")}</p>
-                      <button type="button" onClick={() => navigate("/auth/info")} className="mt-3 inline-flex min-h-[40px] items-center gap-2 rounded-full bg-[#156b55] px-5 text-[14px] font-semibold text-white hover:brightness-110 dark:bg-primary dark:text-primary-fg">
-                        {tr("dkLearnMore")}<ArrowRight className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                </section>
+                  </section>
+                </div>
               </div>
             </div>
           );
@@ -1403,7 +1408,7 @@ export function VeterinarianDashboardPage() {
                                     <div className="min-w-0">
                                       <p className={cn("flex items-center gap-2 text-[17px] font-semibold", VD_NAVY)}><SolidPaw className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{appt.petName}</span></p>
                                       <p className={cn("mt-0.5 truncate text-[14px]", VD_SUB)}>{[breed || speciesWord(patient?.species ?? appt.species), patient ? `${patient.ageYears} ${tr("ageShort")}` : null].filter(Boolean).join(" • ")}</p>
-                                      {appt.ownerName ? <p className={cn("flex items-center gap-1.5 truncate text-[13px]", VD_SUB)}><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{appt.ownerName}</span></p> : null}
+                                      {appt.ownerName ? <p className={cn("flex items-start gap-1.5 text-[13px]/[1.35]", VD_SUB)}><User className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{appt.ownerName}</span></p> : null}
                                     </div>
                                   </div>
                                   <div className="min-w-0 border-l border-[#e3ece9] pl-5 dark:border-border">
@@ -1471,10 +1476,8 @@ export function VeterinarianDashboardPage() {
           };
           const list = filteredPatients.filter((p) => (patientStat === "upcoming" ? upcomingIds.has(p.id)
             : patientStat === "attention" ? attention(p) : patientStat === "new-records" ? newRecord(p) : true));
-          const short = (iso: string) => new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short" });
+          // Cards carry no next / last visit date (owner, Dec 3): the patient page has them.
           const rows: VetPatientCard[] = list.map((p) => {
-            const next = upcomingAppointments.find((a) => a.petId === p.id);
-            const last = lastVisitFor(p.id);
             return {
               id: p.id,
               name: p.petName,
@@ -1484,7 +1487,6 @@ export function VeterinarianDashboardPage() {
               facts: [p.breed || speciesWord(p.species), `${p.ageYears} ${tr("ageShort")}`].join(" • "),
               owner: ownerNameFor(p.id),
               status: recentRisk(p) ? "attention" : p.vaccineStatus === "overdue" || p.vaccineStatus === "due-soon" ? "vaccine" : p.lastRisk?.predictionId && !p.lastRisk.vetDiagnosis ? "diagnosis" : "care",
-              dateLabel: next?.datetime ? fill(tr("d1NextVisitOn"), { date: short(next.datetime) }) : last?.datetime ? fill(tr("d1LastVisitOn"), { date: short(last.datetime) }) : undefined,
             };
           });
           const menuValue: PatientFilter | "dog" | "cat" = speciesFilter !== "all" ? speciesFilter : patientFilter;
@@ -1517,7 +1519,7 @@ export function VeterinarianDashboardPage() {
               )}
               rows={rows}
               loading={loading}
-              emptyTitle={patients.length === 0 ? tr("noPatients") : tr("noMatches")}
+              emptyTitle={patients.length === 0 ? tr("noPatients") : tr("d4NoPatientsMatch")}
               emptySub={patients.length === 0 ? tr("noPatientsDesc") : tr("noMatchesDesc")}
               onOpen={(id) => { const p = patients.find((x) => x.id === id); if (p) openPatientPage(p); }}
               renderMenu={(id) => {
@@ -1619,7 +1621,6 @@ export function VeterinarianDashboardPage() {
                         const diagnosed = Boolean(patient.lastRisk?.vetDiagnosis);
                         const needsDiagnosis = Boolean(patient.lastRisk?.predictionId && !diagnosed);
                         const owner = ownerNameFor(patient.id);
-                        const lastVisit = lastVisitFor(patient.id);
                         const phone = ownerPhoneFor(patient.id);
                         const hasThread = inquiries.some((i) => i.petId === patient.id);
                         const SexIcon = patient.sex === "female" ? Venus : patient.sex === "male" ? Mars : null;
@@ -1644,10 +1645,11 @@ export function VeterinarianDashboardPage() {
                                 </p>
                                 <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2.5">
                                   {fact(User, tr("owner"), owner ?? "-")}
-                                  <div className="space-y-2.5 border-l border-[#e3ece9] pl-4 dark:border-border">
-                                    {fact(Calendar, tr("lastVisitLabel"), lastVisit?.datetime ? relativeTime(lastVisit.datetime) : tr("noVisitsYet"))}
-                                    {patient.nextVaccine ? fact(HeartPulse, tr("vdNextDue"), `${patient.nextVaccine.name} · ${shortDate(patient.nextVaccine.dueAt)}`) : null}
-                                  </div>
+                                  {patient.nextVaccine ? (
+                                    <div className="space-y-2.5 border-l border-[#e3ece9] pl-4 dark:border-border">
+                                      {fact(HeartPulse, tr("vdNextDue"), `${patient.nextVaccine.name} · ${shortDate(patient.nextVaccine.dueAt)}`)}
+                                    </div>
+                                  ) : null}
                                 </dl>
                               </div>
                             </div>
@@ -1885,7 +1887,7 @@ export function VeterinarianDashboardPage() {
                               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f4ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><f.icon className="h-5 w-5" /></span>
                               <span className="min-w-0">
                                 <dt className="text-[13px] text-[#3a5468] dark:text-accent-subtle">{f.label}</dt>
-                                <dd className="truncate text-[15px] font-medium text-[#13304a] dark:text-accent">{f.value}</dd>
+                                <dd className="text-[15px] font-medium leading-snug text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{f.value}</dd>
                               </span>
                             </div>
                           ))}
@@ -1966,7 +1968,7 @@ export function VeterinarianDashboardPage() {
                                 </span>
                                 <span className="min-w-0 flex-1">
                                   <span className="flex items-baseline justify-between gap-2">
-                                    <span className="truncate text-[14.5px] font-bold text-[#0d2a4a] dark:text-accent">{inq.ownerName || inq.petName || "-"}</span>
+                                    <span className="min-w-0 text-[14.5px] font-bold leading-snug text-[#0d2a4a] [overflow-wrap:anywhere] dark:text-accent">{inq.ownerName || inq.petName || "-"}</span>
                                     <span className="shrink-0 text-xs text-[#3a5468] dark:text-accent-faint">{messageTime(last?.createdAt ?? inq.createdAt)}</span>
                                   </span>
                                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-[#3a5468] dark:text-accent-subtle"><PawPrint className="h-4 w-4 shrink-0 fill-current text-[#156b55] dark:text-primary" /><span className="truncate">{petLine(inq.petId, inq.petName)}</span></span>
@@ -2059,7 +2061,7 @@ export function VeterinarianDashboardPage() {
                                 <PetAvatar name={inq.petName || "?"} species={pet?.species} photoUrl={pet?.photoUrl} size="lg" className="h-[62px] w-[62px] shrink-0 rounded-full" />
                                 <span className="min-w-0 flex-1">
                                   <span className="flex items-baseline justify-between gap-2">
-                                    <span className="truncate text-[16px] font-semibold text-[#13304a] dark:text-accent">{inq.ownerName || inq.petName || "-"}</span>
+                                    <span className="min-w-0 text-[16px] font-semibold leading-snug text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{inq.ownerName || inq.petName || "-"}</span>
                                     <span className="shrink-0 text-[13px] text-[#3a5468] dark:text-accent-faint">{messageTime(last?.createdAt ?? inq.createdAt)}</span>
                                   </span>
                                   <span className="block truncate text-[13px] text-[#3a5468] dark:text-accent-subtle">{petLine(inq.petId, inq.petName)}</span>
@@ -2085,7 +2087,7 @@ export function VeterinarianDashboardPage() {
                         <div className="flex items-center gap-4 border-b border-[#e8f0ed] px-5 py-4 dark:border-border">
                           <PetAvatar name={shownThread.petName || "?"} species={shownPatient?.species} photoUrl={shownPatient?.photoUrl} size="lg" className="h-[58px] w-[58px] shrink-0 rounded-full" />
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[19px] font-semibold text-[#13304a] dark:text-accent">{shownThread.ownerName || shownThread.petName || "-"}</p>
+                            <p className="text-[19px] font-semibold leading-snug text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{shownThread.ownerName || shownThread.petName || "-"}</p>
                             <p className="flex min-w-0 items-center gap-2 text-[14px] text-[#3a5468] dark:text-accent-subtle">
                               <span className="truncate">{tr("owner")} • {petLine(shownThread.petId, shownThread.petName)}</span>
                               <span className={cn("inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium", statusTone(shownThread.status))}><span className="h-1.5 w-1.5 rounded-full bg-current" />{inquiryStatusLabel(shownThread.status)}</span>
@@ -2184,7 +2186,6 @@ export function VeterinarianDashboardPage() {
               [inquiries.length, tr("navMessages"), () => handleSelectSection("messages")],
             ]}
             help={false}
-            extra={<VetBoardingPanel />}
             editing={profileEditing}
             editForm={vetDetailsCard}
             onEdit={() => setProfileEditing(true)}
@@ -2216,7 +2217,7 @@ export function VeterinarianDashboardPage() {
               />
               {vetDetailsCard}
             </div>
-            {/* Phones: no "Boarding at your clinic" card on the profile (owner asked); desktop keeps it. */}
+            {/* No "Boarding at your clinic" card on the vet profile (owner asked, phone and desktop). */}
           </div>
         )}
       </AppShell>

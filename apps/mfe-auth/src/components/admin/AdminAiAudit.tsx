@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { LeafBanner } from "../owner/OwnerDesk";
 import {
   ArrowRight, ArrowUpRight, Bone, Brain, Bug, Check, ChevronLeft, ChevronRight, ChevronRight as Chevron, ClipboardCheck, Ear, FileText, Footprints, HeartPulse, History,
   BarChart3, Pencil, Plus, Search, ShieldCheck, Sparkles, Stethoscope, Target, ThumbsUp, Trash2, Trophy, type LucideIcon,
@@ -9,7 +10,7 @@ import { t, useLanguageStore } from "../../lib/language";
 import type { AuditEntry } from "../../lib/admin-api";
 import type { FeedbackSummary } from "../../lib/prediction-api";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
-import { EmptyState, FeatureBanner, Skeleton } from "../ui/page";
+import { EmptyState, Skeleton } from "../ui/page";
 import { PhonePillTabs } from "../ui/role-phone";
 import { AdminHero } from "./AdminPhone";
 import admAiArt from "../../assets/images/adm-ai-card-d2.webp";
@@ -126,7 +127,7 @@ export function AdminAiAudit({ modelInfo, feedback, audit }: { modelInfo: ModelI
         </>
       ) : (
       <>
-      <FeatureBanner icon={Brain} title={tr("aiTitle")} subtitle={tr("aiSubtitle")} />
+      <LeafBanner icon={<Brain className="h-9 w-9" strokeWidth={1.8} />} title={tr("aiTitle")} subtitle={tr("aiSubtitle")} />
       <div role="tablist" aria-label={tr("aiTitle")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto max-sm:gap-5 max-sm:rounded-none max-sm:border-0 max-sm:border-b max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none [scrollbar-width:none]">
         {tabs.map(({ value, label, icon: Icon }) => (
           <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}

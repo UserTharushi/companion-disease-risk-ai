@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { LeafBanner } from "../owner/OwnerDesk";
 import {
   ArrowLeft, BadgeCheck, ChevronRight, CalendarDays, Check, CheckCircle2, Clock, Eye, EyeOff, Flag, HouseHeart, Loader2, Luggage, MapPin, PawPrint, Pencil,
   MessageSquareText, Phone, Plus, RotateCcw, Search, Star, Trash2, User, Wallet, X,
@@ -9,8 +10,6 @@ import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { EmptyState, Panel, Skeleton } from "../ui/page";
-import { VetDeskBanner } from "../vet/VetDesk";
-import adminBoardingArt from "../../assets/images/admin-boarding-desk-art.webp";
 import { AdminStatCard } from "../admin/AdminOverview";
 import { PhoneDetailPage, PhonePillTabs, PhoneSearch } from "../ui/role-phone";
 import { AD_CARD, AD_NAVY, AD_SUB, AdminFilterMenu, AdminHero, AdminNoteCard, AdminPill, PILL } from "../admin/AdminPhone";
@@ -171,6 +170,13 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
     }
   }
 
+  // Phones: the listing page pushes a history entry and closes with history.back(); opening the form in the same
+  // tap let that back-navigation close the form at once, so the page closes first and the form opens after it.
+  function editFromPage(place: BoardingPlace) {
+    setDetails(null);
+    window.setTimeout(() => setForm({ place }), 320);
+  }
+
   async function confirmDelete() {
     if (!deleting) return;
     setBusyId(deleting.item.id);
@@ -222,14 +228,8 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
       ) : (
       <>
       {/* "SathSuwā Pet Boarding Dashboard.png": banner with the design's dog, cat and dog house, Add Boarding Place in it. */}
-      <VetDeskBanner
-        art={adminBoardingArt} artW={646} artH={177} band={0} fade
-        icon={<SolidHousePaw className="h-[50%] w-[50%] text-[#156b55] dark:text-primary" />}
-      >
-        <h2 className="text-[clamp(26px,2.05vw,34px)]/[1.15] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{tr("bdAdmTitle")}</h2>
-        <p className="mt-1.5 text-[clamp(14px,1vw,16px)]/[1.4] text-[#13304a] dark:text-accent-muted">{tr("bdAdmSubtitle")}</p>
-        <Button className="mt-3.5 h-11 rounded-full px-6 text-[15px]" onClick={() => setForm({})}><Plus />{tr("vvAddBoarding")}</Button>
-      </VetDeskBanner>
+      {/* The Overview's leafy banner (owner, Dec 4); Add sits in the search row below. */}
+      <LeafBanner icon={<SolidHousePaw className="h-9 w-9" />} title={tr("bdAdmTitle")} subtitle={tr("bdAdmSubtitle")} />
 
       {/* Four tiles as drawn: places, bookings (pets staying today — there is no booking system), average rating,
           reviews. Every number is real; the rating is the reviews' own average. */}
@@ -363,7 +363,7 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                           ))}
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#3a5468] dark:text-accent-muted">
-                          <span className="inline-flex min-w-0 items-center gap-1.5"><User className="h-4 w-4 shrink-0" /><span className="truncate">{place.ownerName ? fill(tr("bdOwnedBy"), { name: place.ownerName }) : runBy(place)}</span></span>
+                          <span className="inline-flex min-w-0 items-start gap-1.5"><User className="mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{place.ownerName ? fill(tr("bdOwnedBy"), { name: place.ownerName }) : runBy(place)}</span></span>
                           <span className="hidden h-4 w-px bg-border sm:block" aria-hidden="true" />
                           {place.rating.count && place.rating.overall !== null ? (
                             <span className="inline-flex items-center gap-1"><Star className="h-4 w-4 fill-star text-star" /><span className="font-semibold text-[#13304a] dark:text-accent">{place.rating.overall.toFixed(1)}</span><span>({place.rating.count === 1 ? tr("bdOneReview") : fill(tr("bdNReviews"), { n: String(place.rating.count) })})</span></span>
@@ -499,12 +499,12 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
               <>
                 <Button variant="dangerOutline" className="h-11 rounded-full" disabled={busyId === details.id} onClick={() => { setRejecting(details); setRejectNote(""); setDetails(null); }}><X />{tr("reject")}</Button>
                 <Button variant="success" className="h-11 rounded-full" disabled={busyId === details.id} onClick={() => void decide(details, "approved")}><Check />{tr("approve")}</Button>
-                <Button variant="secondary" className="col-span-2 h-10 rounded-full" onClick={() => { const p = details; setDetails(null); setForm({ place: p }); }}><Pencil />{tr("edit")}</Button>
+                <Button variant="secondary" className="col-span-2 h-10 rounded-full" onClick={() => editFromPage(details)}><Pencil />{tr("edit")}</Button>
               </>
             ) : (
               <>
-                <Button variant="dangerOutline" className="h-11 rounded-full" onClick={() => { const p = details; setDetails(null); setDeleting({ kind: "place", item: p }); }}><Trash2 />{tr("bdRemoveListing")}</Button>
-                <Button className="h-11 rounded-full" onClick={() => { const p = details; setDetails(null); setForm({ place: p }); }}><Pencil />{tr("edit")}</Button>
+                <Button variant="dangerOutline" className="h-11 rounded-full" onClick={() => setDeleting({ kind: "place", item: details })}><Trash2 />{tr("bdRemoveListing")}</Button>
+                <Button className="h-11 rounded-full" onClick={() => editFromPage(details)}><Pencil />{tr("edit")}</Button>
               </>
             )}
           </div>
@@ -591,12 +591,12 @@ export function AdminBoardingSection({ onAttentionChange }: { onAttentionChange?
                   <>
                     <Button variant="dangerOutline" className="h-11 rounded-full" disabled={busyId === details.id} onClick={() => { setRejecting(details); setRejectNote(""); setDetails(null); }}><X />{tr("reject")}</Button>
                     <Button variant="success" className="h-11 rounded-full" disabled={busyId === details.id} onClick={() => void decide(details, "approved")}><Check />{tr("approve")}</Button>
-                    <Button variant="secondary" className="col-span-2 h-10 rounded-full" onClick={() => { const p = details; setDetails(null); setForm({ place: p }); }}><Pencil />{tr("edit")}</Button>
+                    <Button variant="secondary" className="col-span-2 h-10 rounded-full" onClick={() => editFromPage(details)}><Pencil />{tr("edit")}</Button>
                   </>
                 ) : (
                   <>
                     <Button variant="secondary" className="h-11 rounded-full" onClick={() => setDetails(null)}>{tr("close")}</Button>
-                    <Button className="h-11 rounded-full" onClick={() => { const p = details; setDetails(null); setForm({ place: p }); }}><Pencil />{tr("edit")}</Button>
+                    <Button className="h-11 rounded-full" onClick={() => editFromPage(details)}><Pencil />{tr("edit")}</Button>
                   </>
                 )}
               </div>

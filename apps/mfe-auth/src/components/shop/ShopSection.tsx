@@ -23,7 +23,7 @@ import shopSpecialArt from "../../assets/images/shop-special-art.webp";
 import { confirmAction, fill } from "../ConfirmHost";
 import { CardBrandLogo } from "./CardBrandLogo";
 import { ShopRecommendedStrip } from "./Recommendations";
-import { GetHelpDialog, HelpRequests, useMyTickets } from "./ShopHelp";
+import { GetHelpDialog } from "./ShopHelp";
 import { ShopBigCard, ShopFab, ShopFilterSheet, ShopHero, ShopTiles } from "./PhoneShop";
 import { PhoneOrders } from "./PhoneOrders";
 import { BankDetails, CartAddedPanel, FloatingCartButton, OrderProgress, ProductCard, SHOP_TILES, SlipDialog, StatusPill, tileLabelKey, tileMatches, useQuickAdd, useShopTr, type ShopTile } from "./ShopUI";
@@ -50,7 +50,6 @@ export function ShopSection() {
   const [query, setQuery] = useState("");
   const [paying, setPaying] = useState<ShopOrder | null>(null);
   const [helpFor, setHelpFor] = useState<{ order: ShopOrder | null } | null>(null);
-  const { tickets, reload: reloadTickets } = useMyTickets();
   const [payInfo, setPayInfo] = useState<ShopOrder | null>(null);
   const { lines, reload: reloadCart } = useCart();
   const quickAdd = useQuickAdd();
@@ -359,7 +358,6 @@ export function ShopSection() {
         // Phones: "SathSuwā Order Tracking Screen mn.png".
         <PhoneOrders
           orders={orders}
-          tickets={tickets}
           locale={locale}
           onPay={setPaying}
           onShowPayInfo={setPayInfo}
@@ -375,7 +373,6 @@ export function ShopSection() {
             </button>
             <Button size="sm" variant="secondary" onClick={() => setHelpFor({ order: null })}><LifeBuoy />{tr("helpGetHelp")}</Button>
           </div>
-          <HelpRequests tickets={tickets} />
           <MyOrders
             onHelp={(o) => setHelpFor({ order: o })}
             orders={orders}
@@ -393,7 +390,7 @@ export function ShopSection() {
         order={helpFor?.order}
         orders={orders ?? []}
         onClose={() => setHelpFor(null)}
-        onSent={() => { setHelpFor(null); reloadTickets(); }}
+        onSent={() => setHelpFor(null)}
       />
       <SlipDialog
         open={Boolean(paying)}

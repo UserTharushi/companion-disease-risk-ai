@@ -37,6 +37,7 @@ const SERVICE_KEY = process.env.SERVICE_KEY || "internal-dev-key";
  * exposing every pet on the platform.
  */
 const VACCINATION_SERVICE_URL = process.env.VACCINATION_SERVICE_URL || "http://localhost:4005";
+const AI_SERVICE_URL = process.env.AI_SERVICE_URL || "http://localhost:8001";
 
 /**
  * Remove the data that belongs to a deleted pet.
@@ -59,6 +60,8 @@ async function cascadeDeletePetData(petId: string): Promise<void> {
     // Inquiries were missed here, so a deleted pet left its threads in the
     // vet's queue as awaiting_vet about an animal that no longer exists.
     ["clinic-service", `${CLINIC_SERVICE_URL}/api/inquiries/pet/${encodeURIComponent(petId)}`],
+    // Health checks: the owner's history, latest check and trend no longer show a pet that was removed.
+    ["ai-service", `${AI_SERVICE_URL}/predictions/pet/${encodeURIComponent(petId)}`],
   ];
   for (const [name, url] of targets) {
     try {

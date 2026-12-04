@@ -291,7 +291,7 @@ authRouter.post("/users/:uid/registration-decision", async (req, res) => {
     return res.status(400).json({ success: false, message: "decision must be 'approved' or 'rejected'" });
   }
   try {
-    const result = await decideVetRegistration(req.params.uid, decision);
+    const result = await decideVetRegistration(req.params.uid, decision, typeof req.body?.reason === "string" ? req.body.reason : undefined);
     res.json({ success: true, data: result });
   } catch (err) {
     const status = (err as { statusCode?: number }).statusCode || 500;

@@ -1,6 +1,6 @@
 import { generateAllSlots } from "./slots";
 import { sendAppointmentReminders, sendVisitReviewPrompts } from "./reminders";
-import { expireUnpaidOrders } from "../routes/shop.routes";
+import { expireUnpaidOrders, remindWaitingSlips } from "../routes/shop.routes";
 
 /**
  * Background jobs for clinic-service: generate bookable slots from opening
@@ -34,6 +34,8 @@ async function runShop() {
   try {
     const expired = await expireUnpaidOrders();
     if (expired) console.log(`[clinic-service] shop: ${expired} unpaid order(s) cancelled, stock returned`);
+    const slips = await remindWaitingSlips();
+    if (slips) console.log(`[clinic-service] shop: admins reminded about ${slips} slip(s) waiting over 24h`);
   } catch (err) {
     console.warn("[clinic-service] shop job failed", err);
   }

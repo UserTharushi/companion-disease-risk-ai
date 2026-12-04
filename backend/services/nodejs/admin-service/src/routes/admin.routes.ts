@@ -48,7 +48,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
 // GET /api/approvals?status=pending
 approvalRouter.get("/", requireAdmin, async (req, res, next) => {
   try {
-    const query: Record<string, unknown> = {};
+    const query: Record<string, unknown> = { hiddenAt: { $exists: false } };
     if (typeof req.query.status === "string" && req.query.status) {
       query.status = req.query.status;
     }
@@ -92,6 +92,8 @@ approvalRouter.post("/", async (req, res, next) => {
 approvalRouter.patch("/:id", requireAdmin, async (req, res, next) => {
   try {
     const { status } = req.body ?? {};
+    // Optional reason for a rejection; passed on to the vet and kept with the request.
+    const reason = status === "rejected" && typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 300) : "";
     if (status !== "approved" && status !== "rejected") {
       return res.status(400).json({ success: false, message: "status must be 'approved' or 'rejected'" });
     }
@@ -112,7 +114,7 @@ approvalRouter.patch("/:id", requireAdmin, async (req, res, next) => {
           {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-service-key": SERVICE_KEY },
-            body: JSON.stringify({ decision: status }),
+            body: JSON.stringify({ decision: status, reason }),
           }
         );
         if (!response.ok) {
@@ -130,8 +132,22 @@ approvalRouter.patch("/:id", requireAdmin, async (req, res, next) => {
     existing.status = status;
     existing.decidedBy = who?.uid;
     existing.decidedAt = new Date().toISOString();
+    if (reason) existing.decisionNote = reason;
     await existing.save();
     res.json({ success: true, data: toApproval(existing) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// DELETE /api/approvals/decided — clear every decided request from the list.
+approvalRouter.delete("/decided", requireAdmin, async (_req, res, next) => {
+  try {
+    const result = await ApprovalModel.updateMany(
+      { status: { $in: ["approved", "rejected"] }, hiddenAt: { $exists: false } },
+      { $set: { hiddenAt: new Date().toISOString() } }
+    );
+    res.json({ success: true, data: { cleared: result.modifiedCount } });
   } catch (err) {
     next(err);
   }
@@ -231,6 +247,61 @@ async function notifyTicketOwner(ticket: ReturnType<typeof toTicket> & { raisedB
     console.warn("[admin-service] ticket notification failed", err);
   }
 }
+
+/** A help request is a bounded conversation, not an open chat. */
+const MAX_TICKET_MESSAGES = 20;
+
+const REPLY_NOTICE: Record<"en" | "si" | "ta", { title: string; body: string }> = {
+  en: { title: "The shop team replied", body: "There is a new reply on your help request {n}." },
+  si: { title: "සාප්පු කණ්ඩායම පිළිතුරු දුන්නා", body: "ඔබේ උදව් ඉල්ලීම {n} ට නව පිළිතුරක් ඇත." },
+  ta: { title: "கடைக் குழு பதிலளித்தது", body: "உங்கள் உதவிக் கோரிக்கை {n} க்கு புதிய பதில் உள்ளது." },
+};
+
+// POST /api/tickets/:id/replies — the shop team (admin) or the owner who raised it adds a message.
+// An admin reply on an open request moves it to in progress and tells the owner; an owner reply on a
+// resolved request reopens it, so it comes back to the queue.
+ticketRouter.post("/:id/replies", async (req, res, next) => {
+  try {
+    const who = identity(req);
+    if (!who) return res.status(401).json({ success: false, message: "Sign in to reply" });
+    if (!/^[a-f0-9]{24}$/i.test(req.params.id)) return res.status(400).json({ success: false, message: "Invalid id" });
+    const doc = await TicketModel.findById(req.params.id);
+    if (!doc) return res.status(404).json({ success: false, message: "Ticket not found" });
+    const isAdmin = who.role === "admin";
+    if (!isAdmin && doc.raisedByUid !== who.uid) return res.status(403).json({ success: false, message: "Not your request" });
+    const text = clean(req.body?.text, 1000);
+    if (!text) return res.status(400).json({ success: false, message: "Write a message", code: "reply_required" });
+    const replies = doc.replies ?? [];
+    if (replies.length + 1 >= MAX_TICKET_MESSAGES) {
+      return res.status(409).json({ success: false, message: "This conversation is full; start a new request", code: "ticket_thread_full" });
+    }
+    replies.push({ by: isAdmin ? "admin" : "owner", text, at: new Date() });
+    doc.replies = replies;
+    if (isAdmin && doc.status === "open") doc.status = "in-progress";
+    if (!isAdmin && doc.status === "resolved") { doc.status = "open"; doc.resolvedAt = undefined; }
+    doc.markModified("replies");
+    await doc.save();
+    if (isAdmin && doc.raisedByUid) {
+      const lang = (["en", "si", "ta"].includes(doc.language ?? "") ? doc.language : "en") as "en" | "si" | "ta";
+      const ticket = toTicket(doc);
+      await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: doc.raisedByUid,
+          type: "ticket_reply",
+          title: REPLY_NOTICE[lang].title,
+          body: REPLY_NOTICE[lang].body.replace("{n}", `#${ticket.number}`),
+          data: { ticketId: ticket.id },
+          dedupeKey: `ticket:${ticket.id}:reply:${replies.length}`,
+        }),
+      }).catch(() => undefined);
+    }
+    res.status(201).json({ success: true, data: toTicket(doc) });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // PATCH /api/tickets/:id — change status (open / in-progress / resolved) and/or priority.
 ticketRouter.patch("/:id", requireAdmin, async (req, res, next) => {
@@ -349,6 +420,19 @@ announcementRouter.patch("/:id", requireAdmin, async (req, res, next) => {
     const doc = await AnnouncementModel.findByIdAndUpdate(req.params.id, update, { new: true });
     if (!doc) return res.status(404).json({ success: false, message: "Announcement not found" });
     res.json({ success: true, data: toAnnouncement(doc) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Delete for good (owner, Dec 4: admins can delete an announcement, not only withdraw it). The admin's own
+// "deleted announcement" audit entry is written by the front end like every other admin action.
+announcementRouter.delete("/:id", requireAdmin, async (req, res, next) => {
+  try {
+    if (!/^[a-f0-9]{24}$/i.test(String(req.params.id))) return res.status(404).json({ success: false, message: "Announcement not found" });
+    const doc = await AnnouncementModel.findByIdAndDelete(req.params.id);
+    if (!doc) return res.status(404).json({ success: false, message: "Announcement not found" });
+    res.json({ success: true, data: { id: String(doc._id) } });
   } catch (err) {
     next(err);
   }

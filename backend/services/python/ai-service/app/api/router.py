@@ -125,6 +125,16 @@ def prediction_detail(
     return {"success": True, "data": _relocalize(doc, language)}
 
 
+@router.delete("/predictions/pet/{pet_id}")
+def predictions_delete_for_pet(pet_id: str, x_service_key: Optional[str] = Header(default=None)):
+    """pet-service, when an owner deletes a pet: remove that pet's assessments
+    from the owner's history. Service-key only (the gateway strips the header
+    from client requests)."""
+    if x_service_key != access.SERVICE_KEY:
+        raise HTTPException(status_code=403, detail="Service key required")
+    return {"success": True, "data": {"removed": prediction_repo.soft_delete_for_pet(pet_id)}}
+
+
 @router.delete("/predictions/{prediction_id}")
 def prediction_delete(
     prediction_id: str,

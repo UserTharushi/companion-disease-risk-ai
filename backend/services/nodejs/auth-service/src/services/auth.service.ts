@@ -110,10 +110,11 @@ function normalizeRole(role: string | undefined): SystemRole {
   return "owner";
 }
 
-function httpError(message: string, statusCode: number, code?: string): Error {
+function httpError(message: string, statusCode: number, code?: string, detail?: string): Error {
   const err = new Error(message);
   (err as Error & { statusCode?: number; code?: string }).statusCode = statusCode;
   if (code) (err as Error & { code?: string }).code = code;
+  if (detail) (err as Error & { detail?: string }).detail = detail;
   return err;
 }
 
@@ -351,7 +352,7 @@ export async function register(body: RegisterBody, callerToken?: string) {
  * Called by admin-service (service key) when an approval is decided, so the
  * account state and the approval record can't drift apart.
  */
-export async function decideVetRegistration(uid: string, decision: "approved" | "rejected") {
+export async function decideVetRegistration(uid: string, decision: "approved" | "rejected", reason?: string) {
   const user = await UserModel.findById(uid);
   if (!user || user.role !== "vet") {
     throw httpError("Veterinarian account not found", 404);
@@ -360,6 +361,8 @@ export async function decideVetRegistration(uid: string, decision: "approved" | 
     throw httpError(`This registration was already ${user.status === "rejected" ? "rejected" : "decided"}`, 409);
   }
   user.status = decision === "approved" ? "active" : "rejected";
+  const note = decision === "rejected" && typeof reason === "string" ? reason.trim().slice(0, 300) : "";
+  user.rejectionReason = note || undefined;
   await user.save();
 
   if (decision === "approved") {
@@ -393,7 +396,9 @@ export async function decideVetRegistration(uid: string, decision: "approved" | 
       : "Your SathSuwā veterinarian registration was not approved",
     message: decision === "approved"
       ? "An administrator approved your registration. You can now sign in with the email and password you chose."
-      : "An administrator could not approve your registration. Please contact the platform administrator for details.",
+      : note
+        ? `An administrator could not approve your registration. Reason: ${note}`
+        : "An administrator could not approve your registration. Please contact the platform administrator for details.",
   });
 
   return { uid: String(user._id), status: user.status };
@@ -427,7 +432,7 @@ export async function login(body: LoginBody) {
     throw httpError("Your veterinarian registration is awaiting administrator approval.", 403, "account_pending");
   }
   if (user.status === "rejected") {
-    throw httpError("Your veterinarian registration was not approved. Please contact an administrator.", 403, "account_rejected");
+    throw httpError("Your veterinarian registration was not approved. Please contact an administrator.", 403, "account_rejected", user.rejectionReason || undefined);
   }
 
   const token = jwt.sign({ uid: user._id, role: user.role }, JWT_SECRET, { expiresIn: JWT_EXPIRY });
@@ -462,7 +467,7 @@ export async function googleSignIn(body: { idToken?: unknown; role?: string; pre
     }
     if (user.status === "inactive") throw httpError("This account has been deactivated. Please contact an administrator.", 403, "account_inactive");
     if (user.status === "pending") throw httpError("Your veterinarian registration is awaiting administrator approval.", 403, "account_pending");
-    if (user.status === "rejected") throw httpError("Your veterinarian registration was not approved. Please contact an administrator.", 403, "account_rejected");
+    if (user.status === "rejected") throw httpError("Your veterinarian registration was not approved. Please contact an administrator.", 403, "account_rejected", user.rejectionReason || undefined);
     if (!user.googleSub) await UserModel.updateOne({ _id: user._id }, { $set: { googleSub: google.sub } });
   } else {
     if (normalizeRole(body.role) !== "owner") {

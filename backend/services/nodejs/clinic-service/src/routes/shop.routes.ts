@@ -221,7 +221,7 @@ async function alertLowStock(productIds: string[]) {
       await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: adminId, type: key, title, body, data: { productId: String(p._id), stock: p.stock }, dedupeKey: `${key}:${String(p._id)}:${day}` }),
+        body: JSON.stringify({ userId: adminId, type: key, title, body, data: { productId: String(p._id), stock: p.stock }, dedupeKey: `${key}:${String(p._id)}:${adminId}:${day}` }),
       }).catch(() => undefined);
     })));
   } catch {
@@ -827,6 +827,28 @@ export async function expireUnpaidOrders(): Promise<number> {
     await notifyOwner(order, "shop_order_expired");
   }
   return stale.length;
+}
+
+/**
+ * Remind every active admin, at most once a day, while bank-transfer slips have
+ * waited more than 24 hours to be checked. Run hourly from services/jobs.ts.
+ */
+export async function remindWaitingSlips(): Promise<number> {
+  const cutoff = new Date(Date.now() - 24 * 3_600_000);
+  const count = await ShopOrderModel.countDocuments({ status: "payment_submitted", paymentSubmittedAt: { $lt: cutoff } });
+  if (!count) return 0;
+  const res = await fetch(`${AUTH_URL}/api/auth/admins`, { headers: { "x-service-key": process.env.SERVICE_KEY || "internal-dev-key" } });
+  const admins = res.ok ? (((await res.json()) as { data?: { ids?: string[] } }).data?.ids ?? []) : [];
+  const day = new Date().toISOString().slice(0, 10);
+  await Promise.all(admins.map(async (adminId) => {
+    const { title, body } = notifyCopy("admin_overdue_slips", await recipientLanguage(adminId), String(count));
+    await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: adminId, type: "admin_overdue_slips", title, body, data: { count }, dedupeKey: `admin_overdue_slips:${adminId}:${day}` }),
+    }).catch(() => undefined);
+  }));
+  return count;
 }
 
 export type { ShopProductDocument };

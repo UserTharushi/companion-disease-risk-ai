@@ -97,6 +97,23 @@ def soft_delete(prediction_id: str, owner_id: str, is_admin: bool = False) -> st
     return "deleted"
 
 
+def soft_delete_for_pet(pet_id: str) -> int:
+    """Remove every assessment of a pet the owner deleted from their history.
+
+    Marked, not dropped, for the same reason as soft_delete(): the history,
+    latest check and trend all skip marked rows, while vet-confirmed outcomes
+    still back the AI-vs-vet agreement figures.
+    """
+    try:
+        result = _collection().update_many(
+            {"pet_id": pet_id, "deleted_at": {"$exists": False}},
+            {"$set": {"deleted_at": datetime.now(timezone.utc), "pet_removed": True}},
+        )
+        return int(result.modified_count)
+    except Exception:
+        return 0
+
+
 def save(payload: dict, response: dict) -> Optional[str]:
     try:
         fingerprint = _fingerprint(payload)

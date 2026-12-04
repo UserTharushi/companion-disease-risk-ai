@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LeafBanner } from "../owner/OwnerDesk";
 import {
   ArrowLeft, Ban, Calendar, Camera, ChevronLeft, ChevronRight, CircleAlert, Copy, Info, Loader2, Megaphone, MessageSquareText, PawPrint, Plus, RotateCcw, Send, Stethoscope, Tag, Users,
   X, Clock, CircleDot, ImagePlus, LayoutGrid, Trash2, type LucideIcon,
@@ -7,9 +8,8 @@ import { cn } from "../../lib/utils";
 import { resizeImageFile } from "../../lib/image";
 import { useIsPhone } from "../../lib/use-phone";
 import { PhoneDetailPage, PhonePillTabs, PhoneSearch } from "../ui/role-phone";
-import { AD_CARD, AD_NAVY, AD_SUB, AdminDeskBanner, AdminFilterMenu, AdminHero, AdminNoteCard } from "./AdminPhone";
+import { AD_CARD, AD_NAVY, AD_SUB, AdminFilterMenu, AdminHero, AdminNoteCard } from "./AdminPhone";
 import { AdminStatCard } from "./AdminOverview";
-import admAnnDesk from "../../assets/images/adm-ann-desk-d2.webp";
 import admAnnArt from "../../assets/images/adm-ann-card-d2.webp";
 import annCreateArt from "../../assets/images/ann-create-card-d2.webp";
 import annFootD2 from "../../assets/images/ann-foot-d2.webp";
@@ -26,7 +26,7 @@ const ANN_PICS = [annPic1, annPic2, annPic3];
 const annPic = (id: string) => ANN_PICS[[...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % ANN_PICS.length];
 import { toast } from "../../lib/use-toast";
 import { t, useLanguageStore } from "../../lib/language";
-import { createAnnouncement, setAnnouncementActive, type Announcement } from "../../lib/admin-api";
+import { createAnnouncement, deleteAnnouncement, setAnnouncementActive, type Announcement } from "../../lib/admin-api";
 import { Button } from "../ui/button";
 import { Label } from "../ui/label";
 import { FieldError } from "../ui/field";
@@ -189,6 +189,18 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
     try {
       await setAnnouncementActive(a.id, false);
       onAudit(tr("anAuditRemoved"), (a.title && a.title !== "Announcement" ? a.title : a.body).slice(0, 60));
+      await onChanged();
+    } catch (err) {
+      toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" });
+    }
+  }
+
+  async function remove(a: Announcement) {
+    if (!(await confirmAction({ tone: "danger", title: tr("d4AnnDeleteTitle"), description: tr("d4AnnDeleteDesc"), confirmLabel: tr("delete") }))) return;
+    try {
+      await deleteAnnouncement(a.id);
+      onAudit(tr("d4AnnAuditDeleted"), (a.title && a.title !== "Announcement" ? a.title : a.body).slice(0, 60));
+      toast({ title: tr("d4AnnDeleted"), variant: "success" });
       await onChanged();
     } catch (err) {
       toast({ title: tr("actionFailed"), description: err instanceof Error ? err.message : undefined, variant: "error" });
@@ -391,7 +403,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
     <div className="animate-in space-y-5 max-sm:space-y-3">
       {isPhone
         ? <AdminHero wide={2} art={admAnnArt} ratio={0.2664} left={0.25} clear={0.64} titleClass="text-[min(3.95vw,17px)]/[1.15]" title={tr("anTitle")} subtitle={tr("d2AnnSub")} />
-        : <AdminDeskBanner art={admAnnDesk} ratio={0.1565} left={0.11} clear={0.54} title={tr("anTitle")} subtitle={tr("anSub")} />}
+        : <LeafBanner icon={<Megaphone className="h-9 w-9" strokeWidth={1.8} />} title={tr("anTitle")} subtitle={tr("anSub")} />}
       <div className="grid gap-5 max-sm:gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
         {/* Create */}
         {!isPhone && (
@@ -495,6 +507,7 @@ export function AdminAnnouncements({ announcements, onChanged, onAudit }: {
                   <MoreMenu label={tr("moreActions")} actions={[
                     { icon: Copy, label: tr("anReuse"), onSelect: () => reuse(a) },
                     live ? { icon: Ban, label: tr("anWithdraw"), onSelect: () => void withdraw(a), danger: true } : null,
+                    { icon: Trash2, label: tr("delete"), onSelect: () => void remove(a), danger: true },
                   ]} />
                 );
                 if (isPhone) {

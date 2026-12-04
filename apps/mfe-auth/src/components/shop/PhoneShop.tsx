@@ -36,8 +36,8 @@ export function ShopHero({ onShop }: { onShop: () => void }) {
       subtitle={tr("psSub")}
       titleClass="text-[min(6vw,24px)]/[1.12]"
       footer={
-        <button type="button" onClick={onShop} className="mt-2.5 inline-flex h-9 max-w-full items-center gap-1 rounded-full bg-[#156b55] px-3.5 text-[12.5px] font-semibold text-white shadow-[0_6px_14px_rgba(21,107,85,0.28)] active:scale-[0.98] dark:bg-primary dark:text-primary-fg">
-          <span className="min-w-0 whitespace-nowrap">{tr("psShopHappy")}</span><ArrowRight className="h-3.5 w-3.5 shrink-0" />
+        <button type="button" onClick={onShop} className="mt-2.5 inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full bg-[#156b55] px-3.5 py-1.5 text-left text-[12.5px]/[1.25] font-semibold text-white shadow-[0_6px_14px_rgba(21,107,85,0.28)] active:scale-[0.98] dark:bg-primary dark:text-primary-fg">
+          <span className="min-w-0">{tr("psShopHappy")}</span><ArrowRight className="h-3.5 w-3.5 shrink-0" />
         </button>
       }
     />

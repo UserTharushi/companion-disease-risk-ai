@@ -22,6 +22,11 @@ type Entry = Record<NotifyLanguage, Copy>;
 
 /** {pet} is substituted where a pet name is known; otherwise the neutral form is used. */
 const MESSAGES: Record<string, Entry> = {
+  admin_overdue_slips: {
+    en: { title: "Payment slips waiting over a day", body: "{item} payment slip(s) have waited more than 24 hours to be checked. Open Shop → Orders." },
+    si: { title: "දිනකට වැඩි කාලයක් රැඳී ඇති ගෙවීම් පත්‍රිකා", body: "ගෙවීම් පත්‍රිකා {item}ක් පැය 24කට වඩා පරීක්ෂා කිරීමට රැඳී ඇත. සාප්පුව → ඇණවුම් විවෘත කරන්න." },
+    ta: { title: "ஒரு நாளுக்கு மேல் காத்திருக்கும் கட்டணச் சீட்டுகள்", body: "{item} கட்டணச் சீட்டு(கள்) 24 மணி நேரத்துக்கு மேல் சரிபார்க்கக் காத்திருக்கின்றன. கடை → ஆர்டர்கள் பகுதியைத் திறக்கவும்." },
+  },
   shop_stock_low: {
     en: { title: "Low stock: {item}", body: "Only a few are left in the shop. Add stock from Shop → Items." },
     si: { title: "තොගය අඩුයි: {item}", body: "සාප්පුවේ ඉතිරිව ඇත්තේ ස්වල්පයක් පමණි. සාප්පුව → භාණ්ඩ වෙතින් තොගය එක් කරන්න." },

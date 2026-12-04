@@ -7,7 +7,7 @@ import { cn } from "../../lib/utils";
 import { formatPhone } from "../ui/phone-field";
 import { PushToggle } from "../PushControls";
 import { ChangePasswordDialog } from "../profile/ProfileLayout";
-import { GetHelpDialog, HelpRequests, useMyTickets } from "../shop/ShopHelp";
+import { GetHelpDialog } from "../shop/ShopHelp";
 import { listOrders, type ShopOrder } from "../../lib/shop-api";
 import accountArt from "../../assets/images/account-desk-art.webp";
 
@@ -41,7 +41,7 @@ function SolidPawIcon({ className }: { className?: string }) {
 
 export function OwnerAccountDesk({
   tr, locale, name, photoUrl, roleLabel, email, phone, dateOfBirth, address, lastLoginAt, stats, editing, editForm,
-  onEdit, onCloseEdit, onEditPhoto, onLogout, title, subtitle, details, statIcons, help = true, extra,
+  onEdit, onCloseEdit, onEditPhoto, onLogout, title, subtitle, details, statIcons, help = true, extra, onOpenHelp,
 }: {
   tr: Tr; locale: string; name: string; photoUrl?: string; roleLabel: string;
   email: string; phone: string; dateOfBirth: string; address: string; lastLoginAt?: string;
@@ -59,12 +59,13 @@ export function OwnerAccountDesk({
   statIcons?: LucideIcon[];
   help?: boolean;
   extra?: ReactNode;
+  /** Owner: Help & Support is its own page (every request in one place), so the menu item opens it. */
+  onOpenHelp?: () => void;
 }) {
   const [section, setSection] = useState<Section>("profile");
   const [changing, setChanging] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [orders, setOrders] = useState<ShopOrder[]>([]);
-  const { tickets, reload } = useMyTickets();
   const dob = dateOfBirth ? new Date(`${dateOfBirth}T00:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" }) : "";
   const lastLogin = lastLoginAt ? new Date(lastLoginAt).toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
   const openHelp = () => { listOrders().then(setOrders).catch(() => setOrders([])); setHelpOpen(true); };
@@ -135,7 +136,7 @@ export function OwnerAccountDesk({
             {MENU.map(([key, Icon, label]) => {
               const on = section === key && !editing;
               return (
-                <button key={key} type="button" aria-current={on ? "page" : undefined} onClick={() => { setSection(key); if (editing) onCloseEdit(); }}
+                <button key={key} type="button" aria-current={on ? "page" : undefined} onClick={() => { if (key === "help" && onOpenHelp) { onOpenHelp(); return; } setSection(key); if (editing) onCloseEdit(); }}
                   className={cn("flex w-full items-center gap-3.5 rounded-[14px] px-4 py-3 text-left text-[15.5px] font-medium transition-colors", on ? "bg-[#156b55] text-white dark:bg-primary dark:text-[#04211c]" : "text-[#13304a] hover:bg-[#f0f8f4] dark:text-accent-muted dark:hover:bg-surface-secondary")}>
                   <Icon className="h-5 w-5 shrink-0" strokeWidth={1.8} />{label}
                 </button>
@@ -223,7 +224,6 @@ export function OwnerAccountDesk({
                 ))}
                 <p className={cn("mt-4 text-[14px]/[1.5]", SUBT)}>{tr("dacHelpNote")}</p>
               </section>
-              <HelpRequests tickets={tickets} />
             </>
           )}
 
@@ -231,14 +231,14 @@ export function OwnerAccountDesk({
             <div className="flex items-center gap-4 rounded-[20px] bg-[#e8f6f0] px-5 py-3.5 dark:bg-surface-secondary">
               <ShieldCheck className="h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.8} />
               <p className={cn("min-w-0 flex-1 text-[15px]", NAVY)}>{tr("dacNeedHelp")}</p>
-              <button type="button" onClick={() => setSection("help")} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface px-4 text-[14px] font-semibold text-[#156b55] shadow-[0_4px_14px_rgba(14,59,67,0.06)] dark:text-primary">{tr("dacContactSupport")}<ArrowRight className="h-4 w-4" /></button>
+              <button type="button" onClick={() => (onOpenHelp ? onOpenHelp() : setSection("help"))} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface px-4 text-[14px] font-semibold text-[#156b55] shadow-[0_4px_14px_rgba(14,59,67,0.06)] dark:text-primary">{tr("dacContactSupport")}<ArrowRight className="h-4 w-4" /></button>
             </div>
           )}
         </div>
       </div>
 
       <ChangePasswordDialog open={changing} onClose={() => setChanging(false)} />
-      <GetHelpDialog open={helpOpen} orders={orders} onClose={() => setHelpOpen(false)} onSent={() => { setHelpOpen(false); reload(); }} />
+      <GetHelpDialog open={helpOpen} orders={orders} onClose={() => setHelpOpen(false)} onSent={() => setHelpOpen(false)} />
     </div>
   );
 }

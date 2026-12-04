@@ -107,14 +107,13 @@ export function PetStaysSection({
             clear={54}
             clearAlways
             natural
-            stroke={false}
+            stroke
             title={tr("bdMyStays")}
             subtitle={tr("kkStaysSub")}
             titleClass="text-[min(6vw,24px)]/[1.12]"
-            footer={<button type="button" onClick={() => setView("find")} className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-[#156b55] px-5 text-[14px] font-semibold text-white shadow-[0_6px_14px_rgba(21,107,85,0.28)] active:scale-[0.98] dark:bg-primary dark:text-[#04211c]">{tr("kkBookStay")}<ArrowRight className="h-4 w-4" /></button>}
           />
         ) : (
-          // Find view: the same hero as My Stays (the dog on its bed by the kennel), with Find a Boarding under the words.
+          // Find view: the same hero as My Stays (the dog on its bed by the kennel), 
           <PhoneArtHero
             art={staysHeroArt}
             icon={null}
@@ -122,15 +121,14 @@ export function PetStaysSection({
             clear={54}
             clearAlways
             natural
-            stroke={false}
+            stroke
             title={tr("navStays")}
             subtitle={tr("pbmSub")}
             titleClass="text-[min(6vw,24px)]/[1.12]"
-            footer={<button type="button" onClick={() => document.getElementById("boarding-search")?.focus()} className="mt-3 inline-flex min-h-10 max-w-full items-center gap-2 rounded-full bg-[#156b55] px-4 py-1.5 text-left text-[13.5px]/[1.25] font-semibold text-white shadow-[0_6px_14px_rgba(21,107,85,0.28)] active:scale-[0.98] dark:bg-primary dark:text-[#04211c]"><Search className="h-4 w-4 shrink-0" />{tr("kkFindBoarding")}</button>}
           />
         )}
-        {/* Find Boarding / My Stays: one switch under the banner (Find only; My Stays has its own tabs) */}
-        <div hidden={view === "mine"} role="tablist" aria-label={tr("navStays")} className="grid grid-cols-2 gap-2">
+        {/* Find Boarding / My Stays: one switch under the banner (both views; the heroes carry no buttons) */}
+        <div role="tablist" aria-label={tr("navStays")} className="grid grid-cols-2 gap-2">
           {([
             { key: "find" as const, label: tr("pbmFindBoarding"), icon: Search, count: 0 },
             { key: "mine" as const, label: tr("pbmMyStays"), icon: Clock, count: upcoming.length + toReview },
@@ -1050,7 +1048,7 @@ function PastStayRow({ stay, locale, onOpenPlace, onDetails, onReview, onDelete 
           {place?.address ? <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin className="h-4 w-4 shrink-0" /><span className="truncate">{place.address}</span></span> : null}
         </p>
         <p className="mt-1.5 flex items-center gap-2 text-[14.5px] text-[#3a5468] dark:text-accent-muted">
-          <CalendarDays className="h-4 w-4 shrink-0" />{formatRange(stay, locale)} · {stay.nights} {tr(stay.nights === 1 ? "bdNight" : "bdNights")} · {stay.petName}
+          <CalendarDays className="h-4 w-4 shrink-0" />{formatRange(stay, locale)} · {stay.petName}
         </p>
         {place && place.features.length > 0 && (
           <div className="mt-2.5 flex flex-wrap gap-2 overflow-hidden [max-height:34px]">
@@ -1068,9 +1066,7 @@ function PastStayRow({ stay, locale, onOpenPlace, onDetails, onReview, onDelete 
               <p className="text-[13px] text-[#3a5468] dark:text-accent-subtle">{tr("bdPerNightWord")}</p>
               <p className="text-[19px] font-bold text-[#13304a] dark:text-accent">{price}</p>
             </>
-          ) : (
-            <p className="text-[15px] font-semibold text-[#13304a] dark:text-accent">{stay.nights} {tr(stay.nights === 1 ? "bdNight" : "bdNights")}</p>
-          )}
+          ) : null}
         </div>
         <div className="flex flex-col items-stretch gap-1.5">
           <button type="button" onClick={onDetails} className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-surface px-5 text-[15px] font-semibold text-[#13304a] shadow-[0_4px_14px_rgba(14,59,67,0.1)] hover:bg-[#f0f8f4] dark:bg-surface-secondary dark:text-accent">{tr("dkViewDetails")}<ArrowRight className="h-4 w-4" /></button>
@@ -1156,10 +1152,9 @@ function PhoneStayHead({ stay, pet, locale, chip, action, onOpenPlace, menu }: {
   /** The ⋮ menu, top right (upcoming stays). */
   menu?: ReactNode;
 }) {
-  const { tr } = useTr();
   const fmt = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString(locale, { day: "numeric", month: "short" });
   const year = new Date(`${stay.checkOut}T00:00:00`).getFullYear();
-  // One tidy card: the place's photo with the pet's photo on its corner | place, pet + status, dates · nights | the ⋮
+  // One tidy card: the place's photo with the pet's photo on its corner | place, pet + status, dates | the ⋮
   // menu on top and the › (opens the place) at the right edge; actions, when given, under a hairline.
   return (
     <>
@@ -1174,7 +1169,7 @@ function PhoneStayHead({ stay, pet, locale, chip, action, onOpenPlace, menu }: {
             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#3a5468] dark:text-accent-muted"><span className="flex min-w-0 items-center gap-1"><PawPrint className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{stay.petName}</span></span>{chip}</span>
             <span className="flex min-w-0 items-center gap-1 text-[12px] text-[#3a5468] dark:text-accent-muted">
               <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" />
-              <span className="truncate">{fmt(stay.checkIn)} – {fmt(stay.checkOut)} {year} · {stay.nights} {tr(stay.nights === 1 ? "bdNight" : "bdNights")}</span>
+              <span className="truncate">{fmt(stay.checkIn)} – {fmt(stay.checkOut)} {year}</span>
             </span>
           </span>
         </button>
@@ -1413,7 +1408,6 @@ function UpcomingStayCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={stay.phase === "current" ? "success" : "info"}>{when}</Badge>
-            <span className="text-sm text-accent-subtle">{stay.nights} {tr(stay.nights === 1 ? "bdNight" : "bdNights")}</span>
           </div>
           <button type="button" onClick={onOpenPlace} className="mt-1.5 block max-w-full truncate text-left text-base font-semibold text-accent hover:underline">
             {stay.placeName}

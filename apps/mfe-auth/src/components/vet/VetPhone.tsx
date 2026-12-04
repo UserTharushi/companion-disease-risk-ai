@@ -300,7 +300,7 @@ export function VetPatientsPhone({ tr, query, onQuery, filterMenu, rows, loading
                       {p.species.toLowerCase() === "cat" ? <Cat className="h-3.5 w-3.5 shrink-0" /> : <Dog className="h-3.5 w-3.5 shrink-0" />}
                       <span className="truncate">{p.facts}</span>
                     </span>
-                    {p.owner ? <span className={cn("mt-0.5 flex min-w-0 items-center gap-1.5 text-[12.5px]", SUB)}><User className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{p.owner}</span></span> : null}
+                    {p.owner ? <span className={cn("mt-0.5 flex min-w-0 items-start gap-1.5 text-[12.5px]/[1.35]", SUB)}><User className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="min-w-0 [overflow-wrap:anywhere]">{p.owner}</span></span> : null}
                     {/* The two chips wrap onto a second line when they don't fit — the next-visit date is never cut off. */}
                     <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1">
                       <span className={cn("inline-flex max-w-full items-center gap-[3px] rounded-full px-1.5 py-[3px] text-[11px] font-medium", chip.cls)}><chip.icon className="h-3 w-3 shrink-0 max-[379px]:hidden" /><span className="leading-tight">{chip.text}</span></span>

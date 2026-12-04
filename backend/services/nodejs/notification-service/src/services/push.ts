@@ -33,7 +33,13 @@ const PUSH_TARGETS: Record<string, (n: PushInput) => string> = {
   vaccination_due: (n) => (n.petId ? `/pets/profile/${n.petId}` : "/pets?tab=pets"),
   // Owners: shop
   shop_order_confirmed: () => "/pets?tab=shop&view=orders",
+  ticket_reply: () => "/pets?tab=help",
+  ticket_in_progress: () => "/pets?tab=help",
+  ticket_resolved: () => "/pets?tab=help",
   shop_stock_low: () => "/admin-dashboard?tab=shop",
+  admin_overdue_slips: () => "/admin-dashboard?tab=shop",
+  admin_overdue_approvals: () => "/admin-dashboard?tab=approvals",
+  admin_overdue_tickets: () => "/admin-dashboard?tab=support",
   shop_stock_out: () => "/admin-dashboard?tab=shop",
   shop_payment_confirmed: () => "/pets?tab=shop&view=orders",
   shop_payment_rejected: () => "/pets?tab=shop&view=orders",
@@ -42,6 +48,7 @@ const PUSH_TARGETS: Record<string, (n: PushInput) => string> = {
   shop_order_cancelled: () => "/pets?tab=shop&view=orders",
   // Veterinarians
   appointment_requested: () => "/vet-dashboard?tab=appointments",
+  appointment_cancelled_by_owner: () => "/vet-dashboard?tab=appointments",
   inquiry_message: () => "/vet-dashboard?tab=messages",
 };
 

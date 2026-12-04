@@ -11,7 +11,6 @@ import { PhoneArtHero } from "../ui/phone-art-hero";
 import { Skeleton } from "../ui/page";
 import { confirmAction, fill } from "../ConfirmHost";
 import { CardBrandLogo } from "./CardBrandLogo";
-import { HelpRequests } from "./ShopHelp";
 import { useShopTr } from "./ShopUI";
 import ordersHeroArt from "../../assets/images/tracking-hero-kk.webp";
 
@@ -42,9 +41,9 @@ const STATUS_ICON: Record<OrderStatus, LucideIcon> = {
   cancelled: XCircle,
 };
 
-export function PhoneOrders({ orders, tickets, locale, onPay, onShowPayInfo, onChanged, onHelp }: {
+export function PhoneOrders({ orders, locale, onPay, onShowPayInfo, onChanged, onHelp }: {
   orders: ShopOrder[] | null;
-  tickets: Ticket[] | null;
+  tickets?: Ticket[] | null;
   locale: string;
   onPay: (o: ShopOrder) => void;
   onShowPayInfo: (o: ShopOrder) => void;
@@ -247,8 +246,6 @@ export function PhoneOrders({ orders, tickets, locale, onPay, onShowPayInfo, onC
           })}
         </ul>
       )}
-
-      <HelpRequests tickets={tickets} />
 
       {/* Need Help? — opens the shop help desk (support ticket) */}
       <div className="flex items-center gap-3 rounded-[22px] bg-[#eef8f3] px-3.5 py-3 dark:bg-surface-secondary">

@@ -14,6 +14,8 @@ export type ApprovalItem = {
   notes?: string;
   // Set for a veterinarian's self sign-up: the auth-service account to review.
   subjectUid?: string;
+  /** The admin's reason for a rejection, as sent to the applicant. */
+  decisionNote?: string;
 };
 
 /** Shop help categories (what owners pick) first; the platform ones are older tickets. */
@@ -33,6 +35,8 @@ export type Ticket = {
   contactEmail?: string;
   orderNumber?: string;
   body?: string;
+  /** The conversation after the first message, oldest first. */
+  replies?: Array<{ by: "admin" | "owner"; text: string; at: string }>;
   resolvedAt?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -79,11 +83,17 @@ export async function submitApproval(input: {
   return request<ApprovalItem>("/api/approvals", { method: "POST", body: JSON.stringify(input) });
 }
 
-export async function decideApproval(id: string, status: "approved" | "rejected"): Promise<ApprovalItem> {
+export async function decideApproval(id: string, status: "approved" | "rejected", reason?: string): Promise<ApprovalItem> {
   return request<ApprovalItem>(`/api/approvals/${encodeURIComponent(id)}`, {
     method: "PATCH",
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(reason ? { status, reason } : { status }),
   });
+}
+
+/** Clear every decided request from the list at once. */
+export async function clearDecidedApprovals(): Promise<number> {
+  const data = await request<{ cleared: number }>("/api/approvals/decided", { method: "DELETE" });
+  return data.cleared;
 }
 
 export async function listTickets(status?: string): Promise<Ticket[]> {
@@ -106,6 +116,11 @@ export async function raiseTicket(input: {
 }
 
 /** The signed-in owner's own help requests. */
+/** Add a message to a help request (the shop team, or the owner who raised it). */
+export async function replyToTicket(id: string, text: string): Promise<Ticket> {
+  return request<Ticket>(`/api/tickets/${encodeURIComponent(id)}/replies`, { method: "POST", body: JSON.stringify({ text }) });
+}
+
 export async function listMyTickets(): Promise<Ticket[]> {
   return request<Ticket[]>("/api/tickets/mine");
 }
@@ -163,6 +178,11 @@ export async function setAnnouncementActive(id: string, active: boolean): Promis
     method: "PATCH",
     body: JSON.stringify({ active }),
   });
+}
+
+/** Delete for good (the audit trail keeps the admin's "deleted" entry). */
+export async function deleteAnnouncement(id: string): Promise<void> {
+  await request<{ id: string }>(`/api/announcements/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function listAudit(limit = 50): Promise<AuditEntry[]> {

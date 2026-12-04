@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { AlertTriangle, CircleCheck, HelpCircle, type LucideIcon } from "lucide-react";
 import { t, useLanguageStore } from "../lib/language";
@@ -25,9 +26,11 @@ export type ConfirmOptions = {
   cancelLabel?: string;
   tone?: ConfirmTone;
   icon?: LucideIcon;
+  /** An optional text box (e.g. a reason passed on to the person affected). */
+  note?: { label: string; placeholder?: string; maxLength?: number };
 };
 
-type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
+type Pending = ConfirmOptions & { resolve: (ok: boolean) => void; resolveNote?: (note: string) => void };
 
 const useConfirmStore = create<{ pending: Pending | null; set: (p: Pending | null) => void }>((set) => ({
   pending: null,
@@ -39,6 +42,15 @@ export function confirmAction(options: ConfirmOptions): Promise<boolean> {
     // A second request while one is open answers the first with "no".
     useConfirmStore.getState().pending?.resolve(false);
     useConfirmStore.getState().set({ ...options, resolve });
+  });
+}
+
+/** Like confirmAction, with a text box: the typed text ("" when left empty), or null when not confirmed. */
+export function confirmWithNote(options: ConfirmOptions & { note: NonNullable<ConfirmOptions["note"]> }): Promise<string | null> {
+  return new Promise((resolve) => {
+    let note = "";
+    useConfirmStore.getState().pending?.resolve(false);
+    useConfirmStore.getState().set({ ...options, resolveNote: (value) => { note = value; }, resolve: (ok) => resolve(ok ? note : null) });
   });
 }
 
@@ -57,8 +69,11 @@ export function ConfirmHost() {
   const pending = useConfirmStore((s) => s.pending);
   const setPending = useConfirmStore((s) => s.set);
   const language = useLanguageStore((s) => s.language);
+  const [note, setNote] = useState("");
+  useEffect(() => { setNote(""); }, [pending]);
   const answer = (ok: boolean) => {
     if (!pending) return;
+    if (ok) pending.resolveNote?.(note.trim());
     pending.resolve(ok);
     setPending(null);
   };
@@ -77,6 +92,19 @@ export function ConfirmHost() {
               <DialogTitle className="px-4 text-[16.5px]/[1.3] text-[#13304a] dark:text-accent">{pending.title}</DialogTitle>
               {pending.description ? <DialogDescription className="text-[13px]/[1.5] text-[#3a5468] dark:text-accent-muted">{pending.description}</DialogDescription> : null}
             </DialogHeader>
+            {pending.note ? (
+              <label className="mt-4 block text-left">
+                <span className="text-[12.5px] font-semibold text-[#13304a] dark:text-accent">{pending.note.label}</span>
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={pending.note.maxLength ?? 300}
+                  rows={3}
+                  placeholder={pending.note.placeholder}
+                  className="mt-1.5 w-full resize-none rounded-2xl border border-[#dfece7] bg-surface px-3 py-2 text-[13px] text-[#13304a] outline-none focus:border-primary dark:border-border dark:text-accent"
+                />
+              </label>
+            ) : null}
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <Button variant="secondary" className="h-auto min-h-11 whitespace-normal rounded-full bg-[#e6f4ee] px-2 py-2 text-[13px] font-semibold leading-tight text-[#156b55] hover:bg-[#d8efe5] dark:bg-primary/15 dark:text-primary" onClick={() => answer(false)}>
                 {pending.cancelLabel ?? t(language, "goBack")}

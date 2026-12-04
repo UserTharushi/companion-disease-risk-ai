@@ -50,10 +50,10 @@ export function DateField({
   const rootRef = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [dropUp, setDropUp] = useState(false);
-  // Outside a dialog the calendar is drawn on its own layer (portal, fixed
-  // position): cards such as Panel clip their overflow, which cut it in half.
-  // Inside a Radix dialog it stays in place, because the dialog blocks clicks
-  // on anything outside its own content.
+  // The calendar is drawn on its own layer (portal, fixed position): cards
+  // such as Panel and scrolling dialogs clip their overflow, which cut it off.
+  // Inside a Radix dialog the layer is marked `data-float-layer` so the dialog
+  // treats it as its own (see DialogContent) and takes pointer events back.
   const [floating, setFloating] = useState<{ top: number; left: number } | null>(null);
 
   useEffect(() => {
@@ -81,7 +81,7 @@ export function DateField({
   // Place the floating calendar under the field (or above it near the bottom
   // of the screen), kept inside the viewport, and follow scrolling/resizing.
   useLayoutEffect(() => {
-    if (!open || rootRef.current?.closest('[role="dialog"]')) { setFloating(null); return; }
+    if (!open) { setFloating(null); return; }
     const place = () => {
       const r = rootRef.current?.getBoundingClientRect();
       if (!r) return;
@@ -162,7 +162,8 @@ export function DateField({
           ref={popRef}
           role="dialog"
           aria-label={ariaLabel ?? tr("pickDate")}
-          style={floating ? { position: "fixed", top: floating.top, left: floating.left } : undefined}
+          data-float-layer=""
+          style={floating ? { position: "fixed", top: floating.top, left: floating.left, pointerEvents: "auto" } : undefined}
           className={cn(
             "z-[100] w-[296px] max-w-[calc(100vw-2rem)] rounded-2xl border border-border bg-surface p-3 shadow-lg animate-in",
             !floating && cn("absolute left-0", dropUp ? "bottom-full mb-2" : "top-full mt-2"),

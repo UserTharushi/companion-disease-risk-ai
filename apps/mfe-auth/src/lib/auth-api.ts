@@ -63,7 +63,7 @@ type RegisterResponse = Omit<AuthResponse, "token"> & { token?: string; status?:
 
 /** Auth failure carrying the server's machine-readable reason, e.g. "account_pending". */
 export class AuthError extends Error {
-  constructor(message: string, readonly code?: string) {
+  constructor(message: string, readonly code?: string, readonly detail?: string) {
     super(message);
     this.name = "AuthError";
   }
@@ -113,7 +113,7 @@ async function authFetch<T>(endpoint: string, body: unknown): Promise<T> {
 
   const data = await response.json();
   if (!response.ok || !data.success) {
-    throw new AuthError(data.message || "Request failed", data.code);
+    throw new AuthError(data.message || "Request failed", data.code, typeof data.detail === "string" ? data.detail : undefined);
   }
   return data.data as T;
 }
@@ -146,7 +146,7 @@ export async function registerUser(payload: RegisterPayload): Promise<RegisterRe
   });
   const data = await response.json();
   if (!response.ok || !data.success) {
-    throw new AuthError(data.message || "Request failed", data.code);
+    throw new AuthError(data.message || "Request failed", data.code, typeof data.detail === "string" ? data.detail : undefined);
   }
   return data.data as RegisterResponse;
 }

@@ -3,6 +3,8 @@ import { ClinicReviewModel } from "../models/clinic-review.models";
 import { visitHappened } from "./clinic-review.routes";
 import { AppointmentModel, ClinicModel, PetAccessGrantModel, SurgeonModel, TimeSlotModel, grantAccessForAppointment } from "../models/clinic.models";
 import { sendSms } from "../services/sms";
+import { PetStayModel } from "../models/boarding.models";
+import { ShopRecommendationModel } from "../models/shop.models";
 import { petName } from "../services/reminders";
 import { petFor } from "../services/pet-access";
 import { notifyCopy, reasonLine, recipientLanguage } from "../services/notify-i18n";
@@ -189,22 +191,26 @@ async function appointmentSms(appointment: { ownerId: string; petId: string; cli
  * the owner's visit was confirmed, and a vet got a new booking request. Each
  * names the pet, vet, clinic and time in the recipient's language.
  */
-const BOOKING_NOTICE: Record<"en" | "si" | "ta", Record<"confirmed" | "requested", { title: string; body: string }>> = {
+type BookingNotice = "confirmed" | "requested" | "cancelled_by_owner";
+const BOOKING_NOTICE: Record<"en" | "si" | "ta", Record<BookingNotice, { title: string; body: string }>> = {
   en: {
     confirmed: { title: "Appointment confirmed", body: "{pet}'s visit with {vet} at {clinic} is confirmed for {when}." },
     requested: { title: "New booking request", body: "{pet} was booked with you at {clinic} for {when}. Please confirm or decline it." },
+    cancelled_by_owner: { title: "Visit cancelled by the owner", body: "{pet}'s visit at {clinic} on {when} was cancelled by the owner. The time is free again.{reason}" },
   },
   si: {
     confirmed: { title: "හමුව තහවුරුයි", body: "{clinic} හි {vet} සමඟ {pet} ගේ හමුව {when} ට තහවුරුයි." },
     requested: { title: "නව වෙන්කිරීමේ ඉල්ලීමක්", body: "{clinic} හි {when} ට {pet} ඔබ සමඟ වෙන් කර ඇත. කරුණාකර එය තහවුරු කරන්න හෝ ප්‍රතික්ෂේප කරන්න." },
+    cancelled_by_owner: { title: "හිමිකරු හමුව අවලංගු කළා", body: "{clinic} හි {when} ට තිබූ {pet} ගේ හමුව හිමිකරු අවලංගු කළා. එම වේලාව නැවත නිදහස්.{reason}" },
   },
   ta: {
     confirmed: { title: "சந்திப்பு உறுதிசெய்யப்பட்டது", body: "{clinic} இல் {vet} உடன் {pet}-இன் வருகை {when} அன்று உறுதிசெய்யப்பட்டது." },
     requested: { title: "புதிய முன்பதிவு கோரிக்கை", body: "{clinic} இல் {when} அன்று {pet} உங்களிடம் பதிவு செய்யப்பட்டது. உறுதிப்படுத்தவும் அல்லது நிராகரிக்கவும்." },
+    cancelled_by_owner: { title: "உரிமையாளர் வருகையை ரத்து செய்தார்", body: "{clinic} இல் {when} அன்று இருந்த {pet}-இன் வருகையை உரிமையாளர் ரத்து செய்தார். அந்த நேரம் மீண்டும் கிடைக்கிறது.{reason}" },
   },
 };
 
-async function notifyBooking(appointment: { _id: unknown; ownerId: string; petId: string; clinicId: string; surgeonId: string; slotId: string }, kind: "confirmed" | "requested") {
+async function notifyBooking(appointment: { _id: unknown; ownerId: string; petId: string; clinicId: string; surgeonId: string; slotId: string; cancelReason?: string }, kind: BookingNotice) {
   try {
     const [pet, clinic, surgeon, slot] = await Promise.all([
       petName(appointment.petId),
@@ -225,13 +231,14 @@ async function notifyBooking(appointment: { _id: unknown; ownerId: string; petId
       .replace("{pet}", pet || (language === "en" ? "Your pet" : language === "si" ? "ඔබේ සුරතලා" : "உங்கள் செல்லப்பிராணி"))
       .replace("{vet}", surgeon?.name || "the vet")
       .replace("{clinic}", clinic?.name || "the clinic")
-      .replace("{when}", when);
+      .replace("{when}", when)
+      .replace("{reason}", kind === "cancelled_by_owner" && appointment.cancelReason ? ` "${appointment.cancelReason.slice(0, 120)}"` : "");
     await fetch(`${NOTIFICATION_SERVICE_URL}/api/notifications`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         userId: recipient,
-        type: kind === "confirmed" ? "appointment_confirmed" : "appointment_requested",
+        type: kind === "confirmed" ? "appointment_confirmed" : kind === "requested" ? "appointment_requested" : "appointment_cancelled_by_owner",
         title: copy.title,
         body: fill(copy.body),
         petId: appointment.petId,
@@ -435,6 +442,10 @@ appointmentRouter.delete("/pet/:petId", async (req, res, next) => {
     }
     const removed = await AppointmentModel.deleteMany({ petId });
     const grants = await PetAccessGrantModel.deleteMany({ petId });
+    // The pet's logged boarding stays and the vet's shop suggestions for it go too. Reviews of a place or a
+    // clinic stay: they describe the place for other owners, not the pet.
+    const stays = await PetStayModel.deleteMany({ petId });
+    const recommendations = await ShopRecommendationModel.deleteMany({ petId });
 
     res.json({
       success: true,
@@ -442,6 +453,8 @@ appointmentRouter.delete("/pet/:petId", async (req, res, next) => {
         slotsReleased: appointments.length,
         appointmentsRemoved: removed.deletedCount ?? 0,
         grantsRevoked: grants.deletedCount ?? 0,
+        staysRemoved: stays.deletedCount ?? 0,
+        recommendationsRemoved: recommendations.deletedCount ?? 0,
       },
     });
   } catch (err) {
@@ -479,6 +492,9 @@ appointmentRouter.delete("/:appointmentId", async (req, res, next) => {
 
     await releaseSlot(appointment.slotId);
     await AppointmentModel.findByIdAndDelete(appointment._id);
+    if (user?.role === "owner" && appointment.status !== "cancelled" && appointment.status !== "completed") {
+      void notifyBooking(appointment.toObject(), "cancelled_by_owner");
+    }
 
     const surgeon = await SurgeonModel.findById(appointment.surgeonId).lean();
     const vetUserId = (surgeon as { userId?: string } | null)?.userId;
@@ -613,6 +629,8 @@ appointmentRouter.patch("/:appointmentId", async (req, res, next) => {
       void notifyBooking(appointment, "confirmed");
     }
     else if (changedByStaff && nextStatus === "cancelled" && previousStatus !== "cancelled") void appointmentSms(appointment, "cancelled");
+    // The owner cancelled: tell the linked vet, whose day just changed.
+    if (user?.role === "owner" && nextStatus === "cancelled" && previousStatus !== "cancelled") void notifyBooking(appointment, "cancelled_by_owner");
     else if (slotChanged && nextStatus !== "cancelled") void appointmentSms(appointment, "rescheduled");
 
     res.json({ success: true, data: mapAppointment(appointment.toObject()) });

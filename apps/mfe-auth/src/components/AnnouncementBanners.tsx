@@ -50,39 +50,38 @@ export function AnnouncementBanners({ className }: { className?: string }) {
     <div className={cn("space-y-3", className)}>
       {visible.map((a) => {
         const warning = a.severity === "warning";
+        // An untitled announcement comes back titled "Announcement"; then the label is the title.
+        const hasTitle = Boolean(a.title && a.title !== "Announcement");
+        const repeats = hasTitle && a.title.trim().toLowerCase().replace(/[.!]+$/, "") === a.body.trim().toLowerCase().replace(/[.!]+$/, "");
+        // Laid out like the Overview's "Attention required" card: one tinted card, the icon (or the announcement's
+        // photo) on the left, the coloured label + bold title, the message under it, and the close button on the right.
         return (
           <div
             key={a.id}
             role="status"
-            className={cn("flex items-start gap-3 rounded-2xl border p-4 max-sm:gap-2.5 max-sm:rounded-[20px] max-sm:p-3", warning ? "border-warning/30 bg-warning-light" : "border-info/25 bg-info-light")}
+            className={cn(
+              "flex items-center gap-3 rounded-2xl border p-4 sm:p-5 max-sm:gap-3 max-sm:rounded-[18px] max-sm:py-3 max-sm:pl-[14px] max-sm:pr-2",
+              warning ? "border-[#f5d9a8] bg-[#fff6e6] dark:border-warning/30 dark:bg-warning-light" : "border-[#cfe2f6] bg-[#eef5fd] dark:border-info/25 dark:bg-info-light",
+            )}
           >
             {a.photo ? (
-              <img src={a.photo} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover sm:h-20 sm:w-20" />
+              <img src={a.photo} alt="" className="h-12 w-12 shrink-0 self-start rounded-xl object-cover lg:h-14 lg:w-14 lg:rounded-2xl" />
             ) : (
-              <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl max-sm:h-9 max-sm:w-9", warning ? "bg-warning/15 text-warning-fg" : "bg-info/15 text-info-fg")}>
-                <Megaphone className="h-5 w-5" />
+              <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-full lg:h-14 lg:w-14 lg:rounded-2xl", warning ? "bg-[#ffe7bf] text-[#b86e00] dark:bg-warning/15 dark:text-warning-fg" : "bg-[#d9e9fb] text-[#2563a8] dark:bg-info/15 dark:text-info-fg")}>
+                <Megaphone className="h-5 w-5 lg:h-6 lg:w-6" strokeWidth={2.1} />
               </span>
             )}
             <div className="min-w-0 flex-1">
-              {/* The service defaults an untitled announcement to "Announcement";
-                  showing that under an "Announcement" label read twice. */}
-              {a.title && a.title !== "Announcement" ? (
-                <>
-                  <p className={cn("text-xs font-semibold", warning ? "text-warning-fg" : "text-info-fg")}>{tr("announcementLabel")}</p>
-                  <p className="font-semibold text-accent max-sm:text-[14px]/[1.3]">{a.title}</p>
-                </>
-              ) : (
-                <p className={cn("font-semibold", warning ? "text-warning-fg" : "text-info-fg")}>{tr("announcementLabel")}</p>
-              )}
-              {/* A message that only repeats the title is not shown twice. */}
-              {a.title && a.title.trim().toLowerCase().replace(/[.!]+$/, "") === a.body.trim().toLowerCase().replace(/[.!]+$/, "") ? null : (
-                <p className="mt-0.5 break-words text-sm text-accent-muted max-sm:line-clamp-2 max-sm:text-[12.5px]/[1.3]">{a.body}</p>
+              <p className={cn("text-[12px] font-bold uppercase tracking-[0.04em] lg:text-[12.5px]", warning ? "text-[#b86e00] dark:text-warning-fg" : "text-[#2563a8] dark:text-info-fg")}>{tr("announcementLabel")}</p>
+              {hasTitle ? <p className="mt-0.5 text-[14px]/[1.3] font-bold text-[#13304a] [overflow-wrap:anywhere] dark:text-accent lg:text-[16px]">{a.title}</p> : null}
+              {repeats ? null : (
+                <p className="mt-0.5 line-clamp-3 text-[12.5px]/[1.4] text-[#3a5468] [overflow-wrap:anywhere] dark:text-accent-muted lg:line-clamp-none lg:text-[14px]">{a.body}</p>
               )}
             </div>
             <button
               type="button"
               onClick={() => dismiss(a.id)}
-              className="-mr-1 -mt-1 shrink-0 rounded-lg p-2 text-accent-subtle transition hover:bg-surface/60 hover:text-accent"
+              className="flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full text-[#3a5468] transition hover:bg-white/70 hover:text-[#13304a] dark:text-accent-subtle dark:hover:bg-surface/60"
               aria-label={tr("dismissLabel")}
             >
               <X className="h-4 w-4" />

@@ -65,7 +65,9 @@ export function useSignIn() {
       // Account-state refusals come with a code so they read in the user's
       // language; anything else falls back to the server's message.
       const codeKey = error instanceof AuthError && error.code ? ACCOUNT_STATE_MESSAGES[error.code] : undefined;
-      const msg = codeKey ? tr(codeKey) : error instanceof Error ? error.message : tr("authFailed");
+      let msg = codeKey ? tr(codeKey) : error instanceof Error ? error.message : tr("authFailed");
+      // A rejected vet sign-up carries the administrator's reason, when one was given.
+      if (error instanceof AuthError && error.code === "account_rejected" && error.detail) msg = `${msg} ${tr("k1RejectedBecause").replace("{reason}", error.detail)}`;
       setErrorMessage(msg);
     } finally {
       setIsSubmitting(false);

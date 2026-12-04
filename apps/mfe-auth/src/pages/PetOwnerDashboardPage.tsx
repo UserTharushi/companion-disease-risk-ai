@@ -45,6 +45,7 @@ import { ClinicFinderPhone } from "../components/owner/ClinicFinderPhone";
 import { OwnerAccountDesk } from "../components/owner/OwnerAccountDesk";
 import petsDeskArt from "../assets/images/pets-desk-art.webp";
 import { OwnerMessages } from "../components/owner/OwnerMessages";
+import { HelpSection } from "../components/owner/HelpSection";
 import { ProductPage } from "../components/shop/ProductPage";
 import { CheckoutPage } from "../components/shop/CheckoutPage";
 import { Button } from "../components/ui/button";
@@ -125,7 +126,7 @@ interface OwnerProfile { displayName: string; email: string; phone: string; addr
 interface AppointmentRecord extends BackendAppointment { slot: string; bookedAt: string; clinicName: string; surgeonName: string; petName: string; ownerName: string; ownerPhone?: string; }
 interface InquiryThreadMessageRecord { senderRole: "owner" | "vet"; body: string; createdAt: string; }
 interface SurgeonInquiryRecord { id: string; clinicId: string; clinicName: string; surgeonId: string; surgeonName: string; petId: string; petName: string; message: string; messages: InquiryThreadMessageRecord[]; status: "awaiting_vet" | "answered" | "closed"; remainingMessages: number; maxMessages: number; createdAt: string; }
-const OWNER_TABS = ["home", "pets", "ai", "clinics", "stays", "shop", "profile"] as const;
+const OWNER_TABS = ["home", "pets", "ai", "clinics", "stays", "shop", "profile", "help"] as const;
 type Tab = (typeof OWNER_TABS)[number];
 type SlotLookup = Record<string, Record<string, Record<string, string>>>;
 
@@ -379,8 +380,9 @@ export function PetOwnerDashboardPage() {
       .finally(() => { if (active) setChecksLoading(false); })
       .then((items) => {
         if (!active) return;
+        // Checks of a pet that has been removed are never shown (older ones may still be in the history).
         setPredictions(
-          items.map((item) =>
+          items.filter((item) => !item.pet_id || pets.some((p) => p.id === item.pet_id)).map((item) =>
             mapHistoryItem(item, pets.find((p) => p.id === item.pet_id)?.name || "Pet", tr)
           )
         );
@@ -837,6 +839,8 @@ export function PetOwnerDashboardPage() {
       setDeletingPetId(id);
       await deleteOwnerPet(id);
       persistPets(pets.filter((p) => p.id !== id));
+      // Its health checks go with it (the server removes them from the history too).
+      setPredictions((prev) => prev.filter((p) => p.petId !== id));
       toast({ title: tr("petRemoved") });
       return true;
     } catch (err) {
@@ -1105,7 +1109,7 @@ export function PetOwnerDashboardPage() {
       ? tr("shCheckout")
       : isCreatePetRoute
         ? tr(editingPetId ? "editPetTitle" : "createPetTitle")
-        : tr(navItems.find((n) => n.id === activeTab)?.labelKey ?? "navOverview");
+        : activeTab === "help" ? tr("k2HelpTitle") : tr(navItems.find((n) => n.id === activeTab)?.labelKey ?? "navOverview");
 
   useEffect(() => {
     if (!isCreatePetRoute) return;
@@ -1176,9 +1180,9 @@ export function PetOwnerDashboardPage() {
         featuredId="ai"
         // Sub-pages (pet profile, add/edit pet, clinic details) belong to a
         // section even though they are not tabs; highlight that section.
-        tintHeader={isPhone && !(petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute || clinicRouteClinicId || stayPlaceRouteId || shopProductRouteId || isCheckoutRoute || isFlowRoute) && (activeTab === "ai" || activeTab === "shop" || activeTab === "profile" || activeTab === "home" || activeTab === "pets" || activeTab === "stays" || (activeTab === "clinics" && clinicsView === "find") || (activeTab === "clinics" && clinicsView === "messages" && !openInquiryId) || phoneThread || phoneAppts) || (isPhone && !!(clinicRouteClinicId || stayPlaceRouteId || shopProductRouteId || isCheckoutRoute || petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute))}
+        tintHeader={isPhone && !(petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute || clinicRouteClinicId || stayPlaceRouteId || shopProductRouteId || isCheckoutRoute || isFlowRoute) && (activeTab === "ai" || activeTab === "shop" || activeTab === "profile" || activeTab === "help" || activeTab === "home" || activeTab === "pets" || activeTab === "stays" || (activeTab === "clinics" && clinicsView === "find") || (activeTab === "clinics" && clinicsView === "messages" && !openInquiryId) || phoneThread || phoneAppts) || (isPhone && !!(clinicRouteClinicId || stayPlaceRouteId || shopProductRouteId || isCheckoutRoute || petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute))}
         roundBack={isPhone && (!!stayPlaceRouteId || phoneThread || (activeTab === "pets" && !isFlowRoute && !(petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute)) || !!shopProductRouteId || !!clinicRouteClinicId || !!predictionRoutePetId || (activeTab === "clinics" && clinicsView === "find" && !isFlowRoute) || isCheckoutRoute || !!symptomsRoutePetId || isCreatePetRoute || (activeTab === "shop" && !isFlowRoute && !(petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute || clinicRouteClinicId || stayPlaceRouteId)) || (activeTab === "stays" && !isFlowRoute && !(petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute || clinicRouteClinicId || shopProductRouteId || isCheckoutRoute)))}
-        activeId={petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute ? "pets" : clinicRouteClinicId ? "clinics" : stayPlaceRouteId ? "stays" : shopProductRouteId || isCheckoutRoute ? "shop" : activeTab}
+        activeId={petProfileRoutePetId || symptomsRoutePetId || predictionRoutePetId || isCreatePetRoute ? "pets" : clinicRouteClinicId ? "clinics" : stayPlaceRouteId ? "stays" : shopProductRouteId || isCheckoutRoute ? "shop" : activeTab === "help" ? "profile" : activeTab}
         // Desktop My Appointments has no tabs: Clinics in the sidebar leads back to the finder.
         onNavigate={(tab) => { if (!isPhone && tab === "clinics") { setOpenInquiryId(null); setClinicsView("find"); } handleSelectTab(tab); }}
         title={headerTitle}
@@ -1947,6 +1951,8 @@ export function PetOwnerDashboardPage() {
               <ShopSection />
             )}
 
+            {activeTab === "help" && !isFlowRoute && <HelpSection />}
+
             {activeTab === "profile" && !isFlowRoute && (() => {
               const detailsCard = (
                   <ProfileDetailsCard
@@ -2008,6 +2014,7 @@ export function PetOwnerDashboardPage() {
                     onCloseEdit={() => { if (savedProfile) setProfile(savedProfile); setProfileErrors({}); setAccountEditing(false); }}
                     onEditPhoto={() => { setAccountEditing(true); window.setTimeout(() => openProfileEdit(true), 60); }}
                     onLogout={handleLogout}
+                    onOpenHelp={() => handleSelectTab("help")}
                   />
                 );
               }
@@ -2017,6 +2024,7 @@ export function PetOwnerDashboardPage() {
                   <ProfileSummaryCard
                     underHeader
                     onSignOut={() => setConfirmingSignOut(true)}
+                    onHelp={() => handleSelectTab("help")}
                     name={resolvedDisplayName}
                     photoUrl={profile.photoDataUrl}
                     roleLabel={tr("petOwner")}

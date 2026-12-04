@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { HeroCard } from "../ui/phone-art-hero";
-import { Camera, Check, ChevronRight, Clock, Heart, Loader2, Lock, LogOut, Mail, MapPin, Moon, PawPrint, Pencil, Phone, ShieldCheck, Sun, Upload, User, X, type LucideIcon } from "lucide-react";
+import { Camera, Check, ChevronRight, Clock, Heart, Loader2, Lock, LogOut, Mail, MapPin, Moon, PawPrint, Pencil, Phone, ShieldCheck, Sun, Upload, User, X, type LucideIcon, LifeBuoy } from "lucide-react";
 import { useThemeStore } from "../../lib/theme";
 import profileHeroArt from "../../assets/images/profile-hero-nn.webp";
 import { useIsPhone } from "../../lib/use-phone";
@@ -53,7 +53,7 @@ export function openProfileEdit(photo = false) {
   window.dispatchEvent(new CustomEvent(PROFILE_EDIT_EVENT, { detail: { photo } }));
 }
 
-export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIcon, stats, email, phone, lastLoginAt, onSignOut, underHeader, children, phoneHero, heroLine, address, appearance }: {
+export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIcon, stats, email, phone, lastLoginAt, onSignOut, onHelp, underHeader, children, phoneHero, heroLine, address, appearance }: {
   name: string;
   photoUrl?: string;
   roleLabel: string;
@@ -72,6 +72,8 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
   lastLoginAt?: string;
   /** Phones: the "Log Out" button at the end (the More sheet also signs out). */
   onSignOut?: () => void;
+  /** Owner phones: a Help & support row (the owner's help requests page). */
+  onHelp?: () => void;
   /** Phones: the page's header floats over the hero (`AppShell tintHeader`), as on the other owner pages. */
   underHeader?: boolean;
   children?: ReactNode;
@@ -192,6 +194,19 @@ export function ProfileSummaryCard({ name, photoUrl, roleLabel, roleIcon: RoleIc
                   <span className="block text-[12px] text-[#3a5468] dark:text-accent-subtle">{tr("d2AppearanceSub")}</span>
                 </span>
                 <span className="shrink-0 rounded-full bg-[#e3f5ec] px-2.5 py-1 text-[12px] font-semibold text-[#156b55] dark:bg-primary/15 dark:text-primary">{tr(darkNow ? "dark" : "light")}</span>
+                <ChevronRight className="h-5 w-5 shrink-0 text-[#13304a] dark:text-accent-faint" />
+              </button>
+            </>
+          ) : null}
+          {onHelp ? (
+            <>
+              <div className="mx-4 border-t border-[#e6ecea] dark:border-border" />
+              <button type="button" onClick={onHelp} className="flex w-full items-center gap-3 px-4 py-3.5 text-left">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#e3f5ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><LifeBuoy className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold text-[#13304a] dark:text-accent">{tr("k2HelpTitle")}</span>
+                  <span className="block text-[12px] text-[#3a5468] dark:text-accent-subtle">{tr("k2HelpRowSub")}</span>
+                </span>
                 <ChevronRight className="h-5 w-5 shrink-0 text-[#13304a] dark:text-accent-faint" />
               </button>
             </>

@@ -22,11 +22,18 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, onInteractOutside, ...props }, ref) => (
   <DialogPrimitive.Portal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      // Floating layers drawn outside the dialog (the date picker's calendar,
+      // portalled so the dialog's scroll box can't cut it) are part of it.
+      onInteractOutside={(e) => {
+        const target = e.target as Element | null;
+        if (target?.closest?.("[data-float-layer]")) e.preventDefault();
+        onInteractOutside?.(e);
+      }}
       className={cn(
         // Inset from the screen edge on phones; scrolls rather than overflowing.
         "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2",

@@ -17,6 +17,11 @@ export interface ApprovalDocument extends Document {
   // The auth-service account this request is about — set for a veterinarian's
   // self sign-up, whose account stays pending until this approval is decided.
   subjectUid?: string;
+  // Set when an admin clears a decided request from the list. The record is
+  // kept (and the decision stays in the audit trail); it just isn't listed.
+  hiddenAt?: string;
+  /** The admin's reason for a rejection, as sent to the applicant. */
+  decisionNote?: string;
 }
 
 const ApprovalSchema = new Schema<ApprovalDocument>(
@@ -30,6 +35,8 @@ const ApprovalSchema = new Schema<ApprovalDocument>(
     decidedBy:   { type: String },
     decidedAt:   { type: String },
     notes:       { type: String },
+    hiddenAt:    { type: String },
+    decisionNote: { type: String },
   },
   { timestamps: true }
 );
@@ -48,6 +55,7 @@ export function toApproval(doc: ApprovalDocument) {
     decidedAt: doc.decidedAt,
     notes: doc.notes,
     subjectUid: doc.subjectUid,
+    decisionNote: doc.decisionNote,
   };
 }
 
@@ -72,6 +80,8 @@ export interface TicketDocument extends Document {
   /** Language for the notifications the owner receives about this ticket. */
   language?: string;
   body?: string;
+  /** The conversation after the first message: shop team and owner, oldest first. */
+  replies?: Array<{ by: "admin" | "owner"; text: string; at: Date }>;
   resolvedAt?: string;
   createdAt?: Date;
   updatedAt?: Date;
@@ -91,6 +101,10 @@ const TicketSchema = new Schema<TicketDocument>(
     orderNumber:  { type: String, maxlength: 20 },
     language:     { type: String, maxlength: 4 },
     body:         { type: String, maxlength: 1500 },
+    replies:      {
+      type: [new Schema({ by: { type: String, enum: ["admin", "owner"], required: true }, text: { type: String, required: true, maxlength: 1000 }, at: { type: Date, required: true } }, { _id: false })],
+      default: [],
+    },
     resolvedAt:   { type: String },
   },
   { timestamps: true }
@@ -124,6 +138,7 @@ export function toTicket(doc: TicketDocument) {
     contactEmail: doc.contactEmail,
     orderNumber: doc.orderNumber,
     body: doc.body,
+    replies: (doc.replies ?? []).map((r) => ({ by: r.by, text: r.text, at: r.at })),
     resolvedAt: doc.resolvedAt,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,

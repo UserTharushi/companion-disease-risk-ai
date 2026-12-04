@@ -1,11 +1,12 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { LeafBanner } from "../owner/OwnerDesk";
 import { FormShell } from "../ui/form-shell";
 import { ShopTiles } from "./PhoneShop";
 import { tileMatches, tileOf, SHOP_TILES, type ShopTile } from "./ShopUI";
 import { nameCaseOnInput } from "../../lib/name-case";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
-  ArrowLeft, ArrowUpDown, CalendarDays, Check, ChevronLeft, History, ChevronRight, CircleCheck, CircleX, Clock, Copy, CreditCard, Eye, FileImage, Gift, Heart, ImagePlus, Info, Landmark, LayoutGrid, Loader2, MapPin, Package, Pencil, Phone, Plus, Save,
+  ArrowLeft, ArrowUpDown, CalendarDays, Check, ChevronLeft, Download, History, ChevronRight, CircleCheck, CircleX, Clock, Copy, CreditCard, Eye, FileImage, Gift, Heart, ImagePlus, Info, Landmark, LayoutGrid, Loader2, MapPin, Package, Pencil, Phone, Plus, Save,
   Search, Settings, ShoppingBag, ShoppingCart, Trash2, Truck, User, Wallet, X,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -23,9 +24,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { EmptyState, Skeleton } from "../ui/page";
 import { useIsPhone } from "../../lib/use-phone";
 import { PhoneDetailPage, PhonePillTabs, PhoneSearch } from "../ui/role-phone";
-import { AD_CARD, AD_NAVY, AD_SUB, AdminDeskBanner, AdminFilterMenu, AdminHero, AdminNoteCard } from "../admin/AdminPhone";
+import { AD_CARD, AD_NAVY, AD_SUB, AdminFilterMenu, AdminHero, AdminNoteCard } from "../admin/AdminPhone";
 import { AdminStatCard } from "../admin/AdminOverview";
-import admShopDesk from "../../assets/images/adm-shop-desk-d2.webp";
 import admShopStrip from "../../assets/images/adm-shop-strip-d2.webp";
 import admShopArt from "../../assets/images/adm-shop-card-d2.webp";
 import { SelectField } from "../ui/select-field";
@@ -114,11 +114,9 @@ export function AdminShopSection({ onAttentionChange }: { onAttentionChange?: (n
         )
         : (
           /* "Pastel Green Pet Shop Dashboard.png": the design's banner, title and line, Add Product. */
-          <AdminDeskBanner
-            art={admShopDesk} ratio={0.1451} left={0.105} clear={0.63}
+          <LeafBanner icon={<ShoppingBag className="h-9 w-9" strokeWidth={1.8} />}
             title={tr(view === "products" ? "shProdBannerTitle" : view === "settings" ? "shTabSettings" : "shAdmTitle")}
             subtitle={tr(view === "products" ? "shProdBannerSub" : view === "settings" ? "d2ShopSettingsSub" : "shAdmBannerSub")}
-            action={view === "orders" ? <Button className="h-11 rounded-full px-5" onClick={() => setView("products")}><Plus />{tr("d2AddProduct")}</Button> : undefined}
           />
         )}
       {settings && !settings.bankReady && (
@@ -267,6 +265,30 @@ function AdminOrders({ orders, onChanged, onProducts }: { orders: ShopOrder[] | 
   };
   const PayIcon = ({ o }: { o: ShopOrder }) => o.paymentMethod === "card" ? <CreditCard className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} /> : <Landmark className="h-[18px] w-[18px] shrink-0" strokeWidth={1.6} />;
   const payLabel = (o: ShopOrder) => tr(o.paymentMethod === "card" ? "shAdmPayCard" : "shAdmPayBank");
+
+  // Download: the orders matching the current filters, as a spreadsheet (CSV) for bookkeeping.
+  const exportCsv = () => {
+    const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const lines = [
+      [tr("shColOrder"), tr("shColDate"), tr("shColCustomer"), tr("phone"), tr("shColItems"), tr("shColTotal"), tr("shColPayment"), tr("shColStatus")].map(cell).join(","),
+      ...shown.map((o) => [
+        o.orderNumber, new Date(o.createdAt).toISOString().slice(0, 16).replace("T", " "), o.ownerName || o.delivery.name, o.delivery.phone,
+        o.items.map((i) => `${i.qty} x ${i.name}`).join("; "), o.total, payLabel(o), tr(`shAdmSt_${o.status}`),
+      ].map(cell).join(",")),
+    ];
+    const url = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `sathsuwa-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const downloadButton = (
+    <button type="button" aria-label={tr("k1DownloadOrders")} title={tr("k1DownloadOrders")} disabled={!shown.length} onClick={exportCsv}
+      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#dbe7e2] bg-surface text-[#13304a] shadow-[0_2px_8px_rgba(14,59,67,0.05)] outline-none hover:border-[#156b55]/60 hover:text-[#156b55] focus-visible:ring-2 focus-visible:ring-primary disabled:text-accent-faint dark:border-border dark:text-accent">
+      <Download className="h-[18px] w-[18px]" />
+    </button>
+  );
   const grid = "lg:grid lg:grid-cols-[150px_minmax(0,1.25fr)_minmax(0,1.2fr)_110px_minmax(0,1fr)_170px_110px_120px] lg:items-center lg:gap-3";
 
 
@@ -305,6 +327,7 @@ function AdminOrders({ orders, onChanged, onProducts }: { orders: ShopOrder[] | 
                 { label: tr("shColPayment"), value: pay, onChange: (k) => setPay(k as PayFilter), options: [{ key: "all", label: tr("shAllPayments") }, { key: "bank_transfer", label: tr("shAdmPayBank") }, { key: "card", label: tr("shAdmPayCard") }] },
               ]}
             />
+            {downloadButton}
           </PhoneSearch>
         </div>
       ) : (
@@ -337,6 +360,7 @@ function AdminOrders({ orders, onChanged, onProducts }: { orders: ShopOrder[] | 
           locale={locale}
           labels={{ placeholder: tr("selectDateRange"), from: tr("dateFrom"), to: tr("dateTo"), clear: tr("clearDates") }}
         />
+        {downloadButton}
       </div>
       )}
 
@@ -419,7 +443,7 @@ function AdminOrders({ orders, onChanged, onProducts }: { orders: ShopOrder[] | 
                   <div className="col-span-2 flex min-w-0 items-center gap-2.5 lg:col-span-1">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e6f4ee] text-sm font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{name.trim().charAt(0).toUpperCase() || "?"}</span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[14px] font-medium text-[#13304a] dark:text-accent">{name}</span>
+                      <span className="block text-[14px] font-medium leading-snug text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{name}</span>
                       <span className="flex items-center gap-1 text-xs text-accent-subtle"><Phone className="h-3 w-3 shrink-0" /><span className="truncate">{o.delivery.phone}</span></span>
                     </span>
                   </div>

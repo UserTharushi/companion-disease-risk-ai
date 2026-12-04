@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 
 export function errorHandler(
-  err: Error & { statusCode?: number; code?: string },
+  err: Error & { statusCode?: number; code?: string; detail?: string },
   _req: Request,
   res: Response,
   _next: NextFunction
@@ -18,5 +18,5 @@ export function errorHandler(
   console.error(`[error] ${err.message}`, err.stack);
   // `code` is a stable machine-readable reason (e.g. account_pending) so the
   // frontend can show the message in the reader's language.
-  res.status(status).json({ success: false, message: err.message || "Internal server error", ...(err.code ? { code: err.code } : {}) });
+  res.status(status).json({ success: false, message: err.message || "Internal server error", ...(err.code ? { code: err.code } : {}), ...(err.detail ? { detail: err.detail } : {}) });
 }
