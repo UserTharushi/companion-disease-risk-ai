@@ -53,6 +53,22 @@ const usable = (hours: OpeningHours | null | undefined): hours is OpeningHours =
   Boolean(hours && (hours.alwaysOpen || hours.days?.length === 7));
 
 /**
+ * A doctor's working window on one local date (minutes from midnight), from their own hours or else the clinic's,
+ * ignoring any exception for that date; null when they don't work that day. Used by vet part-day time off.
+ */
+export function workingWindow(own: OpeningHours | null | undefined, clinic: OpeningHours | null | undefined, date: string): [number, number] | null {
+  const hours = usable(own) ? own : clinic;
+  if (!usable(hours)) return null;
+  const day = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+  if (hours.alwaysOpen) return ALWAYS_OPEN_WINDOW;
+  const today = hours.days.find((d) => d.day === day);
+  if (!today || today.closed) return null;
+  const open = toMin(today.open);
+  const close = toMin(today.close);
+  return [open, close > open ? close : 24 * 60];
+}
+
+/**
  * Slot start times (UTC ms) for the next DAYS days under these rules.
  * `hours` = the doctor's own hours when set, else the clinic's.
  */
@@ -73,10 +89,13 @@ export function slotTimes(hours: OpeningHours, rules: Partial<DoctorSchedule> = 
     const windows: Array<[number, number]> = exception?.kind === "hours"
       ? [[toMin(exception.open!), toMin(exception.close!)]]
       : windowsFor(hours, (date.getUTCDay() + 6) % 7);
+    // Away for part of the day: no appointment may overlap that time either.
+    const away = exception?.kind === "away" ? [toMin(exception.start!), toMin(exception.end!)] as const : null;
     for (const [start, end] of windows) {
       for (let t = start; t + step <= end; t += step) {
         // No appointment may overlap a break.
         if (breaks.some(([bs, be]) => t < be && t + step > bs)) continue;
+        if (away && t < away[1] && t + step > away[0]) continue;
         const at = localToUtc(y, m, d, t);
         if (at > now + LEAD_MIN * 60_000) times.push(at);
       }

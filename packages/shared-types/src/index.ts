@@ -183,7 +183,7 @@ export interface DoctorSchedule {
   /** Daily breaks, "HH:MM". */
   breaks: Array<{ start: string; end: string }>;
   /** A date with no appointments, or different hours that day. */
-  exceptions: Array<{ date: string; kind: "off" | "hours"; open?: string; close?: string; note?: string }>;
+  exceptions: Array<{ date: string; kind: "off" | "hours" | "away"; open?: string; close?: string; start?: string; end?: string; note?: string }>;
 }
 
 export interface TimeSlot {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, Building2, CalendarDays, Clock, Flag, Lightbulb, Loader2, MapPin, MessageSquareText, PawPrint, Pencil, Send, Star, Stethoscope, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { BadgeCheck, Building2, CalendarDays, Clock, Flag, Lightbulb, Loader2, MapPin, PawPrint, Pencil, Send, Star, Stethoscope, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import {
   createClinicReview, deleteClinicReview, listClinicReviews, reportClinicReview, updateClinicReview,
   type ClinicReview, type ClinicReviewRatings, type ClinicReviewSummary, type ReviewableVisit,
@@ -96,13 +96,15 @@ export function ClinicReviewsSection({ clinicId, clinicName, clinicAddress, clin
 
       {/* Visits this owner can review */}
       {reviewable.map((visit) => (
-        <div key={visit.appointmentId} className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-primary/25 bg-primary/[0.06] p-3.5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><MessageSquareText className="h-5 w-5" /></span>
-          <p className="min-w-0 flex-1 text-[13px] text-accent">
-            <span className="font-semibold">{tr("crHowWasVisit").replace("{pet}", visit.petName || tr("crYourPet"))}</span>{" "}
-            <span className="text-accent-subtle">{fmtDate(visit.visitedAt, locale)}{visit.surgeonName ? ` · ${visit.surgeonName}` : ""}. {tr("crHowWasVisitDesc")}</span>
-          </p>
-          <Button size="sm" onClick={() => setWriting({ visit })}><Star />{tr("crRateVisit")}</Button>
+        // Text on the left (title, date · vet, one line of why), the Rate visit button on the right —
+        // on phones the button drops under the text, right-aligned, so the words keep the full width.
+        <div key={visit.appointmentId} className="mt-3 flex items-center gap-3 rounded-xl border border-primary/25 bg-primary/[0.06] p-3.5 max-sm:flex-col max-sm:items-stretch max-sm:gap-2.5">
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-semibold text-accent [overflow-wrap:anywhere]">{tr("crHowWasVisit").replace("{pet}", visit.petName || tr("crYourPet"))}</p>
+            <p className="mt-0.5 text-[12.5px] font-medium text-accent-subtle [overflow-wrap:anywhere]">{fmtDate(visit.visitedAt, locale)}{visit.surgeonName ? ` · ${visit.surgeonName}` : ""}</p>
+            <p className="mt-1 text-[12.5px] leading-snug text-accent-subtle">{tr("crHowWasVisitDesc")}</p>
+          </div>
+          <Button size="sm" className="h-9 shrink-0 px-4 text-[13px] max-sm:self-end" onClick={() => setWriting({ visit })}><Star />{tr("crRateVisit")}</Button>
         </div>
       ))}
 

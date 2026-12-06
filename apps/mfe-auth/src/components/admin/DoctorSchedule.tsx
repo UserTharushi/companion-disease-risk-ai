@@ -223,7 +223,7 @@ function ScheduleDialog({ open, onClose, surgeon, clinic, onSaved }: { open: boo
     setError(null);
     if (!ownHours && !clinicHasHours) return setError(tr("dsNeedHours"));
     if (breaks.some((b) => !b.start || !b.end || b.start >= b.end)) return setError(tr("dsBreakInvalid"));
-    if (exceptions.some((e) => !e.date || (e.kind === "hours" && (!e.open || !e.close || e.open >= e.close)))) return setError(tr("dsExceptionInvalid"));
+    if (exceptions.some((e) => !e.date || (e.kind === "hours" && (!e.open || !e.close || e.open >= e.close)) || (e.kind === "away" && (!e.start || !e.end || e.start >= e.end)))) return setError(tr("dsExceptionInvalid"));
     setSaving(true);
     try {
       await updateSurgeonSchedule(surgeon.id, { hours: ownHours ? hours : null, slotMinutes, breaks, exceptions });
@@ -286,8 +286,16 @@ function ScheduleDialog({ open, onClose, surgeon, clinic, onSaved }: { open: boo
               return (
                 <div key={i} className="flex flex-wrap items-center gap-2 rounded-xl border border-border p-2.5">
                   <Input type="date" aria-label={tr("dsDate")} min={today} className="w-40" value={e.date} onChange={(ev) => set({ date: ev.target.value })} />
-                  <ChoicePill selected={e.kind === "off"} onClick={() => set({ kind: "off", open: undefined, close: undefined })}>{tr("dsOff")}</ChoicePill>
-                  <ChoicePill selected={e.kind === "hours"} onClick={() => set({ kind: "hours", open: e.open || "09:00", close: e.close || "13:00" })}>{tr("dsDifferentHours")}</ChoicePill>
+                  <ChoicePill selected={e.kind === "off"} onClick={() => set({ kind: "off", open: undefined, close: undefined, start: undefined, end: undefined })}>{tr("dsOff")}</ChoicePill>
+                  <ChoicePill selected={e.kind === "hours"} onClick={() => set({ kind: "hours", open: e.open || "09:00", close: e.close || "13:00", start: undefined, end: undefined })}>{tr("dsDifferentHours")}</ChoicePill>
+                  <ChoicePill selected={e.kind === "away"} onClick={() => set({ kind: "away", start: e.start || "11:00", end: e.end || "14:00", open: undefined, close: undefined })}>{tr("dsAway")}</ChoicePill>
+                  {e.kind === "away" && (
+                    <>
+                      <Input type="time" aria-label={tr("toAwayFrom")} className="w-28" value={e.start ?? ""} onChange={(ev) => set({ start: ev.target.value })} />
+                      <span className="text-sm text-accent-subtle">–</span>
+                      <Input type="time" aria-label={tr("toBackAt")} className="w-28" value={e.end ?? ""} onChange={(ev) => set({ end: ev.target.value })} />
+                    </>
+                  )}
                   {e.kind === "hours" && (
                     <>
                       <Input type="time" aria-label={tr("dsFrom")} className="w-28" value={e.open ?? ""} onChange={(ev) => set({ open: ev.target.value })} />

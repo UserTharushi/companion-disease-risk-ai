@@ -15,7 +15,8 @@ import { cleanOpeningHours, OpeningHoursSchema, type OpeningHours } from "./hour
  */
 export const SLOT_LENGTHS = [15, 20, 30, 45, 60] as const;
 export type ScheduleBreak = { start: string; end: string };
-export type ScheduleException = { date: string; kind: "off" | "hours"; open?: string; close?: string; note?: string };
+/** "away": the usual hours, but no appointments from `start` to `end` (a vet's half day — morning, evening or mid-day). */
+export type ScheduleException = { date: string; kind: "off" | "hours" | "away"; open?: string; close?: string; start?: string; end?: string; note?: string };
 export type DoctorSchedule = {
   hours?: OpeningHours | null;
   slotMinutes: number;
@@ -35,7 +36,7 @@ export const DoctorScheduleSchema = new Schema<DoctorSchedule>(
     slotMinutes: { type: Number, default: DEFAULT_SLOT_MINUTES },
     breaks: { type: [new Schema<ScheduleBreak>({ start: String, end: String }, { _id: false })], default: [] },
     exceptions: {
-      type: [new Schema<ScheduleException>({ date: String, kind: String, open: String, close: String, note: String }, { _id: false })],
+      type: [new Schema<ScheduleException>({ date: String, kind: String, open: String, close: String, start: String, end: String, note: String }, { _id: false })],
       default: [],
     },
   },
@@ -84,6 +85,10 @@ export function cleanSchedule(value: unknown, today: string): { schedule: Doctor
       if (!TIME_RE.test(String(e.open)) || !TIME_RE.test(String(e.close))) return { error: "Enter the hours for each exception as HH:MM" };
       if (String(e.open) >= String(e.close)) return { error: "Exception hours must end after they start" };
       exceptions.push({ date, kind: "hours", open: String(e.open), close: String(e.close), ...(note ? { note } : {}) });
+    } else if (e.kind === "away") {
+      if (!TIME_RE.test(String(e.start)) || !TIME_RE.test(String(e.end))) return { error: "Enter the away times as HH:MM" };
+      if (String(e.start) >= String(e.end)) return { error: "Away time must end after it starts" };
+      exceptions.push({ date, kind: "away", start: String(e.start), end: String(e.end), ...(note ? { note } : {}) });
     } else {
       return { error: "Invalid exception" };
     }
