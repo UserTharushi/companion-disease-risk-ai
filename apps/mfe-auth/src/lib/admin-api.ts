@@ -154,6 +154,8 @@ export type Announcement = {
   expiresAt?: string;
   /** Optional picture (resized JPEG data URL). */
   photo?: string;
+  /** Machine translations for Sinhala / Tamil readers (added in the background after publishing). */
+  translations?: Partial<Record<"si" | "ta", { title: string; body: string }>>;
 };
 
 export async function listAnnouncements(includeInactive = false): Promise<Announcement[]> {

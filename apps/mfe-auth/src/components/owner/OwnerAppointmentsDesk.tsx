@@ -2,11 +2,10 @@ import { useState, type ReactNode } from "react";
 import { useUrlState } from "../../lib/use-url-state";
 import { ArrowRight, Building2, Calendar, CalendarClock, CalendarDays, CircleX, History, Info, MapPin, Mars, PawPrint, Star, Venus } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { LeafBanner } from "./OwnerDesk";
 import { PetAvatar } from "../PetAvatar";
 import { EmptyState } from "../ui/page";
 import { SolidPaw } from "../ui/solid-paw";
-import art from "../../assets/images/appts-desk-art.webp";
-import artPlain from "../../assets/images/appts-desk-art-plain.webp";
 import type { OwnerAppt } from "./OwnerAppointments";
 import { sectionStatus } from "./appt-status";
 
@@ -25,35 +24,8 @@ const BODY = "text-[#3a5468] dark:text-accent-muted";
 const GREEN = "text-[#156b55] dark:text-primary";
 const CTA = "bg-gradient-to-br from-[#0c8a74] to-[#156b55] text-white dark:from-primary dark:to-primary";
 
-function Banner({ tr, latin }: { tr: Tr; latin: boolean }) {
-  // Both pictures are 1353x166 at 1x: the 154px card plus 12px for the dog's head. From 1600px it is the design's own
-  // shape, notched under the header controls; below that a plain card sits under the controls, its right end cropped.
-  const base = "pointer-events-none absolute bottom-0 h-[166px] max-w-none select-none dark:opacity-40";
-  const wide = cn(base, "right-0 hidden w-full min-w-[1353px] object-fill min-[1600px]:block");
-  const narrow = cn(base, "-right-[200px] w-[1353px] min-[1400px]:-right-[100px] min-[1600px]:hidden");
-  const head = "[mask-image:linear-gradient(to_bottom,#000_7.3%,transparent_7.5%)]";
-  return (
-    <section className="relative isolate min-[1600px]:-mt-[30px]">
-      <div className="relative isolate h-[154px] overflow-hidden rounded-[25px] max-[1599px]:bg-[#e2f4ec] max-[1599px]:shadow-[0_6px_22px_rgba(14,59,67,0.05)] dark:max-[1599px]:bg-surface min-[1600px]:rounded-r-none">
-        <img src={art} alt="" aria-hidden="true" className={cn(wide, "-z-10")} />
-        <img src={artPlain} alt="" aria-hidden="true" className={cn(narrow, "-z-10")} />
-        <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 hidden w-[55%] bg-gradient-to-r from-surface via-surface/85 to-transparent dark:block" />
-        <div className="flex h-full items-center gap-7 px-6 max-[1599px]:gap-5">
-          <span className="hidden h-[clamp(76px,6.1vw,101px)] w-[clamp(76px,6.1vw,101px)] shrink-0 items-center justify-center rounded-[24px] bg-gradient-to-br from-[#c3eadb] to-[#d3f1e6] text-[#156b55] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)] dark:from-primary/20 dark:to-primary/10 dark:text-primary xl:flex">
-            <CalendarDays className="h-[60%] w-[60%]" strokeWidth={2} />
-          </span>
-          <div className={cn("min-w-0", latin ? "max-w-[230px] xl:max-w-[330px] min-[1400px]:max-w-[420px] min-[1600px]:max-w-none" : "max-w-[230px] xl:max-w-[300px] min-[1400px]:max-w-[400px] min-[1600px]:max-w-[480px]")}>
-            <h2 className={cn("font-bold tracking-[-0.005em]", latin ? "text-[clamp(22px,1.86vw,32px)]/[1.2]" : "text-[clamp(19px,1.5vw,25px)]/[1.35]", NAVY)}>{tr("dkMyAppts")}</h2>
-            <p className={cn("mt-2", latin ? "text-[clamp(14px,1.02vw,17.5px)]/[1.4]" : "text-[14px]/[1.45]", "text-[#1d3f63] dark:text-accent-muted")}>{tr("dkMyApptsSub")}</p>
-          </div>
-        </div>
-      </div>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 -top-3 bottom-0 overflow-hidden">
-        <img src={art} alt="" className={cn(wide, head)} />
-        <img src={artPlain} alt="" className={cn(narrow, head)} />
-      </div>
-    </section>
-  );
+function Banner({ tr }: { tr: Tr; latin?: boolean }) {
+  return <LeafBanner icon={<CalendarDays className="h-10 w-10" strokeWidth={2} />} title={tr("dkMyAppts")} subtitle={tr("dkMyApptsSub")} />;
 }
 
 const TAB_ICON = { upcoming: CalendarDays, past: History, cancelled: CircleX } as const;

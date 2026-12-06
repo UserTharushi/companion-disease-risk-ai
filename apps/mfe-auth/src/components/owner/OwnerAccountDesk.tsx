@@ -4,12 +4,12 @@ import {
   PawPrint, Pencil, Phone, ShieldCheck, UserRound, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { LeafBanner } from "./OwnerDesk";
 import { formatPhone } from "../ui/phone-field";
 import { PushToggle } from "../PushControls";
 import { ChangePasswordDialog } from "../profile/ProfileLayout";
 import { GetHelpDialog } from "../shop/ShopHelp";
 import { listOrders, type ShopOrder } from "../../lib/shop-api";
-import accountArt from "../../assets/images/account-desk-art.webp";
 
 /**
  * Owner "My Account" on desktop ("SathSuwā Pet Care Account Dashboard.png"): banner, a profile card with the real
@@ -96,16 +96,7 @@ export function OwnerAccountDesk({
   return (
     <div className="animate-in space-y-5">
       {/* Banner: paw disc, title and the design's dog and cat inside the card */}
-      <section className={cn(CARD, "desk-banner-bg relative isolate overflow-hidden bg-gradient-to-r from-[#eef8f3] via-[#e6f5ee] to-[#dff2e9] dark:from-surface dark:via-surface dark:to-surface-secondary")}>
-        <img src={accountArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-full w-auto max-w-[62%] select-none object-contain object-right-bottom dark:opacity-55" />
-        <div className="flex min-h-[clamp(128px,10.6vw,164px)] max-w-[52%] items-center gap-6 py-4 pl-6 pr-2">
-          <span className={cn(DISC, "h-[100px] w-[100px] bg-[#d6efe4]")}><SolidPawIcon className="h-[52px] w-[52px]" /></span>
-          <div className="min-w-0">
-            <h1 className={cn("text-[clamp(26px,2.2vw,34px)]/[1.15] font-bold tracking-tight [overflow-wrap:anywhere]", NAVY)}>{title ?? tr("dacTitle")}</h1>
-            <p className={cn("mt-1.5 text-[15.5px]/[1.4]", SUBT)}>{subtitle ?? tr("dacSub")}</p>
-          </div>
-        </div>
-      </section>
+      <LeafBanner as="h1" icon={<SolidPawIcon className="h-10 w-10" />} title={title ?? tr("dacTitle")} subtitle={subtitle ?? tr("dacSub")} />
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(300px,370px)_minmax(0,1fr)]">
         {/* Profile card + section menu */}

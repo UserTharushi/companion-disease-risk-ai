@@ -1,4 +1,5 @@
 import logging
+import os
 from typing import Optional
 
 from fastapi import APIRouter, Header, HTTPException
@@ -7,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from app.agents import fallback, tools
 from app.agents.graph import get_graph
 from app.core import cache
-from app.core.llm import invoke_text
+from app.core.llm import invoke_json, invoke_text
 from app.schemas.agent import (
     AgentRequest,
     AgentResponse,
@@ -192,6 +193,54 @@ async def chat(payload: ChatRequest):
     if not reply:
         return ChatResponse(reply=_CHAT_FALLBACK[lang], degraded=True)
     return ChatResponse(reply=reply, degraded=False)
+
+
+_TRANSLATE_PROMPT = """You translate short announcements from the SathSuwā pet health app (Sri Lanka) for pet owners and veterinarians.
+Translate the TITLE and BODY below into Sinhala (si) and Tamil (ta).
+Rules: natural, simple everyday wording; keep the meaning exactly; do not add or drop anything;
+keep people's names, clinic names, numbers, dates, times and the name "SathSuwā" as written.
+If TITLE is empty, return an empty title.
+Reply with JSON only: {{"si": {{"title": "...", "body": "..."}}, "ta": {{"title": "...", "body": "..."}}}}
+
+TITLE: {title}
+BODY: {body}"""
+
+
+def _clean_translation(raw: object, title: str, body: str) -> Optional[dict]:
+    """Keep only well-formed si/ta entries of sensible length."""
+    if not isinstance(raw, dict):
+        return None
+    out: dict = {}
+    for lang in ("si", "ta"):
+        entry = raw.get(lang)
+        if not isinstance(entry, dict):
+            continue
+        t_body = str(entry.get("body") or "").strip()
+        t_title = str(entry.get("title") or "").strip() if title else ""
+        if not t_body or len(t_body) > 4 * len(body) + 200 or len(t_title) > 4 * len(title) + 100:
+            continue
+        out[lang] = {"title": t_title, "body": t_body}
+    return out or None
+
+
+@router.post("/translate")
+async def translate(payload: dict, x_service_key: Optional[str] = Header(default=None)):
+    """Sinhala and Tamil copies of an announcement, for admin-service.
+
+    Service-to-service only: the gateway strips x-service-key from browser
+    requests, so this cannot be used as a free public translator.
+    """
+    if x_service_key != os.getenv("SERVICE_KEY", "internal-dev-key"):
+        raise HTTPException(status_code=403, detail="Service key required")
+    title = str(payload.get("title") or "").strip()[:100]
+    body = str(payload.get("body") or "").strip()[:500]
+    if not body:
+        raise HTTPException(status_code=400, detail="body is required")
+    raw = await run_in_threadpool(invoke_json, _TRANSLATE_PROMPT.format(title=title, body=body))
+    result = _clean_translation(raw, title, body)
+    if result is None:
+        raise HTTPException(status_code=503, detail="Translation unavailable")
+    return {"success": True, "data": result}
 
 
 @router.post("/monitor/run")

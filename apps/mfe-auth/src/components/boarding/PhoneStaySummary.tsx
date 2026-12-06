@@ -6,7 +6,7 @@ import { cn } from "../../lib/utils";
 import { PetAvatar } from "../PetAvatar";
 import { SolidPaw } from "../ui/solid-paw";
 import { useTr } from "./BoardingUI";
-import type { PetOption } from "./StayDialogs";
+import { stayLength, type PetOption } from "./StayDialogs";
 import stayHeroArt from "../../assets/images/stays-hero-kk.webp";
 
 /**
@@ -92,7 +92,7 @@ export function PhoneStaySummary({ stay, pet, locale, checklistTotal, onClose, o
             <PetAvatar name={stay.petName} species={stay.petSpecies} photoUrl={pet?.photoUrl} size="lg" className="h-[52px] w-[52px] shrink-0 rounded-full" />
             <div className="min-w-0 flex-1">
               <p className="break-words text-[15px]/[1.25] font-bold text-[#13304a] dark:text-accent">{stay.petName}</p>
-              <p className="text-[12px] text-[#3a5468] dark:text-accent-muted">{species} · {stay.nights} {tr(stay.nights === 1 ? "bdNight" : "bdNights")}</p>
+              <p className="text-[12px] text-[#3a5468] dark:text-accent-muted">{species} · {stayLength(stay.nights, tr)}</p>
             </div>
           </div>
           <div className="mt-3 flex items-center gap-2.5 rounded-2xl bg-[#eef8f3] px-3 py-2 dark:bg-surface-secondary">

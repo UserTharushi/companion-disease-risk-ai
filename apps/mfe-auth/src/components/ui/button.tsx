@@ -28,7 +28,7 @@ const buttonVariants = cva(
         ghost: "text-accent-subtle hover:text-accent hover:bg-surface-tertiary",
         tertiary: "font-semibold text-primary hover:bg-primary/10",
         success: "bg-primary text-primary-fg shadow-xs hover:bg-primary-hover",
-        danger: "bg-danger text-white shadow-xs hover:bg-danger-fg",
+        danger: "bg-danger text-white shadow-xs hover:bg-danger-fg dark:hover:bg-[#b91c1c]",
         // Tonal red (the red counterpart of `secondary`), not white with a border.
         dangerOutline: "bg-danger-light text-danger-fg hover:bg-danger/15",
         dangerGhost: "text-danger-fg hover:bg-danger-light",

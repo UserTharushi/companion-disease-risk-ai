@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useUrlState } from "../lib/use-url-state";
 import { scrollPageTop } from "../lib/scroll";
 import { OfflineBanner, useDocumentTitle } from "../components/AppStatus";
@@ -40,7 +40,6 @@ import { addMonths, monthsUntilNext } from "../lib/vaccine-schedule";
 import { RISK } from "../components/owner/PetsGrid";
 import { relativeDay } from "../components/owner/OwnerOverview";
 import { BannerDecor, Skeleton } from "../components/ui/page";
-import petsCutoutArt from "../assets/images/pets-cutout.png";
 import profileHeaderArt from "../assets/images/profile-header-art.webp";
 import profileHeaderArtPlain from "../assets/images/profile-header-art-plain.webp";
 import { SolidPaw } from "../components/ui/solid-paw";
@@ -52,10 +51,9 @@ import { Frown, Meh } from "lucide-react";
 import { AudioLines, BatteryLow, Bone, ChevronUp, CircleCheck, CircleDashed, CircleDot, Ear, Ellipsis, Eye, RotateCcw, Scan, Smile, SquarePlus, Thermometer, Toilet, TriangleAlert, Utensils, UtensilsCrossed, Wind } from "lucide-react";
 import hcHeroArt from "../assets/images/hc-hero-kk.webp";
 import { frequencyLabel } from "../lib/vaccine-schedule";
-import hcDeskArt from "../assets/images/hc-desk-art.webp";
 import hcGoodArt from "../assets/images/hc-good-art.webp";
 import { Activity, BellPlus, CalendarDays, CalendarPlus, Cat, ChevronRight, ClipboardList, Clock, Dog, FolderOpen, Heart, Home, Lightbulb, Mars, PawPrint, Scale, ShieldCheck, ShieldPlus, Syringe, Venus, Zap, type LucideIcon } from "lucide-react";
-import { NeedHelpCard } from "../components/owner/OwnerDesk";
+import { LeafBanner, NeedHelpCard } from "../components/owner/OwnerDesk";
 import type { OpeningHours } from "../lib/opening-hours";
 import { useIsPhone } from "../lib/use-phone";
 import { ClinicDetailsDesk } from "../components/clinic/ClinicDetailsDesk";
@@ -1791,6 +1789,22 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
   const [dragOver, setDragOver] = useState(false);
   const [formError, setFormError] = useState("");
   const [durationDays, setDurationDays] = useState(1);
+  // The typed day count, kept as text so the box can be cleared and retyped (a number box snapped back to 1).
+  const [daysText, setDaysText] = useState("1");
+  useEffect(() => { setDaysText((t) => (Number(t) === durationDays ? t : String(durationDays))); }, [durationDays]);
+  // Holding + / − keeps stepping (one day at a time was slow for longer spells).
+  const holdRef = useRef<number | null>(null);
+  const stopHold = () => { if (holdRef.current !== null) { window.clearInterval(holdRef.current); holdRef.current = null; } };
+  const startHold = (delta: number) => {
+    stopHold();
+    const step = () => setDurationDays((d) => Math.min(365, Math.max(1, d + delta)));
+    step();
+    let ticks = 0;
+    holdRef.current = window.setInterval(() => { ticks++; if (ticks > 3) step(); }, 110);
+  };
+  useEffect(() => stopHold, []);
+  // A held button that reaches 1 or 365 is disabled and never sees pointer-up: stop there.
+  useEffect(() => { if (durationDays <= 1 || durationDays >= 365) stopHold(); }, [durationDays]);
   const [analyzing, setAnalyzing] = useState(false);
   // One step per screen (triage pattern): 1 vitals, 2 symptoms, 3 notes + review.
   const [step, setStep] = useState(1);
@@ -2099,8 +2113,8 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
       : "border-[#d6dde3] bg-white text-[#13304a] hover:border-[#156b55]/50 dark:border-border dark:bg-surface dark:text-accent-muted",
   );
   const tick = (
-    <span aria-hidden="true" className="absolute -right-1 -top-1.5 flex h-[19px] w-[19px] items-center justify-center rounded-full bg-[#156b55] text-white ring-2 ring-white dark:bg-primary dark:ring-surface lg:h-6 lg:w-6">
-      <Check className="h-3 w-3 lg:h-3.5 lg:w-3.5" strokeWidth={3.2} />
+    <span aria-hidden="true" className="absolute -right-1.5 -top-2 flex h-[19px] w-[19px] items-center justify-center rounded-full bg-[#156b55] text-white ring-2 ring-white dark:bg-primary dark:ring-surface lg:-right-2.5 lg:-top-2.5 lg:h-[22px] lg:w-[22px]">
+      <Check className="h-3 w-3 lg:h-3 lg:w-3" strokeWidth={3.2} />
     </span>
   );
   const qHead = (n: number | null, title: string, hint?: ReactNode, htmlFor?: string) => (
@@ -2200,21 +2214,25 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
       ))}
       {/* Any other number of days: type it or step it. */}
       <span className={cn("inline-flex items-center gap-1 rounded-full border bg-surface p-1 max-lg:col-span-3 max-lg:justify-between", [1, 2, 3, 5, 7, 14].includes(durationDays) ? "border-[#d6dde3] dark:border-border" : "border-[#156b55] ring-1 ring-[#156b55] dark:border-primary dark:ring-primary")}>
-        <button type="button" onClick={() => setDurationDays((d) => Math.max(1, d - 1))} disabled={durationDays <= 1} aria-label={L("One day less", "දිනයක් අඩුවෙන්", "ஒரு நாள் குறைவு")} className="flex h-8 w-8 items-center justify-center rounded-full text-[#13304a] transition-colors hover:bg-surface-secondary disabled:opacity-40 dark:text-accent"><Minus className="h-4 w-4" /></button>
+        <button type="button" onPointerDown={(e) => { e.preventDefault(); startHold(-1); }} onPointerUp={stopHold} onPointerLeave={stopHold} onPointerCancel={stopHold} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDurationDays((d) => Math.max(1, d - 1)); } }} disabled={durationDays <= 1} aria-label={L("One day less", "දිනයක් අඩුවෙන්", "ஒரு நாள் குறைவு")} className="flex h-9 w-9 touch-none select-none items-center justify-center rounded-full bg-[#eef6f2] text-[#156b55] transition-colors hover:bg-[#e2f0ea] disabled:opacity-40 dark:bg-primary/15 dark:text-primary"><Minus className="h-4 w-4" /></button>
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
-          min={1}
-          max={365}
-          value={durationDays}
+          pattern="[0-9]*"
+          maxLength={3}
+          value={daysText}
+          onFocus={(e) => e.target.select()}
           onChange={(e) => {
-            const n = Math.round(Number(e.target.value));
-            if (Number.isFinite(n) && n >= 1) setDurationDays(Math.min(365, n));
+            const text = e.target.value.replace(/\D/g, "").slice(0, 3);
+            setDaysText(text);
+            const n = Number(text);
+            if (text && n >= 1) setDurationDays(Math.min(365, n));
           }}
+          onBlur={() => setDaysText(String(durationDays))}
           aria-label={L("Number of days", "දින ගණන", "நாட்களின் எண்ணிக்கை")}
-          className="w-12 bg-transparent text-center text-[14px] font-semibold tabular-nums text-[#13304a] outline-none [appearance:textfield] dark:text-accent [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          className="h-9 w-14 rounded-lg border border-transparent bg-transparent text-center text-[15px] font-semibold tabular-nums text-[#13304a] outline-none focus:border-[#156b55] focus:bg-white dark:text-accent dark:focus:bg-surface"
         />
-        <button type="button" onClick={() => setDurationDays((d) => Math.min(365, d + 1))} disabled={durationDays >= 365} aria-label={L("One day more", "තවත් දිනයක්", "ஒரு நாள் அதிகம்")} className="flex h-8 w-8 items-center justify-center rounded-full text-[#13304a] transition-colors hover:bg-surface-secondary disabled:opacity-40 dark:text-accent"><Plus className="h-4 w-4" /></button>
+        <button type="button" onPointerDown={(e) => { e.preventDefault(); startHold(1); }} onPointerUp={stopHold} onPointerLeave={stopHold} onPointerCancel={stopHold} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setDurationDays((d) => Math.min(365, d + 1)); } }} disabled={durationDays >= 365} aria-label={L("One day more", "තවත් දිනයක්", "ஒரு நாள் அதிகம்")} className="flex h-9 w-9 touch-none select-none items-center justify-center rounded-full bg-[#eef6f2] text-[#156b55] transition-colors hover:bg-[#e2f0ea] disabled:opacity-40 dark:bg-primary/15 dark:text-primary"><Plus className="h-4 w-4" /></button>
         <span className="pr-2 text-[13px] text-accent-subtle">{L(durationDays === 1 ? "day" : "days", durationDays === 1 ? "දිනයක්" : "දින", durationDays === 1 ? "நாள்" : "நாட்கள்")}</span>
       </span>
     </div>
@@ -2331,8 +2349,7 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
   const phoneBody = (
     <div className="space-y-3.5 pb-1">
       <div className="relative isolate -mx-4 -mt-20 px-4 pb-2 pt-[calc(21vw)]" style={{ minHeight: "44.37vw" }}>
-        <img src={hcHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:hidden" />
-        <img src={petsCutoutArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[42%] max-w-[200px] select-none dark:block" />
+        <img src={hcHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:opacity-60" />
         <div className={language === "en" ? "pr-[44%]" : "pr-[38%]"}>
           <div className="flex items-center gap-[2.5vw]">
             <span aria-hidden="true" className="relative flex h-[min(12vw,52px)] w-[min(12vw,52px)] shrink-0 items-center justify-center">
@@ -2451,7 +2468,6 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
   );
 
   // ── Desktop layout (DUI) ──
-  const deskArt = "pointer-events-none absolute bottom-0 right-0 h-[146%] w-auto max-w-[62%] select-none object-contain object-right-bottom";
   const deskTile = (field: (typeof vitalRows)[number], i: number) => {
     const Icon = rowIcons[field.key];
     const on = activeVital === i;
@@ -2489,19 +2505,8 @@ export function SymptomReportPage({ embedded = false, petIdOverride, onBack }: {
       <button type="button" onClick={() => navigate("/pets?tab=pets")} className="flex w-fit min-h-[40px] items-center gap-2 py-2 pr-3 text-[15px] font-medium text-[#156b55] hover:underline dark:text-primary lg:-mt-[58px]">
         <ArrowLeft className="h-4 w-4" />{L("Back to Pets", "සුරතලුන් වෙත ආපසු", "செல்லப்பிராணிகளுக்குத் திரும்பு")}
       </button>
-      <section className="relative isolate">
-        <div className="desk-banner-bg relative isolate min-h-[156px] overflow-hidden rounded-[22px] bg-gradient-to-r from-[#e8f6ef] via-[#e6f5ee] to-[#dcf1e6] shadow-[0_6px_22px_rgba(14,59,67,0.07)] dark:from-surface dark:via-surface dark:to-surface-secondary">
-          <img src={hcDeskArt} alt="" aria-hidden="true" className={cn(deskArt, "-z-10 dark:opacity-60")} />
-          <div className="relative flex min-h-[156px] max-w-[60%] items-center gap-6 py-5 pl-7 pr-4">
-            <span aria-hidden="true" className="flex h-[100px] w-[100px] shrink-0 items-center justify-center rounded-full bg-[#d8efe3] text-[#156b55] dark:bg-primary/15 dark:text-primary"><PawPrint className="h-12 w-12" strokeWidth={2} /></span>
-            <div className="min-w-0">
-              <h1 className="text-[clamp(26px,2.1vw,34px)]/[1.15] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{L("Health Check", "සෞඛ්‍ය පරීක්ෂාව", "ஆரோக்கிய சோதனை")}</h1>
-              <p className="mt-2 max-w-[400px] text-[15px]/[1.55] text-[#3a5468] dark:text-accent-muted">{L("Answer a few questions about your pet's symptoms. Get personalized insights and care recommendations.", "ඔබේ සුරතලාගේ රෝග ලක්ෂණ ගැන ප්‍රශ්න කිහිපයකට පිළිතුරු දෙන්න. ඔබේ සුරතලාට ගැළපෙන අවබෝධයක් සහ රැකවරණ උපදෙස් ලබා ගන්න.", "உங்கள் செல்லப்பிராணியின் அறிகுறிகள் பற்றிய சில கேள்விகளுக்குப் பதிலளிக்கவும். தனிப்பட்ட நுண்ணறிவுகளையும் பராமரிப்புப் பரிந்துரைகளையும் பெறுங்கள்.")}</p>
-            </div>
-          </div>
-        </div>
-        <img src={hcDeskArt} alt="" aria-hidden="true" className={cn(deskArt, "[mask-image:linear-gradient(to_bottom,#000_31.9%,transparent_32.1%)] dark:opacity-60")} />
-      </section>
+      <LeafBanner as="h1" icon={<PawPrint className="h-10 w-10" strokeWidth={2} />} title={L("Health Check", "සෞඛ්‍ය පරීක්ෂාව", "ஆரோக்கிய சோதனை")}
+        subtitle={L("Answer a few questions about your pet's symptoms. Get personalized insights and care recommendations.", "ඔබේ සුරතලාගේ රෝග ලක්ෂණ ගැන ප්‍රශ්න කිහිපයකට පිළිතුරු දෙන්න. ඔබේ සුරතලාට ගැළපෙන අවබෝධයක් සහ රැකවරණ උපදෙස් ලබා ගන්න.", "உங்கள் செல்லப்பிராணியின் அறிகுறிகள் பற்றிய சில கேள்விகளுக்குப் பதிலளிக்கவும். தனிப்பட்ட நுண்ணறிவுகளையும் பராமரிப்புப் பரிந்துரைகளையும் பெறுங்கள்.")} />
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-4">
@@ -3070,8 +3075,7 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
     <div className="space-y-3.5">
       {/* The health check page's own hero (hc-hero-kk under the floating header), titled for the result */}
       <div className="relative isolate -mx-4 -mt-20 px-4 pb-2 pt-[21vw]" style={{ minHeight: "44.37vw" }}>
-        <img src={hcHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:hidden" />
-        <img src={petsCutoutArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[42%] max-w-[200px] select-none dark:block" />
+        <img src={hcHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:opacity-60" />
         <div className={language === "en" ? "pr-[44%]" : "pr-[40%]"}>
           <div className="flex items-center gap-[2.5vw]">
             <span aria-hidden="true" className="relative flex h-[min(12vw,52px)] w-[min(12vw,52px)] shrink-0 items-center justify-center">
@@ -3133,7 +3137,7 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
         <section role="alert" className="rounded-2xl border border-danger/40 bg-danger-light p-3.5">
           <p className="flex items-center gap-2 text-[15px] font-bold text-danger-fg"><AlertTriangle className="h-5 w-5 shrink-0" />{pickLang("Contact a vet today", "අදම පශු වෛද්‍යවරයෙකු අමතන්න", "இன்றே கால்நடை மருத்துவரைத் தொடர்பு கொள்ளுங்கள்")}</p>
           <p className="mt-1 text-[13px] text-danger-fg">{flagLabels.join(" · ")}</p>
-          <Button className="mt-2.5 h-auto min-h-10 w-full whitespace-normal rounded-full bg-danger py-2 text-[13.5px] leading-snug text-white hover:bg-danger-fg" onClick={() => navigate("/pets?tab=clinics")}><MapPin />{pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்")}</Button>
+          <Button className="mt-2.5 h-auto min-h-10 w-full whitespace-normal rounded-full bg-danger py-2 text-[13.5px] leading-snug text-white hover:bg-danger-fg dark:hover:bg-[#b91c1c]" onClick={() => navigate("/pets?tab=clinics")}><MapPin />{pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்")}</Button>
         </section>
       )}
 
@@ -3241,19 +3245,8 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
           <button type="button" onClick={() => (onBack ? onBack() : navigate(`/pets/profile/${pet.id}`))} className="flex w-fit min-h-[40px] items-center gap-2 py-2 pr-3 text-[15px] font-medium text-[#156b55] hover:underline dark:text-primary lg:-mt-[58px]">
             <ArrowLeft className="h-4 w-4" />{pickLang("Back", "ආපසු", "பின்")}
           </button>
-          <section className="relative isolate">
-            <div className="desk-banner-bg relative isolate min-h-[140px] overflow-hidden rounded-[22px] bg-gradient-to-r from-[#e8f6ef] via-[#e6f5ee] to-[#dcf1e6] shadow-[0_6px_22px_rgba(14,59,67,0.07)] dark:from-surface dark:via-surface dark:to-surface-secondary">
-              <img src={hcDeskArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-[146%] w-auto max-w-[62%] select-none object-contain object-right-bottom dark:opacity-60" />
-              <div className="relative flex min-h-[140px] max-w-[60%] items-center gap-5 py-5 pl-7 pr-4">
-                <span aria-hidden="true" className="flex h-[84px] w-[84px] shrink-0 items-center justify-center rounded-full bg-[#d8efe3] text-[#156b55] dark:bg-primary/15 dark:text-primary"><CircleCheck className="h-11 w-11" strokeWidth={2} /></span>
-                <div className="min-w-0">
-                  <h1 className="text-[clamp(24px,1.9vw,32px)]/[1.15] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{pickLang("Health Check Result", "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය", "சுகாதாரச் சோதனை முடிவு")}</h1>
-                  <p className="mt-2 max-w-[420px] text-[15px]/[1.55] text-[#3a5468] dark:text-accent-muted">{pickLang("Here's the result of your pet's health check.", "ඔබේ සුරතලාගේ සෞඛ්‍ය පරීක්ෂාවේ ප්‍රතිඵලය මෙන්න.", "உங்கள் செல்லப்பிராணியின் சுகாதாரச் சோதனை முடிவு இதோ.")}</p>
-                </div>
-              </div>
-            </div>
-            <img src={hcDeskArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 h-[146%] w-auto max-w-[62%] select-none object-contain object-right-bottom [mask-image:linear-gradient(to_bottom,#000_31.9%,transparent_32.1%)] dark:opacity-60" />
-          </section>
+          <LeafBanner as="h1" icon={<CircleCheck className="h-10 w-10" strokeWidth={2} />} title={pickLang("Health Check Result", "සෞඛ්‍ය පරීක්ෂා ප්‍රතිඵලය", "சுகாதாரச் சோதனை முடிவு")}
+            subtitle={pickLang("Here's the result of your pet's health check.", "ඔබේ සුරතලාගේ සෞඛ්‍ය පරීක්ෂාවේ ප්‍රතිඵලය මෙන්න.", "உங்கள் செல்லப்பிராணியின் சுகாதாரச் சோதனை முடிவு இதோ.")} />
         </>
       )}
 
@@ -3338,7 +3331,7 @@ export function PredictionResultPage({ embedded = false, petIdOverride, onBack }
                   <p className="text-[16px] font-bold text-danger-fg">{pickLang("Contact a vet today", "අදම පශු වෛද්‍යවරයෙකු අමතන්න", "இன்றே கால்நடை மருத்துவரைத் தொடர்பு கொள்ளுங்கள்")}</p>
                   <p className="mt-1 text-sm text-danger-fg/90">{pickLang("You reported signs that can mean an emergency:", "ඔබ හදිසි තත්ත්වයක් අදහස් විය හැකි ලක්ෂණ වාර්තා කළා:", "அவசர நிலையைக் குறிக்கக்கூடிய அறிகுறிகளை நீங்கள் தெரிவித்தீர்கள்:")}</p>
                   <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm font-medium text-danger-fg">{flagLabels.map((f) => <li key={f}>{f}</li>)}</ul>
-                  <Button className="mt-3 h-10 w-full rounded-full bg-danger text-white hover:bg-danger-fg max-sm:h-auto max-sm:min-h-10 max-sm:whitespace-normal max-sm:py-2 max-sm:text-center max-sm:leading-snug" onClick={() => navigate("/pets?tab=clinics")}><MapPin />{pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்")}</Button>
+                  <Button className="mt-3 h-10 w-full rounded-full bg-danger text-white hover:bg-danger-fg dark:hover:bg-[#b91c1c] max-sm:h-auto max-sm:min-h-10 max-sm:whitespace-normal max-sm:py-2 max-sm:text-center max-sm:leading-snug" onClick={() => navigate("/pets?tab=clinics")}><MapPin />{pickLang("Find a vet now", "දැන්ම පශු වෛද්‍යවරයෙකු සොයන්න", "இப்போதே கால்நடை மருத்துவரைக் கண்டறியவும்")}</Button>
                 </div>
               </div>
             </section>

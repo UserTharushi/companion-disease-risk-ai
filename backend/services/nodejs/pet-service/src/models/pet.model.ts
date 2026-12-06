@@ -16,6 +16,8 @@ const PetSchema = new Schema<PetDocument>(
     // When ageYears was entered. The age shown is ageYears plus the time since,
     // so a pet added as "4 years" is 5 a year later (see currentAge in the routes).
     ageSetAt: { type: Date },
+    // Optional date of birth (YYYY-MM-DD). When set, the age is counted from it.
+    dateOfBirth: { type: String },
     weightKg: { type: Number, required: true },
     sex:      { type: String, enum: ["male", "female"], required: true },
     neutered: { type: Boolean, default: false },

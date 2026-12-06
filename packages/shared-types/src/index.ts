@@ -31,6 +31,8 @@ export interface Pet {
   species: PetSpecies;
   breed: string;
   ageYears: number;
+  /** Date of birth (YYYY-MM-DD) when the owner gave one; the age is then counted from it. */
+  dateOfBirth?: string;
   weightKg: number;
   sex: PetSex;
   neutered: boolean;

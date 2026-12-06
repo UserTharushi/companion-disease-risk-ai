@@ -171,14 +171,14 @@ export function PhoneOrders({ orders, locale, onPay, onShowPayInfo, onChanged, o
                         const current = done && !STEPS[i + 1]?.reached.includes(o.status);
                         return (
                           <li key={s.key} className="flex min-w-0 flex-1 flex-col items-center text-center">
-                            <span className="flex w-full items-center">
+                            <span className="flex h-8 w-full items-center">
                               <span className={cn("h-[3px] flex-1", i === 0 ? "invisible" : done ? "bg-[#156b55] dark:bg-primary" : "bg-[#d5e2dd] dark:bg-border")} />
-                              <span className={cn("flex shrink-0 items-center justify-center rounded-full", current && o.status !== "delivered" ? "h-7 w-7 bg-[#156b55] text-white ring-4 ring-[#156b55]/15 dark:bg-primary" : done ? "h-5 w-5 bg-[#156b55] text-white dark:bg-primary" : "h-5 w-5 bg-[#cfd8de] text-white dark:bg-border-strong")}>
+                              <span className={cn("flex shrink-0 items-center justify-center rounded-full", current && o.status !== "delivered" ? "h-7 w-7 bg-[#156b55] text-white shadow-[0_3px_8px_rgba(21,107,85,0.35)] dark:bg-primary" : done ? "h-5 w-5 bg-[#156b55] text-white dark:bg-primary" : "h-5 w-5 bg-[#cfd8de] text-white dark:bg-border-strong")}>
                                 {current && o.status !== "delivered" ? <Icon className="h-3.5 w-3.5" /> : <Check className="h-3 w-3" strokeWidth={3} />}
                               </span>
                               <span className={cn("h-[3px] flex-1", i === STEPS.length - 1 ? "invisible" : STEPS[i + 1].reached.includes(o.status) ? "bg-[#156b55] dark:bg-primary" : "bg-[#d5e2dd] dark:bg-border")} />
                             </span>
-                            <span className={cn("mt-1 px-0.5 text-[10.5px] leading-tight", current ? "font-semibold text-[#156b55] dark:text-primary" : "text-[#3a5468] dark:text-accent-subtle")}>{tr(s.key)}</span>
+                            <span className={cn("mt-0.5 px-0.5 text-[10.5px] leading-tight", current ? "font-semibold text-[#156b55] dark:text-primary" : "text-[#3a5468] dark:text-accent-subtle")}>{tr(s.key)}</span>
                           </li>
                         );
                       })}

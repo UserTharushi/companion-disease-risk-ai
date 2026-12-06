@@ -146,7 +146,7 @@ export function PhoneClinicDetails({ clinic, photos, onOpenPhoto, vetPhoto, book
       {tab === "overview" && (
         <div className="space-y-4">
           <section className="relative isolate bg-[#f0faf7] dark:bg-surface-tertiary overflow-hidden rounded-[24px] shadow-[0_6px_20px_rgba(14,59,67,0.06)]" style={{ minHeight: "calc((100vw - 32px) * 0.3266)" }}>
-            <img src={aboutArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-auto w-full select-none dark:hidden" />
+            <img src={aboutArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-auto w-full select-none dark:opacity-60" />
             <div className="absolute inset-0 -z-20 hidden bg-surface-tertiary dark:block" />
             <div className="flex gap-2.5 py-3.5 pl-3.5 pr-[40%]">
               <Hospital aria-hidden="true" className="mt-0.5 h-6 w-6 shrink-0 text-[#156b55] dark:text-primary" strokeWidth={1.8} />

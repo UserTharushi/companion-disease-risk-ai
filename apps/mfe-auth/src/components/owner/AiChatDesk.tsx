@@ -3,10 +3,9 @@ import {
   ArrowRight, ChevronRight, CircleHelp, Clock, HeartPulse, Heart, MessageCircleMore, MessageSquareDashed, Phone,
   ShieldCheck, Sparkles, Stethoscope, Syringe, Trash2, TriangleAlert, type LucideIcon,
 } from "lucide-react";
+import { LeafBanner } from "./OwnerDesk";
 import { cn } from "../../lib/utils";
 import { SolidPaw } from "../ui/solid-paw";
-import bannerArt from "../../assets/images/ai-banner-art.webp";
-import helpScript from "../../assets/images/ai-help-script.webp";
 import chatCat from "../../assets/images/chat-cat.webp";
 import chatDog from "../../assets/images/chat-dog.webp";
 
@@ -29,25 +28,9 @@ function HousePlus({ className }: { className?: string }) {
   );
 }
 
-/** Full-bleed photo with the design's wave along the bottom; from xl it starts at the top of the page. */
-export function AiChatBanner({ tr, latin }: { tr: Tr; latin: boolean }) {
-  return (
-    <section className="relative isolate aspect-[961/332] min-h-[220px] overflow-hidden max-xl:rounded-[22px] xl:-ml-8 xl:-mt-[76px]">
-      <img src={bannerArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-right dark:brightness-[0.5]" />
-      <div className="absolute bottom-[12%] left-[4.9%] top-[30%] flex w-[45%] flex-col justify-center">
-        <div className="flex items-center gap-[clamp(14px,1.8vw,30px)]">
-          <span className="flex h-[clamp(58px,5.5vw,92px)] w-[clamp(58px,5.5vw,92px)] shrink-0 items-center justify-center rounded-[26%] bg-gradient-to-br from-[#0b5560] via-[#0c5f5f] to-[#156b55] text-white shadow-[0_8px_20px_rgba(11,85,96,0.28)]">
-            <MessageCircleMore className="h-[58%] w-[58%]" strokeWidth={1.7} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-[clamp(26px,2.75vw,46px)]/[1.1] font-extrabold tracking-tight text-[#0c2447] [overflow-wrap:anywhere] dark:text-white">{tr("navAiChat")}</h2>
-            <p className={cn("mt-1.5 font-medium text-[#16315a] dark:text-white/90", latin ? "max-w-[13.4em] text-[clamp(14px,1.24vw,21px)]/[1.34]" : "text-[clamp(13px,1vw,17px)]/[1.45]")}>{tr("aiChatTagline")}</p>
-          </div>
-        </div>
-        {latin && <img src={helpScript} alt="" aria-hidden="true" className="ml-[30%] mt-[1.5%] w-[clamp(120px,15vw,252px)] select-none dark:brightness-[2.4]" />}
-      </div>
-    </section>
-  );
+/** The Overview's leafy banner, titled AI Chat (all owner desktop pages share it). */
+export function AiChatBanner({ tr }: { tr: Tr; latin: boolean }) {
+  return <LeafBanner icon={<MessageCircleMore className="h-9 w-9" strokeWidth={1.8} />} title={tr("navAiChat")} subtitle={tr("aiChatTagline")} fit />;
 }
 
 export function ChatSectionTitle({ icon: Icon, children, action }: { icon: LucideIcon; children: ReactNode; action?: ReactNode }) {

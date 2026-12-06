@@ -378,7 +378,7 @@ export function AppShell<T extends string>({
                   <span key={active ? "on" : "off"} className={cn(active && "anim-tab-fab", "absolute -top-5 left-1/2 flex h-[58px] w-[58px] -translate-x-1/2 flex-col items-center justify-center gap-0.5 rounded-full bg-gradient-to-br from-[#25a882] to-[#156b55] text-white shadow-[0_8px_18px_rgba(17,115,101,0.38)] ring-4 ring-[#eef7f3] transition-transform active:scale-95 dark:from-primary dark:to-primary dark:ring-background", active && "from-[#1b7a66] to-[#0f5545]")}>
                     <item.icon className="h-[19px] w-[19px]" strokeWidth={2} />
                     <span className={cn("line-clamp-2 text-center font-semibold leading-[1.1]", language === "en" ? "max-w-[54px] text-[9.5px]" : "max-w-[54px] text-[9px]")}>{item.shortLabel ?? item.label}</span>
-                    {item.badge ? <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{item.badge}</span> : null}
+                    {item.badge ? <span className="absolute -right-1 -top-1 min-w-[18px] rounded-full bg-[#dc2626] px-1 text-center text-xs font-bold leading-[18px] text-white">{item.badge}</span> : null}
                   </span>
                 </button>
               );
@@ -396,7 +396,7 @@ export function AppShell<T extends string>({
                 {active && !floating && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
                 <span key={active ? "on" : "off"} className={cn("relative", active && "anim-tab-pop")}>
                   <item.icon className={floating ? "h-[19px] w-[19px]" : "h-[22px] w-[22px]"} strokeWidth={active ? 2.25 : 1.75} />
-                  {item.badge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{item.badge}</span> : null}
+                  {item.badge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-[#dc2626] px-1 text-center text-xs font-bold leading-[18px] text-white">{item.badge}</span> : null}
                 </span>
                 <span key={active ? "l-on" : "l-off"} className={cn("max-w-full truncate", active && "anim-tab-label")}>{item.shortLabel ?? item.label}</span>
               </button>
@@ -413,7 +413,7 @@ export function AppShell<T extends string>({
               {overflowActive && !floating && <span className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-primary" />}
               <span className="relative">
                 <MoreHorizontal className={floating ? "h-[19px] w-[19px]" : "h-[22px] w-[22px]"} />
-                {overflowBadge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-danger px-1 text-center text-xs font-bold leading-[18px] text-white">{overflowBadge}</span> : null}
+                {overflowBadge ? <span className="absolute -right-2.5 -top-1.5 min-w-[18px] rounded-full bg-[#dc2626] px-1 text-center text-xs font-bold leading-[18px] text-white">{overflowBadge}</span> : null}
               </span>
               <span key={overflowActive ? "l-on" : "l-off"} className={cn(overflowActive && "anim-tab-label")}>{tr("moreNav")}</span>
             </button>

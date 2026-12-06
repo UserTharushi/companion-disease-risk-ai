@@ -2,6 +2,7 @@ import { Router, type Request, type Response, type NextFunction } from "express"
 import {
   ANNOUNCEMENT_PHOTO_MAX,
   AnnouncementModel,
+  type AnnouncementDocument,
   ApprovalModel,
   AuditModel,
   TICKET_CATEGORIES,
@@ -17,6 +18,44 @@ import {
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || "http://localhost:4001";
 const SERVICE_KEY = process.env.SERVICE_KEY || "internal-dev-key";
 const NOTIFICATION_SERVICE_URL = process.env.NOTIFICATION_SERVICE_URL || "http://localhost:4004";
+const AGENT_SERVICE_URL = (process.env.AGENT_SERVICE_URL || "http://localhost:8002").replace(/\/$/, "");
+
+/**
+ * Sinhala / Tamil copies of an announcement (admins write in one language; readers see theirs).
+ * Runs in the background after publishing, and again (at most hourly) for an announcement that
+ * still has none, so a slow or unavailable AI service never blocks the admin or the dashboards.
+ */
+const translating = new Set<string>();
+async function translateAnnouncement(doc: AnnouncementDocument): Promise<void> {
+  const id = String(doc._id);
+  if (translating.has(id)) return;
+  translating.add(id);
+  try {
+    await AnnouncementModel.updateOne({ _id: doc._id }, { $set: { translationTriedAt: new Date().toISOString() } });
+    const res = await fetch(`${AGENT_SERVICE_URL}/translate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-service-key": SERVICE_KEY },
+      // The default "Announcement" title is shown as the translated label instead.
+      body: JSON.stringify({ title: doc.title === "Announcement" ? "" : doc.title, body: doc.body }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) return;
+    const json = (await res.json()) as { data?: AnnouncementDocument["translations"] };
+    if (json.data && (json.data.si || json.data.ta)) {
+      await AnnouncementModel.updateOne({ _id: doc._id }, { $set: { translations: json.data } });
+    }
+  } catch {
+    /* AI service unreachable: the original text is shown; retried later */
+  } finally {
+    translating.delete(id);
+  }
+}
+
+function needsTranslation(doc: AnnouncementDocument): boolean {
+  if (doc.translations && (doc.translations.si || doc.translations.ta)) return false;
+  if (!doc.translationTriedAt) return true;
+  return Date.now() - new Date(doc.translationTriedAt).getTime() > 60 * 60 * 1000;
+}
 
 export const approvalRouter = Router();
 export const ticketRouter = Router();
@@ -362,6 +401,9 @@ announcementRouter.get("/", async (req, res, next) => {
       .map(toAnnouncement)
       // expiresAt is always set (see effectiveExpiry), so nothing lingers.
       .filter((a) => wantsAll || a.expiresAt > now);
+    for (const doc of docs) {
+      if (doc.active && effectiveExpiry(doc) > now && needsTranslation(doc)) void translateAnnouncement(doc);
+    }
     res.json({ success: true, data: rows });
   } catch (err) {
     next(err);
@@ -404,6 +446,7 @@ announcementRouter.post("/", requireAdmin, async (req, res, next) => {
       expiresAt: expiry ?? effectiveExpiry({ publishedAt }),
       photo: typeof photo === "string" && photo ? photo : undefined,
     });
+    void translateAnnouncement(doc);
     res.status(201).json({ success: true, data: toAnnouncement(doc) });
   } catch (err) {
     next(err);

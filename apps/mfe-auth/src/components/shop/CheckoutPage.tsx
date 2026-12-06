@@ -9,6 +9,7 @@ import {
   House, MapPin, Minus, NotebookPen, PawPrint, Pencil, Phone, Plus, ShieldCheck, ShoppingBag, ShoppingCart, Store, Tag, Trash2, Truck, UploadCloud, User, X,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { LeafBanner } from "../owner/OwnerDesk";
 import { MAX_PER_ITEM, useCart } from "../../lib/cart";
 import { useWishlist } from "../../lib/wishlist";
 import { resizeImageFile } from "../../lib/image";
@@ -33,7 +34,6 @@ import confirmHeroArt from "../../assets/images/confirm-hero-kk.webp";
 import successArt from "../../assets/images/success-art-kk.webp";
 import { StatusPill } from "./ShopUI";
 import { PhoneArtHero } from "../ui/phone-art-hero";
-import cartDeskArt from "../../assets/images/cart-desk-art.webp";
 
 type Step = 1 | 2 | 3 | 4;
 type Method = "bank_transfer" | "card";
@@ -367,23 +367,12 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
             and the banner is the design's own art (hearts, paws, hills). The design cuts the dog's head off at the top
             edge; the art (made by scratchpad `mui/comp_cart.py`) adds the rest of the head from `pets-cutout.png`, so the
             banner is clipped only at its sides and bottom and the head rises over the top edge. */}
-        <section style={{ clipPath: "inset(-90px 0 0 0 round 0 0 24px 24px)" }} className="desk-banner-bg relative isolate flex min-h-[clamp(176px,12.4vw,200px)] items-center rounded-[24px] bg-gradient-to-r from-[#f1f9f5] via-[#ebf7f1] to-[#dff3ea] shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:from-surface dark:via-surface dark:to-surface-secondary lg:-mt-[44px]">
-          <img src={cartDeskArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-[120.8%] w-auto max-w-[68%] select-none object-cover object-right-bottom [mask-image:linear-gradient(to_right,transparent,black_14%)] dark:opacity-55 max-xl:h-auto max-xl:w-[56%] max-xl:max-w-none" />
-          <div className="absolute left-0 top-0 flex">
-            <button type="button" onClick={() => navigate("/pets?tab=shop")} className="inline-flex h-[46px] items-center gap-2.5 rounded-br-[22px] pb-1 pl-1 pr-6 text-[17px] font-medium text-[#13304a] hover:text-[#156b55] dark:text-accent bg-[#f2f9f7] dark:bg-surface-secondary">
-              <ArrowLeft className="h-5 w-5" />{tr("ctBack")}
-            </button>
-            <span aria-hidden="true" className="h-[22px] w-[22px] [background:radial-gradient(circle_at_100%_100%,transparent_21.5px,#f2f9f7_22px)] dark:[background:radial-gradient(circle_at_100%_100%,transparent_21.5px,rgb(var(--color-surface-secondary))_22px)]" />
-          </div>
-          <span aria-hidden="true" className="absolute left-0 top-[46px] h-[22px] w-[22px] [background:radial-gradient(circle_at_100%_100%,transparent_21.5px,#f2f9f7_22px)] dark:[background:radial-gradient(circle_at_100%_100%,transparent_21.5px,rgb(var(--color-surface-secondary))_22px)]" />
-          <div className="flex max-w-[56%] items-center gap-6 pb-5 pl-7 pr-3 pt-[58px] max-xl:max-w-[48%] max-xl:gap-4 max-xl:pl-5">
-            <span aria-hidden="true" className="flex h-[80px] w-[80px] shrink-0 items-center justify-center rounded-[20px] bg-gradient-to-br from-[#25a882] to-[#156b55] text-white shadow-[0_8px_18px_rgba(17,96,74,0.28)]"><ShoppingCart className="h-10 w-10" strokeWidth={2} /></span>
-            <div className="min-w-0">
-              <h1 className="text-[clamp(26px,2.1vw,34px)]/[1.15] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{tr("coYourCart")}</h1>
-              <p className="mt-1.5 text-[16px]/[1.4] text-[#3a5468] dark:text-accent-muted">{tr("ctSub")}</p>
-            </div>
-          </div>
-        </section>
+        <div>
+          <button type="button" onClick={() => navigate("/pets?tab=shop")} className="inline-flex min-h-[40px] items-center gap-2.5 py-2 pr-3 text-[16px] font-medium text-[#13304a] hover:text-[#156b55] dark:text-accent lg:-mt-[53px]">
+            <ArrowLeft className="h-5 w-5" />{tr("ctBack")}
+          </button>
+          <LeafBanner as="h1" icon={<ShoppingCart className="h-10 w-10" strokeWidth={2} />} title={tr("coYourCart")} subtitle={tr("ctSub")} />
+        </div>
 
         {error ? <p role="alert" className="rounded-xl bg-danger-light px-4 py-3 text-sm text-danger-fg">{error}</p> : null}
 
@@ -760,17 +749,8 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
       const text = [settings.bankName, settings.accountName, settings.accountNumber, settings.branch].filter(Boolean).join("\n");
       try { await navigator.clipboard.writeText(text); toast({ title: tr("cdCopied"), variant: "success" }); } catch { toast({ title: tr("actionFailed"), variant: "error" }); }
     };
-    const banner = (Icon: typeof Truck, title: string, sub: string, compact?: boolean) => (
-      <section style={{ clipPath: "inset(-90px 0 0 0 round 24px)" }} className={cn("desk-banner-bg relative isolate flex items-center rounded-[24px] bg-gradient-to-r from-[#f1f9f5] via-[#ebf7f1] to-[#dff3ea] shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:from-surface dark:via-surface dark:to-surface-secondary", compact ? "min-h-[clamp(112px,7.8vw,130px)]" : "h-[clamp(106px,7.3vw,122px)]")}>
-        <img src={cartDeskArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-[134%] w-auto max-w-[60%] select-none object-cover object-right-bottom [mask-image:linear-gradient(to_right,transparent,black_14%)] dark:opacity-55 max-xl:max-w-[50%]" />
-        <div className="flex max-w-[56%] items-center gap-6 py-2.5 pl-8 pr-3 max-xl:max-w-[50%] max-xl:gap-4 max-xl:pl-5">
-          <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center rounded-[20px] bg-[#d6efe4] text-[#156b55] dark:bg-primary/15 dark:text-primary", compact ? "h-[76px] w-[76px] rounded-full" : "h-[88px] w-[88px] rounded-[22px]")}><Icon className={compact ? "h-10 w-10" : "h-12 w-12"} strokeWidth={2} /></span>
-          <div className="min-w-0">
-            <h1 className="text-[clamp(25px,2vw,33px)]/[1.15] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{title}</h1>
-            <p className="mt-1 text-[16px]/[1.4] text-[#3a5468] max-2xl:text-[15px] dark:text-accent-muted">{sub}</p>
-          </div>
-        </div>
-      </section>
+    const banner = (Icon: typeof Truck, title: string, sub: string, _compact?: boolean) => (
+      <LeafBanner as="h1" icon={<Icon className="h-10 w-10" strokeWidth={2} />} title={title} subtitle={sub} />
     );
     const backTop = (text: string, onClick: () => void) => (
       <button type="button" onClick={onClick} className="inline-flex min-h-[40px] items-center gap-2.5 py-2 pr-3 text-[16px] font-medium text-[#13304a] hover:text-[#156b55] dark:text-accent lg:-mt-[53px]">
@@ -1470,7 +1450,7 @@ function OrderPlaced({ order, settings, cancelled }: { order: ShopOrder; setting
           <p className="mt-1 text-[13.5px] font-medium text-[#3a5468] dark:text-accent">{tr("kkThanksShopping")}</p>
           <p className="mx-auto mt-0.5 max-w-[22rem] text-[12.5px]/[1.4] text-[#3a5468] dark:text-accent-muted">{tr(kind === "confirmed" ? "shPlacedConfirmedDesc" : kind === "receipt" ? "shPlacedReceiptDesc" : "shPlacedPayDesc")}</p>
         </div>
-        <img src={successArt} alt="" aria-hidden="true" className="-mx-4 block w-[calc(100%+32px)] max-w-none select-none dark:hidden" />
+        <img src={successArt} alt="" aria-hidden="true" className="-mx-4 block w-[calc(100%+32px)] max-w-none select-none dark:opacity-60" />
 
         <section className={box}>
           <div className="flex items-center gap-3">

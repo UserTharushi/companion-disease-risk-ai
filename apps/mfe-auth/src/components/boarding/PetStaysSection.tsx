@@ -21,7 +21,7 @@ import { ClinicMap } from "../ClinicMap";
 import { FEATURE_ICONS, HousePaw, PlaceCover, PlaceRow, SolidHousePaw, useTr } from "./BoardingUI";
 import { SortMenu } from "../ui/sort-menu";
 import { SelectField } from "../ui/select-field";
-import { ReviewDialog, StayDialog, loadTripDates, saveTripDates, type PetOption } from "./StayDialogs";
+import { ReviewDialog, StayDialog, loadTripDates, saveTripDates, stayLength, type PetOption } from "./StayDialogs";
 import {
   daysUntil, deleteStay, directionsLink, geocodeTown, getPlace, listMyStays, searchExternal, searchPlaces, updateStay,
   type BoardingFeature, type BoardingPlace, type BoardingPlaceDetail, type BoardingReview, type ExternalBoardingPlace, type PetStay,
@@ -32,7 +32,6 @@ import staysHeroArt from "../../assets/images/stays-hero-kk.webp";
 import { DateField } from "../ui/date-field";
 import { formatTime, openStatus } from "../../lib/opening-hours";
 import { PhoneArtHero } from "../ui/phone-art-hero";
-import staysDeskArt from "../../assets/images/stays-desk-art.webp";
 import { loadPetVaccinations } from "./pet-vaccinations";
 import { PhoneStaySummary } from "./PhoneStaySummary";
 
@@ -930,27 +929,10 @@ function MyStays({
  *  dog's head rises over its top edge (a masked second copy; 27.6% of the art sits above the card). */
 function MyStaysBanner({ onBack }: { onBack: () => void }) {
   const { tr } = useTr();
-  const art = "pointer-events-none absolute bottom-0 right-0 h-auto w-[min(860px,64%)] max-w-none select-none";
   return (
-    <div className="mb-4 lg:-mt-[60px]">
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 py-1.5 text-[15px] font-medium text-[#13304a] hover:text-[#156b55] dark:text-accent-muted dark:hover:text-primary"><ChevronLeft className="h-4 w-4" />{tr("msBack")}</button>
-      {/* The card is exactly as tall as the art below the dog's head (72.6% of it) and the gap above it exactly the
-          head (27.4%), worked out from the art's width so the head is never cut or floating: art = min(860px, 64%)
-          wide at 1031 × 240. Both paddings / margins in % resolve against the width. */}
-      <section className="relative isolate" style={{ marginTop: "min(54.9px, 4.08%)" }}>
-        <div className="desk-banner-bg relative isolate flex overflow-hidden rounded-[26px] bg-gradient-to-r from-[#eef8f3] via-[#e6f5ee] to-[#dff2e9] shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:from-surface dark:via-surface dark:to-surface-secondary">
-          <img src={staysDeskArt} alt="" aria-hidden="true" className={cn(art, "-z-10 dark:opacity-55")} />
-          <span aria-hidden="true" className="w-0 shrink-0" style={{ paddingTop: "min(145.3px, 10.82%)" }} />
-          <div className="flex max-w-[50%] items-center gap-6 py-3 pl-6 pr-2">
-            <span aria-hidden="true" className="flex h-[78px] w-[78px] shrink-0 items-center justify-center rounded-[22px] bg-[#d6efe4] text-[#156b55] dark:bg-primary/15 dark:text-primary"><SolidHousePaw className="h-11 w-11" /></span>
-            <div className="min-w-0">
-              <h2 className="text-[clamp(26px,2.2vw,34px)]/[1.15] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{tr("msTitle")}</h2>
-              <p className="mt-1.5 text-[15px]/[1.4] text-[#3a5468] dark:text-accent-muted">{tr("msSub")}</p>
-            </div>
-          </div>
-        </div>
-        <img src={staysDeskArt} alt="" aria-hidden="true" className={cn(art, "[mask-image:linear-gradient(to_bottom,#000_27.4%,transparent_27.6%)] dark:opacity-55")} />
-      </section>
+    <div className="mb-4">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 py-1.5 text-[15px] font-medium text-[#13304a] hover:text-[#156b55] dark:text-accent-muted dark:hover:text-primary lg:-mt-[58px]"><ChevronLeft className="h-4 w-4" />{tr("msBack")}</button>
+      <LeafBanner icon={<SolidHousePaw className="h-10 w-10" />} title={tr("msTitle")} subtitle={tr("msSub")} />
     </div>
   );
 }
@@ -991,7 +973,7 @@ function StayDetailsDialog({ stay, pet, locale, onClose, onOpenPlace, onReview }
             <dl className="mt-2 divide-y divide-border">
               {row(tr("bdCheckIn"), fmt(stay.checkIn))}
               {row(tr("bdCheckOut"), fmt(stay.checkOut))}
-              {row(tr("msNightsLabel"), stay.nights)}
+              {row(tr("msNightsLabel"), stayLength(stay.nights, tr))}
               {row(tr("bdTripChecklist"), tr("msChecklistDone").replace("{n}", String(stay.checklist.length)).replace("{t}", String(CHECKLIST_ITEMS.length)))}
             </dl>
             <div className="mt-3">

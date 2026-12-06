@@ -85,16 +85,17 @@ export function NotificationCenter() {
   }
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div className="relative mr-0.5 sm:mr-1.5" ref={containerRef}>
       <button
         onClick={() => setOpen((value) => !value)}
         className="relative flex h-9 w-9 items-center justify-center rounded-full text-accent-subtle transition-colors hover:bg-surface-tertiary hover:text-accent"
-        aria-label={tr("notificationsLabel")}
+        aria-label={unreadCount > 0 ? `${tr("notificationsLabel")} (${unreadCount})` : tr("notificationsLabel")}
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger-fg px-1 text-xs font-semibold text-white">
-            {unreadCount > 9 ? "9+" : unreadCount}
+          // The real count (up to 99+) in a badge sized for two or three digits, ringed so it stands off the bell.
+          <span aria-hidden="true" className="absolute -right-2 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#dc2626] px-1.5 text-[11px] font-bold leading-none tabular-nums text-white ring-2 ring-white dark:ring-surface">
+            {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>

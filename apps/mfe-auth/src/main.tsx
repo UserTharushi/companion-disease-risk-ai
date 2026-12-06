@@ -5,6 +5,10 @@ import { ConfirmHost } from "./components/ConfirmHost";
 import App from "./App";
 import { Toaster } from "./components/Toaster";
 import { TooltipProvider } from "./components/ui/tooltip";
+// Sinhala / Tamil fonts bundled with the app (variable, every weight 100-900), so headings are bold on every
+// phone: with Google's copy a slow or blocked font request left phones on their own one-weight system font.
+import "@fontsource-variable/noto-sans-sinhala";
+import "@fontsource-variable/noto-sans-tamil";
 import "./index.css";
 import "./lib/theme"; // initialize theme on load
 import { installSessionGuard } from "./lib/session-guard";

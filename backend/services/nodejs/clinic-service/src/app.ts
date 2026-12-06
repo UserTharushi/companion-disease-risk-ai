@@ -10,6 +10,7 @@ import { inquiryRouter } from "./routes/inquiry.routes";
 import { accessRouter } from "./routes/access.routes";
 import { boardingRouter } from "./routes/boarding.routes";
 import { shopRouter } from "./routes/shop.routes";
+import { timeOffRouter } from "./routes/timeoff.routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { seedClinicData, migrateInquiryThreads } from "./models/clinic.models";
 
@@ -55,6 +56,7 @@ connectMongoWithFallback();
 
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "clinic-service" }));
 // Reviews first: "/reviews/..." must not be taken for a clinic id.
+app.use("/api/clinics",      timeOffRouter);
 app.use("/api/clinics",      clinicReviewRouter);
 app.use("/api/clinics",      clinicRouter);
 app.use("/api/appointments", appointmentRouter);

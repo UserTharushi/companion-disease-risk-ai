@@ -755,7 +755,7 @@ export function AdminDashboardPage() {
   // ── Veterinarian management ──
   async function handleAddVeterinarian() {
     const required = [
-      vetDraft.doctorRegistrationNumber, vetDraft.name, vetDraft.age, vetDraft.email,
+      vetDraft.doctorRegistrationNumber, vetDraft.name, vetDraft.email,
       vetDraft.phone, vetDraft.gender, vetDraft.dateOfBirth, vetDraft.specialization, vetDraft.initialPassword,
     ];
     if (required.some((field) => !field.trim())) {
@@ -784,7 +784,6 @@ export function AdminDashboardPage() {
         role: "veterinarian",
         mustChangePassword: true,
         doctorRegistrationNumber: normalizedRegNo,
-        age: vetDraft.age.trim(),
         gender: vetDraft.gender.trim(),
         dateOfBirth: vetDraft.dateOfBirth,
         specialization: vetDraft.specialization.trim(),
@@ -963,7 +962,6 @@ export function AdminDashboardPage() {
   }
 
   // ── Shared UI helpers ──
-  const card = "rounded-2xl border border-border bg-surface p-5 shadow-xs";
   const inputClass = "h-10 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-accent outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20";
   const locale = language === "si" ? "si-LK" : language === "ta" ? "ta-LK" : "en-GB";
   const formatDate = (iso: string) => {
@@ -1357,7 +1355,7 @@ export function AdminDashboardPage() {
                             <div className="min-w-0 space-y-1.5 border-[#e3efea] text-[13px] dark:border-border lg:border-l lg:pl-6">
                               <p className="flex items-center gap-2 text-accent-subtle"><User className="h-4 w-4" />{tr("submittedBy")}</p>
                               <p className="truncate text-[15px] font-semibold text-[#13304a] dark:text-accent">{vet ? drName(vet.name) : item.submittedBy && !/^[a-f0-9]{24}$/i.test(item.submittedBy) ? item.submittedBy : isClinic ? item.name : drName(item.name)}</p>
-                              {vet?.phone ? <p className="flex items-center gap-2 text-[#3a5468] dark:text-accent-muted"><Phone className="h-4 w-4 shrink-0" />{vet.phone}</p> : null}
+                              {vet?.phone ? <p className="flex items-center gap-2 text-[#3a5468] dark:text-accent-muted"><Phone className="h-4 w-4 shrink-0" />{formatPhone(vet.phone)}</p> : null}
                               {vet?.email ? <p className="flex items-center gap-2 truncate text-[#3a5468] dark:text-accent-muted"><Mail className="h-4 w-4 shrink-0" />{vet.email}</p> : null}
                             </div>
 
@@ -1469,7 +1467,7 @@ export function AdminDashboardPage() {
 
                 <ClinicReviewModeration />
 
-                {(isPhone || showAddClinic) && (() => {
+                {(() => {
                   const clinicForm = (
                     <>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -1527,14 +1525,9 @@ export function AdminDashboardPage() {
                     <Button className="mt-3 max-lg:mt-5 max-lg:h-11 max-lg:w-full max-lg:rounded-full" onClick={handleCreateClinic} disabled={savingClinic}>{savingClinic ? "..." : tr("save")}</Button>
                     </>
                   );
-                  return isPhone ? (
-                    <FormShell admin open={showAddClinic} onClose={() => setShowAddClinic(false)} title={tr("addClinic")} subtitle={tr("f1AddClinicSub")}>{clinicForm}</FormShell>
-                  ) : (
-                    <div className={cn(card, "border-primary/40")}>
-                      <p className="text-[13px] font-semibold text-accent dark:text-white">{tr("addClinic")}</p>
-                      <p className="mt-0.5 text-xs text-accent-subtle">{tr("newClinicHint")}</p>
-                      {clinicForm}
-                    </div>
+                  // A page of its own on phones, a pop-up on larger screens.
+                  return (
+                    <FormShell admin open={showAddClinic} onClose={() => setShowAddClinic(false)} title={tr("addClinic")} subtitle={isPhone ? tr("f1AddClinicSub") : tr("newClinicHint")} className="max-w-3xl">{clinicForm}</FormShell>
                   );
                 })()}
 
@@ -1573,8 +1566,8 @@ export function AdminDashboardPage() {
                     className="ml-auto [&_button]:h-11 [&_button]:rounded-full [&_button]:px-4 [&>span:first-child]:sr-only"
                     options={[{ key: "name", icon: ArrowDownAZ, label: tr("sortName") }, { key: "rating", icon: Star, label: tr("sortHighestRated") }]}
                   />
-                  <Button className="h-11 shrink-0 rounded-full px-5" variant={showAddClinic ? "secondary" : "default"} onClick={() => setShowAddClinic((v) => !v)}>
-                    {showAddClinic ? <X /> : <Plus />}{showAddClinic ? tr("cancel") : tr("addClinic")}
+                  <Button className="h-11 shrink-0 rounded-full px-5" onClick={() => setShowAddClinic(true)}>
+                    <Plus />{tr("addClinic")}
                   </Button>
                 </FilterBar>
                 )}
@@ -1942,35 +1935,7 @@ export function AdminDashboardPage() {
                   ) : (
                     <ul className="grid gap-4 max-sm:gap-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
                       {listedVets.map((vet, vi) => {
-                        const isEditing = editingVetId === vet.id;
                         const pendingApproval = approvalFor(vet.id);
-                        if (!isPhone && isEditing && editingVetDraft) {
-                          return (
-                            <li key={vet.id} className="col-span-full rounded-2xl border border-primary/40 bg-surface p-5 shadow-xs">
-                              <div className="flex flex-col gap-6 md:flex-row md:items-start">
-                                <div className="shrink-0 md:w-44">
-                                  <PhotoPicker
-                                    name={editingVetDraft.name || vet.name}
-                                    value={editingVetDraft.photoDataUrl}
-                                    onChange={(dataUrl) => setEditingVetDraft((d) => (d ? { ...d, photoDataUrl: dataUrl } : d))}
-                                    onClear={() => setEditingVetDraft((d) => (d ? { ...d, photoDataUrl: "" } : d))}
-                                  />
-                                </div>
-                                <div className="grid flex-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                                  <div className="space-y-1.5"><Label>{tr("name")}</Label><Input value={editingVetDraft.name} onInput={nameCaseOnInput} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, name: e.target.value } : d))} /></div>
-                                  <div className="space-y-1.5"><Label>{tr("phone")}</Label><Input value={editingVetDraft.phone} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, phone: e.target.value } : d))} /></div>
-                                  <div className="space-y-1.5"><Label>{tr("specialization")}</Label><Input value={editingVetDraft.specialization} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, specialization: e.target.value } : d))} /></div>
-                                  <div className="space-y-1.5"><Label>{tr("age")}</Label><Input value={editingVetDraft.age} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, age: e.target.value } : d))} /></div>
-                                  <div className="space-y-1.5 sm:col-span-2"><Label>{tr("address")}</Label><Input value={editingVetDraft.address} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, address: e.target.value } : d))} /></div>
-                                </div>
-                              </div>
-                              <div className="mt-4 flex justify-end gap-2">
-                                <Button variant="secondary" onClick={() => { setEditingVetId(null); setEditingVetDraft(null); }}>{tr("cancel")}</Button>
-                                <Button onClick={saveVetEdit}><Check />{tr("save")}</Button>
-                              </div>
-                            </li>
-                          );
-                        }
                         const statusTone = vet.status === "active" ? "success" : vet.status === "pending" ? "warning" : vet.status === "rejected" ? "danger" : "neutral";
                         const statusText = vet.status === "active" ? tr("active") : vet.status === "inactive" ? tr("inactive") : vet.status === "pending" ? tr("filterPendingApproval") : statusLabel(vet.status);
                         if (isPhone) {
@@ -2049,7 +2014,7 @@ export function AdminDashboardPage() {
                               <li className="flex items-center gap-2.5"><Stethoscope className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{vet.specialization || tr("generalPractice")}</span></li>
                               {vet.doctorRegistrationNumber ? <li className="flex items-center gap-2.5"><IdCard className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{tr("regNoLabel").replace("{n}", vet.doctorRegistrationNumber)}</span></li> : null}
                               <li className="flex items-center gap-2.5"><Mail className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{vet.email}</span></li>
-                              {vet.phone ? <li className="flex items-center gap-2.5"><Phone className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{vet.phone}</span></li> : null}
+                              {vet.phone ? <li className="flex items-center gap-2.5"><Phone className="h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{formatPhone(vet.phone)}</span></li> : null}
                             </ul>
                             <div className="mt-auto flex items-center gap-2 pt-5 max-sm:pt-3">
                               <Button variant="secondary" className="h-10 flex-1 rounded-full px-3 max-sm:h-9" onClick={() => setVetDetails(vet)}><Eye />{tr("viewDetails")}</Button>
@@ -2093,7 +2058,7 @@ export function AdminDashboardPage() {
               const pending = v ? approvalFor(v.id) : undefined;
               const statusText = !v ? "" : v.status === "active" ? tr("active") : v.status === "inactive" ? tr("inactive") : v.status === "pending" ? tr("filterPendingApproval") : statusLabel(v.status);
               const tone = !v ? "neutral" : v.status === "active" ? "success" : v.status === "pending" ? "warning" : v.status === "rejected" ? "danger" : "neutral";
-              const field = (label: string, key: "name" | "phone" | "specialization" | "age" | "address", required?: boolean) => (
+              const field = (label: string, key: "name" | "phone" | "specialization" | "address", required?: boolean) => (
                 <div className="space-y-1.5">
                   <Label className="text-[13px] font-semibold text-[#13304a] dark:text-accent">{label}{required ? <span className="text-danger" aria-hidden="true"> *</span> : null}</Label>
                   <Input
@@ -2141,7 +2106,6 @@ export function AdminDashboardPage() {
                       {field(tr("name"), "name", true)}
                       {field(tr("phone"), "phone", true)}
                       {field(tr("specialization"), "specialization", true)}
-                      {field(tr("age"), "age")}
                       {field(tr("address"), "address")}
                     </section>
                   ) : (
@@ -2170,7 +2134,7 @@ export function AdminDashboardPage() {
                           [IdCard, tr("regNumber"), v.doctorRegistrationNumber, undefined],
                           v.vcslVerified ? [VcslShield, tr("vcslRegisterName"), v.vcslRegisteredName || tr("vcslVerifiedBadge"), undefined] : null,
                           [Mail, tr("email"), v.email, v.email ? `mailto:${v.email}` : undefined],
-                          [Phone, tr("phone"), v.phone, v.phone ? `tel:${v.phone}` : undefined],
+                          [Phone, tr("phone"), v.phone ? formatPhone(v.phone) : "", v.phone ? `tel:${v.phone}` : undefined],
                           [MapPin, tr("address"), v.address, undefined],
                           [Calendar, tr("joinedOn"), v.createdAt ? formatDate(v.createdAt) : "", undefined],
                         ] as Array<[typeof Mail, string, string | undefined, string | undefined] | null>).filter((row): row is [typeof Mail, string, string, string | undefined] => Boolean(row && row[2])).map(([Icon, label, value, href]) => {
@@ -2389,6 +2353,39 @@ export function AdminDashboardPage() {
         );
       })()}
 
+      {/* Manage a vet (desktop): a pop-up over the list. Phones edit on the vet's own page. */}
+      <Dialog open={!isPhone && Boolean(editingVetId && editingVetDraft)} onOpenChange={(o) => { if (!o) { setEditingVetId(null); setEditingVetDraft(null); } }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{tr("manageAction")}</DialogTitle>
+            <DialogDescription>{editingVetDraft?.email}</DialogDescription>
+          </DialogHeader>
+          {editingVetDraft && (
+            <>
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+                <div className="shrink-0 sm:w-40">
+                  <PhotoPicker
+                    name={editingVetDraft.name}
+                    value={editingVetDraft.photoDataUrl}
+                    onChange={(dataUrl) => setEditingVetDraft((d) => (d ? { ...d, photoDataUrl: dataUrl } : d))}
+                    onClear={() => setEditingVetDraft((d) => (d ? { ...d, photoDataUrl: "" } : d))}
+                  />
+                </div>
+                <div className="grid flex-1 gap-4 sm:grid-cols-2">
+                  <div className="space-y-1.5"><Label>{tr("name")}</Label><Input value={editingVetDraft.name} onInput={nameCaseOnInput} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, name: e.target.value } : d))} /></div>
+                  <div className="space-y-1.5"><Label>{tr("phone")}</Label><Input value={editingVetDraft.phone} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, phone: e.target.value } : d))} /></div>
+                  <div className="space-y-1.5"><Label>{tr("specialization")}</Label><Input value={editingVetDraft.specialization} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, specialization: e.target.value } : d))} /></div>
+                  <div className="space-y-1.5 sm:col-span-2"><Label>{tr("address")}</Label><Input value={editingVetDraft.address} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, address: e.target.value } : d))} /></div>
+                </div>
+              </div>
+              <div className="mt-5 flex justify-end gap-2">
+                <Button variant="secondary" onClick={() => { setEditingVetId(null); setEditingVetDraft(null); }}>{tr("cancel")}</Button>
+                <Button onClick={saveVetEdit}><Check />{tr("save")}</Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
       <FormShell admin open={addingVet} onClose={() => setAddingVet(false)} title={tr("addVet")} subtitle={isPhone ? tr("f1AddVetSub") : tr("addVetSubtitle")} className="max-w-2xl">
           <div className="mt-6 grid gap-4 max-lg:mt-0 sm:grid-cols-2">
             <div className="space-y-1.5"><Label>{tr("fullName")} *</Label><Input value={vetDraft.name} onInput={nameCaseOnInput} onChange={(e) => setVetDraft((d) => ({ ...d, name: e.target.value }))} /></div>
@@ -2407,9 +2404,9 @@ export function AdminDashboardPage() {
                 options={[{ value: "male", label: tr("male") }, { value: "female", label: tr("female") }, { value: "other", label: tr("other") }]}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            {/* Date of birth only: the age follows from it, so the admin isn't asked for both. */}
+            <div className="grid gap-3">
               <div className="space-y-1.5"><Label>{tr("dateOfBirth")} *</Label><DateField aria-label={tr("dateOfBirth")} value={vetDraft.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setVetDraft((d) => ({ ...d, dateOfBirth: v }))} /></div>
-              <div className="space-y-1.5"><Label>{tr("age")} *</Label><Input inputMode="numeric" value={vetDraft.age} onChange={(e) => setVetDraft((d) => ({ ...d, age: e.target.value }))} /></div>
             </div>
             <div className="space-y-1.5 sm:col-span-2"><Label>{tr("address")}</Label><Input value={vetDraft.address} onChange={(e) => setVetDraft((d) => ({ ...d, address: e.target.value }))} /></div>
             <div className="space-y-1.5 sm:col-span-2">

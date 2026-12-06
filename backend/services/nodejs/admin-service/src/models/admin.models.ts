@@ -165,6 +165,10 @@ export interface AnnouncementDocument extends Document {
   expiresAt?: string;
   /** Optional picture: a browser-resized JPEG data URL (see ANNOUNCEMENT_PHOTO_MAX). */
   photo?: string;
+  /** Machine translations for readers using Sinhala / Tamil (agent-service /translate). */
+  translations?: Partial<Record<"si" | "ta", { title: string; body: string }>>;
+  /** Last time a translation was attempted, so a failing one is retried at most hourly. */
+  translationTriedAt?: string;
 }
 
 const AnnouncementSchema = new Schema<AnnouncementDocument>(
@@ -178,6 +182,8 @@ const AnnouncementSchema = new Schema<AnnouncementDocument>(
     publishedAt: { type: String, required: true },
     expiresAt:   { type: String },
     photo:       { type: String },
+    translations: { type: Schema.Types.Mixed },
+    translationTriedAt: { type: String },
   },
   { timestamps: true }
 );
@@ -213,6 +219,7 @@ export function toAnnouncement(doc: AnnouncementDocument) {
     publishedAt: doc.publishedAt,
     expiresAt: effectiveExpiry(doc),
     photo: doc.photo || undefined,
+    translations: doc.translations || undefined,
   };
 }
 

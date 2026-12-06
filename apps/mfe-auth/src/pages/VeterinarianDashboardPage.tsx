@@ -22,7 +22,8 @@ import apptsEmptyArt from "../assets/images/appts-empty-design.webp";
 import vetKeepCat from "../assets/images/vet-keep-cat.webp";
 import { LeafBanner, OwnerGreetingBanner, OwnerSidebarCard } from "../components/owner/OwnerDesk";
 import { ShieldPaw, VD_CARD, VD_GREEN, VD_NAVY, VD_SUB, VetBackLink, VetCardHead, VetDeskStat, VetNoteCard, VetQuickActions } from "../components/vet/VetDesk";
-import { CalendarSync, Lightbulb, MapPin, PhoneCall } from "lucide-react";
+import { CalendarOff, CalendarSync, Lightbulb, MapPin, PhoneCall } from "lucide-react";
+import { VetTimeOff } from "../components/vet/VetTimeOff";
 import { useIsPhone } from "../lib/use-phone";
 import { SortMenu } from "../components/ui/sort-menu";
 import { CancelAppointmentDialog } from "../components/CancelAppointmentDialog";
@@ -65,7 +66,7 @@ const VET_PROFILE_KEY = "companion_ai_vet_profile";
  *   Messages      owner inquiries as conversations
  *   Profile       the vet's own details
  */
-const VET_SECTIONS = ["overview", "appointments", "patients", "follow-ups", "messages", "profile"] as const;
+const VET_SECTIONS = ["overview", "appointments", "patients", "follow-ups", "messages", "time-off", "profile"] as const;
 type VetSection = (typeof VET_SECTIONS)[number];
 
 type AppointmentTab = "requests" | "upcoming" | "past" | "cancelled";
@@ -797,6 +798,7 @@ export function VeterinarianDashboardPage() {
     // and an owner waiting on a reply is the more time-sensitive of the two.
     { id: "messages", label: tr("navMessages"), icon: MessageSquare, badge: openInquiries.length },
     { id: "follow-ups", label: tr("navFollowUps"), icon: Activity, badge: followUps.filter((f) => f.priority === "high").length },
+    { id: "time-off", label: tr("toNav"), icon: CalendarOff },
     { id: "profile", label: tr("profile"), icon: User },
   ];
   const phonePatient = isPhone ? recordsPatient : null;
@@ -1066,7 +1068,7 @@ export function VeterinarianDashboardPage() {
         // Patients as the raised middle button, the header floating over the page, and a round back arrow on Appointments.
         floatingTabs
         featuredId="patients"
-        tintHeader={isPhone && (activeSection === "overview" || activeSection === "appointments" || activeSection === "patients" || activeSection === "messages" || activeSection === "follow-ups" || activeSection === "profile" || Boolean(phonePatient))}
+        tintHeader={isPhone && (activeSection === "overview" || activeSection === "appointments" || activeSection === "patients" || activeSection === "messages" || activeSection === "follow-ups" || activeSection === "time-off" || activeSection === "profile" || Boolean(phonePatient))}
         onBack={!isPhone ? undefined
           : phonePatient ? () => { setRecordsPatient(null); scrollPageTop(); }
             : activeSection === "messages" && selectedInquiry ? () => setSelectedInquiryId(null)
@@ -2158,6 +2160,8 @@ export function VeterinarianDashboardPage() {
         {/* ─── Profile ─── */}
         {/* Desktop: the owner's "My Account" page (banner, profile card with counts and a section menu, the chosen
             section on the right); editing opens the same form. Phones keep the profile card layout. */}
+        {activeSection === "time-off" && !phonePatient && <VetTimeOff tr={tr} language={language} />}
+
         {activeSection === "profile" && !phonePatient && !isPhone && (
           <OwnerAccountDesk
             tr={tr}

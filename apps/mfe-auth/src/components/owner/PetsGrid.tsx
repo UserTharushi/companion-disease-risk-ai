@@ -303,9 +303,9 @@ export function PetsGrid({ tr, locale, pets, loading, checksLoading, checks, del
 
                     <div className="min-w-0 flex-1 pt-0.5">
                       <div className="flex items-start justify-between gap-2">
-                        <button type="button" onClick={() => onOpen(pet.id)} className="flex min-w-0 items-center gap-1.5 text-left text-[20px] font-bold text-[#13304a] hover:text-[#156b55] dark:text-accent">
-                          <span className="truncate">{pet.name}</span>
-                          {pet.sex === "female" ? <Venus aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[#d6457a]" /> : pet.sex === "male" ? <Mars aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[#1d6fb0]" /> : null}
+                        <button type="button" onClick={() => onOpen(pet.id)} className="min-w-0 text-left text-[20px]/[1.25] font-bold text-[#13304a] [overflow-wrap:anywhere] hover:text-[#156b55] dark:text-accent">
+                          {pet.name}
+                          {pet.sex === "female" ? <Venus aria-hidden="true" className="ml-1.5 inline h-[18px] w-[18px] -translate-y-0.5 text-[#d6457a]" /> : pet.sex === "male" ? <Mars aria-hidden="true" className="ml-1.5 inline h-[18px] w-[18px] -translate-y-0.5 text-[#1d6fb0]" /> : null}
                         </button>
                         <PetMenu tr={tr} disabled={deletingPetId === pet.id} onEdit={() => onEdit(pet.id)} onDelete={() => onDelete(pet.id)} />
                       </div>

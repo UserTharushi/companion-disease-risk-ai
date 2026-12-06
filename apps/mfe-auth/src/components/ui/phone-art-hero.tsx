@@ -1,7 +1,6 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useLanguageStore } from "../../lib/language";
 import { cn } from "../../lib/utils";
-import petsCutout from "../../assets/images/pets-cutout.png";
 import vetTopArt from "../../assets/images/vet-top-e2.webp";
 import adminTopArt from "../../assets/images/adm-ov-top-g.webp";
 import { Heart } from "lucide-react";
@@ -100,10 +99,9 @@ export function PhoneArtHero({ art, icon, title, subtitle, height, clear = 50, i
       <div className="relative isolate -mx-4 -mt-20">
         <div className="relative isolate flex flex-col justify-center px-4 pb-[8vw] pt-[calc(20.5vw-2px)]" style={{ minHeight: `${height}vw` }}>
           {/* The art at its own size along the bottom (never zoomed or cut); any extra height above is its top colour. */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 dark:hidden" style={{ background: top }}>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 dark:opacity-60" style={{ background: top }}>
             <img src={art} alt="" style={ART_TOP_FADE} className="absolute inset-x-0 bottom-0 h-auto w-full select-none" />
           </div>
-          <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[40%] max-w-[190px] select-none dark:block" />
           {words}
         </div>
         <div className="relative z-10 -mt-[5.5vw] px-4">{below}</div>
@@ -113,10 +111,9 @@ export function PhoneArtHero({ art, icon, title, subtitle, height, clear = 50, i
   if (natural) {
     return (
       <div className="relative isolate -mx-4 -mt-20 flex flex-col justify-center px-4 pb-[5vw] pt-[calc(20.5vw-2px)]" style={{ minHeight: `${height + 3}vw` }}>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[#f6fcf9] dark:hidden" style={HERO_WAVE}>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[#f6fcf9] dark:opacity-60" style={HERO_WAVE}>
           <img src={art} alt="" className="absolute inset-x-0 bottom-0 h-auto w-full select-none" />
         </div>
-        <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[40%] max-w-[190px] select-none dark:block" />
         {words}
       </div>
     );
@@ -125,10 +122,9 @@ export function PhoneArtHero({ art, icon, title, subtitle, height, clear = 50, i
     <div className="relative isolate -mx-4 -mt-20 flex flex-col justify-center px-4 pb-[5vw] pt-[calc(20.5vw-2px)]" style={{ minHeight: `${height + 3}vw` }}>
       {/* The art at its own size along the bottom (never zoomed, so the pets are never cut); when the words need more
           height the panel grows upward in the art's own top colour. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 dark:hidden" style={{ ...HERO_WAVE, background: top }}>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 dark:opacity-60" style={{ ...HERO_WAVE, background: top }}>
         <img src={art} alt="" style={ART_TOP_FADE} className="absolute inset-x-0 bottom-0 h-auto w-full select-none" />
       </div>
-      <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[40%] max-w-[190px] select-none dark:block" />
       {words}
     </div>
   );
@@ -160,11 +156,12 @@ export function AdminTopHero({ eyebrow, title, subtitle, lead, footer, stroke }:
 }) {
   const en = useLanguageStore((st) => st.language) === "en";
   const longest = typeof title === "string" ? Math.max(...title.split(/\s+/).map((w) => w.length)) : 0;
-  const titleSize = longest > 12 ? "text-[min(4.6vw,19px)]/[1.15]" : longest > 9 ? "text-[min(5.2vw,21px)]/[1.15]" : "text-[min(6vw,24px)]/[1.15]";
+  // Long titles ("Edit boarding place") a step smaller, so they keep two lines beside the dog instead of three.
+  const total = typeof title === "string" ? title.length : 0;
+  const titleSize = longest > 12 || total > 22 ? "text-[min(4.6vw,19px)]/[1.15]" : longest > 9 || total > 16 ? "text-[min(5.2vw,21px)]/[1.15]" : "text-[min(6vw,24px)]/[1.15]";
   return (
     <section className="relative isolate -mx-4 -mt-20 flex flex-col" style={{ minHeight: "64.29vw", paddingTop: "26vw", paddingBottom: "6vw" }}>
-      <img src={adminTopArt} alt="" aria-hidden="true" style={ADMIN_TOP_CLEAR} className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:hidden" />
-      <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[46%] max-w-[210px] select-none dark:block" />
+      <img src={adminTopArt} alt="" aria-hidden="true" style={ADMIN_TOP_CLEAR} className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:opacity-60" />
       <div className={cn("flex flex-1 flex-col justify-center pl-[6.2vw]", en ? "pr-[57%]" : "pr-[58.5%]")}>
         {lead}
         {eyebrow ? <p className={cn("font-medium text-[#13304a] dark:text-accent-muted", en ? "text-[min(3.7vw,15px)]/[1.2]" : "text-[12px]/[1.35]")}>{eyebrow}</p> : null}

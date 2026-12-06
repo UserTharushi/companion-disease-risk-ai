@@ -54,13 +54,11 @@ async function getCroppedImage(imageSrc: string, pixelCrop: Area, shape: "rect" 
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Failed to create crop context");
 
-  if (shape === "round") {
-    const radius = Math.min(canvas.width, canvas.height) / 2;
-    ctx.beginPath();
-    ctx.arc(canvas.width / 2, canvas.height / 2, radius, 0, 2 * Math.PI);
-    ctx.closePath();
-    ctx.clip();
-  }
+  // The round crop shape is only the framing guide: the photo is always saved as a full square. A circle with
+  // transparent corners looked right in round frames but showed white corners in the desktop's square pet photos.
+  void shape;
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.drawImage(
     image,
@@ -74,9 +72,7 @@ async function getCroppedImage(imageSrc: string, pixelCrop: Area, shape: "rect" 
     canvas.height,
   );
 
-  return shape === "round"
-    ? canvas.toDataURL("image/png")
-    : canvas.toDataURL("image/jpeg", 0.9);
+  return canvas.toDataURL("image/jpeg", 0.9);
 }
 
 export function Dropzone({

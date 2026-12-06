@@ -7,7 +7,6 @@ import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { EmptyState, Skeleton } from "../ui/page";
 import { PetAvatar } from "../PetAvatar";
-import petsCutout from "../../assets/images/pets-cutout.png";
 import ownerHeroArt from "../../assets/images/overview-hero-kk.webp";
 import aiRobot from "../../assets/images/ai-robot.webp";
 import { OwnerGreetingBanner } from "./OwnerDesk";
@@ -162,8 +161,7 @@ export function OwnerPhoneHero({ greeting, name, subtitle, art = ownerHeroArt }:
   // floating header; the greeting, the line with its paws and the short stroke sit on its left.
   return (
     <div className="relative isolate -mx-4 -mt-20 px-4 pb-2 pt-[calc(19vw)]" style={{ minHeight: "46.13vw" }}>
-      <img src={art} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:hidden" />
-      <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[44%] max-w-[210px] select-none dark:block" />
+      <img src={art} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:opacity-60" />
       <div className={en ? "pr-[46%]" : "pr-[44%]"}>
         <h2 className={cn("font-extrabold tracking-[-0.015em] text-[#13304a] [overflow-wrap:anywhere] dark:text-accent", en ? "text-[min(5vw,21px)]/[1.15]" : "text-[max(14px,min(4vw,19px))]/[1.3]")}>{greeting}, {name}!</h2>
         <p className={cn("mt-2 font-medium text-[#3a5468] dark:text-accent-muted", en ? "text-[max(12px,min(3.25vw,15px))]/[1.3]" : "line-clamp-3 text-[11.5px]/[1.4]")}>
@@ -184,10 +182,9 @@ export function PetHealthHero({ title, subtitle, art }: { title: string; subtitl
   const en = useLanguageStore((st) => st.language) === "en";
   return (
     <div className="relative isolate -mx-4 -mt-20 min-h-[calc(30vw+36px)] px-4 pb-1 pt-[76px]">
-      <div aria-hidden="true" className="pointer-events-none absolute right-0 top-10 -z-10 aspect-[1221/470] w-[78%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_28%)] dark:hidden">
+      <div aria-hidden="true" className="pointer-events-none absolute right-0 top-10 -z-10 aspect-[1221/470] w-[78%] overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_28%)] dark:opacity-60">
         <img src={art} alt="" className="absolute bottom-0 left-0 w-full select-none" />
       </div>
-      <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[38%] max-w-[180px] select-none dark:block" />
       <div className="pr-[42%]">
         <h2 className={cn("font-extrabold tracking-[-0.01em]", en ? "text-[clamp(18px,5.38vw,26px)]/[1.12]" : "text-[clamp(15px,4.3vw,22px)]/[1.3]", "text-[#13304a] [overflow-wrap:anywhere] dark:text-accent")}>{title}</h2>
         <p className={cn("mt-1.5 font-medium", en ? "text-[clamp(12px,3.23vw,15px)]/[1.25]" : "text-[12px]/[1.4]", "text-[#3a5468] dark:text-accent-muted")}>{subtitle}</p>
@@ -276,7 +273,7 @@ export function OwnerOverview(props: Props) {
                     <span className="flex w-full min-w-0 items-center gap-2">
                       <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoUrl} size="lg" className="h-11 w-11 shrink-0 rounded-full" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px]/[1.25] font-bold text-[#13304a] dark:text-accent">{pet.name}</span>
+                        <span className="block [overflow-wrap:anywhere] text-[14px]/[1.25] font-bold text-[#13304a] dark:text-accent">{pet.name}</span>
                         {pet.age ? <span className="block truncate text-[11px]/[1.3] text-[#3a5468] dark:text-accent-subtle">{tr(Number(pet.age) === 1 ? "phAge1" : "phAgeN").replace("{n}", String(pet.age))}</span> : null}
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-[#13304a] dark:text-accent-subtle" />
@@ -324,7 +321,7 @@ export function OwnerOverview(props: Props) {
                         ? <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoUrl} size="md" className="h-10 w-10 shrink-0 rounded-full" />
                         : <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e3f4ec] text-[#156b55] dark:bg-primary/15 dark:text-primary"><ClipboardCheck className="h-5 w-5" /></span>}
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px]/[1.3] font-bold text-[#13304a] dark:text-accent">{check.pet}</span>
+                        <span className="block [overflow-wrap:anywhere] text-[13.5px]/[1.3] font-bold text-[#13304a] dark:text-accent">{check.pet}</span>
                         <span className="block line-clamp-2 break-words text-[12px]/[1.3] text-[#3a5468] dark:text-accent-muted">{check.title}</span>
                       </span>
                       <span className="flex shrink-0 flex-col items-end gap-1">
@@ -427,7 +424,7 @@ export function OwnerOverview(props: Props) {
                 >
                   <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoUrl} size="md" className="h-[52px] w-[52px] rounded-xl" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-bold text-[#13304a] dark:text-accent">{pet.name}</span>
+                    <span className="block [overflow-wrap:anywhere] text-[15px] font-bold text-[#13304a] dark:text-accent">{pet.name}</span>
                     <span className="mt-0.5 block truncate text-[13px] text-[#3a5468] dark:text-accent-subtle">{petMeta(pet, tr)}</span>
                   </span>
                   <ChevronRight className="h-5 w-5 shrink-0 text-[#13304a] group-hover:text-[#156b55] dark:text-accent-subtle" />
@@ -438,7 +435,7 @@ export function OwnerOverview(props: Props) {
 
         <section className="relative isolate flex flex-col overflow-hidden rounded-[24px] border border-[#cdeadc] bg-gradient-to-br from-[#f4fcf8] via-[#e9f8f1] to-[#d8f2e5] shadow-[0_6px_24px_rgba(14,59,67,0.07)] dark:border-border dark:from-surface-tertiary dark:to-surface-tertiary">
           <div className="flex-1 p-5 pb-4">
-            {latin ? <img src={aiRobot} alt="" aria-hidden="true" className="pointer-events-none absolute right-3 top-2 -z-10 h-[104px] w-auto select-none dark:hidden 2xl:h-[112px]" /> : null}
+            {latin ? <img src={aiRobot} alt="" aria-hidden="true" className="pointer-events-none absolute right-3 top-2 -z-10 h-[104px] w-auto select-none dark:opacity-60 2xl:h-[112px]" /> : null}
             <div className={cn("flex items-start gap-3", latin && "pr-[104px] dark:pr-0 2xl:pr-[120px]")}>
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#22977a] to-[#156b55] text-white shadow-[0_6px_14px_rgba(19,112,93,0.3)] dark:from-primary dark:to-primary"><MessageCircleMore className="h-6 w-6" /></span>
               <div className="min-w-0 pt-0.5">
@@ -485,7 +482,7 @@ export function OwnerOverview(props: Props) {
                   <PetAvatar name={pet.name} species={pet.species} photoUrl={pet.photoUrl} size="lg" className="h-[84px] w-[84px] rounded-xl" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[16px] font-bold text-[#13304a] dark:text-accent">{pet.name}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere] text-[16px] font-bold text-[#13304a] dark:text-accent">{pet.name}</span>
                       <ChevronRight className="h-5 w-5 shrink-0 text-[#3a5468] group-hover:text-[#156b55] dark:text-accent-subtle" />
                     </span>
                     <span className="mt-0.5 block truncate text-[13px] text-[#3a5468] dark:text-accent-subtle">{pet.breed || pet.species} • {petAge(pet, tr)}</span>
@@ -528,7 +525,7 @@ export function OwnerOverview(props: Props) {
                       <PetAvatar name={check.pet} species={pet?.species} photoUrl={pet?.photoUrl} size="lg" className="h-11 w-11 shrink-0 rounded-xl sm:h-[68px] sm:w-[68px]" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="truncate text-[14px] font-bold text-accent sm:text-base">{check.pet}</p>
+                          <p className="[overflow-wrap:anywhere] text-[14px] font-bold text-accent sm:text-base">{check.pet}</p>
                           <span className="shrink-0 sm:hidden"><RiskPill risk={check.risk} tr={tr} /></span>
                         </div>
                         <p className="truncate text-[12.5px] text-accent-subtle sm:text-[13px]">{tr("possibleCondition")}: <span className="font-semibold text-accent">{check.title}</span></p>

@@ -9,7 +9,6 @@ import { HeadingStroke } from "./RoleSelectionPage";
 import { cn } from "../lib/utils";
 import infoArt from "../assets/images/ob-info-art.webp";
 import infoFoot from "../assets/images/ob-info-foot.webp";
-import petsCutout from "../assets/images/pets-cutout.png";
 import roleShieldArt from "../assets/images/role-shield-art.webp";
 import { t, useLanguageStore } from "../lib/language";
 
@@ -59,9 +58,8 @@ export function InfoPage() {
           three cards (icon | green divider | title + text; the last one amber), the button and the footer waves. ─── */}
       <div className="relative flex flex-1 animate-slide-up flex-col lg:hidden">
         <div className="relative -mx-5 mt-1" style={{ aspectRatio: `${868 / 492}` }}>
-          <img src={infoArt} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full select-none dark:hidden"
+          <img src={infoArt} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full select-none dark:opacity-60"
             style={{ WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 4%)", maskImage: "linear-gradient(to bottom, transparent, #000 4%)" }} />
-          <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-1 right-1 hidden w-[50%] select-none dark:block" />
           <div className="absolute inset-y-0 left-[5%] w-[40%] pt-[2.4%]">
             <p className="text-[11.5px] font-semibold uppercase tracking-[0.04em] text-[#3a5468] dark:text-accent-muted">{tr("infoStepLabel")}</p>
             <div aria-hidden="true" className="mt-[1.6vw] h-[4px] w-[160%] max-w-[160%] overflow-hidden rounded-full bg-[#e2efea] dark:bg-primary/15"><div className="h-full w-1/3 rounded-full bg-[#156b55] dark:bg-primary" /></div>

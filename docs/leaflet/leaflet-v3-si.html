@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suddi's Story Leaflet (SI)</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500&family=Caveat:wght@600;700&family=Noto+Sans+Sinhala:wght@500&family=Noto+Sans+Tamil:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  /* Standard A4 tri-fold (roll fold): the panel that folds in is 3 mm narrower.
+     Outside: [fold-in 97] [back 100] [cover 100]   Inside: [100] [100] [97] */
+  :root {
+    --green:#156b55; --green-l:#2a9a76; --navy:#13304a; --navy-2:#1b3f60; --grey:#3a5468; --muted:#6b8193;
+    --mint:#f2f9f7; --mint-2:#e6f5ee; --line:#d8e8e1; --cream:#fbf8f2;
+    --gold:#e9b44c; --red:#c0392b; --red-soft:#fbe9e6; --amber:#d9931f; --leaf:#3a9a6b;
+    --m: 11mm; /* panel margin */
+  }
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { background:#d5ddda; font-family:Figtree, system-ui, sans-serif; color:var(--navy); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .label { text-align:center; font:700 12px Figtree; color:#5b6f7c; margin:22px 0 8px; letter-spacing:.12em; text-transform:uppercase; }
+  .sheet { width:297mm; height:210mm; margin:0 auto 10mm; background:#fff; display:grid; overflow:hidden; position:relative; box-shadow:0 8px 34px rgba(19,48,74,.2); }
+  .out { grid-template-columns:97mm 100mm 100mm; }
+  .in  { grid-template-columns:100mm 100mm 97mm; }
+  .fold { position:absolute; top:0; bottom:0; border-left:1px dashed rgba(19,48,74,.22); z-index:9; }
+  @media print { html,body{background:#fff} .label{display:none} .sheet{margin:0;box-shadow:none;break-after:page} .fold{display:none} }
+  .panel { position:relative; height:210mm; padding:13mm var(--m) 11mm; overflow:hidden; display:flex; flex-direction:column; }
+
+  /* Type scale */
+  .eyebrow { font-size:7.4pt; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--green); }
+  h2 { font-size:20pt; line-height:1.06; font-weight:900; letter-spacing:-.02em; color:var(--navy); margin-top:2.6mm; }
+  .rule { width:12mm; height:2.5px; border-radius:2px; background:var(--gold); margin:4mm 0 4mm; }
+  p { font-size:9.4pt; line-height:1.5; color:var(--grey); }
+  .small { font-size:7.4pt; line-height:1.45; color:var(--muted); }
+  svg.i { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .brand { display:flex; align-items:center; gap:2.2mm; }
+  .brand img { width:9.5mm; height:9.5mm; }
+  .brand b { font:800 12.5pt Figtree; letter-spacing:-.01em; line-height:1; }
+  .brand small { display:block; font-size:6.4pt; font-weight:500; letter-spacing:.02em; margin-top:.8mm; }
+  .si { font-family:"Noto Sans Sinhala", Figtree; } .ta { font-family:"Noto Sans Tamil", Figtree; }
+
+  /* ═════════ OUTSIDE ═════════ */
+  /* Fold-in panel: Suddi's letter */
+  .letter { background:var(--cream); }
+  .letter .photo { width:60mm; height:68mm; margin:0 auto; border-radius:3mm; overflow:hidden; box-shadow:0 0 0 2.2mm #fff, 0 6px 18px rgba(19,48,74,.16); transform:rotate(-2deg); }
+  .letter .photo img { width:100%; height:100%; object-fit:cover; object-position:50% 40%; display:block; }
+  .letter .cap { text-align:center; font-size:7.6pt; color:var(--muted); margin-top:4.5mm; font-style:italic; }
+  .letter .eyebrow { text-align:center; margin-top:6mm; color:#a87a24; }
+  .letter .body { margin-top:4mm; padding-left:4mm; border-left:2.5px solid var(--gold); }
+  .letter .body p { font-size:11.2pt; line-height:1.55; color:var(--navy); }
+  .letter .body p + p { margin-top:4mm; }
+  .letter .body .last { color:var(--green); font-weight:700; }
+  .letter .sig { margin-top:5mm; text-align:right; font:700 20pt Caveat; color:var(--green); }
+  .letter .small { margin-top:auto; text-align:center; }
+
+  /* Back panel: call to action */
+  .back { background:var(--mint); }
+  .back h2 { font-size:21pt; }
+  .back .lead { font-size:9.6pt; }
+  .back .rule { margin:3.5mm 0 3.5mm; }
+  .back #qr, .back #qr img, .back #qr canvas { width:31mm !important; height:31mm !important; }
+  .qr { margin-top:4.5mm; display:flex; gap:4.5mm; align-items:center; }
+  .qr .box { flex:none; background:#fff; padding:2.6mm; border-radius:3mm; box-shadow:0 0 0 1.5px var(--green), 0 6px 16px rgba(21,107,85,.14); }
+  #qr, #qr img, #qr canvas { width:33mm !important; height:33mm !important; display:block; }
+  .qr b { display:block; font-size:12pt; font-weight:900; color:var(--green); line-height:1.15; }
+  .qr span { display:block; font-size:8.4pt; color:var(--grey); line-height:1.4; margin-top:1.4mm; }
+  .steps { margin-top:4.5mm; display:grid; gap:2mm; }
+  .step { display:grid; grid-template-columns:9mm 1fr; gap:3mm; align-items:center; background:#fff; border-radius:3mm; padding:2.1mm 3mm; }
+  .step i { width:9mm; height:9mm; border-radius:50%; background:var(--green); color:#fff; display:grid; place-items:center; font-style:normal; }
+  .step i svg { width:4.6mm; height:4.6mm; }
+  .step b { display:block; font-size:10pt; font-weight:800; line-height:1.2; }
+  .step span { display:block; font-size:8.3pt; color:var(--grey); line-height:1.35; }
+  .also { margin-top:4mm; }
+  .also-h { font-size:7.6pt; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--green); }
+  .also .chips { margin-top:2.2mm; display:flex; flex-wrap:wrap; gap:1.6mm; }
+  .also .ac { display:inline-flex; align-items:center; gap:1.3mm; background:#fff; border:1px solid var(--line); border-radius:99px; padding:1.1mm 2.4mm 1.1mm 1.4mm; }
+  .also .ac svg { width:3.6mm; height:3.6mm; color:var(--green); }
+  .also .ac em { font-style:normal; font-size:7.6pt; font-weight:600; color:var(--navy); white-space:nowrap; }
+  .back .foot { margin-top:auto; padding-top:3mm; border-top:1px solid var(--line); }
+  .back .foot .brand b span:first-child { color:var(--navy); } .back .foot .brand b span:last-child { color:var(--green); }
+  .back .foot .brand small { color:var(--muted); }
+  .back .foot .langs { margin-top:1.6mm; font-size:6.9pt; white-space:nowrap; line-height:1.6; color:var(--grey); }
+  .back .foot .small { margin-top:2mm; }
+
+  /* Cover */
+  .cover { padding:0; background:var(--navy); color:#fff; }
+  .cover .ph { position:absolute; inset:0 0 auto 0; height:128mm; }
+  .cover .ph img { width:100%; height:100%; object-fit:cover; object-position:50% 32%; display:block; }
+  .cover .ph::after { content:""; position:absolute; inset:0; background:linear-gradient(to bottom, rgba(19,48,74,.85) 0%, rgba(19,48,74,.35) 16%, rgba(19,48,74,0) 30%, rgba(19,48,74,0) 55%, rgba(19,48,74,1) 100%); }
+  .cover .top { position:relative; z-index:2; padding:10mm var(--m) 0; }
+  .cover .top .brand b span:first-child { color:#fff; } .cover .top .brand b span:last-child { color:#8fe0bf; }
+  .cover .top .brand small { color:#d5e3ec; }
+  .cover .txt { position:relative; z-index:2; margin-top:auto; padding:0 var(--m) 12mm; }
+  .cover .mem { font-size:7.4pt; font-weight:800; letter-spacing:.22em; color:var(--gold); }
+  .cover .name { font-size:28pt; font-weight:900; letter-spacing:-.02em; line-height:1.02; margin-top:1.8mm; }
+  .cover .yrs { font-size:9pt; font-weight:600; color:var(--gold); margin-top:1.6mm; letter-spacing:.04em; }
+  .cover .rule { margin:5mm 0 4.5mm; }
+  .cover h1 { font-size:15pt; line-height:1.28; font-weight:500; color:#dbe7ef; }
+  .cover h1 strong { color:#fff; font-weight:900; }
+  .cover .sub { margin-top:5mm; font-size:8.6pt; color:#9fb6c8; line-height:1.45; }
+
+  /* ═════════ INSIDE ═════════ */
+  /* Story */
+  .story { background:#fff; }
+  .story .intro { margin-top:0; }
+  .story .photo { margin-top:4.5mm; height:34mm; border-radius:3mm; overflow:hidden; }
+  .story .photo img { width:100%; height:100%; object-fit:cover; object-position:50% 48%; display:block; }
+  .tl { margin-top:5mm; display:grid; grid-template-columns:19mm 1fr; column-gap:3mm; row-gap:3.2mm; position:relative; }
+  .tl::before { content:""; position:absolute; left:20.5mm; top:1.5mm; bottom:1.5mm; width:1.5px; background:var(--line); }
+  .tl dt { font-size:7.8pt; font-weight:800; color:var(--c, var(--green)); line-height:1.3; text-align:right; padding-right:2.8mm; }
+  .tl dd { font-size:8.9pt; color:var(--grey); line-height:1.38; position:relative; padding-left:2.2mm; }
+  .tl dd::before { content:""; position:absolute; left:-2.3mm; top:1.2mm; width:2.6mm; height:2.6mm; border-radius:50%; background:#fff; box-shadow:inset 0 0 0 1.6px var(--c, var(--green)); }
+  .tl .w { --c:var(--amber); } .tl .r { --c:var(--red); }
+  .tl dd.r { color:var(--navy); font-weight:700; }
+  .story .quote { margin-top:5mm; padding:3.4mm 4mm; background:var(--mint); border-radius:3mm; font-size:9.4pt; font-weight:700; color:var(--navy); line-height:1.4; }
+  .story .quote span { color:var(--green); }
+
+  /* Small things */
+  .signs { background:var(--mint); }
+  .grid { margin-top:4.5mm; display:grid; grid-template-columns:1fr 1fr; gap:2.4mm; }
+  .tile { background:#fff; border-radius:3mm; padding:3mm; }
+  .tile i { width:8mm; height:8mm; border-radius:50%; background:var(--mint-2); color:var(--green); display:grid; place-items:center; font-style:normal; }
+  .tile i svg { width:4.4mm; height:4.4mm; }
+  .tile b { display:block; font-size:9.3pt; font-weight:800; margin-top:2mm; line-height:1.2; }
+  .tile span { display:block; font-size:7.9pt; color:var(--grey); line-height:1.36; margin-top:.8mm; }
+  .tile.hl i { background:#fff1d6; color:#a87a24; }
+  .tile.alert { background:var(--red); color:#fff; display:flex; flex-direction:column; justify-content:center; }
+  .tile.alert i { background:rgba(255,255,255,.2); color:#fff; }
+  .tile.alert b { color:#fff; } .tile.alert span { color:#fde3df; }
+  .signs .note { margin-top:auto; display:grid; grid-template-columns:8mm 1fr; gap:3mm; align-items:start; }
+  .signs .note i { width:8mm; height:8mm; border-radius:50%; background:var(--green); color:#fff; display:grid; place-items:center; font-style:normal; }
+  .signs .note i svg { width:4.4mm; height:4.4mm; }
+  .signs .note p { font-size:8.6pt; line-height:1.45; color:var(--navy); }
+
+  /* Check, then decide */
+  .decide { background:var(--navy); color:#fff; }
+  .decide .eyebrow { color:#8fe0bf; }
+  .decide h2 { color:#fff; }
+  .decide p { color:#c3d3df; }
+  .card { margin-top:4.5mm; background:#fff; color:var(--navy); border-radius:3.5mm; padding:3.4mm; }
+  .card .hd { display:flex; align-items:center; gap:2mm; font-size:7.8pt; font-weight:700; color:var(--grey); }
+  .card .hd img { width:6mm; height:6mm; }
+  .chips { display:flex; flex-wrap:wrap; gap:1.2mm; margin:2.4mm 0; }
+  .chip { font-size:7.6pt; font-weight:700; color:var(--green); background:var(--mint-2); border-radius:99px; padding:.9mm 2.4mm; }
+  .verdict { display:flex; align-items:center; gap:2.4mm; background:var(--red-soft); border-radius:2.5mm; padding:2.4mm 2.8mm; }
+  .verdict em { flex:none; font-style:normal; background:var(--red); color:#fff; font-size:7pt; font-weight:900; letter-spacing:.06em; border-radius:99px; padding:.9mm 2.2mm; }
+  .verdict b { font-size:9.8pt; line-height:1.2; }
+  .card .cap { font-size:7.2pt; color:var(--muted); margin-top:2mm; line-height:1.35; }
+  .scale { margin-top:4.5mm; display:grid; gap:1.6mm; }
+  .scale .t { font-size:7.2pt; font-weight:800; letter-spacing:.16em; color:#9fb6c8; text-transform:uppercase; margin-bottom:.6mm; }
+  .lv { display:grid; grid-template-columns:3.2mm 21mm 1fr; gap:2.4mm; align-items:center; font-size:8.3pt; }
+  .lv i { width:3.2mm; height:3.2mm; border-radius:50%; background:var(--c); }
+  .lv b { font-weight:800; color:#fff; }
+  .lv span { color:#c3d3df; }
+  .then { margin-top:4.5mm; padding-top:4mm; border-top:1px solid rgba(255,255,255,.14); }
+  .then .t { font-size:7.2pt; font-weight:800; letter-spacing:.16em; color:#9fb6c8; text-transform:uppercase; }
+  .then ul { list-style:none; margin-top:2.2mm; display:grid; gap:1.9mm; }
+  .then li { display:grid; grid-template-columns:5mm 1fr; gap:2.2mm; font-size:8.4pt; line-height:1.35; color:#e3ecf2; }
+  .then li i { width:5mm; height:5mm; border-radius:50%; background:var(--gold); color:var(--navy); display:grid; place-items:center; font-style:normal; }
+  .then li i svg { width:3mm; height:3mm; stroke-width:3; }
+  .then li b { color:#fff; }
+  .decide .small { margin-top:auto; color:#8ea7ba; }
+  .story .pets { margin-top:auto; margin-left:calc(-1 * var(--m)); margin-right:calc(-1 * var(--m)); margin-bottom:-11mm; display:flex; justify-content:center; }
+  .story .pets img { width:72mm; display:block; }
+  body, .eyebrow, h1, h2, p, b, span, dt, dd, li, em, small, div { font-family: Figtree, "Noto Sans Sinhala", sans-serif; }
+  .eyebrow, .also-h, .scale .t, .then .t, .cover .mem { letter-spacing:0 !important; text-transform:none; font-size:8pt; }
+  h2 { font-size:14.5pt; line-height:1.3; letter-spacing:0; margin-top:2mm; }
+  .rule { margin:3mm 0 3mm; }
+  .steps { margin-top:3.5mm; gap:1.8mm; } .also { margin-top:3.2mm; }
+  .cover .name { font-size:21pt; line-height:1.25; letter-spacing:0; }
+  .cover h1 { font-size:11.5pt; line-height:1.45; }
+  .cover .sub { font-size:8pt; }
+  .brand small { font-size:5.8pt; white-space:nowrap; }
+  .letter .photo { width:52mm; height:56mm; }
+  .letter .eyebrow { margin-top:5mm; }
+  .letter .body p { font-size:9.2pt; line-height:1.55; }
+  .letter .body p + p { margin-top:3mm; }
+  .letter .sig { font-family:"Noto Sans Sinhala", sans-serif !important; font-size:12pt; font-weight:700; margin-top:3mm; }
+  p { font-size:8.3pt; line-height:1.5; }
+  .qr { margin-top:4mm; } .back #qr, .back #qr img, .back #qr canvas { width:29mm !important; height:29mm !important; }
+  .qr b { font-size:9.6pt; line-height:1.35; } .qr span { font-size:7.4pt; line-height:1.4; }
+  .steps { margin-top:4.5mm; gap:2mm; } .step { padding:2.2mm 2.8mm; }
+  .step b { font-size:8.8pt; } .step span { font-size:7.4pt; line-height:1.4; }
+  .back .foot .langs { font-size:6.6pt; }
+  .tl { margin-top:4mm; grid-template-columns:22mm 1fr; row-gap:2.2mm; } .tl::before { left:23.5mm; }
+  .tl dt { font-size:7.2pt; } .tl dd { font-size:7.8pt; line-height:1.42; }
+  .story .quote { font-size:8.2pt; line-height:1.48; margin-top:4mm; padding:3mm 3.6mm; }
+  .back h2 { font-size:14.5pt; }
+  .story .pets img { width:64mm; }
+  .grid { margin-top:3.5mm; gap:1.8mm; } .tile { padding:2.3mm 2.6mm; }
+  .tile i { width:6.6mm; height:6.6mm; } .tile i svg { width:3.8mm; height:3.8mm; }
+  .tile b { font-size:8.3pt; line-height:1.28; margin-top:1.4mm; } .tile span { font-size:7.1pt; line-height:1.42; }
+  .signs .note p { font-size:7.5pt; } .signs .note { margin-top:3mm; }
+  .card { margin-top:3.5mm; padding:3mm; }
+  .chip { font-size:7pt; } .verdict b { font-size:8.4pt; } .verdict em { letter-spacing:0; font-size:6.8pt; }
+  .scale { margin-top:3.5mm; gap:1.2mm; }
+  .lv { grid-template-columns:3.2mm 22mm 1fr; font-size:7.4pt; line-height:1.35; }
+  .then { margin-top:3.5mm; padding-top:3mm; } .then ul { gap:1.5mm; }
+  .then li { font-size:7.4pt; line-height:1.42; }
+  .small { font-size:6.6pt; }
+  h2 { font-size:15.5pt; } .back h2 { font-size:15pt; } .back .foot { padding-top:2.2mm; } .back .foot .langs { margin-top:1.2mm; }
+  p { font-size:8.6pt; line-height:1.52; }
+  .tl { margin-top:4.5mm; row-gap:2.9mm; } .tl dt { font-size:7.6pt; } .tl dd { font-size:8.3pt; line-height:1.45; }
+  .story .quote { font-size:8.6pt; margin-top:4.5mm; padding:3.2mm 3.8mm; }
+  .story .pets img { width:66mm; }
+  .grid { margin-top:4mm; gap:2.1mm; } .tile { padding:2.6mm 2.8mm; }
+  .tile i { width:7mm; height:7mm; } .tile i svg { width:4mm; height:4mm; }
+  .tile b { font-size:8.6pt; margin-top:1.6mm; } .tile span { font-size:7.4pt; line-height:1.44; }
+  .signs .note { margin-top:auto; } .signs .note p { font-size:7.9pt; }
+  .card { margin-top:4mm; padding:3.3mm; } .chip { font-size:7.3pt; } .verdict b { font-size:8.8pt; }
+  .scale { margin-top:4mm; gap:1.5mm; } .lv { font-size:7.7pt; }
+  .then { margin-top:4mm; padding-top:3.4mm; } .then ul { gap:1.8mm; } .then li { font-size:7.7pt; line-height:1.46; }
+  .decide .small { padding-top:2mm; }
+</style>
+</head>
+<body>
+
+<!-- ═════════ OUTSIDE ═════════ -->
+<div class="label">Outside: print this side first</div>
+<section class="sheet out">
+  <span class="fold" style="left:97mm"></span><span class="fold" style="left:197mm"></span>
+
+  <!-- Fold-in panel (first thing seen when the cover opens) -->
+  <div class="panel letter">
+    <div class="photo"><img src="puppy.jpg" alt="Suddi as a puppy"></div>
+    <div class="cap">සුද්දි, ගෙදර ආ දවස · 2018</div>
+    <div class="eyebrow">සුද්දිගෙන් ලියුමක්</div>
+    <div class="body">
+      <p>මම ඔයා ළඟට ආවේ පොඩි පැටියෙක් විදිහට.<br>මම නිරෝගීව, සෙල්ලක්කාරව, ජීවයෙන් පිරිලා හිටියා.</p>
+      <p>ඊට පස්සේ, සතියෙන් සතිය, මම කෑම අඩු කළා.<br>මම හැංගුණා. තනියම හිටියා.<br>අනිත් අය එක්ක සෙල්ලම් කරන එක නැවැත්තුවා.</p>
+      <p>ඔයා හිතුවේ ඒ පණුවන් නිසා කියලා.<br>ඔයා පුළුවන් හැම දෙයක්ම කළා කියලා මම දන්නවා.</p>
+      <p class="last">ඊළඟ සුරතලාගේ වෙනස්කම් ඉක්මනින් දකින්න.</p>
+    </div>
+    <div class="sig">ආදරයෙන්, සුද්දි</div>
+    <div class="small">SathSuwā තීරණ ගැනීමට සහාය වන මෙවලමකි, රෝග විනිශ්චයක් නොවේ.<br>සැමවිටම බලපත්‍රලාභී පශු වෛද්‍යවරයෙකුගෙන් විමසන්න.</div>
+  </div>
+
+  <!-- Back panel -->
+  <div class="panel back">
+    <div class="eyebrow">ඇයට පසු එන සෑම සුරතලෙකු වෙනුවෙන්ම</div>
+    <h2>කුඩා ලක්ෂණ.<br>කලින්ම පරීක්ෂා කරන්න.</h2>
+    <div class="rule"></div>
+    <p class="lead">ඔබේ සුරතලාට වේදනාව කියන්න බැහැ. ඔවුන් එය සඟවාගෙන වලිගය වනනවා. කුඩා වෙනස්කම් දකින්නේ ඔබයි.</p>
+    <div class="qr">
+      <div class="box"><div id="qr"></div></div>
+      <div><b>SathSuwā විවෘත කිරීමට<br>ස්කෑන් කරන්න</b><span>සෞඛ්‍ය පරීක්ෂාවකට විනාඩියක් පමණයි. සිංහල, දෙමළ හෝ ඉංග්‍රීසියෙන් කළ හැකියි.</span></div>
+    </div>
+    <div class="steps">
+      <div class="step"><i><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></i><div><b>දකින්න</b><span>කෑම, වතුර බීම, ශක්තිය, සැඟවීම, බඩේ අමාරු.</span></div></div>
+      <div class="step"><i><svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 6h4M9.5 13l2 2 3.5-4"/></svg></i><div><b>පරීක්ෂා කරන්න</b><span>SathSuwā හි කෙටි ප්‍රශ්න හයකට පිළිතුරු දෙන්න.</span></div></div>
+      <div class="step"><i><svg class="i" viewBox="0 0 24 24"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg></i><div><b>තීරණය කරන්න</b><span>පශු වෛද්‍යවරයෙකු හමුවිය යුත්තේ කෙතරම් ඉක්මනින්ද දැනගෙන, ළඟම එකක් සොයාගන්න.</span></div></div>
+    </div>
+    <div class="also">
+      <div class="also-h">SathSuwā හි තවත්</div>
+      <div class="chips"><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><path d="M12 7v5M9.5 9.5h5"/></svg><em>සායන සොයා වේලාවක් වෙන් කරන්න</em></span><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="m18 2 4 4M17 7l3-3M19 9l-9.5 9.5-4-4L15 5M5.5 14.5 2 18l4 4 3.5-3.5"/></svg><em>එන්නත් සිහිකැඳවීම්</em></span><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><circle cx="12" cy="15" r="2"/></svg><em>සුරතල් නවාතැන්</em></span><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><em>සුරතල් සාප්පුව</em></span><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg><em>AI කතාබහ</em></span></div>
+    </div>
+    <div class="foot">
+      <div class="brand"><img src="mark.png" alt=""><div><b><span>Sath</span><span>Suwā</span></b><small>සහචර සතුන් සඳහා AI-බලැති සෞඛ්‍ය සහාය</small></div></div>
+      <div class="langs">AI-Powered Companion Animal Health Support<br><span class="ta">செல்லப்பிராணிகளுக்கான AI-இயக்கும் சுகாதார ஆதரவு</span></div>
+    </div>
+  </div>
+
+  <!-- Front cover -->
+  <div class="panel cover">
+    <div class="ph"><img src="cover.jpg" alt="Pretty (Suddi)"></div>
+    <div class="top brand"><img src="mark.png" alt=""><div><b><span>Sath</span><span>Suwā</span></b><small>සහචර සතුන් සඳහා AI-බලැති සෞඛ්‍ය සහාය</small></div></div>
+    <div class="txt">
+      <div class="mem">ආදරණීය මතකය සඳහා</div>
+      <div class="name">ප්‍රිටී (සුද්දි)</div>
+      <div class="yrs">2018 සිට 2025 දෙසැම්බර් දක්වා</div>
+      <div class="rule"></div>
+      <h1>අපි හිතුවේ ඒක සාමාන්‍ය දෙයක් කියලා.<br>ඊට පස්සේ හිතුවා පණුවන් කියලා.<br><strong>ඒ වකුගඩු රෝගයක්.</strong></h1>
+      <p class="sub">ඇගේ කතාව, සහ සෑම සුරතල් හිමිකරුවෙකුම දැකිය යුතු කුඩා ලක්ෂණ.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ INSIDE ═════════ -->
+<div class="label">Inside: print on the back</div>
+<section class="sheet in">
+  <span class="fold" style="left:100mm"></span><span class="fold" style="left:200mm"></span>
+
+  <!-- 1. Her story -->
+  <div class="panel story">
+    <div class="eyebrow">සුද්දිගේ සත්‍ය කතාව</div>
+    <h2>ඇය එය සැඟවුවා,<br>සතියෙන් සතිය.</h2>
+    <div class="rule"></div>
+    <p class="intro">නිරෝගී, සෙල්ලක්කාර වසර හතක්. ඉන්පසු අපි සාමාන්‍ය යැයි සිතූ කුඩා වෙනස්කම්, ප්‍රමාද වැඩි වන තුරු.</p>
+    <dl class="tl">
+      <dt>2018</dt><dd>පැටියෙකු ලෙස හදාගත්තා. නිරෝගී, සෙල්ලක්කාර, ජීවයෙන් පිරුණු.</dd>
+      <dt>2018 සිට 2025</dt><dd>අනිත් සුරතලුන් සමඟ නිරෝගීව, ක්‍රියාශීලීව වසර හතක්.</dd>
+      <dt class="w">2025 ඔක්. අග</dt><dd class="w">ඇය සුපුරුදු පරිදි නැහැ. අපි හිතුවේ සාමාන්‍ය දෙයක් කියලා.</dd>
+      <dt class="w">සතියෙන් සතිය</dt><dd class="w">කෑම අඩුයි, ක්‍රියාශීලී බව අඩුයි. ඇය සැඟවී තනියම ඉන්නවා.</dd>
+      <dt class="w">ඉන්පසු</dt><dd class="w">අපි පණුවන් කියලා හිතලා පණු පෙති දුන්නා. ඇය තවත් අසනීප වුණා.</dd>
+      <dt class="r">නොවැ. 2 වන සතිය</dt><dd class="r">රුධිර පරීක්ෂාවෙන් ඉහළ ක්‍රියැටිනින් මට්ටමක් පෙන්නුවා. එය වකුගඩු රෝගයට ගැළපෙනවා.</dd>
+      <dt class="r">2025 නොවැ.</dt><dd class="r">අපිට කළ හැකි සෑම ප්‍රතිකාරයක්ම කළා.</dd>
+      <dt class="r">දෙසැ. මුල</dt><dd class="r">ඇය අපෙන් සමුගත්තා.</dd>
+    </dl>
+    <div class="quote">ආපසු හැරී බලන විට, ලක්ෂණ සති ගණනක් තිස්සේ තිබුණා. <span>අපි ඒවා එකට ගලපා බැලුවේ නැහැ.</span></div>
+    <div class="pets"><img src="pets-full.png" alt="A dog and a cat"></div>
+  </div>
+
+  <!-- 2. Notice the small things -->
+  <div class="panel signs">
+    <div class="eyebrow">කුඩා වෙනස්කම් වැදගත්</div>
+    <h2>කුඩා දේවල්<br>දකින්න.</h2>
+    <div class="rule"></div>
+    <p>සුරතලුන් අසනීප සඟවයි. මුල්ම ලක්ෂණ බොහෝවිට එදිනෙදා හැසිරීමේ කුඩා වෙනස්කම්. ඒවා සාමාන්‍ය යැයි සිතීම පහසුයි.</p>
+    <div class="grid">
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-1.4 1-2 1-3.4M13 7c0-1.4 1-2 1-3.4"/></svg></i><b>ආහාර රුචිය</b><span>අඩුවෙන් කනවා, නැත්නම් කෑම ප්‍රතික්ෂේප කරනවා.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></i><b>පිපාසය සහ මුත්‍රා</b><span>වැඩිපුර වතුර බොනවා, නිතර මුත්‍රා කරනවා.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></i><b>ශක්තිය සහ සෙල්ලම්</b><span>වැඩිපුර නිදාගන්නවා, අඩුවෙන් චලනය වෙනවා.</span></div>
+      <div class="tile hl"><i><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9.5 21v-6h5v6"/></svg></i><b>සැඟවීම, තනිව සිටීම</b><span>ඔබෙන් හෝ අනිත් සුරතලුන්ගෙන් ඈත් වෙනවා.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 0-4 4h8a4 4 0 0 0-4-4z"/><path d="M5 7h14l-1.5 13a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M10 13h4"/></svg></i><b>බර</b><span>හේතුවක් නැතිව කෙට්ටු වෙනවා.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 15s1.5-2 4-2 4 2 4 2M9 9h.01M15 9h.01"/></svg></i><b>බඩ</b><span>නැවත නැවත වමනය හෝ පාචනය.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 3c-4 0-7 2.5-7 6 0 2 1 3.5 2.5 4.5L7 20h10l-.5-6.5C18 12.5 19 11 19 9c0-3.5-3-6-7-6z"/><path d="M10 9.5h.01M14 9.5h.01"/></svg></i><b>ලොම් සහ විදුරුමස්</b><span>අඳුරු ලොම්, මුඛ දුර්ගන්ධය, සුදුමැලි විදුරුමස්.</span></div>
+      <div class="tile alert"><i><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg></i><b>දෙකක් හෝ වැඩි?</b><span>දින කිහිපයක් එකට නම්: දැන්ම පරීක්ෂා කරන්න.</span></div>
+    </div>
+    <div class="note"><i><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg></i><p>වකුගඩු රෝගය බොහෝවිට හඳුනාගන්නේ රුධිර පරීක්ෂාවකින් පමණයි. එය කරගන්න කියා ඔබට කියන්නේ නිවසේදී දකින කුඩා ලක්ෂණයි.</p></div>
+  </div>
+
+  <!-- 3. Check, then decide -->
+  <div class="panel decide">
+    <div class="eyebrow">පරීක්ෂා කර, පසුව තීරණය කරන්න</div>
+    <h2>විශ්වාස නැද්ද? මුලින්ම<br>SathSuwā ගෙන් අහන්න.</h2>
+    <div class="rule"></div>
+    <p>SathSuwā ලක්ෂණ එකට සලකා බලා, පශු වෛද්‍යවරයෙකු හමුවිය යුත්තේ කෙතරම් ඉක්මනින්ද කියා කියයි. එවිට "සමහරවිට කමක් නැහැ" යන්න පැහැදිලි ඊළඟ පියවරක් වෙයි.</p>
+    <div class="card">
+      <div class="hd"><img src="mark.png" alt="">SathSuwā හි පරීක්ෂා කළ සුද්දිගේ ලක්ෂණ</div>
+      <div class="chips"><span class="chip">අඩුවෙන් කනවා</span><span class="chip">ක්‍රියාශීලී බව අඩුයි</span><span class="chip">පාචනය</span><span class="chip">සතියක් පමණ</span></div>
+      <div class="verdict"><em>ඉහළ අවදානම</em><b>පැය 24ක් ඇතුළත පශු වෛද්‍යවරයෙකු හමුවන්න.</b></div>
+    </div>
+    <div class="scale">
+      <div class="t">පශු වෛද්‍යවරයෙකු හමුවිය යුත්තේ කවදාද</div>
+      <div class="lv" style="--c:#e74c3c"><i></i><b>හදිසි ලක්ෂණ</b><span>අදම පශු වෛද්‍යවරයෙකු අමතන්න</span></div>
+      <div class="lv" style="--c:#c0392b"><i></i><b>ඉහළ</b><span>පැය 24ක් ඇතුළත</span></div>
+      <div class="lv" style="--c:#e0a02a"><i></i><b>මධ්‍යම</b><span>පැය 48ක් ඇතුළත</span></div>
+      <div class="lv" style="--c:#3fa477"><i></i><b>අඩු</b><span>නිරීක්ෂණය කර, සාමාන්‍ය පරීක්ෂාවක්</span></div>
+    </div>
+    <div class="then">
+      <div class="t">ඉන්පසු, ඔබේ පශු වෛද්‍යවරයා සමඟ</div>
+      <ul>
+        <li><i><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span><b>රුධිර සහ මුත්‍රා පරීක්ෂා ඉල්ලන්න.</b> ඒවා වකුගඩු රෝගය කලින් හඳුනාගනී.</span></li>
+        <li><i><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span><b>ප්‍රතිකාර සැලැස්ම අනුගමනය කරන්න,</b> විශේෂ ආහාර ඇතුළුව.</span></li>
+        <li><i><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span><b>දිගටම පරීක්ෂා කරන්න.</b> SathSuwā සෑම පරීක්ෂාවකම ප්‍රවණතාව තබා ගනී.</span></li>
+      </ul>
+    </div>
+    <div class="small">SathSuwā තීරණ ගැනීමට සහාය වන මෙවලමකි, රෝග විනිශ්චයක් නොවේ. සැමවිටම බලපත්‍රලාභී පශු වෛද්‍යවරයෙකුගෙන් විමසන්න.</div>
+  </div>
+</section>
+
+<script>
+  var APP_URL = "https://identify-whinny-cornhusk.ngrok-free.dev";
+  if (window.QRCode) new QRCode(document.getElementById("qr"), { text: APP_URL, width: 512, height: 512, colorDark: "#13304a", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+</script>
+</body>
+</html>

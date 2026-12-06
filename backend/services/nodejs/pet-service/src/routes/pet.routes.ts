@@ -95,7 +95,26 @@ async function grantedPetIds(vetUserId: string): Promise<string[]> {
  * Pets saved before ageSetAt existed count from their creation date. Whole
  * years from 2 up; one decimal below that, where months matter.
  */
-export function currentAge(pet: { ageYears?: number; ageSetAt?: Date | string; createdAt?: Date | string }, now = Date.now()): number {
+/** A date of birth the app accepts: YYYY-MM-DD, not in the future, at most 40 years ago. */
+export function validBirthDate(value: unknown, now = Date.now()): string | null {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const t = Date.parse(`${value}T00:00:00Z`);
+  if (Number.isNaN(t) || t > now || now - t > 40 * 365.25 * 86_400_000) return null;
+  return value;
+}
+
+/** Years since a date of birth (fractional). */
+export function yearsSince(dateOfBirth: string, now = Date.now()): number {
+  return Math.max(0, (now - Date.parse(`${dateOfBirth}T00:00:00Z`)) / (365.25 * 86_400_000));
+}
+
+export function currentAge(pet: { ageYears?: number; ageSetAt?: Date | string; createdAt?: Date | string; dateOfBirth?: string }, now = Date.now()): number {
+  // A date of birth, when given, is the age's source of truth.
+  const dob = validBirthDate(pet.dateOfBirth, now);
+  if (dob) {
+    const fromBirth = yearsSince(dob, now);
+    return fromBirth >= 2 ? Math.floor(fromBirth) : Math.round(fromBirth * 10) / 10;
+  }
   const base = Number(pet.ageYears) || 0;
   const since = pet.ageSetAt ?? pet.createdAt;
   const elapsedYears = since ? Math.max(0, (now - new Date(since).getTime()) / (365.25 * 86_400_000)) : 0;
@@ -111,6 +130,7 @@ function mapPet(pet: any) {
     species: pet.species,
     breed: pet.breed,
     ageYears: currentAge(pet),
+    dateOfBirth: validBirthDate(pet.dateOfBirth) ?? undefined,
     weightKg: pet.weightKg,
     sex: pet.sex,
     neutered: pet.neutered,
@@ -179,6 +199,12 @@ petRouter.post("/", async (req, res, next) => {
     const user = identity(req);
     const body = user && user.role !== "admin" ? { ...req.body, ownerId: user.uid } : { ...req.body };
     body.ageSetAt = new Date();
+    if (body.dateOfBirth !== undefined && body.dateOfBirth !== "") {
+      const dob = validBirthDate(body.dateOfBirth);
+      if (!dob) return res.status(400).json({ success: false, message: "Invalid date of birth", code: "invalid_date_of_birth" });
+      body.dateOfBirth = dob;
+      body.ageYears = Math.round(yearsSince(dob) * 10) / 10;
+    } else delete body.dateOfBirth;
     const pet = await PetModel.create(body);
     res.status(201).json({ success: true, data: mapPet(pet) });
   } catch (err) { next(err); }
@@ -199,11 +225,28 @@ petRouter.patch("/:id", async (req, res, next) => {
     delete update._id;
     // The edit form sends back the age it was showing. Only a real change
     // restarts the clock; otherwise saving a photo would freeze the age.
-    if (update.ageYears !== undefined) {
-      if (Number(update.ageYears) === currentAge(existing)) delete update.ageYears;
-      else update.ageSetAt = new Date();
+    const unset: Record<string, 1> = {};
+    if (update.dateOfBirth !== undefined && update.dateOfBirth !== "") {
+      // A date of birth sets the age; any age sent alongside it is ignored.
+      const dob = validBirthDate(update.dateOfBirth);
+      if (!dob) return res.status(400).json({ success: false, message: "Invalid date of birth", code: "invalid_date_of_birth" });
+      update.dateOfBirth = dob;
+      update.ageYears = Math.round(yearsSince(dob) * 10) / 10;
+      update.ageSetAt = new Date();
+    } else {
+      if (update.dateOfBirth === "") { delete update.dateOfBirth; unset.dateOfBirth = 1; }
+      else delete update.dateOfBirth;
+      if (update.ageYears !== undefined) {
+        if (Number(update.ageYears) === currentAge(existing)) delete update.ageYears;
+        else {
+          update.ageSetAt = new Date();
+          // A typed age replaces an earlier date of birth (else the old date would keep winning).
+          unset.dateOfBirth = 1;
+        }
+      }
     }
-    const pet = await PetModel.findByIdAndUpdate(req.params.id, update, { new: true }).lean();
+    const ops = Object.keys(unset).length ? { $set: update, $unset: unset } : update;
+    const pet = await PetModel.findByIdAndUpdate(req.params.id, ops, { new: true }).lean();
     res.json({ success: true, data: mapPet(pet) });
   } catch (err) { next(err); }
 });

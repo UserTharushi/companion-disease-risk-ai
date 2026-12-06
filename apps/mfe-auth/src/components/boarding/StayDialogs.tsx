@@ -201,7 +201,7 @@ export function StayDialog({
           )}
 
           <section className={card}>
-            {step(stay ? 1 : 2, CalendarDays, tr("h1StepDates"), nights != null ? <span className="shrink-0 rounded-full bg-[#e6f4ee] px-2.5 py-0.5 text-[12px] font-semibold text-[#156b55] dark:bg-primary/15 dark:text-primary">{nights} {tr(nights === 1 ? "bdNight" : "bdNights")}</span> : null)}
+            {step(stay ? 1 : 2, CalendarDays, tr("h1StepDates"), nights != null ? <span className="shrink-0 rounded-full bg-[#e6f4ee] px-2.5 py-0.5 text-[12px] font-semibold text-[#156b55] dark:bg-primary/15 dark:text-primary">{stayLength(nights, tr)}</span> : null)}
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="stay-in" className="text-[12.5px] text-[#3a5468]">{tr("bdDropOff")}</Label>
@@ -412,4 +412,11 @@ export function ReportDialog({ review, onClose, onReported }: { review: Boarding
       </DialogContent>
     </Dialog>
   );
+}
+
+/** "4 days · 3 nights": drop-off and pick-up days both count as days; a same-day stay is "1 day". */
+export function stayLength(nights: number, tr: (k: string) => string): string {
+  const days = nights + 1;
+  const d = `${days} ${tr(days === 1 ? "stayDay" : "stayDays")}`;
+  return nights > 0 ? `${d} · ${nights} ${tr(nights === 1 ? "bdNight" : "bdNights")}` : d;
 }

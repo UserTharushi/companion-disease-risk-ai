@@ -14,7 +14,6 @@ import aiFoot from "../assets/images/ob-ai-foot.webp";
 import aiFootPlain from "../assets/images/ob-ai-foot-plain.webp";
 import clinicsFoot from "../assets/images/ob-clinics-foot.webp";
 import vaxFoot from "../assets/images/ob-vax-foot.webp";
-import petsCutout from "../assets/images/pets-cutout.png";
 import deskAi from "../assets/images/ob-desk-ai.webp";
 import deskMap from "../assets/images/ob-desk-map.webp";
 import deskVax from "../assets/images/ob-desk-vax.webp";
@@ -138,9 +137,8 @@ export function OnboardingPage() {
         {/* The design's picture, full width on phones; the badge pill set live on it */}
         <div className="relative -mx-5 mt-3 lg:mx-0 lg:mt-5 lg:overflow-hidden lg:rounded-[24px]">
           <div className="relative w-full" style={{ aspectRatio: `${1 / slide.ratio}` }}>
-            <img key={slide.art} src={slide.art} alt={tr(slide.titleKey)} className="absolute inset-0 h-full w-full select-none animate-in dark:hidden"
+            <img key={slide.art} src={slide.art} alt={tr(slide.titleKey)} className="absolute inset-0 h-full w-full select-none animate-in dark:opacity-60"
               style={{ WebkitMaskImage: "linear-gradient(to bottom, transparent, #000 6%)", maskImage: "linear-gradient(to bottom, transparent, #000 6%)" }} />
-            <img src={petsCutout} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-2 left-1/2 hidden w-[62%] -translate-x-1/2 select-none dark:block" />
             <span className={cn("absolute inline-flex max-w-[60%] items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[12px] font-medium leading-tight text-[#156b55] shadow-[0_4px_14px_rgba(14,59,67,0.10)] dark:bg-surface dark:text-primary", slide.badgePos)}>
               <slide.badgeIcon className="h-4 w-4 shrink-0" />
               <span className="min-w-0">{tr(slide.badgeKey)}</span>

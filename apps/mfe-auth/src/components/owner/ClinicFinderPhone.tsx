@@ -5,6 +5,7 @@ import {
   SlidersHorizontal, Star, TriangleAlert,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { townOf } from "./appt-status";
 import { ClinicMap, type MapClinic } from "../ClinicMap";
 import { PlaceCover } from "../boarding/BoardingUI";
 import { PhoneArtHero } from "../ui/phone-art-hero";
@@ -213,7 +214,7 @@ export function ClinicFinderPhone({
                         {c.distanceKm !== null ? <span>{c.distanceKm.toFixed(1)} km</span> : null}
                       </span>
                     ) : null}
-                    {c.address ? <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-[#3a5468] dark:text-accent-muted"><MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" /><span className="truncate">{c.address}</span></span> : null}
+                    {c.address ? <span title={c.address} className="flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden text-[12px] text-[#3a5468] dark:text-accent-muted"><MapPin aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#156b55] dark:text-primary" /><span className="min-w-0 truncate">{townOf(c.address) || c.address}</span></span> : null}
                     <OpenStatusPill short hours={c.openingHours} className="w-fit whitespace-nowrap py-[3px] text-[11.5px]" />
                   </button>
                   <button type="button" onClick={() => onOpenClinic(c.id)} aria-label={c.name} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e3f4ec] text-[#156b55] dark:bg-primary/15 dark:text-primary">

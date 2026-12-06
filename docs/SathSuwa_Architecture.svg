@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1820" height="1190" viewBox="0 0 1820 1190" font-family="Figtree, Calibri, Arial, sans-serif">
+<defs>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3a5468"/></marker>
+<marker id="arrS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3a5468"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<rect x="40" y="170" width="1330" height="860" rx="18" fill="#f7fbf9" stroke="#c9dcd2" stroke-width="1.6"/>
+<text x="60" y="200" font-size="18" font-weight="800" fill="#13304a">Microservices (13 Docker containers in total)</text>
+<rect x="1430" y="170" width="360" height="160" rx="18" fill="#fdf6f4" stroke="#ecc9c0" stroke-width="1.6"/>
+<text x="1450" y="200" font-size="18" font-weight="800" fill="#13304a">Knowledge store</text>
+<rect x="1430" y="370" width="360" height="440" rx="18" fill="#f3f8fd" stroke="#c7dbef" stroke-width="1.6"/>
+<text x="1450" y="400" font-size="18" font-weight="800" fill="#13304a">External services</text>
+<rect x="60" y="40" width="360" height="84" rx="14" fill="#eaf6f0" stroke="#eaf6f0" stroke-width="2"/>
+<text x="80" y="72.0" font-size="22" font-weight="700" fill="#13304a">Users</text>
+<text x="80" y="100.0" font-size="16.5" fill="#3a5468">pet owner · veterinarian · admin</text>
+<rect x="520" y="40" width="460" height="84" rx="14" fill="#fff" stroke="#156b55" stroke-width="2"/>
+<text x="540" y="72.0" font-size="22" font-weight="700" fill="#13304a">Web app (React PWA)</text>
+<text x="540" y="100.0" font-size="16.5" fill="#3a5468">phone and desktop · English / Sinhala / Tamil</text>
+<rect x="1080" y="40" width="520" height="84" rx="14" fill="#13304a" stroke="#13304a" stroke-width="2"/>
+<text x="1100" y="72.0" font-size="22" font-weight="700" fill="#fff">API Gateway</text>
+<text x="1100" y="100.0" font-size="16.5" fill="#cfe0ea">checks the login token (JWT) · rate limits · routes</text>
+<path d="M420,82 L520,82" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M420,82 L520,82" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M980,82 L1080,82" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M980,82 L1080,82" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M1250,124 L1250,168" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M1250,124 L1250,168" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1262" y="155" font-size="16" font-weight="600" fill="#13304a" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">routes every request</text>
+<rect x="90" y="260" width="280" height="90" rx="14" fill="#fff" stroke="#156b55" stroke-width="2"/>
+<text x="110" y="295.0" font-size="22" font-weight="700" fill="#13304a">Vaccination Service</text>
+<text x="110" y="323.0" font-size="16.5" fill="#3a5468">records and due dates</text>
+<rect x="530" y="260" width="280" height="90" rx="14" fill="#fdf3dc" stroke="#e0a526" stroke-width="2"/>
+<text x="550" y="295.0" font-size="22" font-weight="700" fill="#13304a">Agent Service</text>
+<text x="550" y="323.0" font-size="16.5" fill="#3a5468">LangGraph agents + monitoring</text>
+<rect x="970" y="260" width="280" height="90" rx="14" fill="#fff" stroke="#156b55" stroke-width="2"/>
+<text x="990" y="295.0" font-size="22" font-weight="700" fill="#13304a">Notification Service</text>
+<text x="990" y="323.0" font-size="16.5" fill="#3a5468">in-app alerts, emails, Web Push</text>
+<rect x="90" y="540" width="280" height="90" rx="14" fill="#fff" stroke="#156b55" stroke-width="2"/>
+<text x="110" y="575.0" font-size="22" font-weight="700" fill="#13304a">Pet Service</text>
+<text x="110" y="603.0" font-size="16.5" fill="#3a5468">pet profiles; who may see a pet</text>
+<rect x="530" y="540" width="280" height="90" rx="14" fill="#fdf3dc" stroke="#e0a526" stroke-width="2"/>
+<text x="550" y="575.0" font-size="22" font-weight="700" fill="#13304a">AI Service</text>
+<text x="550" y="603.0" font-size="16.5" fill="#3a5468">ML models + safety rules</text>
+<rect x="970" y="540" width="280" height="90" rx="14" fill="#fff" stroke="#156b55" stroke-width="2"/>
+<text x="990" y="575.0" font-size="22" font-weight="700" fill="#13304a">Clinic Service</text>
+<text x="990" y="603.0" font-size="16.5" fill="#3a5468">clinics, booking, boarding, shop</text>
+<rect x="90" y="820" width="280" height="90" rx="14" fill="#fff" stroke="#156b55" stroke-width="2"/>
+<text x="110" y="855.0" font-size="22" font-weight="700" fill="#13304a">Auth Service</text>
+<text x="110" y="883.0" font-size="16.5" fill="#3a5468">login (JWT), vet registration</text>
+<rect x="530" y="820" width="280" height="90" rx="14" fill="#fff" stroke="#156b55" stroke-width="2"/>
+<text x="550" y="855.0" font-size="22" font-weight="700" fill="#13304a">Admin Service</text>
+<text x="550" y="883.0" font-size="16.5" fill="#3a5468">approvals, tickets, audit log</text>
+<rect x="970" y="820" width="280" height="150" rx="14" fill="#fff" stroke="#c9dcd2" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="990" y="850" font-size="16" font-weight="800" fill="#13304a">Key</text>
+<rect x="990" y="864" width="34" height="20" rx="5" fill="#fdf3dc" stroke="#e0a526" stroke-width="2"/>
+<text x="1034" y="879" font-size="15" fill="#3a5468">Python service</text>
+<rect x="990" y="894" width="34" height="20" rx="5" fill="#fff" stroke="#156b55" stroke-width="2"/>
+<text x="1034" y="909" font-size="15" fill="#3a5468">Node.js service</text>
+<path d="M990,939 L1024,939" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1034" y="944" font-size="15" fill="#3a5468">calls (arrow = direction)</text>
+<path d="M670,350 L670,540" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M670,350 L670,540" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="682" y="452" font-size="16" font-weight="600" fill="#13304a" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">predict risk</text>
+<path d="M530,300 L370,300" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M530,300 L370,300" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="450" y="290" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">due vaccinations</text>
+<path d="M810,300 L970,300" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M810,300 L970,300" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="890" y="290" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">autonomous alerts</text>
+<path d="M810,330 L895,330 L895,556 L970,556" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M810,330 L895,330 L895,556 L970,556" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="905" y="405" font-size="16" font-weight="600" fill="#13304a" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">clinic ranking</text>
+<path d="M530,585 L370,585" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M530,585 L370,585" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="450" y="575" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">pet access</text>
+<path d="M810,600 L970,600" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M810,600 L970,600" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="890" y="622" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">access grants</text>
+<path d="M230,350 L230,540" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M230,350 L230,540" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="240" y="452" font-size="16" font-weight="600" fill="#13304a" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">pet access</text>
+<path d="M230,630 L230,700 L1110,700 L1110,630" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M230,630 L230,700 L1110,700 L1110,630" fill="none" stroke="#3a5468" stroke-width="2.2" marker-start="url(#arrS)" marker-end="url(#arr)"/>
+<text x="670" y="690" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">access grants  ⇄  pet access</text>
+<path d="M1110,540 L1110,350" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M1110,540 L1110,350" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1120" y="400" font-size="16" font-weight="600" fill="#13304a" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">booking reminders</text>
+<path d="M370,865 L530,865" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M370,865 L530,865" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="450" y="855" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">vet approvals</text>
+<path d="M640,260 L640,196 L1440,196 L1440,262 L1460,262" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M640,260 L640,196 L1440,196 L1440,262 L1460,262" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1150" y="188" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">ontology context</text>
+<path d="M700,260 L700,214 L1412,214 L1412,455 L1460,455" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M700,260 L700,214 L1412,214 L1412,455 L1460,455" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1080" y="232" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">explanation &amp; phrasing (Gemini)</text>
+<path d="M780,540 L780,470 L1392,470 L1392,285 L1460,285" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M780,540 L780,470 L1392,470 L1392,285 L1460,285" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="990" y="462" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">symptom → disease</text>
+<path d="M1250,556 L1460,556" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M1250,556 L1460,556" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1355" y="547" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">nearby clinics</text>
+<path d="M1250,588 L1420,588 L1420,655 L1460,655" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M1250,588 L1420,588 L1420,655 L1460,655" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<path d="M1250,615 L1400,615 L1400,755 L1460,755" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M1250,615 L1400,615 L1400,755 L1460,755" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="1335" y="580" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">SMS</text>
+<text x="1335" y="640" font-size="16" font-weight="600" fill="#13304a" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">payments</text>
+<rect x="1460" y="215" width="300" height="90" rx="14" fill="#fff" stroke="#d98b78" stroke-width="2"/>
+<text x="1480" y="250.0" font-size="22" font-weight="700" fill="#13304a">Neo4j</text>
+<text x="1480" y="278.0" font-size="16.5" fill="#3a5468">disease knowledge graph</text>
+<rect x="1460" y="420" width="300" height="70" rx="14" fill="#fff" stroke="#7aa6d6" stroke-width="2"/>
+<text x="1480" y="463.0" font-size="20" font-weight="700" fill="#13304a">Google Gemini</text>
+<rect x="1460" y="520" width="300" height="70" rx="14" fill="#fff" stroke="#7aa6d6" stroke-width="2"/>
+<text x="1480" y="563.0" font-size="20" font-weight="700" fill="#13304a">OpenStreetMap</text>
+<rect x="1460" y="620" width="300" height="70" rx="14" fill="#fff" stroke="#7aa6d6" stroke-width="2"/>
+<text x="1480" y="663.0" font-size="20" font-weight="700" fill="#13304a">Notify.lk (SMS)</text>
+<rect x="1460" y="720" width="300" height="70" rx="14" fill="#fff" stroke="#7aa6d6" stroke-width="2"/>
+<text x="1480" y="763.0" font-size="20" font-weight="700" fill="#13304a">PayHere (card payments)</text>
+<text x="90" y="1005" font-size="15.5" fill="#3a5468">Auth and Admin also send alerts and emails through the Notification Service. Every request first passes the API Gateway.</text>
+<path d="M670,1030 L670,1082" fill="none" stroke="#fff" stroke-width="9"/>
+<path d="M670,1030 L670,1082" fill="none" stroke="#3a5468" stroke-width="2.2" marker-end="url(#arr)"/>
+<text x="682" y="1062" font-size="16" font-weight="600" fill="#13304a" text-anchor="start" paint-order="stroke" stroke="#fff" stroke-width="7" stroke-linejoin="round">every service keeps its own data</text>
+<rect x="40" y="1082" width="1330" height="84" rx="14" fill="#13304a" stroke="#13304a" stroke-width="2"/>
+<text x="60" y="1114.0" font-size="22" font-weight="700" fill="#fff">MongoDB</text>
+<text x="60" y="1142.0" font-size="16.5" fill="#cfe0ea">users, pets, health checks, bookings, vaccinations, notifications, orders, audit log</text>
+<text x="1430" y="1112" font-size="15.5" fill="#3a5468">Agent and AI services also read the</text>
+<text x="1430" y="1134" font-size="15.5" fill="#3a5468">Neo4j graph; only the Agent calls Gemini.</text>
+</svg>

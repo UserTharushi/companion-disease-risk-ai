@@ -4,13 +4,14 @@ import {
   MessageCircleMore, Navigation, Phone, Search, ShieldCheck, Star, Stethoscope, Zap, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { townOf } from "./appt-status";
 import { formatTime, openStatus, todayHours } from "../../lib/opening-hours";
 import { ClinicMap, type MapClinic } from "../ClinicMap";
 import { PlaceCover } from "../boarding/BoardingUI";
 import { SelectField } from "../ui/select-field";
 import { SolidPaw } from "../ui/solid-paw";
 import { SortMenu } from "../ui/sort-menu";
-import bannerArt from "../../assets/images/clinics-desk-art.webp";
+import { LeafBanner } from "./OwnerDesk";
 import helpArt from "../../assets/images/clinics-help-art.webp";
 
 /**
@@ -37,26 +38,9 @@ function FolderSolid({ className }: { className?: string }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" className={className}><path fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" d="M3 18.5v-12A1.8 1.8 0 0 1 4.8 4.700h4l2.200 2.500h6.700a1.800 1.800 0 0 1 1.800 1.800v1.500" /><path fill="currentColor" d="M6.300 10.200h15.200a1.200 1.200 0 0 1 1.150 1.550l-2.100 6.900a1.800 1.800 0 0 1-1.720 1.270H4.100a1.200 1.200 0 0 1-1.150-1.550l2.200-7.320a1.200 1.200 0 0 1 1.150-.85z" /></svg>;
 }
 
-/** 141px mint card; the dog's head rises above its top edge (a masked second copy of the picture). */
-function FinderBanner({ tr, latin }: { tr: Tr; latin: boolean }) {
-  // Art is 1014x163 at 1x, the card part 141 high.
-  const art = "pointer-events-none absolute bottom-0 right-0 h-[115.6%] w-full max-w-none select-none object-cover object-right-bottom xl:max-[1399px]:-right-[84px] xl:max-[1399px]:w-[calc(100%+84px)] min-[1400px]:max-[1599px]:-right-[60px] min-[1400px]:max-[1599px]:w-[calc(100%+60px)]";
-  return (
-    <section className="relative isolate -ml-4 [overflow-x:clip] max-xl:mt-5 xl:-mt-[44px]">
-      <div className="desk-banner-bg relative isolate overflow-hidden rounded-[28px] border border-[#def0ea] bg-[#f5fbf9] dark:border-border shadow-[0_6px_22px_rgba(14,59,67,0.06)] dark:bg-surface">
-        <img src={bannerArt} alt="" aria-hidden="true" className={cn(art, "-z-10 dark:opacity-55")} />
-        <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 hidden w-[62%] bg-gradient-to-r from-surface via-surface/85 to-transparent dark:block" />
-        <div className={cn("flex min-h-[132px] items-center gap-5 py-5 pl-8 pr-2 max-[1399px]:gap-4 max-[1399px]:pl-5 2xl:min-h-[141px]", latin ? "max-w-[56%] min-[1400px]:max-w-[66%]" : "max-w-[58%]")}>
-          <span className={cn(MINT_DISC, "h-[64px] w-[64px] 2xl:h-20 2xl:w-20")}><MapPinSolid className="h-[52%] w-[52%]" /></span>
-          <div className="min-w-0">
-            <h2 className={cn("font-bold tracking-[-0.01em] [text-wrap:balance]", latin ? "text-[clamp(18px,1.48vw,25px)]/[1.25]" : "text-[clamp(15px,1.1vw,20px)]/[1.35]", NAVY)}>{tr("dkFindTrusted")}</h2>
-            <p className={cn("mt-1.5", latin ? "text-[clamp(14px,1vw,17px)]/[1.4]" : "text-[13.5px]/[1.45] [text-wrap:balance]", BODY)}>{tr("dkFindTrustedSub")}</p>
-          </div>
-        </div>
-      </div>
-      <img src={bannerArt} alt="" aria-hidden="true" className={cn(art, "[mask-image:linear-gradient(to_bottom,#000_13.4%,transparent_13.6%)] dark:opacity-55")} />
-    </section>
-  );
+/** The Overview's leafy banner (shared by every owner desktop page), with the finder's own title and line. */
+function FinderBanner({ tr }: { tr: Tr; latin: boolean }) {
+  return <LeafBanner icon={<MapPinSolid className="h-9 w-9" />} title={tr("k3ClinicsNearYou")} fit />;
 }
 
 /** Rows of the right column's Quick Actions card. */
@@ -216,7 +200,7 @@ export function ClinicFinderDesk({
                         <div className="mt-2.5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
                           <div className="min-w-[200px] flex-1">
                             {/* Address on one line (full text on hover), then phone and today's hours side by side. */}
-                            <p title={c.address} className={cn("flex min-w-0 items-center gap-3 text-[14.5px]", BODY)}><MapPin className="h-[18px] w-[18px] shrink-0 text-[#156b55] dark:text-primary" /><span className="min-w-0 truncate">{c.address}</span></p>
+                            <p title={c.address} className={cn("flex min-w-0 items-center gap-3 text-[14.5px]", BODY)}><MapPin className="h-[18px] w-[18px] shrink-0 text-[#156b55] dark:text-primary" /><span className="min-w-0 truncate">{townOf(c.address) || c.address}</span></p>
                             {(c.phone || today) && (
                               <div className="mt-1.5 flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[14.5px]">
                                 {c.phone && <a href={`tel:${c.phone}`} className={cn("flex items-center gap-3 whitespace-nowrap hover:text-[#156b55]", BODY)}><Phone className="h-[18px] w-[18px] shrink-0 text-[#156b55] dark:text-primary" />{c.phone}</a>}

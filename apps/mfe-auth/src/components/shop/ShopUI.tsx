@@ -455,9 +455,6 @@ export function PhoneProductCard({ product: p, onOpen, onAdd }: { product: ShopP
         {sub ? <span className="mt-0.5 truncate text-xs text-accent-subtle">{sub}</span> : null}
         <span className="mt-auto flex flex-wrap items-center justify-between gap-x-1.5 pt-1">
           <span className="text-[14px] font-bold text-[#156b55] dark:text-primary">{formatLKR(p.price, language)}</span>
-          {p.ratingCount && p.ratingAvg !== undefined ? (
-            <span className="inline-flex items-center gap-0.5 text-xs text-accent-subtle"><Star className="h-3.5 w-3.5 text-[#f5a524]" fill="currentColor" strokeWidth={0} />{p.ratingAvg.toFixed(1)}</span>
-          ) : null}
         </span>
       </button>
       {qty > 0 && !out ? (
@@ -504,7 +501,6 @@ export function ProductCard({ product: p, onOpen, onAdd, compact, className }: {
           {out && <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/40 text-sm font-semibold text-white">{tr("shOutOfStock")}</span>}
         </span>
         <span className={cn("line-clamp-2 leading-snug text-[#13304a] group-hover:text-primary dark:text-accent", compact ? "mt-2 text-[12.5px] font-semibold" : "mt-3 text-[14px] font-medium")}>{name}</span>
-        {!compact && <RatingLine product={p} className="mt-1.5" />}
         <span className={cn("mt-auto pt-2 font-bold text-[#156b55] dark:text-primary", compact ? "text-[14px]" : "text-[17px]")}>{formatLKR(p.price, language)}</span>
         {/* The stock line keeps its space on every card, so cards in a row stay identical. */}
         <span aria-hidden={out || p.stock > 5} className={cn("mt-1 text-xs font-medium text-[#b45309] dark:text-warning-fg", (out || p.stock > 5) && "invisible")}>{tr("shOnlyLeft").replace("{n}", String(Math.max(p.stock, 0)))}</span>

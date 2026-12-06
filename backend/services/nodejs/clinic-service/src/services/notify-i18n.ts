@@ -22,6 +22,11 @@ type Entry = Record<NotifyLanguage, Copy>;
 
 /** {pet} is substituted where a pet name is known; otherwise the neutral form is used. */
 const MESSAGES: Record<string, Entry> = {
+  vet_time_off_alert: {
+    en: { title: "Vet time off: {item}", body: "{n} booked visit(s) fall on these days. The owners have been told to choose another time." },
+    si: { title: "පශු වෛද්‍ය නිවාඩුව: {item}", body: "මෙම දිනවල වෙන් කළ හමුවීම් {n}ක් ඇත. වෙනත් වේලාවක් තෝරා ගන්නා ලෙස හිමිකරුවන්ට දන්වා ඇත." },
+    ta: { title: "மருத்துவர் விடுப்பு: {item}", body: "இந்த நாட்களில் {n} பதிவு செய்யப்பட்ட வருகை(கள்) உள்ளன. வேறு நேரத்தைத் தேர்ந்தெடுக்குமாறு உரிமையாளர்களுக்குத் தெரிவிக்கப்பட்டுள்ளது." },
+  },
   admin_overdue_slips: {
     en: { title: "Payment slips waiting over a day", body: "{item} payment slip(s) have waited more than 24 hours to be checked. Open Shop → Orders." },
     si: { title: "දිනකට වැඩි කාලයක් රැඳී ඇති ගෙවීම් පත්‍රිකා", body: "ගෙවීම් පත්‍රිකා {item}ක් පැය 24කට වඩා පරීක්ෂා කිරීමට රැඳී ඇත. සාප්පුව → ඇණවුම් විවෘත කරන්න." },

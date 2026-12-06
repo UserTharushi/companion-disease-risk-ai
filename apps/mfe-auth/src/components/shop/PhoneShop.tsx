@@ -1,4 +1,4 @@
-import { ArrowRight, Cat, Check, ChevronRight, Dog, Heart, MessageCircleMore, Package, PawPrint, ShoppingCart, Sparkles, Star } from "lucide-react";
+import { ArrowRight, Cat, Check, ChevronRight, Dog, Heart, MessageCircleMore, Package, PawPrint, ShoppingCart, Sparkles } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { useCart } from "../../lib/cart";
 import { formatLKR, productName, type ShopProduct } from "../../lib/shop-api";
@@ -90,12 +90,6 @@ export function ShopBigCard({ product: p, onOpen, onAdd }: { product: ShopProduc
         </span>
         <span className="mt-2 line-clamp-2 text-[12.5px]/[1.3] font-medium text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">{name}</span>
         <span className="mt-0.5 truncate text-[14.5px] font-bold tabular-nums text-[#13304a] dark:text-accent">{formatLKR(p.price, language)}</span>
-        {p.ratingCount && p.ratingAvg !== undefined ? (
-          <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[11.5px] text-[#3a5468] dark:text-accent-muted">
-            <Star aria-hidden="true" className="h-3.5 w-3.5 shrink-0 fill-star text-star" /><span className="font-semibold text-[#13304a] dark:text-accent">{p.ratingAvg.toFixed(1)}</span>
-            <span className="truncate">{tr(p.ratingCount === 1 ? "pdReviewCount1" : "pdReviewCountN").replace("{n}", String(p.ratingCount))}</span>
-          </span>
-        ) : null}
       </button>
       <WishlistButton productId={p.id} className="absolute right-1.5 top-1.5 h-9 w-9 !bg-transparent !shadow-none [&>svg]:h-[22px] [&>svg]:w-[22px] [&>svg]:text-[#156b55] dark:[&>svg]:text-primary" />
       <button type="button" disabled={!onAdd} onClick={onAdd ?? undefined} className="mt-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-[#e3f4ec] px-2 text-[12.5px] font-semibold text-[#156b55] disabled:bg-surface-tertiary disabled:text-accent-faint dark:bg-primary/15 dark:text-primary">

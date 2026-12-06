@@ -6,6 +6,7 @@ deterministic rule-based mode (state.degraded = True).
 """
 from __future__ import annotations
 
+import functools
 import json
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 import logging
@@ -61,7 +62,20 @@ def _invoke(llm, payload):
             pause = PRIMARY_QUOTA_PAUSE_SECONDS if "per day" in str(ex).lower() else PRIMARY_PAUSE_SECONDS
             _primary_paused_until = time.monotonic() + pause
             logger.warning("Main Gemini model failed (%s) — using the backup model", ex)
-    return _call(_backup_llm, payload, LLM_HARD_DEADLINE_SECONDS - (time.monotonic() - started))
+    # Google answers 503 "high demand" in a couple of seconds; the backup tries again (1 s apart) while the
+    # deadline allows, since its own client no longer retries behind our back.
+    attempt = 0
+    while True:
+        attempt += 1
+        left = LLM_HARD_DEADLINE_SECONDS - (time.monotonic() - started)
+        try:
+            return _call(_backup_llm, payload, max(left, 1.0))
+        except Exception as ex:
+            busy = any(w in str(ex) for w in ("503", "UNAVAILABLE", "high demand", "504", "Deadline"))
+            if not busy or attempt >= 3 or LLM_HARD_DEADLINE_SECONDS - (time.monotonic() - started) < 4:
+                raise
+            logger.warning("Backup Gemini model busy (%s) — trying again", str(ex)[:80])
+            time.sleep(1)
 
 
 def get_llm():
@@ -84,13 +98,20 @@ def get_llm():
         chat_models._create_retry_decorator = lambda: (lambda generate: generate)
 
         def client(model: str):
-            return ChatGoogleGenerativeAI(
+            chat = ChatGoogleGenerativeAI(
                 model=model,
                 google_api_key=api_key,
                 temperature=0.2,
                 timeout=LLM_TIMEOUT_SECONDS,
                 max_retries=1,
             )
+            # Google's own client (google.api_core) also retries a 503 "high demand" answer, for up to 10 minutes:
+            # the main model then used up its whole share of the deadline, and every abandoned call kept a worker
+            # thread busy until the pool was full and even the backup couldn't run. One attempt, with a real timeout.
+            gapic = getattr(chat, "client", None)
+            if gapic is not None and hasattr(gapic, "generate_content"):
+                gapic.generate_content = functools.partial(gapic.generate_content, retry=None, timeout=LLM_TIMEOUT_SECONDS)
+            return chat
 
         model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
         # Empty turns the backup off.

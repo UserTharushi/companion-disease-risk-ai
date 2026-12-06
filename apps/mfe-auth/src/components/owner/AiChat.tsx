@@ -15,7 +15,6 @@ import { useIsPhone } from "../../lib/use-phone";
 import { AiChatAside, AiChatBanner, ChatQuestionBox, ChatRecent, ChatSectionTitle, ChatTopicCards, timeAgo } from "./AiChatDesk";
 import aiHeroArt from "../../assets/images/ai-hero-mui.webp";
 import { SolidPaw } from "../ui/solid-paw";
-import aiRobot from "../../assets/images/ai-robot.webp";
 
 type Sender = "owner" | "assistant";
 type Message = { id: string; sender: Sender; text: string };
@@ -165,8 +164,7 @@ export function AiChat({ tr, locale, ownerId, firstName, onFindClinic, onOpenVac
     return (
       <div className="space-y-4 pb-1">
         <section className="relative isolate -mx-4 -mt-20 min-h-[57vw]">
-          <img src={aiHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[4vw] -z-10 w-full select-none dark:hidden" />
-          <img src={aiRobot} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-1 left-3 -z-10 hidden w-[30%] max-w-[130px] select-none dark:block" />
+          <img src={aiHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[4vw] -z-10 w-full select-none dark:opacity-60" />
           {/* The bubble's text, placed inside the bubble drawn in the art (dark mode draws its own bubble). */}
           <div className="absolute left-[36.5%] right-[9.5%] top-[28.4vw] flex h-[21vw] flex-col justify-center px-[3.2%] dark:rounded-[22px] dark:bg-surface-tertiary">
             <p className={cn("truncate font-extrabold text-[#13304a] dark:text-accent", latin ? "text-[clamp(15px,4.4vw,20px)]/[1.15]" : "text-[13px]/[1.25]")}>{tr("aiHello").replace("{name}", firstName || "")}</p>

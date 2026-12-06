@@ -3,6 +3,11 @@ import type { AppLanguage } from "./language";
 /** Text for the Dec 1 admin designs (phones and desktop). */
 export const D2_TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
   en: {
+    annAutoTranslated: "Translated automatically",
+    stayDay: "day",
+    stayDays: "days",
+    breedTypeOrPick: "Type or choose a breed",
+    k3ClinicsNearYou: "Clinics near you",
     k2HelpTitle: "Help & support",
     k2HelpSub: "Your help requests and our replies, all in one place.",
     k2HelpRowSub: "Your requests and replies from the shop team",
@@ -171,6 +176,11 @@ export const D2_TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     d2HelpingPets: "Helping pets live healthier, happier lives.",
   },
   si: {
+    annAutoTranslated: "ස්වයංක්‍රීයව පරිවර්තනය කළ",
+    stayDay: "දිනය",
+    stayDays: "දින",
+    breedTypeOrPick: "අභිජනනය ටයිප් කරන්න හෝ තෝරන්න",
+    k3ClinicsNearYou: "ඔබ අසල සායන",
     k2HelpTitle: "උදව් සහ සහාය",
     k2HelpSub: "ඔබේ උදව් ඉල්ලීම් සහ අපේ පිළිතුරු, එකම තැනක.",
     k2HelpRowSub: "ඔබේ ඉල්ලීම් සහ සාප්පු කණ්ඩායමේ පිළිතුරු",
@@ -339,6 +349,11 @@ export const D2_TRANSLATIONS: Record<AppLanguage, Record<string, string>> = {
     d2HelpingPets: "සතුන්ට සෞඛ්‍ය සම්පන්න, සතුටු ජීවිතයක්.",
   },
   ta: {
+    annAutoTranslated: "தானாக மொழிபெயர்க்கப்பட்டது",
+    stayDay: "நாள்",
+    stayDays: "நாட்கள்",
+    breedTypeOrPick: "இனத்தை தட்டச்சு செய்யவும் அல்லது தேர்வுசெய்யவும்",
+    k3ClinicsNearYou: "உங்களுக்கு அருகிலுள்ள மருத்துவமனைகள்",
     k2HelpTitle: "உதவி & ஆதரவு",
     k2HelpSub: "உங்கள் உதவிக் கோரிக்கைகளும் எங்கள் பதில்களும், ஒரே இடத்தில்.",
     k2HelpRowSub: "உங்கள் கோரிக்கைகளும் கடைக் குழுவின் பதில்களும்",

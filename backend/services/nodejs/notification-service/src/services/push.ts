@@ -37,6 +37,7 @@ const PUSH_TARGETS: Record<string, (n: PushInput) => string> = {
   ticket_in_progress: () => "/pets?tab=help",
   ticket_resolved: () => "/pets?tab=help",
   shop_stock_low: () => "/admin-dashboard?tab=shop",
+  vet_time_off_alert: () => "/admin-dashboard?tab=clinics",
   admin_overdue_slips: () => "/admin-dashboard?tab=shop",
   admin_overdue_approvals: () => "/admin-dashboard?tab=approvals",
   admin_overdue_tickets: () => "/admin-dashboard?tab=support",

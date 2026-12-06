@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LeafBanner } from "../owner/OwnerDesk";
 import {
-  ArrowDownWideNarrow, Asterisk, BellRing, CalendarDays, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, Copy, CreditCard, Eye, Headphones, LifeBuoy, Loader2, Mail, MessageCircle,
+  ArrowDownWideNarrow, Asterisk, BellRing, CalendarDays, ChevronLeft, ChevronRight, CircleAlert, CircleCheck, CircleDot, Clock, Copy, CreditCard, Eye, Headphones, LayoutList, LifeBuoy, Loader2, Mail, MessageCircle,
   Package, Phone, Receipt, RotateCcw, Search, ShoppingCart, Tag, User, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
@@ -29,10 +29,12 @@ type SortKey = "newest" | "oldest" | "priority";
 
 const PAGE_SIZE = 6;
 const STATUSES: Status[] = ["open", "in-progress", "resolved"];
+type Tab = "all" | Status;
+const TABS: Tab[] = ["all", ...STATUSES];
 const PRIORITIES: Priority[] = ["high", "medium", "low"];
 const STATUS_KEY: Record<Status, string> = { open: "supSt_open", "in-progress": "supSt_progress", resolved: "supSt_resolved" };
-const TAB_KEY: Record<Status, string> = { open: "supTabOpen", "in-progress": "supTabProgress", resolved: "supTabResolved" };
-const TAB_ICON: Record<Status, LucideIcon> = { open: LifeBuoy, "in-progress": Clock, resolved: CircleCheck };
+const TAB_KEY: Record<Tab, string> = { all: "filterAll", open: "supTabOpen", "in-progress": "supTabProgress", resolved: "supTabResolved" };
+const TAB_ICON: Record<Tab, LucideIcon> = { all: LayoutList, open: LifeBuoy, "in-progress": Clock, resolved: CircleCheck };
 
 /** Category chips (design): tinted with an icon. Older platform categories fall back to grey. */
 const CATEGORY_STYLE: Partial<Record<TicketCategory, { icon: LucideIcon; cls: string }>> = {
@@ -83,7 +85,7 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
   onAudit?: (action: string, target: string) => void;
 }) {
   const { tr, locale } = useTr();
-  const [tab, setTab] = useState<Status>("open");
+  const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"all" | TicketCategory>("all");
   const [priority, setPriority] = useState<"all" | Priority>("all");
@@ -103,7 +105,7 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase().replace(/^#/, "");
     return (tickets ?? [])
-      .filter((tk) => tk.status === tab)
+      .filter((tk) => tab === "all" || tk.status === tab)
       .filter((tk) => category === "all" || tk.category === category)
       .filter((tk) => priority === "all" || tk.priority === priority)
       .filter((tk) => !tk.createdAt || inDateRange(tk.createdAt, from, to))
@@ -194,12 +196,12 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
         <>
           {/* "Pet Support Tickets Empty State.png": art card, status pills, search + Filter (category, priority). */}
           <AdminHero wide={1} art={admSupportArt} ratio={0.2704} left={0.24} clear={0.59} title={tr("supTitleShort")} subtitle={tr("d2SupportSub")} />
-          <PhonePillTabs<Status>
+          <PhonePillTabs<Tab>
             solid
             value={tab}
             onChange={setTab}
             label={tr("supColStatus")}
-            tabs={STATUSES.map((st) => ({ key: st, label: tr(TAB_KEY[st]), icon: TAB_ICON[st], tone: st === "open" ? "text-[#2563a8]" : st === "in-progress" ? "text-[#f59e0b]" : "text-[#22a06b]", count: (tickets ?? []).filter((tk) => tk.status === st).length }))}
+            tabs={TABS.map((st) => ({ key: st, label: tr(TAB_KEY[st]), icon: TAB_ICON[st], tone: st === "all" ? "text-[#156b55]" : st === "open" ? "text-[#2563a8]" : st === "in-progress" ? "text-[#f59e0b]" : "text-[#22a06b]", count: (tickets ?? []).filter((tk) => st === "all" || tk.status === st).length }))}
           />
           <PhoneSearch value={query} onChange={setQuery} placeholder={tr("supSearchPh")}>
             <AdminFilterMenu
@@ -217,7 +219,7 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
       {/* "Pet Care Support Ticket Dashboard.png": banner, then Total / Open / In progress / Resolved */}
       <LeafBanner icon={<LifeBuoy className="h-9 w-9" strokeWidth={1.8} />} title={tr("navSupport")} />
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <AdminStatCard tint="mint" icon={LifeBuoy} value={tickets ? tickets.length : "–"} label={tr("d2TotalTickets")} />
+        <AdminStatCard tint="mint" icon={LifeBuoy} value={tickets ? tickets.length : "–"} label={tr("d2TotalTickets")} onClick={() => setTab("all")} />
         <AdminStatCard tint="blue" icon={TAB_ICON.open} value={tickets ? tickets.filter((tk) => tk.status === "open").length : "–"} label={tr(TAB_KEY.open)} onClick={() => setTab("open")} />
         <AdminStatCard tint="sun" icon={Clock} value={tickets ? tickets.filter((tk) => tk.status === "in-progress").length : "–"} label={tr(TAB_KEY["in-progress"])} onClick={() => setTab("in-progress")} />
         <AdminStatCard tint="mint" icon={CircleCheck} value={tickets ? tickets.filter((tk) => tk.status === "resolved").length : "–"} label={tr(TAB_KEY.resolved)} onClick={() => setTab("resolved")} />
@@ -225,10 +227,10 @@ export function AdminSupportSection({ tickets, onUpdated, onAudit }: {
 
       {/* Status tabs with counts */}
       <div role="tablist" aria-label={tr("supColStatus")} className="flex w-full gap-1 overflow-x-auto rounded-2xl border border-[#e3efea] bg-surface p-1.5 shadow-[0_2px_10px_rgba(14,59,67,0.04)] dark:border-border sm:inline-flex sm:w-auto max-sm:gap-5 max-sm:rounded-none max-sm:border-0 max-sm:border-b max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none [scrollbar-width:none]">
-        {STATUSES.map((st) => {
+        {TABS.map((st) => {
           const Icon = TAB_ICON[st];
           const active = tab === st;
-          const n = (tickets ?? []).filter((tk) => tk.status === st).length;
+          const n = (tickets ?? []).filter((tk) => st === "all" || tk.status === st).length;
           return (
             <button key={st} type="button" role="tab" aria-selected={active} onClick={() => setTab(st)}
               className={cn(

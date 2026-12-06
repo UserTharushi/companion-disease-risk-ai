@@ -5,8 +5,7 @@ import { cn } from "../../lib/utils";
 import { SolidPaw } from "../ui/solid-paw";
 import { EmptyState } from "../ui/page";
 import { VetAvatar } from "../VetAvatar";
-import { MintDeskBanner } from "../vet/VetDesk";
-import messagesArt from "../../assets/images/vet-messages-desk-art.webp";
+import { LeafBanner } from "./OwnerDesk";
 import type { OwnerThread } from "./OwnerMessages";
 
 type Box = "all" | "unread" | "closed";
@@ -61,7 +60,7 @@ export function OwnerMessagesDesk({
     <div className="animate-in lg:-mt-[58px]">
       {/* Back link level with the floating controls, then the same banner as the vet's Messages page */}
       <button type="button" onClick={onBackToClinics} className="mb-3 inline-flex min-h-10 items-center gap-1.5 py-2 text-[14px] font-medium text-[#156b55] hover:underline dark:text-primary"><ArrowLeft className="h-4 w-4" />{tr("navClinics")}</button>
-      <MintDeskBanner art={messagesArt} icon={<MessageCircleMore className="h-[44%] w-[44%]" strokeWidth={1.8} />} title={tr("navMessages")} subtitle={tr("omSubtitle")} className="mb-5" />
+      <LeafBanner icon={<MessageCircleMore className="h-10 w-10" strokeWidth={1.8} />} title={tr("navMessages")} subtitle={tr("omSubtitle")} className="mb-5" />
 
       <div className="grid h-[calc(100vh-150px)] min-h-[520px] grid-cols-[minmax(300px,380px)_minmax(0,1fr)] gap-4">
         {/* ── Conversations ── */}

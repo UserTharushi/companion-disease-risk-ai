@@ -4,6 +4,7 @@ import {
   ArrowLeft, ArrowRight, ArrowUpRight, BriefcaseMedical, CalendarDays, Camera, ChevronDown, Clock, Heart, Home, Hospital, Mail, MapPin, PawPrint, Phone, Star, Stethoscope, Syringe, type LucideIcon,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
+import { LeafBanner } from "../owner/OwnerDesk";
 import { t, useLanguageStore } from "../../lib/language";
 import { dayName, formatTime, hasOpeningHours, openStatus, summarizeHours } from "../../lib/opening-hours";
 import { ClinicMap } from "../ClinicMap";
@@ -11,7 +12,6 @@ import { OpeningHoursTable } from "../OpeningHours";
 import { PlaceCover } from "../boarding/BoardingUI";
 import { SolidPaw } from "../ui/solid-paw";
 import { VetAvatar } from "../VetAvatar";
-import headerArt from "../../assets/images/clinic-desk-art.webp";
 import aboutArt from "../../assets/images/clinic-about-art.webp";
 import type { PhoneClinic } from "./PhoneClinicDetails";
 
@@ -127,26 +127,14 @@ export function ClinicDetailsDesk({ clinic, photos, onOpenPhoto, vetPhoto, booki
   return (
     <div className="relative">
       {/* Full-width header, up to the top of the page */}
-      <header className="desk-banner-bg relative isolate -mx-8 -mt-[76px] min-h-[231px] overflow-hidden bg-[#f7fcfb] px-8 pb-5 pt-[18px] dark:bg-surface min-[1700px]:rounded-b-[28px]">
-        <img src={headerArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 -right-[220px] -z-10 h-full w-[1392px] max-w-none select-none object-cover object-right-bottom [mask-image:linear-gradient(to_right,transparent_44%,#000_50%)] dark:opacity-40 xl:-right-[160px] min-[1400px]:-right-[60px] min-[1600px]:right-0 min-[1600px]:w-full min-[1600px]:min-w-[1392px] min-[1600px]:[mask-image:none]" />
-        <div aria-hidden="true" className="absolute inset-y-0 left-0 -z-10 hidden w-[60%] bg-gradient-to-r from-surface via-surface/85 to-transparent dark:block" />
-        <button type="button" onClick={onBack} className={cn("-ml-1 inline-flex min-h-10 items-center gap-4 rounded-full pr-3 text-[16.5px] font-medium hover:text-[#156b55]", NAVY)}><ArrowLeft className="h-[22px] w-[22px]" />{tr("dkBackClinics")}</button>
-        <div className="mt-2.5 flex items-start gap-[22px] pl-1">
-          <span className="hidden h-[clamp(68px,5.9vw,98px)] w-[clamp(68px,5.9vw,98px)] shrink-0 items-center justify-center rounded-full bg-[#d7f4e9] text-[#0d4a58] dark:bg-primary/15 dark:text-primary xl:flex"><Hospital className="h-[54%] w-[54%]" strokeWidth={1.8} /></span>
-          <div className="min-w-0 max-w-[270px] pt-3 xl:max-w-[330px] min-[1400px]:max-w-[360px] min-[1600px]:max-w-[450px]">
-            <h2 className={cn("font-bold tracking-[-0.005em] [overflow-wrap:anywhere]", latin ? "text-[clamp(20px,1.79vw,30px)]/[1.14]" : "text-[clamp(18px,1.6vw,27px)]/[1.2]", NAVY)}>{clinic.name}</h2>
-            <p className={cn("mt-2", latin ? "text-[clamp(15px,1.14vw,19px)]/[1.35] min-[1600px]:whitespace-nowrap" : "text-[14px]/[1.4]", "text-[#3a5468] dark:text-accent-muted")}>{tr("dkTrustedCare")}{" "}<Heart aria-hidden="true" className="inline h-5 w-5 align-[-0.2em] text-[#0d3f5c] dark:text-primary" /></p>
-            {/* Rating only: the services are listed once, on the Services tab */}
-            {clinic.ratingCount ? (
-              <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5">
-                {clinic.ratingCount && clinic.ratingAvg !== undefined ? (
-                  <button type="button" onClick={() => setTab("reviews")} className="inline-flex items-center gap-2 text-[17px]"><Star className="h-[21px] w-[21px] fill-star text-star" /><span className={cn("font-semibold", NAVY)}>{clinic.ratingAvg.toFixed(1)}</span><span className="text-[#3a5468] dark:text-accent-muted">{tr(clinic.ratingCount === 1 ? "dkReview1" : "dkReviewN").replace("{n}", String(clinic.ratingCount))}</span></button>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </header>
+      <button type="button" onClick={onBack} className={cn("-ml-1 inline-flex min-h-10 items-center gap-2.5 rounded-full pr-3 text-[15px] font-medium hover:text-[#156b55] lg:-mt-[58px]", NAVY)}><ArrowLeft className="h-[18px] w-[18px]" />{tr("dkBackClinics")}</button>
+      <LeafBanner as="h1" icon={<Hospital className="h-10 w-10" strokeWidth={1.8} />} title={clinic.name}
+        subtitle={<>{tr("dkTrustedCare")}{" "}<Heart aria-hidden="true" className="inline h-[18px] w-[18px] align-[-0.2em] text-[#156b55] dark:text-primary" /></>}>
+        {/* Rating only: the services are listed once, on the Services tab */}
+        {clinic.ratingCount && clinic.ratingAvg !== undefined ? (
+          <button type="button" onClick={() => setTab("reviews")} className="mt-1.5 inline-flex items-center gap-2 text-[15px]"><Star className="h-[19px] w-[19px] fill-star text-star" /><span className={cn("font-semibold", NAVY)}>{clinic.ratingAvg.toFixed(1)}</span><span className="text-[#3a5468] dark:text-accent-muted">{tr(clinic.ratingCount === 1 ? "dkReview1" : "dkReviewN").replace("{n}", String(clinic.ratingCount))}</span></button>
+        ) : null}
+      </LeafBanner>
 
       <div className="mt-[18px] grid gap-x-5 gap-y-5 xl:grid-cols-[minmax(0,1fr)_340px] min-[1500px]:grid-cols-[minmax(0,1fr)_429px]">
         <div className="min-w-0">
@@ -157,7 +145,7 @@ export function ClinicDetailsDesk({ clinic, photos, onOpenPhoto, vetPhoto, booki
               const on = tab === k;
               return (
                 <button key={k} type="button" role="tab" aria-selected={on} onClick={() => setTab(k)}
-                  className={cn("relative inline-flex min-h-10 items-center justify-center gap-2.5 rounded-full text-[16px] font-medium transition", latin ? "px-[28px] max-[1499px]:px-4 max-[1499px]:text-[15px] xl:max-[1399px]:gap-1.5 xl:max-[1399px]:px-2.5 xl:max-[1399px]:text-[14px]" : "px-3.5 text-[14px] xl:max-[1499px]:gap-1.5 xl:max-[1499px]:px-2.5 xl:max-[1499px]:text-[13px]",
+                  className={cn("relative inline-flex min-h-10 items-center justify-center gap-2.5 rounded-full text-[16px] font-medium transition", latin ? "px-[28px] max-[1599px]:px-4 max-[1599px]:text-[15px] xl:max-[1399px]:gap-1.5 xl:max-[1399px]:px-2.5 xl:max-[1399px]:text-[14px]" : "px-3.5 text-[14px] xl:max-[1499px]:gap-1.5 xl:max-[1499px]:px-2.5 xl:max-[1499px]:text-[13px]",
                     on ? "bg-[#15876f] text-white dark:bg-primary" : cn("hover:bg-[#eef8f4] dark:hover:bg-surface-tertiary", NAVY),
                     "after:absolute after:inset-x-0 after:-bottom-2 after:h-1", on ? "after:bg-[#119475] dark:after:bg-primary" : "after:bg-transparent")}>
                   <Icon className="h-5 w-5 shrink-0" strokeWidth={2} />{tr(label)}

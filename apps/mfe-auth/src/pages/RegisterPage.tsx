@@ -351,7 +351,7 @@ export function RegisterPage() {
           )}
 
           {/* Terms */}
-          <label className="flex cursor-pointer items-center gap-2.5 pt-1 max-lg:min-h-8 max-lg:px-3 max-lg:py-0.5">
+          <label className="flex cursor-pointer items-center gap-2.5 pt-1 lg:pl-[52px] max-lg:min-h-8 max-lg:px-3 max-lg:py-0.5">
             <input
               type="checkbox"
               checked={agreedToTerms}

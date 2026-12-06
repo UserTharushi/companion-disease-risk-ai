@@ -50,9 +50,13 @@ export function AnnouncementBanners({ className }: { className?: string }) {
     <div className={cn("space-y-3", className)}>
       {visible.map((a) => {
         const warning = a.severity === "warning";
+        // Admins write in one language; a Sinhala / Tamil reader sees the machine translation when there is one.
+        const tx = language === "si" || language === "ta" ? a.translations?.[language] : undefined;
+        const body = tx?.body || a.body;
         // An untitled announcement comes back titled "Announcement"; then the label is the title.
         const hasTitle = Boolean(a.title && a.title !== "Announcement");
-        const repeats = hasTitle && a.title.trim().toLowerCase().replace(/[.!]+$/, "") === a.body.trim().toLowerCase().replace(/[.!]+$/, "");
+        const title = (tx?.body && tx.title) || a.title;
+        const repeats = hasTitle && title.trim().toLowerCase().replace(/[.!]+$/, "") === body.trim().toLowerCase().replace(/[.!]+$/, "");
         // Laid out like the Overview's "Attention required" card: one tinted card, the icon (or the announcement's
         // photo) on the left, the coloured label + bold title, the message under it, and the close button on the right.
         return (
@@ -73,10 +77,11 @@ export function AnnouncementBanners({ className }: { className?: string }) {
             )}
             <div className="min-w-0 flex-1">
               <p className={cn("text-[12px] font-bold uppercase tracking-[0.04em] lg:text-[12.5px]", warning ? "text-[#b86e00] dark:text-warning-fg" : "text-[#2563a8] dark:text-info-fg")}>{tr("announcementLabel")}</p>
-              {hasTitle ? <p className="mt-0.5 text-[14px]/[1.3] font-bold text-[#13304a] [overflow-wrap:anywhere] dark:text-accent lg:text-[16px]">{a.title}</p> : null}
+              {hasTitle ? <p className="mt-0.5 text-[14px]/[1.3] font-bold text-[#13304a] [overflow-wrap:anywhere] dark:text-accent lg:text-[16px]">{title}</p> : null}
               {repeats ? null : (
-                <p className="mt-0.5 line-clamp-3 text-[12.5px]/[1.4] text-[#3a5468] [overflow-wrap:anywhere] dark:text-accent-muted lg:line-clamp-none lg:text-[14px]">{a.body}</p>
+                <p className="mt-0.5 line-clamp-3 text-[12.5px]/[1.4] text-[#3a5468] [overflow-wrap:anywhere] dark:text-accent-muted lg:line-clamp-none lg:text-[14px]">{body}</p>
               )}
+              {tx?.body ? <p className="mt-1 text-[11px] text-[#3a5468]/80 dark:text-accent-subtle lg:text-[12px]">{tr("annAutoTranslated")}</p> : null}
             </div>
             <button
               type="button"

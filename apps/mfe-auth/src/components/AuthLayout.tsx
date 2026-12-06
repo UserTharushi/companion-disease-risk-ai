@@ -4,7 +4,6 @@ import { BrandMark, BrandName } from "./AppShell";
 import { LanguageMenu, ThemeToggle } from "./AuthControls";
 import heroImage from "../assets/images/welcome-hero-wide.jpg";
 import { SolidPaw } from "./ui/solid-paw";
-import petsCutout from "../assets/images/pets-cutout.png";
 import { t, useLanguageStore } from "../lib/language";
 import { cn } from "../lib/utils";
 import { useHistoryBack } from "../lib/use-history-back";
@@ -225,8 +224,7 @@ export function AuthLayout({ children, minimal, wide, heroSubtitleKey, back, her
         <PanelArt soft={!heroOnMobile} />
         {phoneArt ? (
           <>
-            <img src={phoneArt} alt="" aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 -z-10 w-full select-none dark:hidden lg:hidden", phoneMui ? "top-[calc(max(14px,env(safe-area-inset-top))-14px)]" : "top-0")} />
-            <img src={petsCutout} alt="" aria-hidden="true" className={cn("pointer-events-none absolute right-0 top-16 -z-10 hidden w-[46%] max-w-[220px] select-none dark:block lg:!hidden", phoneMui === "role" && "top-24 w-[50%]")} />
+            <img src={phoneArt} alt="" aria-hidden="true" className={cn("pointer-events-none absolute inset-x-0 -z-10 w-full select-none dark:opacity-60 lg:hidden", phoneMui ? "top-[calc(max(14px,env(safe-area-inset-top))-14px)]" : "top-0")} />
           </>
         ) : null}
         {/* Tablets: paw prints in the corner. */}

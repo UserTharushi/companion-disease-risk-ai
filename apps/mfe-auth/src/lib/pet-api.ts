@@ -17,6 +17,8 @@ type BackendPet = {
   species: PetSpeciesApi;
   breed: string;
   ageYears: number;
+  /** YYYY-MM-DD, when the owner gave a date of birth (the age then counts from it). */
+  dateOfBirth?: string;
   weightKg: number;
   sex: "male" | "female";
   neutered: boolean;

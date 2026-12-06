@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>For Pretty (Suddi)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&family=Caveat:wght@500;700&family=Noto+Sans+Sinhala:wght@500&family=Noto+Sans+Tamil:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  /* SathSuwā palette */
+  :root {
+    --green: #156b55; --green-hover: #0f5545; --navy: #13304a; --grey: #3a5468;
+    --mint: #f2f9f7; --mint-2: #e6f5ee; --mint-3: #d4eee2; --gold: #e9b44c; --red: #c0392b; --red-tint: #fdecea;
+  }
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #dfe7e4; font-family: Figtree, system-ui, sans-serif; color: var(--navy); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .label { text-align: center; font: 600 13px Figtree, sans-serif; color: #5b6f7c; margin: 22px 0 8px; letter-spacing: .04em; text-transform: uppercase; }
+  .sheet { width: 297mm; height: 210mm; margin: 0 auto 10mm; background: #fff; display: grid; grid-template-columns: repeat(3, 99mm); overflow: hidden; box-shadow: 0 6px 30px rgba(19,48,74,.18); position: relative; }
+  .panel { position: relative; height: 210mm; padding: 13mm 11mm 11mm; overflow: hidden; display: flex; flex-direction: column; }
+  /* fold guides (screen only) */
+  .sheet::before, .sheet::after { content: ""; position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px dashed rgba(19,48,74,.15); z-index: 5; }
+  .sheet::before { left: 99mm; } .sheet::after { left: 198mm; }
+  @media print { html, body { background: #fff; } .label { display: none; } .sheet { margin: 0; box-shadow: none; page-break-after: always; break-after: page; } .sheet::before, .sheet::after { display: none; } }
+
+  h1, h2, h3 { font-weight: 900; letter-spacing: -.02em; color: var(--navy); }
+  h2 { font-size: 21pt; line-height: 1.08; }
+  p { color: var(--grey); font-size: 10.5pt; line-height: 1.5; }
+  .hand { font-family: Caveat, cursive; color: var(--green); }
+  .eyebrow { font-size: 8pt; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--green); margin-bottom: 3mm; }
+  .stroke { display: block; width: 14mm; height: 3px; border-radius: 3px; background: var(--green); margin: 4mm 0 5mm; }
+  .paw { position: absolute; color: var(--mint-3); }
+  .paw svg { width: 100%; height: 100%; fill: currentColor; }
+
+  /* ── Front cover ── */
+  .cover { padding: 0; background: var(--mint); }
+  .cover .photo { position: relative; height: 122mm; }
+  .cover .photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+  .cover .photo::after { content: ""; position: absolute; inset: auto 0 0 0; height: 40mm; background: linear-gradient(to bottom, rgba(242,249,247,0), var(--mint)); }
+  .cover .memory { position: absolute; left: 0; right: 0; bottom: 6mm; text-align: center; z-index: 2; font-size: 17pt; line-height: 1.05; }
+  .cover .memory small { display: block; font-size: 12pt; color: var(--grey); }
+  .cover .body { padding: 2mm 11mm 0; text-align: center; flex: 1; display: flex; flex-direction: column; }
+  .cover h1 { font-size: 27pt; line-height: 1.02; margin-top: 1mm; }
+  .cover .sub { margin-top: 3.5mm; font-size: 11pt; }
+  .cover .brand { margin-top: auto; padding-bottom: 8mm; display: flex; align-items: center; justify-content: center; gap: 2.5mm; }
+  .brand img { width: 11mm; height: 11mm; }
+  .brand b { font: 800 14pt Figtree; letter-spacing: -.01em; }
+  .brand b span:first-child { color: var(--navy); } .brand b span:last-child { color: var(--green); }
+  .heart { display: inline-block; width: 1em; height: 1em; vertical-align: -.12em; }
+
+  /* ── Inside 1: the signs ── */
+  .signs { background: linear-gradient(180deg, #fff 0%, var(--mint) 100%); }
+  .timeline { margin-top: 2mm; position: relative; }
+  .timeline::before { content: ""; position: absolute; left: 9mm; top: 9mm; bottom: 12mm; border-left: 2px dashed var(--mint-3); }
+  .sign { display: grid; grid-template-columns: 18mm 1fr; gap: 4mm; align-items: center; margin-bottom: 6mm; position: relative; }
+  .sign .ic { width: 18mm; height: 18mm; border-radius: 50%; background: #fff; border: 2px solid var(--mint-3); display: grid; place-items: center; box-shadow: 0 3px 10px rgba(21,107,85,.10); }
+  .sign .ic svg { width: 9mm; height: 9mm; stroke: var(--green); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .sign h3 { font-size: 13pt; font-weight: 800; }
+  .sign p { font-size: 9.5pt; line-height: 1.35; }
+  .note { margin-top: auto; border-radius: 4mm; background: #fff; padding: 4.5mm 5mm; box-shadow: 0 4px 14px rgba(19,48,74,.06); }
+  .note p { color: var(--navy); font-size: 10.5pt; }
+  .note .hand { font-size: 15pt; display: block; margin-top: 1.5mm; }
+
+  /* ── Inside 2: what we thought ── */
+  .truth { background: var(--navy); color: #fff; }
+  .truth .eyebrow { color: #9fe0c6; }
+  .truth h2 { color: #fff; }
+  .truth p { color: #c9d6df; }
+  .vs { margin-top: 2mm; display: grid; gap: 3.5mm; }
+  .card { border-radius: 4mm; padding: 4.5mm 5mm; }
+  .card .k { font-size: 7.5pt; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+  .card .v { font-size: 15pt; font-weight: 900; line-height: 1.12; margin-top: 1.2mm; }
+  .card.thought { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); }
+  .card.thought .k { color: #9fb2c0; } .card.thought .v { color: #fff; text-decoration: line-through; text-decoration-color: rgba(233,180,76,.85); text-decoration-thickness: 2px; }
+  .card.was { background: #fff; } .card.was .k { color: var(--red); } .card.was .v { color: var(--navy); }
+  .card.was p { color: var(--grey); font-size: 9.5pt; margin-top: 1.5mm; }
+  .arrow { text-align: center; color: var(--gold); font-size: 15pt; line-height: 1; }
+  .quote { margin-top: auto; position: relative; padding-left: 7mm; }
+  .quote::before { content: "“"; position: absolute; left: -1mm; top: -6mm; font: 900 34pt Georgia, serif; color: var(--gold); }
+  .quote .hand { color: #fff; font-size: 19pt; line-height: 1.1; }
+  .quote small { display: block; margin-top: 2mm; color: #9fb2c0; font-size: 8.5pt; }
+
+  /* ── Inside 3: what SathSuwā says ── */
+  .now { background: var(--mint); }
+  .result { margin-top: 1mm; background: #fff; border-radius: 5mm; padding: 4.5mm; box-shadow: 0 6px 18px rgba(19,48,74,.08); }
+  .result .head { display: flex; align-items: center; gap: 2.5mm; font-size: 8.5pt; color: var(--grey); font-weight: 600; }
+  .result .head img { width: 7mm; height: 7mm; }
+  .chips { display: flex; flex-wrap: wrap; gap: 1.5mm; margin: 3mm 0; }
+  .chip { font-size: 8.5pt; font-weight: 600; color: var(--green); background: var(--mint-2); border-radius: 99px; padding: 1.1mm 3mm; }
+  .verdict { border-radius: 3.5mm; background: var(--red-tint); padding: 3.5mm 4mm; display: grid; grid-template-columns: auto 1fr; gap: 3mm; align-items: center; }
+  .verdict .pill { font-size: 8pt; font-weight: 800; color: #fff; background: var(--red); border-radius: 99px; padding: 1.2mm 3mm; letter-spacing: .04em; }
+  .verdict b { font-size: 11.5pt; color: var(--navy); line-height: 1.2; }
+  .result .small { font-size: 8.5pt; line-height: 1.4; margin-top: 2.5mm; }
+  .result .small b { color: var(--navy); }
+  .honest { margin-top: 4mm; font-size: 11pt; color: var(--navy); font-weight: 700; line-height: 1.35; }
+  .honest span { color: var(--green); }
+  .feats { margin-top: 3.5mm; display: grid; grid-template-columns: 1fr 1fr; gap: 2.2mm; }
+  .feat { display: flex; align-items: center; gap: 2mm; font-size: 8.8pt; font-weight: 600; color: var(--navy); background: #fff; border-radius: 3mm; padding: 2.2mm 2.5mm; }
+  .feat i { flex: none; width: 6.5mm; height: 6.5mm; border-radius: 50%; background: var(--green); display: grid; place-items: center; }
+  .feat i svg { width: 3.6mm; height: 3.6mm; stroke: #fff; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .now .pets { position: absolute; right: -4mm; bottom: -2mm; width: 50mm; opacity: .95; }
+
+  /* ── Outside flap: signs not to ignore ── */
+  .flap { background: #fff; }
+  .flap ul { list-style: none; margin-top: 1mm; display: grid; gap: 3mm; }
+  .flap li { display: grid; grid-template-columns: 7mm 1fr; gap: 3mm; align-items: start; font-size: 10.5pt; color: var(--navy); font-weight: 600; line-height: 1.3; }
+  .flap li span { font-weight: 400; color: var(--grey); font-size: 9pt; display: block; margin-top: .5mm; }
+  .flap li i { width: 7mm; height: 7mm; border-radius: 50%; background: var(--red-tint); display: grid; place-items: center; }
+  .flap li i svg { width: 3.8mm; height: 3.8mm; stroke: var(--red); fill: none; stroke-width: 2.4; stroke-linecap: round; }
+  .together { margin-top: auto; border-radius: 4mm; background: var(--mint-2); padding: 4.5mm 5mm; }
+  .together b { display: block; font-size: 11.5pt; color: var(--green); margin-bottom: 1mm; }
+  .together p { font-size: 9.5pt; color: var(--navy); }
+
+  /* ── Back: the call ── */
+  .back { background: linear-gradient(180deg, var(--mint-2), var(--mint)); text-align: center; align-items: center; }
+  .back h2 { font-size: 23pt; margin-top: 3mm; }
+  .back .lead { margin-top: 3.5mm; font-size: 10.5pt; }
+  .qrbox { margin: 7mm auto 0; background: #fff; border-radius: 5mm; padding: 4mm; box-shadow: 0 6px 18px rgba(21,107,85,.15); border: 2px solid var(--green); }
+  #qr, #qr img, #qr canvas { width: 36mm !important; height: 36mm !important; display: block; }
+  .scan { margin-top: 3mm; font-size: 11pt; font-weight: 800; color: var(--green); }
+  .url { font-size: 7.5pt; color: var(--grey); margin-top: 1mm; word-break: break-all; }
+  .langs { margin-top: auto; font-size: 8.5pt; color: var(--grey); line-height: 1.6; }
+  .langs .si { font-family: "Noto Sans Sinhala", Figtree, sans-serif; }
+  .langs .ta { font-family: "Noto Sans Tamil", Figtree, sans-serif; }
+  .disclaimer { margin-top: 3.5mm; font-size: 7.5pt; color: var(--grey); line-height: 1.45; border-top: 1px solid var(--mint-3); padding-top: 3mm; }
+  .back .brand { margin-top: 3.5mm; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ OUTSIDE (page 1): flap | back | front cover ═══════════ -->
+<div class="label">Outside — print this side first</div>
+<section class="sheet">
+
+  <!-- Inner flap: what you see when you first open the cover -->
+  <div class="panel flap">
+    <div class="eyebrow">Signs not to ignore</div>
+    <h2>Small signs.<br>Big meaning.</h2>
+    <span class="stroke"></span>
+    <ul>
+      <li><i><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></i><div>Not eating for more than a day<span>or eating much less than usual</span></div></li>
+      <li><i><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></i><div>Much less energy<span>sleeping more, not wanting to play or walk</span></div></li>
+      <li><i><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></i><div>Diarrhoea or vomiting that keeps coming back</div></li>
+      <li><i><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></i><div>Drinking or weeing much more than usual</div></li>
+      <li><i><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg></i><div>Losing weight without a reason</div></li>
+    </ul>
+    <div class="together">
+      <b>Two or more together?</b>
+      <p>Don’t wait to see if it passes. Ask a vet. An early visit costs little; a late one can cost everything.</p>
+    </div>
+  </div>
+
+  <!-- Back cover: the call -->
+  <div class="panel back">
+    <div class="eyebrow">For every pet after her</div>
+    <h2>Don’t wait for<br>“maybe it’s nothing.”</h2>
+    <p class="lead">Check your pet’s signs in about a minute and know how soon to see a vet.</p>
+    <div class="qrbox"><div id="qr"></div></div>
+    <div class="scan">Scan to try SathSuwā</div>
+    <div class="url" id="url"></div>
+    <div class="langs">
+      AI-Powered Companion Animal Health Support<br>
+      <span class="si">සහචර සතුන් සඳහා AI-බලැති සෞඛ්‍ය සහාය</span><br>
+      <span class="ta">செல்லப்பிராணிகளுக்கான AI-இயக்கும் சுகாதார ஆதரவு</span>
+    </div>
+    <div class="disclaimer">SathSuwā is decision support, not a diagnosis. Always consult a licensed veterinarian.</div>
+    <div class="brand"><img src="mark.png" alt=""><b><span>Sath</span><span>Suwā</span></b></div>
+  </div>
+
+  <!-- Front cover -->
+  <div class="panel cover">
+    <div class="photo">
+      <img src="pretty.jpg" alt="Pretty (Suddi)">
+      <div class="memory hand">In loving memory of Pretty (Suddi)<small>2018 – 2025</small></div>
+    </div>
+    <div class="body">
+      <h1>We thought<br>it was worms.</h1>
+      <p class="sub">It was her kidneys. By the time we knew, it was too late.</p>
+      <div class="brand"><img src="mark.png" alt=""><b><span>Sath</span><span>Suwā</span></b></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════ INSIDE (page 2): the signs | what we thought | what SathSuwā says ═══════════ -->
+<div class="label">Inside — print on the back</div>
+<section class="sheet">
+
+  <!-- Inside 1: the signs -->
+  <div class="panel signs">
+    <div class="eyebrow">Her story</div>
+    <h2>The signs<br>were there.</h2>
+    <span class="stroke"></span>
+    <div class="timeline">
+      <div class="sign">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M7 7c0-1.5 1-2 1-3M12 7c0-1.5 1-2 1-3M17 7c0-1.5 1-2 1-3"/><path d="M4 4l16 16" stroke="#c0392b"/></svg></div>
+        <div><h3>She stopped eating</h3><p>Her bowl stayed full. We thought she was just being fussy.</p></div>
+      </div>
+      <div class="sign">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/><path d="M5 10v4"/></svg></div>
+        <div><h3>She slowed down</h3><p>Less play, more sleep. We thought she was tired.</p></div>
+      </div>
+      <div class="sign">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M7 16.3c2.2 0 4-1.8 4-4 0-1.2-.6-2.3-1.8-3.3S7.2 6.6 7 5.3c-.2 1.3-1 2.6-2.2 3.6S3 11.1 3 12.3c0 2.2 1.8 4 4 4z"/><path d="M12.6 6.6A11 11 0 0 0 14 3.5c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.9 5"/></svg></div>
+        <div><h3>Diarrhoea</h3><p>It came and went. We thought: worms.</p></div>
+      </div>
+    </div>
+    <div class="note">
+      <p>Each sign looked small on its own. Together, they were telling us something.</p>
+      <span class="hand">We just didn’t know how to listen.</span>
+    </div>
+    <span class="paw" style="right:6mm;top:12mm;width:12mm;height:12mm;transform:rotate(18deg)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="16" rx="5" ry="4.2"/><ellipse cx="5.5" cy="10" rx="2.2" ry="2.8"/><ellipse cx="9.5" cy="6" rx="2.2" ry="2.8"/><ellipse cx="14.5" cy="6" rx="2.2" ry="2.8"/><ellipse cx="18.5" cy="10" rx="2.2" ry="2.8"/></svg></span>
+  </div>
+
+  <!-- Inside 2: what we thought / what it was -->
+  <div class="panel truth">
+    <div class="eyebrow">What we thought</div>
+    <h2>One wrong guess.<br>Too many days.</h2>
+    <span class="stroke" style="background:var(--gold)"></span>
+    <div class="vs">
+      <div class="card thought"><div class="k">We thought</div><div class="v">Just worms. We’ll wait.</div></div>
+      <div class="arrow">▼</div>
+      <div class="card was"><div class="k">The vet said</div><div class="v">Chronic kidney disease.</div><p>By the time we reached the clinic, it was already too late to save her.</p></div>
+    </div>
+    <div class="quote">
+      <span class="hand">If only we had gone sooner.</span>
+      <small>Pretty (Suddi) was part of our family for seven years.</small>
+    </div>
+  </div>
+
+  <!-- Inside 3: what SathSuwā says today -->
+  <div class="panel now">
+    <div class="eyebrow">What changes</div>
+    <h2>Her signs,<br>in SathSuwā today.</h2>
+    <span class="stroke"></span>
+    <div class="result">
+      <div class="head"><img src="mark.png" alt="">Health check · Dog · 7 years</div>
+      <div class="chips"><span class="chip">Not eating</span><span class="chip">Less active</span><span class="chip">Diarrhoea</span><span class="chip">About a week</span></div>
+      <div class="verdict"><span class="pill">HIGH RISK</span><b>See a vet within 24 hours.</b></div>
+      <p class="small">Not eating at all <b>and</b> very low energy? It says: <b>contact a vet today.</b></p>
+    </div>
+    <p class="honest">SathSuwā doesn’t tell you what it is. <span>Your vet does.</span><br>It tells you not to wait.</p>
+    <div class="feats">
+      <div class="feat"><i><svg viewBox="0 0 24 24"><path d="M12 6v6l4 2"/><circle cx="12" cy="12" r="9"/></svg></i>1-minute health check</div>
+      <div class="feat"><i><svg viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg></i>Why each sign matters</div>
+      <div class="feat"><i><svg viewBox="0 0 24 24"><path d="M12 2v4M4.9 4.9l2.8 2.8M2 12h4"/><circle cx="14" cy="14" r="7"/><path d="M14 11v3l2 1"/></svg></i>How soon to see a vet</div>
+      <div class="feat"><i><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg></i>Vet clinics near you</div>
+    </div>
+    <img class="pets" src="pets.png" alt="">
+  </div>
+</section>
+
+<script>
+  // The app's shared link (the fixed address it is served from for testers). Change it here if needed.
+  var APP_URL = "https://identify-whinny-cornhusk.ngrok-free.dev";
+  document.getElementById("url").textContent = APP_URL.replace(/^https?:\/\//, "");
+  if (window.QRCode) new QRCode(document.getElementById("qr"), { text: APP_URL, width: 512, height: 512, colorDark: "#13304a", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+</script>
+</body>
+</html>

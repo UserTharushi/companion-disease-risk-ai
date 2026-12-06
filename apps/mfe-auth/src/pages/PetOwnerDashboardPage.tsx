@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { BreedField } from "../components/owner/BreedField";
 import { useUrlState } from "../lib/use-url-state";
 import { scrollPageTop } from "../lib/scroll";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -37,13 +38,11 @@ import messagesHeroArt from "../assets/images/messages-hero-kk.webp";
 import { SolidPaw } from "../components/ui/solid-paw";
 import type { ReactNode } from "react";
 import { useIsPhone } from "../lib/use-phone";
-import petsCutoutImg from "../assets/images/pets-cutout.png";
 import { ShopSection } from "../components/shop/ShopSection";
 import { OwnerAppointments } from "../components/owner/OwnerAppointments";
 import { ClinicFinderDesk } from "../components/owner/ClinicFinderDesk";
 import { ClinicFinderPhone } from "../components/owner/ClinicFinderPhone";
 import { OwnerAccountDesk } from "../components/owner/OwnerAccountDesk";
-import petsDeskArt from "../assets/images/pets-desk-art.webp";
 import { OwnerMessages } from "../components/owner/OwnerMessages";
 import { HelpSection } from "../components/owner/HelpSection";
 import { ProductPage } from "../components/shop/ProductPage";
@@ -63,7 +62,7 @@ import { AnnouncementBanners } from "../components/AnnouncementBanners";
 import { PetStaysSection } from "../components/boarding/PetStaysSection";
 import { OwnerOverview, type OverviewUpcoming } from "../components/owner/OwnerOverview";
 import { PetsGrid } from "../components/owner/PetsGrid";
-import { OwnerSidebarCard } from "../components/owner/OwnerDesk";
+import { LeafBanner, OwnerSidebarCard } from "../components/owner/OwnerDesk";
 import { AiChat } from "../components/owner/AiChat";
 import { BoardingPlacePage } from "../components/boarding/BoardingPlacePage";
 import type { PetOption } from "../components/boarding/StayDialogs";
@@ -121,7 +120,7 @@ interface ClinicDirectoryRecord {
   ratingCount?: number;
   surgeons: Array<{ id: string; userId?: string; name: string; specialization: string; availableSlots: string[]; slotTimes?: Record<string, string> }>;
 }
-interface PetRecord { id: string; name: string; species: string; breed: string; age: string; sex?: string; weightKg: string; emoji: string; photoDataUrl?: string; vaccinationName?: string; vaccinationDate?: string; vaccinationFrequency?: string; nextVaccinationDate?: string; }
+interface PetRecord { id: string; name: string; species: string; breed: string; age: string; dateOfBirth?: string; sex?: string; weightKg: string; emoji: string; photoDataUrl?: string; vaccinationName?: string; vaccinationDate?: string; vaccinationFrequency?: string; nextVaccinationDate?: string; }
 interface OwnerProfile { displayName: string; email: string; phone: string; address: string; dateOfBirth: string; bio?: string; photoDataUrl?: string; }
 interface AppointmentRecord extends BackendAppointment { slot: string; bookedAt: string; clinicName: string; surgeonName: string; petName: string; ownerName: string; ownerPhone?: string; }
 interface InquiryThreadMessageRecord { senderRole: "owner" | "vet"; body: string; createdAt: string; }
@@ -147,6 +146,12 @@ const breedsBySpecies: Record<string, string[]> = {
     "Himalayan", "Turkish Angora", "Mixed Breed",
   ],
 };
+
+/** Age in years (one decimal) from a YYYY-MM-DD date of birth; the server counts it the same way. */
+function ageFromBirth(dateOfBirth: string): number {
+  const years = (Date.now() - Date.parse(`${dateOfBirth}T00:00:00Z`)) / (365.25 * 86_400_000);
+  return Math.max(0, Math.round(years * 10) / 10);
+}
 
 function loadJson<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
@@ -176,6 +181,7 @@ function toPetRecord(pet: BackendPet): PetRecord {
     species: speciesLabel,
     breed: pet.breed,
     age: String(pet.ageYears),
+    dateOfBirth: pet.dateOfBirth,
     sex: pet.sex,
     weightKg: pet.weightKg != null ? String(pet.weightKg) : "",
     emoji: pet.species === "cat" ? "🐈" : "🐕",
@@ -280,6 +286,8 @@ const EMPTY_PET_FORM = {
   sex: "" as "" | "male" | "female",
   breed: "",
   age: "",
+  // Phones ask for the date of birth instead of an age (the age is counted from it).
+  dateOfBirth: "",
   weightKg: "",
   photoDataUrl: "",
   vaccinationName: "",
@@ -752,12 +760,12 @@ export function PetOwnerDashboardPage() {
 
   function persistPets(next: PetRecord[]) { setPets(next); localStorage.setItem(petsStorageKey, JSON.stringify(next)); }
   async function handleAddPet(): Promise<boolean> {
-    if (!newPet.name.trim() || !newPet.sex || !newPet.breed.trim() || !newPet.age.trim() || !newPet.weightKg.trim()) {
+    if (!newPet.name.trim() || !newPet.sex || !newPet.breed.trim() || (!newPet.age.trim() && !newPet.dateOfBirth) || !newPet.weightKg.trim()) {
       toast({ title: tr("missingFields"), description: tr("fillPetInfoCreate"), variant: "error" });
       return false;
     }
 
-    const ageYears = Number(newPet.age);
+    const ageYears = newPet.dateOfBirth ? ageFromBirth(newPet.dateOfBirth) : Number(newPet.age);
     const weightKg = Number(newPet.weightKg);
     if (Number.isNaN(ageYears) || Number.isNaN(weightKg)) {
       toast({ title: tr("invalidValues"), description: tr("ageWeightNumbers"), variant: "error" });
@@ -772,6 +780,7 @@ export function PetOwnerDashboardPage() {
         species: newPet.species === "Cat" ? "cat" : "dog",
         breed: newPet.breed.trim(),
         ageYears,
+        dateOfBirth: newPet.dateOfBirth || undefined,
         weightKg,
         sex: newPet.sex || "male",
         neutered: false,
@@ -795,12 +804,12 @@ export function PetOwnerDashboardPage() {
   }
 
   async function handleUpdatePet(id: string): Promise<boolean> {
-    if (!newPet.name.trim() || !newPet.sex || !newPet.breed.trim() || !newPet.age.trim() || !newPet.weightKg.trim()) {
+    if (!newPet.name.trim() || !newPet.sex || !newPet.breed.trim() || (!newPet.age.trim() && !newPet.dateOfBirth) || !newPet.weightKg.trim()) {
       toast({ title: tr("missingFields"), description: tr("fillPetInfoUpdate"), variant: "error" });
       return false;
     }
 
-    const ageYears = Number(newPet.age);
+    const ageYears = newPet.dateOfBirth ? ageFromBirth(newPet.dateOfBirth) : Number(newPet.age);
     const weightKg = Number(newPet.weightKg);
     if (Number.isNaN(ageYears) || Number.isNaN(weightKg)) {
       toast({ title: tr("invalidValues"), description: tr("ageWeightNumbers"), variant: "error" });
@@ -815,6 +824,7 @@ export function PetOwnerDashboardPage() {
         ...(newPet.sex ? { sex: newPet.sex } : {}),
         breed: newPet.breed.trim(),
         ageYears,
+        dateOfBirth: newPet.dateOfBirth || undefined,
         weightKg,
         photoURL: newPet.photoDataUrl || undefined,
           vaccinationName: newPet.vaccinationName.trim() || undefined,
@@ -1129,6 +1139,7 @@ export function PetOwnerDashboardPage() {
       sex: editTarget.sex === "female" ? "female" : editTarget.sex === "male" ? "male" : "",
       breed: editTarget.breed,
       age: editTarget.age,
+      dateOfBirth: editTarget.dateOfBirth || "",
       weightKg: editTarget.weightKg,
       photoDataUrl: editTarget.photoDataUrl || "",
       vaccinationName: editTarget.vaccinationName || "",
@@ -1257,8 +1268,7 @@ export function PetOwnerDashboardPage() {
               return (
                 <div className="animate-in space-y-3 pb-1">
                   <div className="relative isolate -mx-4 -mt-20 px-4 pb-2 pt-[calc(21vw)]" style={{ minHeight: "41.9vw" }}>
-                    <img src={addPetHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:hidden" />
-                    <img src={petsCutoutImg} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-2 -z-10 hidden w-[42%] max-w-[200px] select-none dark:block" />
+                    <img src={addPetHeroArt} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full select-none object-cover object-[100%_100%] dark:opacity-60" />
                     <div className="pr-[46%]">
                       <h1 className={cn("flex items-center gap-2.5 font-extrabold tracking-[-0.01em] text-[#13304a] [overflow-wrap:anywhere] dark:text-accent", language === "en" ? "text-[min(5.8vw,24px)]/[1.12]" : "text-[clamp(16px,4.6vw,22px)]/[1.25]")}>
                         {language === "en" ? <SolidPaw aria-hidden="true" className="h-[1.15em] w-[1.15em] shrink-0 text-[#156b55] dark:text-primary" /> : null}{editingPetId ? tr("apEditTitle") : tr("apTitle")}
@@ -1321,13 +1331,13 @@ export function PetOwnerDashboardPage() {
                         </>)}
                         {row(<span aria-hidden="true" className={disc}>{newPet.species === "Cat" ? <Cat className="h-6 w-6" /> : <Dog className="h-6 w-6" />}</span>, <>
                           <p className={lbl}><SolidPaw className={li} />{tr("breed")}{req}</p>
-                          <SelectField
-                            aria-label={tr("breed")}
+                          <BreedField
+                            ariaLabel={tr("breed")}
                             value={newPet.breed}
-                            onValueChange={(v) => setNewPet((p) => ({ ...p, breed: v }))}
-                            placeholder={tr("selectBreed")}
-                            options={(breedsBySpecies[newPet.species] ?? []).map((b) => ({ value: b, label: b }))}
-                            triggerClassName="h-12 rounded-full border-[#d9e6e1] bg-white px-5 text-[15px] dark:border-border dark:bg-surface"
+                            onChange={(v) => setNewPet((p) => ({ ...p, breed: v }))}
+                            placeholder={tr("breedTypeOrPick")}
+                            options={breedsBySpecies[newPet.species] ?? []}
+                            className="h-12 rounded-full !border-[#d9e6e1] bg-white px-5 text-[15px] dark:!border-border dark:bg-surface"
                           />
                         </>)}
                         {/* Upload Pet Photo — a tinted row with the photo on its right, as drawn */}
@@ -1350,10 +1360,16 @@ export function PetOwnerDashboardPage() {
                       </>
                     ) : (
                       <>
-                        <div className="grid grid-cols-2 gap-3">
+                        {/* Age is required (owners of rescued pets often don't know the birthday); a date of birth is optional
+                            and, when picked, fills the age and keeps it counting up. Typing an age clears the date. */}
+                        <div className="grid gap-4">
                           <div className="min-w-0 space-y-1.5">
-                            <label htmlFor="pet-age" className={cn(lbl, "flex items-center gap-1.5 whitespace-nowrap")}><span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><CalendarDays className="h-[15px] w-[15px]" /></span>{tr("ageYearsLabel")}{req}</label>
-                            <Input id="pet-age" className={inputCls} inputMode="decimal" value={newPet.age} onChange={(e) => setNewPet((p) => ({ ...p, age: e.target.value }))} placeholder="3" />
+                            <label htmlFor="pet-age" className={cn(lbl, "flex items-center gap-1.5")}><span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><CalendarDays className="h-[15px] w-[15px]" /></span>{tr("ageYearsLabel")}{req}</label>
+                            <Input id="pet-age" className={inputCls} inputMode="decimal" value={newPet.age} onChange={(e) => setNewPet((p) => ({ ...p, age: e.target.value, dateOfBirth: "" }))} placeholder={tr("dkEg3")} />
+                          </div>
+                          <div className="min-w-0 space-y-1.5">
+                            <p id="pet-dob-label" className={cn(lbl, "flex items-center gap-1.5")}><span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><CalendarDays className="h-[15px] w-[15px]" /></span>{tr("pfDob")} <span className="font-normal text-[#3a5468] dark:text-accent-subtle">{tr("apOptional")}</span></p>
+                            <DateField triggerClassName="h-12 rounded-full !border-[#d9e6e1] bg-white px-5 text-[15px] shadow-none dark:!border-border dark:bg-surface" aria-label={tr("pfDob")} value={newPet.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(v) => setNewPet((p) => ({ ...p, dateOfBirth: v, age: v ? String(ageFromBirth(v)) : p.age }))} />
                           </div>
                           <div className="min-w-0 space-y-1.5">
                             <label htmlFor="pet-weight" className={cn(lbl, "flex items-center gap-1.5 whitespace-nowrap")}><span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><Scale className="h-[15px] w-[15px]" /></span>{tr("weightKgLabel")}{req}</label>
@@ -1432,18 +1448,10 @@ export function PetOwnerDashboardPage() {
               return (
                 <div className="animate-in">
                   {/* Header: back, title and the design's dog and cat on the right */}
-                  <div className="relative isolate min-h-[clamp(112px,9.6vw,156px)] pr-[clamp(300px,40vw,700px)]">
-                    <img src={petsDeskArt} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 right-0 -z-10 h-[clamp(112px,9.6vw,156px)] w-auto max-w-[60%] select-none object-contain object-right-bottom dark:opacity-50" />
-                    <div className="flex items-start gap-4 pt-2">
-                      <button type="button" onClick={() => navigate("/pets?tab=pets")} aria-label={tr("back")} className="mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-[#13304a] shadow-[0_4px_14px_rgba(14,59,67,0.08)] hover:bg-[#f0f8f4] dark:text-accent dark:hover:bg-surface-secondary"><ArrowLeft className="h-5 w-5" /></button>
-                      <div className="min-w-0">
-                        <h1 className={cn("text-[clamp(26px,2.2vw,34px)]/[1.15] font-bold tracking-tight", NAVY)}>{tr("navPets")}</h1>
-                        <p className={cn("mt-1.5 text-[15px]/[1.45]", SUBT)}>{tr("dkPetsSub")}</p>
-                      </div>
-                    </div>
-                  </div>
+                  <button type="button" onClick={() => navigate("/pets?tab=pets")} className={cn("inline-flex min-h-10 items-center gap-2 py-2 pr-3 text-[15px] font-medium hover:text-[#156b55] lg:-mt-[58px]", NAVY)}><ArrowLeft className="h-4 w-4" />{tr("back")}</button>
+                  <LeafBanner as="h1" icon={<SolidPaw className="h-9 w-9" />} title={tr("navPets")} subtitle={tr("dkPetsSub")} />
 
-                  <div className="mx-auto mt-2 max-w-[1040px]">
+                  <div className="mx-auto mt-5 max-w-[1040px]">
                     {/* Add / edit form */}
                     <section className="rounded-[24px] bg-surface p-6 shadow-[0_6px_22px_rgba(14,59,67,0.06)] 2xl:p-7">
                       <div className="flex items-center gap-4 border-b border-[#e8efec] pb-5 dark:border-border">
@@ -1485,9 +1493,9 @@ export function PetOwnerDashboardPage() {
                           </div>
                           <div className="space-y-1.5">
                             <Label className={cn("text-[15px]", NAVY)}>{tr("breed")}{req}</Label>
-                            <SelectField aria-label={tr("breed")} value={newPet.breed} onValueChange={(v) => setNewPet((p) => ({ ...p, breed: v }))} placeholder={tr("selectBreed")} options={(breedsBySpecies[newPet.species] ?? []).map((b) => ({ value: b, label: b }))} triggerClassName="!h-12 !rounded-full !px-5 !text-[15px]" />
+                            <BreedField ariaLabel={tr("breed")} value={newPet.breed} onChange={(v) => setNewPet((p) => ({ ...p, breed: v }))} placeholder={tr("breedTypeOrPick")} options={breedsBySpecies[newPet.species] ?? []} className="h-12 rounded-full px-5 text-[15px]" />
                           </div>
-                          <div className="space-y-1.5"><Label className={cn("text-[15px]", NAVY)}>{tr("dkAgeYears")}{req}</Label><Input className={field} inputMode="decimal" value={newPet.age} onChange={(e) => setNewPet((p) => ({ ...p, age: e.target.value }))} placeholder={tr("dkEg3")} /></div>
+                          <div className="space-y-1.5"><Label className={cn("text-[15px]", NAVY)}>{tr("dkAgeYears")}{req}</Label><Input className={field} inputMode="decimal" value={newPet.age} onChange={(e) => setNewPet((p) => ({ ...p, age: e.target.value, dateOfBirth: "" }))} placeholder={tr("dkEg3")} /></div>
                           <div className="space-y-1.5"><Label className={cn("text-[15px]", NAVY)}>{tr("weightKgLabel")}{req}</Label><Input className={field} inputMode="decimal" value={newPet.weightKg} onChange={(e) => setNewPet((p) => ({ ...p, weightKg: e.target.value }))} placeholder={tr("dkEg12")} /></div>
                         </div>
                       </div>

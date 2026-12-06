@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suddi's Story Leaflet (TA)</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,500&family=Caveat:wght@600;700&family=Noto+Sans+Sinhala:wght@500&family=Noto+Sans+Tamil:wght@500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  /* Standard A4 tri-fold (roll fold): the panel that folds in is 3 mm narrower.
+     Outside: [fold-in 97] [back 100] [cover 100]   Inside: [100] [100] [97] */
+  :root {
+    --green:#156b55; --green-l:#2a9a76; --navy:#13304a; --navy-2:#1b3f60; --grey:#3a5468; --muted:#6b8193;
+    --mint:#f2f9f7; --mint-2:#e6f5ee; --line:#d8e8e1; --cream:#fbf8f2;
+    --gold:#e9b44c; --red:#c0392b; --red-soft:#fbe9e6; --amber:#d9931f; --leaf:#3a9a6b;
+    --m: 11mm; /* panel margin */
+  }
+  @page { size: A4 landscape; margin: 0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { background:#d5ddda; font-family:Figtree, system-ui, sans-serif; color:var(--navy); -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .label { text-align:center; font:700 12px Figtree; color:#5b6f7c; margin:22px 0 8px; letter-spacing:.12em; text-transform:uppercase; }
+  .sheet { width:297mm; height:210mm; margin:0 auto 10mm; background:#fff; display:grid; overflow:hidden; position:relative; box-shadow:0 8px 34px rgba(19,48,74,.2); }
+  .out { grid-template-columns:97mm 100mm 100mm; }
+  .in  { grid-template-columns:100mm 100mm 97mm; }
+  .fold { position:absolute; top:0; bottom:0; border-left:1px dashed rgba(19,48,74,.22); z-index:9; }
+  @media print { html,body{background:#fff} .label{display:none} .sheet{margin:0;box-shadow:none;break-after:page} .fold{display:none} }
+  .panel { position:relative; height:210mm; padding:13mm var(--m) 11mm; overflow:hidden; display:flex; flex-direction:column; }
+
+  /* Type scale */
+  .eyebrow { font-size:7.4pt; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--green); }
+  h2 { font-size:20pt; line-height:1.06; font-weight:900; letter-spacing:-.02em; color:var(--navy); margin-top:2.6mm; }
+  .rule { width:12mm; height:2.5px; border-radius:2px; background:var(--gold); margin:4mm 0 4mm; }
+  p { font-size:9.4pt; line-height:1.5; color:var(--grey); }
+  .small { font-size:7.4pt; line-height:1.45; color:var(--muted); }
+  svg.i { fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+  .brand { display:flex; align-items:center; gap:2.2mm; }
+  .brand img { width:9.5mm; height:9.5mm; }
+  .brand b { font:800 12.5pt Figtree; letter-spacing:-.01em; line-height:1; }
+  .brand small { display:block; font-size:6.4pt; font-weight:500; letter-spacing:.02em; margin-top:.8mm; }
+  .si { font-family:"Noto Sans Sinhala", Figtree; } .ta { font-family:"Noto Sans Tamil", Figtree; }
+
+  /* ═════════ OUTSIDE ═════════ */
+  /* Fold-in panel: Suddi's letter */
+  .letter { background:var(--cream); }
+  .letter .photo { width:60mm; height:68mm; margin:0 auto; border-radius:3mm; overflow:hidden; box-shadow:0 0 0 2.2mm #fff, 0 6px 18px rgba(19,48,74,.16); transform:rotate(-2deg); }
+  .letter .photo img { width:100%; height:100%; object-fit:cover; object-position:50% 40%; display:block; }
+  .letter .cap { text-align:center; font-size:7.6pt; color:var(--muted); margin-top:4.5mm; font-style:italic; }
+  .letter .eyebrow { text-align:center; margin-top:6mm; color:#a87a24; }
+  .letter .body { margin-top:4mm; padding-left:4mm; border-left:2.5px solid var(--gold); }
+  .letter .body p { font-size:11.2pt; line-height:1.55; color:var(--navy); }
+  .letter .body p + p { margin-top:4mm; }
+  .letter .body .last { color:var(--green); font-weight:700; }
+  .letter .sig { margin-top:5mm; text-align:right; font:700 20pt Caveat; color:var(--green); }
+  .letter .small { margin-top:auto; text-align:center; }
+
+  /* Back panel: call to action */
+  .back { background:var(--mint); }
+  .back h2 { font-size:21pt; }
+  .back .lead { font-size:9.6pt; }
+  .back .rule { margin:3.5mm 0 3.5mm; }
+  .back #qr, .back #qr img, .back #qr canvas { width:31mm !important; height:31mm !important; }
+  .qr { margin-top:4.5mm; display:flex; gap:4.5mm; align-items:center; }
+  .qr .box { flex:none; background:#fff; padding:2.6mm; border-radius:3mm; box-shadow:0 0 0 1.5px var(--green), 0 6px 16px rgba(21,107,85,.14); }
+  #qr, #qr img, #qr canvas { width:33mm !important; height:33mm !important; display:block; }
+  .qr b { display:block; font-size:12pt; font-weight:900; color:var(--green); line-height:1.15; }
+  .qr span { display:block; font-size:8.4pt; color:var(--grey); line-height:1.4; margin-top:1.4mm; }
+  .steps { margin-top:4.5mm; display:grid; gap:2mm; }
+  .step { display:grid; grid-template-columns:9mm 1fr; gap:3mm; align-items:center; background:#fff; border-radius:3mm; padding:2.1mm 3mm; }
+  .step i { width:9mm; height:9mm; border-radius:50%; background:var(--green); color:#fff; display:grid; place-items:center; font-style:normal; }
+  .step i svg { width:4.6mm; height:4.6mm; }
+  .step b { display:block; font-size:10pt; font-weight:800; line-height:1.2; }
+  .step span { display:block; font-size:8.3pt; color:var(--grey); line-height:1.35; }
+  .also { margin-top:4mm; }
+  .also-h { font-size:7.6pt; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--green); }
+  .also .chips { margin-top:2.2mm; display:flex; flex-wrap:wrap; gap:1.6mm; }
+  .also .ac { display:inline-flex; align-items:center; gap:1.3mm; background:#fff; border:1px solid var(--line); border-radius:99px; padding:1.1mm 2.4mm 1.1mm 1.4mm; }
+  .also .ac svg { width:3.6mm; height:3.6mm; color:var(--green); }
+  .also .ac em { font-style:normal; font-size:7.6pt; font-weight:600; color:var(--navy); white-space:nowrap; }
+  .back .foot { margin-top:auto; padding-top:3mm; border-top:1px solid var(--line); }
+  .back .foot .brand b span:first-child { color:var(--navy); } .back .foot .brand b span:last-child { color:var(--green); }
+  .back .foot .brand small { color:var(--muted); }
+  .back .foot .langs { margin-top:1.6mm; font-size:6.9pt; white-space:nowrap; line-height:1.6; color:var(--grey); }
+  .back .foot .small { margin-top:2mm; }
+
+  /* Cover */
+  .cover { padding:0; background:var(--navy); color:#fff; }
+  .cover .ph { position:absolute; inset:0 0 auto 0; height:128mm; }
+  .cover .ph img { width:100%; height:100%; object-fit:cover; object-position:50% 32%; display:block; }
+  .cover .ph::after { content:""; position:absolute; inset:0; background:linear-gradient(to bottom, rgba(19,48,74,.85) 0%, rgba(19,48,74,.35) 16%, rgba(19,48,74,0) 30%, rgba(19,48,74,0) 55%, rgba(19,48,74,1) 100%); }
+  .cover .top { position:relative; z-index:2; padding:10mm var(--m) 0; }
+  .cover .top .brand b span:first-child { color:#fff; } .cover .top .brand b span:last-child { color:#8fe0bf; }
+  .cover .top .brand small { color:#d5e3ec; }
+  .cover .txt { position:relative; z-index:2; margin-top:auto; padding:0 var(--m) 12mm; }
+  .cover .mem { font-size:7.4pt; font-weight:800; letter-spacing:.22em; color:var(--gold); }
+  .cover .name { font-size:28pt; font-weight:900; letter-spacing:-.02em; line-height:1.02; margin-top:1.8mm; }
+  .cover .yrs { font-size:9pt; font-weight:600; color:var(--gold); margin-top:1.6mm; letter-spacing:.04em; }
+  .cover .rule { margin:5mm 0 4.5mm; }
+  .cover h1 { font-size:15pt; line-height:1.28; font-weight:500; color:#dbe7ef; }
+  .cover h1 strong { color:#fff; font-weight:900; }
+  .cover .sub { margin-top:5mm; font-size:8.6pt; color:#9fb6c8; line-height:1.45; }
+
+  /* ═════════ INSIDE ═════════ */
+  /* Story */
+  .story { background:#fff; }
+  .story .intro { margin-top:0; }
+  .story .photo { margin-top:4.5mm; height:34mm; border-radius:3mm; overflow:hidden; }
+  .story .photo img { width:100%; height:100%; object-fit:cover; object-position:50% 48%; display:block; }
+  .tl { margin-top:5mm; display:grid; grid-template-columns:19mm 1fr; column-gap:3mm; row-gap:3.2mm; position:relative; }
+  .tl::before { content:""; position:absolute; left:20.5mm; top:1.5mm; bottom:1.5mm; width:1.5px; background:var(--line); }
+  .tl dt { font-size:7.8pt; font-weight:800; color:var(--c, var(--green)); line-height:1.3; text-align:right; padding-right:2.8mm; }
+  .tl dd { font-size:8.9pt; color:var(--grey); line-height:1.38; position:relative; padding-left:2.2mm; }
+  .tl dd::before { content:""; position:absolute; left:-2.3mm; top:1.2mm; width:2.6mm; height:2.6mm; border-radius:50%; background:#fff; box-shadow:inset 0 0 0 1.6px var(--c, var(--green)); }
+  .tl .w { --c:var(--amber); } .tl .r { --c:var(--red); }
+  .tl dd.r { color:var(--navy); font-weight:700; }
+  .story .quote { margin-top:5mm; padding:3.4mm 4mm; background:var(--mint); border-radius:3mm; font-size:9.4pt; font-weight:700; color:var(--navy); line-height:1.4; }
+  .story .quote span { color:var(--green); }
+
+  /* Small things */
+  .signs { background:var(--mint); }
+  .grid { margin-top:4.5mm; display:grid; grid-template-columns:1fr 1fr; gap:2.4mm; }
+  .tile { background:#fff; border-radius:3mm; padding:3mm; }
+  .tile i { width:8mm; height:8mm; border-radius:50%; background:var(--mint-2); color:var(--green); display:grid; place-items:center; font-style:normal; }
+  .tile i svg { width:4.4mm; height:4.4mm; }
+  .tile b { display:block; font-size:9.3pt; font-weight:800; margin-top:2mm; line-height:1.2; }
+  .tile span { display:block; font-size:7.9pt; color:var(--grey); line-height:1.36; margin-top:.8mm; }
+  .tile.hl i { background:#fff1d6; color:#a87a24; }
+  .tile.alert { background:var(--red); color:#fff; display:flex; flex-direction:column; justify-content:center; }
+  .tile.alert i { background:rgba(255,255,255,.2); color:#fff; }
+  .tile.alert b { color:#fff; } .tile.alert span { color:#fde3df; }
+  .signs .note { margin-top:auto; display:grid; grid-template-columns:8mm 1fr; gap:3mm; align-items:start; }
+  .signs .note i { width:8mm; height:8mm; border-radius:50%; background:var(--green); color:#fff; display:grid; place-items:center; font-style:normal; }
+  .signs .note i svg { width:4.4mm; height:4.4mm; }
+  .signs .note p { font-size:8.6pt; line-height:1.45; color:var(--navy); }
+
+  /* Check, then decide */
+  .decide { background:var(--navy); color:#fff; }
+  .decide .eyebrow { color:#8fe0bf; }
+  .decide h2 { color:#fff; }
+  .decide p { color:#c3d3df; }
+  .card { margin-top:4.5mm; background:#fff; color:var(--navy); border-radius:3.5mm; padding:3.4mm; }
+  .card .hd { display:flex; align-items:center; gap:2mm; font-size:7.8pt; font-weight:700; color:var(--grey); }
+  .card .hd img { width:6mm; height:6mm; }
+  .chips { display:flex; flex-wrap:wrap; gap:1.2mm; margin:2.4mm 0; }
+  .chip { font-size:7.6pt; font-weight:700; color:var(--green); background:var(--mint-2); border-radius:99px; padding:.9mm 2.4mm; }
+  .verdict { display:flex; align-items:center; gap:2.4mm; background:var(--red-soft); border-radius:2.5mm; padding:2.4mm 2.8mm; }
+  .verdict em { flex:none; font-style:normal; background:var(--red); color:#fff; font-size:7pt; font-weight:900; letter-spacing:.06em; border-radius:99px; padding:.9mm 2.2mm; }
+  .verdict b { font-size:9.8pt; line-height:1.2; }
+  .card .cap { font-size:7.2pt; color:var(--muted); margin-top:2mm; line-height:1.35; }
+  .scale { margin-top:4.5mm; display:grid; gap:1.6mm; }
+  .scale .t { font-size:7.2pt; font-weight:800; letter-spacing:.16em; color:#9fb6c8; text-transform:uppercase; margin-bottom:.6mm; }
+  .lv { display:grid; grid-template-columns:3.2mm 21mm 1fr; gap:2.4mm; align-items:center; font-size:8.3pt; }
+  .lv i { width:3.2mm; height:3.2mm; border-radius:50%; background:var(--c); }
+  .lv b { font-weight:800; color:#fff; }
+  .lv span { color:#c3d3df; }
+  .then { margin-top:4.5mm; padding-top:4mm; border-top:1px solid rgba(255,255,255,.14); }
+  .then .t { font-size:7.2pt; font-weight:800; letter-spacing:.16em; color:#9fb6c8; text-transform:uppercase; }
+  .then ul { list-style:none; margin-top:2.2mm; display:grid; gap:1.9mm; }
+  .then li { display:grid; grid-template-columns:5mm 1fr; gap:2.2mm; font-size:8.4pt; line-height:1.35; color:#e3ecf2; }
+  .then li i { width:5mm; height:5mm; border-radius:50%; background:var(--gold); color:var(--navy); display:grid; place-items:center; font-style:normal; }
+  .then li i svg { width:3mm; height:3mm; stroke-width:3; }
+  .then li b { color:#fff; }
+  .decide .small { margin-top:auto; color:#8ea7ba; }
+  .story .pets { margin-top:auto; margin-left:calc(-1 * var(--m)); margin-right:calc(-1 * var(--m)); margin-bottom:-11mm; display:flex; justify-content:center; }
+  .story .pets img { width:72mm; display:block; }
+  body, .eyebrow, h1, h2, p, b, span, dt, dd, li, em, small, div { font-family: Figtree, "Noto Sans Tamil", sans-serif; }
+  .eyebrow, .also-h, .scale .t, .then .t, .cover .mem { letter-spacing:0 !important; text-transform:none; font-size:8pt; }
+  h2 { font-size:14.5pt; line-height:1.3; letter-spacing:0; margin-top:2mm; }
+  .rule { margin:3mm 0 3mm; }
+  .steps { margin-top:3.5mm; gap:1.8mm; } .also { margin-top:3.2mm; }
+  .cover .name { font-size:21pt; line-height:1.25; letter-spacing:0; }
+  .cover h1 { font-size:11.5pt; line-height:1.45; }
+  .cover .sub { font-size:8pt; }
+  .brand small { font-size:5.8pt; white-space:nowrap; }
+  .letter .photo { width:52mm; height:56mm; }
+  .letter .eyebrow { margin-top:5mm; }
+  .letter .body p { font-size:9.2pt; line-height:1.55; }
+  .letter .body p + p { margin-top:3mm; }
+  .letter .sig { font-family:"Noto Sans Tamil", sans-serif !important; font-size:12pt; font-weight:700; margin-top:3mm; }
+  p { font-size:8.3pt; line-height:1.5; }
+  .qr { margin-top:4mm; } .back #qr, .back #qr img, .back #qr canvas { width:29mm !important; height:29mm !important; }
+  .qr b { font-size:9.6pt; line-height:1.35; } .qr span { font-size:7.4pt; line-height:1.4; }
+  .steps { margin-top:4.5mm; gap:2mm; } .step { padding:2.2mm 2.8mm; }
+  .step b { font-size:8.8pt; } .step span { font-size:7.4pt; line-height:1.4; }
+  .back .foot .langs { font-size:6.6pt; }
+  .tl { margin-top:4mm; grid-template-columns:22mm 1fr; row-gap:2.2mm; } .tl::before { left:23.5mm; }
+  .tl dt { font-size:7.2pt; } .tl dd { font-size:7.8pt; line-height:1.42; }
+  .story .quote { font-size:8.2pt; line-height:1.48; margin-top:4mm; padding:3mm 3.6mm; }
+  .back h2 { font-size:14.5pt; }
+  .story .pets img { width:64mm; }
+  .grid { margin-top:3.5mm; gap:1.8mm; } .tile { padding:2.3mm 2.6mm; }
+  .tile i { width:6.6mm; height:6.6mm; } .tile i svg { width:3.8mm; height:3.8mm; }
+  .tile b { font-size:8.3pt; line-height:1.28; margin-top:1.4mm; } .tile span { font-size:7.1pt; line-height:1.42; }
+  .signs .note p { font-size:7.5pt; } .signs .note { margin-top:3mm; }
+  .card { margin-top:3.5mm; padding:3mm; }
+  .chip { font-size:7pt; } .verdict b { font-size:8.4pt; } .verdict em { letter-spacing:0; font-size:6.8pt; }
+  .scale { margin-top:3.5mm; gap:1.2mm; }
+  .lv { grid-template-columns:3.2mm 22mm 1fr; font-size:7.4pt; line-height:1.35; }
+  .then { margin-top:3.5mm; padding-top:3mm; } .then ul { gap:1.5mm; }
+  .then li { font-size:7.4pt; line-height:1.42; }
+  .small { font-size:6.6pt; }
+  .also { margin-top:3mm; } .also .chips { margin-top:1.6mm; gap:1.2mm; } .also .ac { padding:.8mm 2mm .8mm 1.2mm; } .also .ac em { font-size:6.7pt; } .also .ac svg { width:3.1mm; height:3.1mm; } .steps { margin-top:3mm; gap:1.6mm; } .back .foot { padding-top:2.2mm; }
+  .back .foot .langs { margin-top:1.6mm; } .back .lead { font-size:8.3pt !important; line-height:1.45 !important; } .step { padding:2mm 2.6mm !important; } .also { margin-top:2.2mm; } .also .chips { row-gap:1mm; display:grid; grid-template-columns:auto auto; justify-content:start; } .also .ac { justify-self:start; }
+  .qr span { font-size:7.6pt !important; line-height:1.35 !important; } .qr { margin-top:3.5mm !important; } .back .rule { margin:3mm 0 3mm; }
+  h2 { font-size:13pt; } .back h2 { font-size:13pt; }
+  p { font-size:7.9pt; } .cover h1 { font-size:10.5pt; }
+  .letter .body p { font-size:8.6pt; } .letter .photo { width:48mm; height:50mm; }
+  .tl dd { font-size:7.4pt; } .tile b { font-size:7.8pt; } .tile span { font-size:6.8pt; }
+  .then li { font-size:7.1pt; } .lv { font-size:7.1pt; grid-template-columns:3.2mm 24mm 1fr; }
+  .story .pets img { width:56mm; } .story .quote { font-size:7.8pt; }
+</style>
+</head>
+<body>
+
+<!-- ═════════ OUTSIDE ═════════ -->
+<div class="label">Outside: print this side first</div>
+<section class="sheet out">
+  <span class="fold" style="left:97mm"></span><span class="fold" style="left:197mm"></span>
+
+  <!-- Fold-in panel (first thing seen when the cover opens) -->
+  <div class="panel letter">
+    <div class="photo"><img src="puppy.jpg" alt="Suddi as a puppy"></div>
+    <div class="cap">சுட்டி, வீட்டுக்கு வந்த நாள் · 2018</div>
+    <div class="eyebrow">சுட்டியின் கடிதம்</div>
+    <div class="body">
+      <p>நான் உங்களிடம் ஒரு சிறு குட்டியாக வந்தேன்.<br>ஆரோக்கியமாக, விளையாட்டாக, உயிர்ப்புடன் இருந்தேன்.</p>
+      <p>பிறகு, வாரம் வாரமாக, குறைவாகச் சாப்பிட்டேன்.<br>ஒளிந்துகொண்டேன். தனியாக இருந்தேன்.<br>மற்றவர்களுடன் விளையாடுவதை நிறுத்தினேன்.</p>
+      <p>அது புழுக்கள் என்று நீங்கள் நினைத்தீர்கள்.<br>நீங்கள் எல்லாவற்றையும் முயன்றீர்கள் என்று எனக்குத் தெரியும்.</p>
+      <p class="last">அடுத்த செல்லத்தின் மாற்றங்களை விரைவில் கவனியுங்கள்.</p>
+    </div>
+    <div class="sig">அன்புடன், சுட்டி</div>
+    <div class="small">SathSuwā முடிவெடுக்க உதவும் கருவி, நோயறிதல் அல்ல.<br>எப்போதும் உரிமம் பெற்ற கால்நடை மருத்துவரை அணுகவும்.</div>
+  </div>
+
+  <!-- Back panel -->
+  <div class="panel back">
+    <div class="eyebrow">அவளுக்குப் பின் வரும் ஒவ்வொரு செல்லத்துக்காகவும்</div>
+    <h2>சிறிய அறிகுறிகள்.<br>விரைவில் சோதியுங்கள்.</h2>
+    <div class="rule"></div>
+    <p class="lead">உங்கள் செல்லப்பிராணியால் வலியைச் சொல்ல முடியாது. அவை அதை மறைத்து வாலை ஆட்டுகின்றன. சிறிய மாற்றங்களைக் கவனிப்பவர் நீங்கள்தான்.</p>
+    <div class="qr">
+      <div class="box"><div id="qr"></div></div>
+      <div><b>ஸ்கேன் செய்து<br>SathSuwā-வைத் திறவுங்கள்</b><span>ஒரு சுகாதாரப் பரிசோதனைக்கு சுமார் ஒரு நிமிடம். தமிழ், சிங்களம் அல்லது ஆங்கிலத்தில் செய்யலாம்.</span></div>
+    </div>
+    <div class="steps">
+      <div class="step"><i><svg class="i" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></i><div><b>கவனியுங்கள்</b><span>உணவு, நீர் அருந்துதல், சுறுசுறுப்பு, ஒளிதல், வயிறு.</span></div></div>
+      <div class="step"><i><svg class="i" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 6h4M9.5 13l2 2 3.5-4"/></svg></i><div><b>சோதியுங்கள்</b><span>SathSuwā-வில் ஆறு சிறிய கேள்விகளுக்குப் பதிலளியுங்கள்.</span></div></div>
+      <div class="step"><i><svg class="i" viewBox="0 0 24 24"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg></i><div><b>முடிவெடுங்கள்</b><span>எவ்வளவு விரைவில் மருத்துவரைப் பார்க்க வேண்டும் என அறிந்து, அருகிலுள்ளவரைக் கண்டறியுங்கள்.</span></div></div>
+    </div>
+    <div class="also">
+      <div class="also-h">SathSuwā-வில் மேலும்</div>
+      <div class="chips"><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><path d="M12 7v5M9.5 9.5h5"/></svg><em>மருத்துவமனை முன்பதிவு</em></span><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="m18 2 4 4M17 7l3-3M19 9l-9.5 9.5-4-4L15 5M5.5 14.5 2 18l4 4 3.5-3.5"/></svg><em>தடுப்பூசி நினைவூட்டல்</em></span><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><circle cx="12" cy="15" r="2"/></svg><em>செல்லப்பிராணி தங்குமிடம்</em></span><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg><em>செல்லப்பிராணி கடை</em></span><span class="ac"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/></svg><em>AI உரையாடல்</em></span></div>
+    </div>
+    <div class="foot">
+      <div class="brand"><img src="mark.png" alt=""><div><b><span>Sath</span><span>Suwā</span></b><small>செல்லப்பிராணிகளுக்கான AI-இயக்கும் சுகாதார ஆதரவு</small></div></div>
+      <div class="langs">AI-Powered Companion Animal Health Support<br><span class="si">සහචර සතුන් සඳහා AI-බලැති සෞඛ්‍ය සහාය</span></div>
+    </div>
+  </div>
+
+  <!-- Front cover -->
+  <div class="panel cover">
+    <div class="ph"><img src="cover.jpg" alt="Pretty (Suddi)"></div>
+    <div class="top brand"><img src="mark.png" alt=""><div><b><span>Sath</span><span>Suwā</span></b><small>செல்லப்பிராணிகளுக்கான AI-இயக்கும் சுகாதார ஆதரவு</small></div></div>
+    <div class="txt">
+      <div class="mem">அன்பான நினைவில்</div>
+      <div class="name">பிரிட்டி (சுட்டி)</div>
+      <div class="yrs">2018 முதல் டிசம்பர் 2025 வரை</div>
+      <div class="rule"></div>
+      <h1>அது சாதாரணம் என்று நினைத்தோம்.<br>பிறகு புழுக்கள் என்று நினைத்தோம்.<br><strong>அது சிறுநீரக நோய்.</strong></h1>
+      <p class="sub">அவளின் கதையும், ஒவ்வொரு உரிமையாளரும் கவனிக்க வேண்டிய சிறிய அறிகுறிகளும்.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ INSIDE ═════════ -->
+<div class="label">Inside: print on the back</div>
+<section class="sheet in">
+  <span class="fold" style="left:100mm"></span><span class="fold" style="left:200mm"></span>
+
+  <!-- 1. Her story -->
+  <div class="panel story">
+    <div class="eyebrow">சுட்டியின் உண்மைக் கதை</div>
+    <h2>அவள் அதை மறைத்தாள்,<br>வாரம் வாரமாக.</h2>
+    <div class="rule"></div>
+    <p class="intro">ஏழு ஆரோக்கியமான, விளையாட்டான ஆண்டுகள். பிறகு நாங்கள் சாதாரணம் என்று நினைத்த சிறிய மாற்றங்கள், தாமதமாகும் வரை.</p>
+    <dl class="tl">
+      <dt>2018</dt><dd>குட்டியாகத் தத்தெடுத்தோம். ஆரோக்கியமாக, விளையாட்டாக, உயிர்ப்புடன்.</dd>
+      <dt>2018 முதல் 2025</dt><dd>மற்ற செல்லங்களுடன் ஏழு ஆண்டுகள் ஆரோக்கியமாக, உற்சாகமாக.</dd>
+      <dt class="w">அக். இறுதி 2025</dt><dd class="w">அவள் வழக்கம் போல் இல்லை. சாதாரணம் என்று நினைத்தோம்.</dd>
+      <dt class="w">வாரம் வாரமாக</dt><dd class="w">குறைவாகச் சாப்பிடுகிறாள், சுறுசுறுப்பு குறைவு. ஒளிந்து தனியாக இருக்கிறாள்.</dd>
+      <dt class="w">பிறகு</dt><dd class="w">புழுக்கள் என்று நினைத்து புழு மாத்திரை கொடுத்தோம். அவள் மேலும் மோசமானாள்.</dd>
+      <dt class="r">நவ. 2ஆம் வாரம்</dt><dd class="r">இரத்தப் பரிசோதனையில் அதிக கிரியேட்டினின் இருந்தது. இது சிறுநீரக நோய்க்கு ஒத்தது.</dd>
+      <dt class="r">நவ. 2025</dt><dd class="r">எங்களால் முடிந்த எல்லா சிகிச்சைகளையும் செய்தோம்.</dd>
+      <dt class="r">டிச. தொடக்கம்</dt><dd class="r">அவள் எங்களை விட்டுப் பிரிந்தாள்.</dd>
+    </dl>
+    <div class="quote">திரும்பிப் பார்க்கையில், அறிகுறிகள் வாரக்கணக்கில் இருந்தன. <span>நாங்கள் அவற்றை ஒன்றாக இணைத்துப் பார்க்கவில்லை.</span></div>
+    <div class="pets"><img src="pets-full.png" alt="A dog and a cat"></div>
+  </div>
+
+  <!-- 2. Notice the small things -->
+  <div class="panel signs">
+    <div class="eyebrow">சிறிய மாற்றங்கள் முக்கியம்</div>
+    <h2>சிறிய விஷயங்களைக்<br>கவனியுங்கள்.</h2>
+    <div class="rule"></div>
+    <p>செல்லப்பிராணிகள் நோயை மறைக்கின்றன. முதல் அறிகுறிகள் பெரும்பாலும் அன்றாட நடத்தையில் சிறிய மாற்றங்கள். அவற்றைச் சாதாரணம் என்று நினைப்பது எளிது.</p>
+    <div class="grid">
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-1.4 1-2 1-3.4M13 7c0-1.4 1-2 1-3.4"/></svg></i><b>பசி</b><span>குறைவாக உண்பது, அல்லது உணவை மறுப்பது.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg></i><b>தாகம் &amp; சிறுநீர்</b><span>அதிகமாக நீர் குடிப்பது, அடிக்கடி சிறுநீர் கழிப்பது.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></i><b>சுறுசுறுப்பு &amp; விளையாட்டு</b><span>அதிகம் தூங்குவது, குறைவாக நகர்வது.</span></div>
+      <div class="tile hl"><i><svg class="i" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9.5 21v-6h5v6"/></svg></i><b>ஒளிதல், தனிமை</b><span>உங்களையோ மற்ற செல்லங்களையோ தவிர்ப்பது.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 0-4 4h8a4 4 0 0 0-4-4z"/><path d="M5 7h14l-1.5 13a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M10 13h4"/></svg></i><b>எடை</b><span>காரணமின்றி மெலிவது.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 15s1.5-2 4-2 4 2 4 2M9 9h.01M15 9h.01"/></svg></i><b>வயிறு</b><span>மீண்டும் மீண்டும் வாந்தி அல்லது வயிற்றுப்போக்கு.</span></div>
+      <div class="tile"><i><svg class="i" viewBox="0 0 24 24"><path d="M12 3c-4 0-7 2.5-7 6 0 2 1 3.5 2.5 4.5L7 20h10l-.5-6.5C18 12.5 19 11 19 9c0-3.5-3-6-7-6z"/><path d="M10 9.5h.01M14 9.5h.01"/></svg></i><b>உரோமம் &amp; ஈறுகள்</b><span>மங்கிய உரோமம், வாய் துர்நாற்றம், வெளிறிய ஈறுகள்.</span></div>
+      <div class="tile alert"><i><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/></svg></i><b>இரண்டு அல்லது அதிகம்?</b><span>சில நாட்கள் ஒன்றாக இருந்தால்: இப்போதே சோதியுங்கள்.</span></div>
+    </div>
+    <div class="note"><i><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg></i><p>சிறுநீரக நோய் பெரும்பாலும் இரத்தப் பரிசோதனையில் மட்டுமே கண்டறியப்படுகிறது. அதைச் செய்யச் சொல்வது வீட்டில் காணும் சிறிய அறிகுறிகள்தான்.</p></div>
+  </div>
+
+  <!-- 3. Check, then decide -->
+  <div class="panel decide">
+    <div class="eyebrow">சோதித்து, பின் முடிவெடுங்கள்</div>
+    <h2>உறுதியில்லையா?<br>SathSuwā-விடம் கேளுங்கள்.</h2>
+    <div class="rule"></div>
+    <p>SathSuwā அறிகுறிகளை ஒன்றாகப் பார்த்து, எவ்வளவு விரைவில் மருத்துவரைப் பார்க்க வேண்டும் என்று சொல்கிறது. அப்போது "ஒன்றும் இல்லை போல" என்பது தெளிவான அடுத்த படியாகிறது.</p>
+    <div class="card">
+      <div class="hd"><img src="mark.png" alt="">SathSuwā-வில் சோதித்த சுட்டியின் அறிகுறிகள்</div>
+      <div class="chips"><span class="chip">குறைவாக உண்கிறது</span><span class="chip">சுறுசுறுப்பு குறைவு</span><span class="chip">வயிற்றுப்போக்கு</span><span class="chip">சுமார் ஒரு வாரம்</span></div>
+      <div class="verdict"><em>அதிக ஆபத்து</em><b>24 மணி நேரத்துக்குள் மருத்துவரைப் பாருங்கள்.</b></div>
+    </div>
+    <div class="scale">
+      <div class="t">எவ்வளவு விரைவில் மருத்துவரைப் பார்க்க வேண்டும்</div>
+      <div class="lv" style="--c:#e74c3c"><i></i><b>அவசர அறிகுறிகள்</b><span>இன்றே மருத்துவரைத் தொடர்புகொள்ளுங்கள்</span></div>
+      <div class="lv" style="--c:#c0392b"><i></i><b>அதிகம்</b><span>24 மணி நேரத்துக்குள்</span></div>
+      <div class="lv" style="--c:#e0a02a"><i></i><b>மிதம்</b><span>48 மணி நேரத்துக்குள்</span></div>
+      <div class="lv" style="--c:#3fa477"><i></i><b>குறைவு</b><span>கவனித்து, வழக்கமான பரிசோதனை</span></div>
+    </div>
+    <div class="then">
+      <div class="t">பிறகு, உங்கள் மருத்துவருடன்</div>
+      <ul>
+        <li><i><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span><b>இரத்த, சிறுநீர் பரிசோதனைகளைக் கேளுங்கள்.</b> அவை சிறுநீரக நோயை முன்கூட்டியே கண்டறியும்.</span></li>
+        <li><i><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span><b>சிகிச்சைத் திட்டத்தைப் பின்பற்றுங்கள்,</b> சிறப்பு உணவு உட்பட.</span></li>
+        <li><i><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i><span><b>தொடர்ந்து சோதியுங்கள்.</b> SathSuwā ஒவ்வொரு சோதனையின் போக்கையும் வைத்திருக்கும்.</span></li>
+      </ul>
+    </div>
+    <div class="small">SathSuwā முடிவெடுக்க உதவும் கருவி, நோயறிதல் அல்ல. எப்போதும் உரிமம் பெற்ற கால்நடை மருத்துவரை அணுகவும்.</div>
+  </div>
+</section>
+
+<script>
+  var APP_URL = "https://identify-whinny-cornhusk.ngrok-free.dev";
+  if (window.QRCode) new QRCode(document.getElementById("qr"), { text: APP_URL, width: 512, height: 512, colorDark: "#13304a", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+</script>
+</body>
+</html>

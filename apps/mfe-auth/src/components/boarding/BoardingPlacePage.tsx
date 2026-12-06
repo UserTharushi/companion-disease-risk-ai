@@ -22,6 +22,7 @@ import { PetAvatar } from "../PetAvatar";
 import {
   FEATURE_ICONS, PhotoViewer, SolidHousePaw, PlaceCover, RatingInline, Stars, TrustBadges, useTr,
 } from "./BoardingUI";
+import { LeafBanner } from "../owner/OwnerDesk";
 import { ChoicePill, ReportDialog, ReviewDialog, StayDialog, type PetOption } from "./StayDialogs";
 import {
   directionsLink, formatPrice, getPlace, listMyStays, todayLocal, whatsappLink,
@@ -29,7 +30,6 @@ import {
 } from "../../lib/boarding-api";
 import { checkReadiness, requirementsFor } from "../../lib/vaccine-readiness";
 import { loadPetVaccinations } from "./pet-vaccinations";
-import placeDeskArt from "../../assets/images/boarding-place-desk-art.webp";
 import type { VaccinationRecord } from "../../lib/vaccination-api";
 
 type SortKey = "newest" | "highest" | "lowest";
@@ -261,7 +261,7 @@ export function BoardingPlacePage({
           const shownItems = listy && !aboutOpen ? items.slice(0, 6) : items;
           return (
             <section className="relative isolate overflow-hidden rounded-[24px] bg-[#f0faf7] shadow-[0_6px_20px_rgba(14,59,67,0.06)] dark:bg-surface-tertiary">
-              <img src={aboutArt} alt="" aria-hidden="true" className="pointer-events-none absolute right-0 top-0 -z-10 h-auto w-full select-none dark:hidden" />
+              <img src={aboutArt} alt="" aria-hidden="true" className="pointer-events-none absolute right-0 top-0 -z-10 h-auto w-full select-none dark:opacity-60" />
               <div className="flex flex-col justify-center py-3 pl-3.5 pr-[40%]" style={{ minHeight: "calc((100vw - 32px) * 0.2615)" }}>
                 <h2 className="flex items-center gap-2 text-[14.5px] font-bold text-[#13304a] dark:text-accent"><SolidPaw className="h-[18px] w-[18px] shrink-0 text-[#156b55] dark:text-primary" />{tr("pbmAboutTitle")}</h2>
                 <p className="mt-1 text-[12px]/[1.4] text-[#3a5468] dark:text-accent-muted">{!place.description ? tr("pbmNoAbout") : listy ? tr("pbmServicesN").replace("{n}", String(items.length)) : tr("pbmAboutSub")}</p>
@@ -442,26 +442,20 @@ export function BoardingPlacePage({
       {/* Header: the design's dog and cat on the right, pulled up level with the floating controls */}
       {/* Header: the design's dog and cat fill the right of the banner at its own height (never cropped by the content
           below); the name and address stop where the dog begins and wrap to two lines rather than running under it. */}
-      <div className="relative isolate mb-5 min-h-[var(--bp-h)] [--bp-h:clamp(168px,13.4vw,214px)] lg:-mt-[62px]">
-        <img src={placeDeskArt} alt="" aria-hidden="true" className="pointer-events-none absolute right-0 top-0 -z-10 h-[var(--bp-h)] w-auto max-w-[72%] select-none object-contain object-right-top dark:opacity-60" />
-        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 py-1.5 text-[15px] font-medium text-[#13304a] hover:text-[#156b55] dark:text-accent-muted dark:hover:text-primary">
+      <div className="mb-5">
+        <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 py-1.5 text-[15px] font-medium text-[#13304a] hover:text-[#156b55] dark:text-accent-muted dark:hover:text-primary lg:-mt-[58px]">
           <ArrowLeft className="h-4 w-4" />{tr("bdBackToBoarding")}
         </button>
-        <div className="mt-2 flex items-center gap-4 pb-3 pr-[min(calc(var(--bp-h)*3.1),58%)] xl:gap-5">
-          <span className="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#d4f1e2] to-[#b9e8d2] text-[#156b55] shadow-[0_6px_18px_rgba(17,115,95,0.18)] dark:from-primary/20 dark:to-primary/10 dark:text-primary 2xl:h-[92px] 2xl:w-[92px]"><SolidHousePaw className="h-10 w-10 2xl:h-12 2xl:w-12" /></span>
-          <div className="min-w-0 flex-1">
-            <h2 title={place.name} className="text-[clamp(21px,1.75vw,29px)]/[1.2] font-bold tracking-tight text-[#13304a] [overflow-wrap:anywhere] dark:text-accent">
-              {place.name}{place.status === "approved" ? <BadgeCheck aria-label={tr("bdVerified")} className="ml-1.5 inline h-[0.95em] w-[0.95em] -translate-y-0.5 fill-[#1d7fe0] align-middle text-white" /> : null}
-            </h2>
-            <p className="mt-1 flex items-start gap-1.5 text-[14.5px]/[1.4] text-[#3a5468] dark:text-accent-muted"><MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="line-clamp-2 min-w-0" title={place.address}>{place.address}</span></p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[14px]">
-              {place.rating.count && place.rating.overall !== null ? (
-                <span className="inline-flex items-center gap-1 text-[#3a5468] dark:text-accent-muted"><Star className="h-[18px] w-[18px] fill-star text-star" /><span className="font-semibold text-[#13304a] dark:text-accent">{place.rating.overall.toFixed(1)}</span>({tr("bdNReviews").replace("{n}", String(place.rating.count))})</span>
-              ) : <RatingInline rating={place.rating} />}
-              {place.isVetClinic ? <TrustBadges place={{ isVetClinic: true, status: "pending" }} /> : null}
-            </div>
+        <LeafBanner as="h1" icon={<SolidHousePaw className="h-10 w-10" />} titleAttr={place.name}
+          title={<>{place.name}{place.status === "approved" ? <BadgeCheck aria-label={tr("bdVerified")} className="ml-1.5 inline h-[0.95em] w-[0.95em] -translate-y-0.5 fill-[#1d7fe0] align-middle text-white" /> : null}</>}
+          subtitle={<span className="flex items-start gap-1.5"><MapPin className="mt-1 h-4 w-4 shrink-0 text-[#156b55] dark:text-primary" /><span className="line-clamp-2 min-w-0" title={place.address}>{place.address}</span></span>}>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2.5 text-[14px]">
+            {place.rating.count && place.rating.overall !== null ? (
+              <span className="inline-flex items-center gap-1 text-[#3a5468] dark:text-accent-muted"><Star className="h-[18px] w-[18px] fill-star text-star" /><span className="font-semibold text-[#13304a] dark:text-accent">{place.rating.overall.toFixed(1)}</span>({tr("bdNReviews").replace("{n}", String(place.rating.count))})</span>
+            ) : <RatingInline rating={place.rating} />}
+            {place.isVetClinic ? <TrustBadges place={{ isVetClinic: true, status: "pending" }} /> : null}
           </div>
-        </div>
+        </LeafBanner>
       </div>
 
       <div className="relative grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(300px,340px)]">
