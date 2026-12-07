@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { newPasswordSchema } from "../lib/validation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, CheckCircle2, Loader2, AlertTriangle } from "lucide-react";
 import { AuthLayout } from "../components/AuthLayout";
@@ -15,8 +16,8 @@ import { FieldError } from "../components/ui/field";
 
 // Messages are translation keys, resolved at render — see ForgotPasswordPage.
 const schema = z.object({
-  password: z.string().min(8, "errPasswordMin8"),
-  confirmPassword: z.string().min(8, "errPasswordMin8"),
+  password: newPasswordSchema,
+  confirmPassword: z.string().min(1, "errConfirmPassword"),
 }).refine((values) => values.password === values.confirmPassword, {
   message: "errPasswordsNoMatch",
   path: ["confirmPassword"],
@@ -36,6 +37,7 @@ export function ResetPasswordPage() {
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
+    mode: "onTouched",
   });
 
   const onSubmit = handleSubmit(async (values) => {

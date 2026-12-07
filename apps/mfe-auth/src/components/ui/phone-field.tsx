@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search } from "lucide-react";
 import * as Flags from "country-flag-icons/react/3x2";
-import { AsYouType, getCountries, getCountryCallingCode, isValidPhoneNumber, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
+import { AsYouType, getCountries, getCountryCallingCode, isValidPhoneNumber, parsePhoneNumberFromString, validatePhoneNumberLength, type CountryCode } from "libphonenumber-js";
 import { cn } from "../../lib/utils";
 import { t, useLanguageStore } from "../../lib/language";
 
@@ -27,6 +27,13 @@ export function joinPhone(country: CountryCode, national: string): string {
   return parsed ? parsed.number : `+${getCountryCallingCode(country)}${digits}`;
 }
 
+/** Too many digits for this country (libphonenumber's length rules). */
+const KEEP_ZERO = new Set<CountryCode>(["IT", "SM", "VA"]);
+function maxedOut(digits: string, country: CountryCode): boolean {
+  if (country === "LK") return digits.length > 9;
+  return validatePhoneNumberLength(digits, country) === "TOO_LONG";
+}
+
 /** True for a number that is valid for its country (e.g. +94 71 234 5678). */
 export function isValidPhone(value: string): boolean {
   return Boolean(value) && isValidPhoneNumber(value);
@@ -42,6 +49,10 @@ type Props = {
   className?: string;
   "aria-invalid"?: boolean;
   "aria-describedby"?: string;
+  /** No box of its own: sits inside a page's own field box (checkout). */
+  bare?: boolean;
+  /** Extra classes for the number text box (font size, height). */
+  inputClassName?: string;
 };
 
 /**
@@ -49,7 +60,7 @@ type Props = {
  * number is typed in the national format and stored in international E.164
  * form, so it works for owners and vets outside Sri Lanka too.
  */
-export function PhoneField({ value, onChange, id, disabled, placeholder, className, ...aria }: Props) {
+export function PhoneField({ value, onChange, id, disabled, placeholder, className, bare, inputClassName, ...aria }: Props) {
   const language = useLanguageStore((s) => s.language);
   const tr = (k: string) => t(language, k);
   const initial = splitPhone(value);
@@ -103,8 +114,8 @@ export function PhoneField({ value, onChange, id, disabled, placeholder, classNa
   return (
     <div ref={rootRef} className={cn("relative", className)}>
       <div className={cn(
-        "flex h-11 w-full items-stretch overflow-hidden rounded-xl border border-border bg-surface shadow-xs transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20",
-        aria["aria-invalid"] && "border-danger",
+        bare ? "flex w-full items-stretch" : "flex h-11 w-full items-stretch overflow-hidden rounded-xl border border-border bg-surface shadow-xs transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20",
+        !bare && aria["aria-invalid"] && "border-danger",
         disabled && "opacity-50",
       )}>
         <button
@@ -114,7 +125,7 @@ export function PhoneField({ value, onChange, id, disabled, placeholder, classNa
           aria-expanded={open}
           aria-label={tr("phoneCountry")}
           onClick={() => setOpen((o) => !o)}
-          className="flex shrink-0 items-center gap-1.5 border-r border-border px-3 text-sm font-medium text-accent hover:bg-surface-secondary"
+          className={cn("flex shrink-0 items-center gap-1.5 border-r border-border text-sm font-medium text-accent", bare ? "pr-2.5" : "px-3 hover:bg-surface-secondary")}
         >
           {Flag ? <Flag className="h-4 w-6 rounded-[2px] shadow-[0_0_0_1px_rgba(0,0,0,0.08)]" /> : null}
           <span className="tabular-nums">+{getCountryCallingCode(country)}</span>
@@ -129,11 +140,20 @@ export function PhoneField({ value, onChange, id, disabled, placeholder, classNa
           value={formatted}
           placeholder={placeholder ?? (country === "LK" ? "71 234 5678" : "")}
           onChange={(e) => {
-            const digits = e.target.value.replace(/[^\d]/g, "").slice(0, 15);
+            let digits = e.target.value.replace(/[^\d]/g, "").slice(0, 15);
+            // A pasted "+94 71 …" already carries the country code.
+            const cc = getCountryCallingCode(country);
+            if (e.target.value.trim().startsWith("+") && digits.startsWith(cc)) digits = digits.slice(cc.length);
+            // The +94 (or other code) is already shown, so the local trunk 0 is
+            // not typed: "071…" becomes "71…". (Italy keeps its 0 — it is part
+            // of the number there.)
+            if (!KEEP_ZERO.has(country)) digits = digits.replace(/^0+/, "");
+            // Stop at the country's longest number: 9 digits in Sri Lanka.
+            while (digits && maxedOut(digits, country)) digits = digits.slice(0, -1);
             setNational(digits);
             onChange(joinPhone(country, digits));
           }}
-          className="min-w-0 flex-1 bg-transparent px-3 text-sm text-accent outline-none placeholder:text-accent-faint"
+          className={cn("min-w-0 flex-1 bg-transparent px-3 text-sm text-accent outline-none placeholder:text-accent-faint", inputClassName)}
           {...aria}
         />
       </div>

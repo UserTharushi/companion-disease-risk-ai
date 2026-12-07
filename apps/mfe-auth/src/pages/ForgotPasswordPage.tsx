@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { emailSchema } from "../lib/validation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, Loader2, CheckCircle2, AlertTriangle, Info, Mail, Send } from "lucide-react";
 import { useIsPhone } from "../lib/use-phone";
@@ -23,7 +24,7 @@ import { FieldError } from "../components/ui/field";
 // rather than sentences; the key is resolved at render time in the reader's
 // current language. Without this, validation errors would always be English.
 const schema = z.object({
-  email: z.string().email("errEmailInvalid"),
+  email: emailSchema,
 });
 
 type FormData = z.infer<typeof schema>;
@@ -38,6 +39,7 @@ export function ForgotPasswordPage() {
 
   const { register, handleSubmit, formState: { errors }, getValues } = useForm<FormData>({
     resolver: zodResolver(schema),
+    mode: "onTouched",
   });
   const isPhone = useIsPhone();
 

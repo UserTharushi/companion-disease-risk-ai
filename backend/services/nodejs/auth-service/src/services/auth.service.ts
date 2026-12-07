@@ -218,6 +218,28 @@ async function notifyAdminsOfAutoVerifiedVet(user: { _id: unknown; displayName: 
   }
 }
 
+// The app's own rules (apps/mfe-auth lib/validation.ts), checked again here so
+// a request sent around the form can't skip them.
+const EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)*\.[a-zA-Z]{2,}$/;
+function checkEmail(email: string) {
+  if (!EMAIL_RE.test(email.trim())) throw httpError("Enter a valid email address", 400, "email_invalid");
+}
+function checkNewPassword(pw: string) {
+  if (pw.length < 8 || !/[A-Z]/.test(pw) || !/[a-z]/.test(pw) || !/\d/.test(pw)) {
+    throw httpError("Use at least 8 characters with a capital letter, a small letter and a number", 400, "password_weak");
+  }
+}
+/** "" stays empty; a local Sri Lankan 07… number becomes +94…; anything else must be +country digits. */
+function cleanPhone(raw: string): string {
+  const v = raw.replace(/[\s()-]/g, "");
+  if (!v) return "";
+  const intl = /^0\d{9}$/.test(v) ? `+94${v.slice(1)}` : v;
+  if (!/^\+[1-9]\d{7,14}$/.test(intl) || (intl.startsWith("+94") && intl.length !== 12)) {
+    throw httpError("Enter a valid phone number", 400, "phone_invalid");
+  }
+  return intl;
+}
+
 const CERT_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 export async function register(body: RegisterBody, callerToken?: string) {
@@ -226,6 +248,9 @@ export async function register(body: RegisterBody, callerToken?: string) {
   }
 
   const role = normalizeRole(body.role);
+  checkEmail(body.email);
+  checkNewPassword(body.password);
+  if (typeof body.phoneNumber === "string") body.phoneNumber = cleanPhone(body.phoneNumber) || undefined;
 
   // Two ways to create a veterinarian account:
   //  - an administrator provisions it (admin Bearer token): active at once,
@@ -580,7 +605,7 @@ export async function updateProfile(token: string, body: UpdateProfileBody): Pro
   }
 
   if (typeof body.phoneNumber === "string") {
-    user.phoneNumber = body.phoneNumber.trim() || undefined;
+    user.phoneNumber = cleanPhone(body.phoneNumber) || undefined;
   }
 
   if (typeof body.address === "string") {
@@ -631,9 +656,8 @@ export async function changePassword(token: string, currentPassword: string, new
   if (!currentPassword || !newPassword) {
     throw httpError("currentPassword and newPassword are required", 400);
   }
-  if (newPassword.length < 8) {
-    throw httpError("New password must be at least 8 characters", 400);
-  }
+  checkNewPassword(newPassword);
+  if (newPassword === currentPassword) throw httpError("Choose a password different from your current one", 400, "password_same");
   const decoded = jwt.verify(token, JWT_SECRET) as { uid: string };
   const user = await UserModel.findById(decoded.uid);
   if (!user) {
@@ -660,9 +684,7 @@ export async function resetPassword(body: ResetPasswordBody) {
     throw httpError("token and password are required", 400);
   }
 
-  if (body.password.length < 8) {
-    throw httpError("password must be at least 8 characters", 400);
-  }
+  checkNewPassword(body.password);
 
   const decoded = jwt.verify(body.token, JWT_SECRET) as { uid?: string; purpose?: string };
   if (decoded.purpose !== "password-reset" || !decoded.uid) {

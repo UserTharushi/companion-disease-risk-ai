@@ -3,6 +3,7 @@ import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useDocumentTitle } from "../components/AppStatus";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { emailSchema } from "../lib/validation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, ChevronRight, Eye, EyeOff, Loader2, Lock, LogIn, Mail } from "lucide-react";
 import { loginUser } from "../lib/auth-api";
@@ -30,8 +31,8 @@ import { cn } from "../lib/utils";
 // Messages are translation keys, resolved at render so validation errors
 // follow the reader's language instead of being fixed at module load.
 const loginSchema = z.object({
-  email: z.string().email("errEmailInvalid"),
-  password: z.string().min(6, "errPasswordMin6"),
+  email: emailSchema,
+  password: z.string().min(1, "errPasswordRequired"),
 });
 
 type LoginForm = z.infer<typeof loginSchema>;
@@ -50,6 +51,7 @@ export function LoginPage() {
 
   const { register, handleSubmit, formState: { errors } } = useForm<LoginForm>({
     resolver: zodResolver(loginSchema),
+    mode: "onTouched",
     defaultValues: { email: "", password: "" },
   });
 

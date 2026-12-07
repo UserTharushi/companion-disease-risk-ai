@@ -16,6 +16,7 @@ import { Label } from "../ui/label";
 import { FieldError } from "../ui/field";
 import { Dropzone } from "../ui/dropzone";
 import { formatPhone } from "../ui/phone-field";
+import { passwordProblem } from "../../lib/validation";
 import { PushToggle } from "../PushControls";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 
@@ -438,7 +439,9 @@ export function ChangePasswordDialog({ open, onClose }: { open: boolean; onClose
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!current) return setError(tr("cpErrCurrent"));
-    if (next.length < 8) return setError(tr("cpErrShort"));
+    const weak = passwordProblem(next);
+    if (weak) return setError(tr(weak));
+    if (next === current) return setError(tr("errPasswordSame"));
     if (next !== confirm) return setError(tr("cpErrMatch"));
     const token = getAccessToken();
     if (!token) return;
@@ -451,7 +454,8 @@ export function ChangePasswordDialog({ open, onClose }: { open: boolean; onClose
       setCurrent(""); setNext(""); setConfirm("");
       onClose();
     } catch (err) {
-      setError((err as { code?: string })?.code === "wrong_current_password" ? tr("errWrongCurrentPassword") : err instanceof Error ? err.message : tr("actionFailed"));
+      const code = (err as { code?: string })?.code;
+      setError(code === "wrong_current_password" ? tr("errWrongCurrentPassword") : code === "password_weak" ? tr("errPasswordRules") : code === "password_same" ? tr("errPasswordSame") : err instanceof Error ? err.message : tr("actionFailed"));
       setBusy(false);
     }
   }

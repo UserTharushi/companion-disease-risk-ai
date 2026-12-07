@@ -3,6 +3,7 @@ import type React from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { emailSchema, newPasswordSchema, passwordChecks } from "../lib/validation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowRight, ChevronRight, Eye, EyeOff, Loader2, Check, AlertTriangle, Info, BadgeCheck, FileImage, Lock, LockKeyhole, Mail, PawPrint, PhoneCall, Stethoscope, User, UserCog, UserPlus, X } from "lucide-react";
 import { AuthError, checkVcsl, registerUser, type VcslCheck } from "../lib/auth-api";
@@ -12,7 +13,6 @@ import { getAccessToken, getSelectedRole, saveUserCredentials, saveProfileName }
 import { AuthLayout } from "../components/AuthLayout";
 import { AuthBackLink } from "../components/BackButton";
 import { SignupSteps } from "../components/SignupSteps";
-import { SelectField } from "../components/ui/select-field";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
@@ -34,11 +34,11 @@ import { SolidPaw } from "../components/ui/solid-paw";
 // follow the reader's language instead of being fixed at module load.
 const registerSchema = z.object({
   displayName: z.string().min(2, "errNameMin2"),
-  email: z.string().trim().email("errEmailInvalid"),
+  email: emailSchema,
   // Stored in international form (+94712345678); valid for the chosen country.
   phoneNumber: z.string().trim().refine(isValidPhone, "errPhoneInvalid"),
-  password: z.string().min(9, "errPasswordMin9"),
-  confirmPassword: z.string().min(9, "errConfirmPassword"),
+  password: newPasswordSchema,
+  confirmPassword: z.string().min(1, "errConfirmPassword"),
   // Admin accounts are created by an existing admin, not by public sign-up.
   role: z.enum(["pet-owner", "veterinarian"]),
   // Veterinarian sign-up only: what the approving administrator verifies.
@@ -52,6 +52,8 @@ const registerSchema = z.object({
   });
 
 type RegisterForm = z.infer<typeof registerSchema>;
+/** auth-service checks the same rules; its codes map to the same messages. */
+const SERVER_CODES: Record<string, string> = { password_weak: "errPasswordRules", email_invalid: "errEmailInvalid", phone_invalid: "errPhoneInvalid" };
 
 export function RegisterPage() {
   const navigate = useNavigate();
@@ -73,6 +75,7 @@ export function RegisterPage() {
 
   const { register, handleSubmit, watch, setValue, getValues, formState: { errors } } = useForm<RegisterForm>({
     resolver: zodResolver(registerSchema),
+    mode: "onTouched",
     defaultValues: { role: defaultRole, phoneNumber: "" },
   });
 
@@ -110,11 +113,7 @@ export function RegisterPage() {
     return () => { window.clearTimeout(timer); ctrl.abort(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isVet, regNoValue, nameValue]);
-  const checks = [
-    { key: "pwCheckLength", ok: password.length >= 9 },
-    { key: "pwCheckUpper", ok: /[A-Z]/.test(password) },
-    { key: "pwCheckNumber", ok: /\d/.test(password) },
-  ];
+  const checks = passwordChecks(password);
   const strength = checks.filter((c) => c.ok).length;
 
   const onSubmit = handleSubmit(async (values) => {
@@ -151,6 +150,7 @@ export function RegisterPage() {
       const msg = error instanceof Error ? error.message : tr("registrationFailed");
       if (error instanceof AuthError && error.code === "vcsl_number_in_use") setErrorMessage(tr("errVcslNumberInUse"));
       else if (error instanceof AuthError && error.code === "email_in_use") setErrorMessage(tr("errEmailInUse"));
+      else if (error instanceof AuthError && error.code && SERVER_CODES[error.code]) setErrorMessage(tr(SERVER_CODES[error.code]));
       else setErrorMessage(msg === "role_already_assigned_for_email" ? tr("emailDifferentRole") : msg);
     } finally {
       setIsSubmitting(false);
@@ -212,18 +212,15 @@ export function RegisterPage() {
               <FieldError>{errors.displayName ? tr(errors.displayName.message ?? "") : null}</FieldError>
             </>)}
             {field(isPhone && isVet ? <Stethoscope /> : isPhone ? <SolidPaw className="!h-[30px] !w-[30px]" /> : <UserCog className="h-5 w-5" />, <>
-              <Label htmlFor="role">{tr("role")}{req}</Label>
-              <SelectField
-                id="role"
-                size="lg"
-                triggerClassName={cn(language === "ta" && "max-lg:!text-xs/[1.15] max-lg:[&>span>svg]:hidden max-[379px]:[&_span]:whitespace-normal", "max-sm:h-11 max-lg:!h-9 max-lg:rounded-full max-lg:!border-[#d3d8dc] max-lg:px-3.5 max-lg:text-[13.5px] max-lg:shadow-none max-lg:dark:!border-border")}
-                value={watch("role")}
-                onValueChange={(v) => {
-                  setValue("role", v as RegisterForm["role"], { shouldValidate: true });
-                  localStorage.setItem("companion_ai_selected_role", v);
-                }}
-                options={[{ value: "pet-owner", label: lbl("rgPetOwner", "petOwnerOption"), icon: PawPrint }, { value: "veterinarian", label: lbl("rgVet", "vetOption"), icon: Stethoscope }]}
-              />
+              {/* The role was chosen on the step before; shown here, changed there. */}
+              <Label htmlFor="role">{tr("v1SigningUpAs")}</Label>
+              <div id="role" className="flex h-11 items-center justify-between gap-2 rounded-xl border border-border bg-surface-secondary px-3.5 text-sm font-semibold text-accent max-lg:!h-9 max-lg:rounded-full max-lg:text-[13.5px]">
+                <span className="inline-flex min-w-0 items-center gap-2">
+                  {isVet ? <Stethoscope className="h-4 w-4 shrink-0 text-primary" /> : <PawPrint className="h-4 w-4 shrink-0 text-primary" />}
+                  <span className="[overflow-wrap:anywhere]">{isVet ? lbl("rgVet", "vetOption") : lbl("rgPetOwner", "petOwnerOption")}</span>
+                </span>
+                <Link to="/auth/role" className="shrink-0 py-2 text-[13px] font-semibold text-primary hover:underline">{tr("v1ChangeRole")}</Link>
+              </div>
             </>)}
           </div>
           {isVet && (
@@ -335,7 +332,7 @@ export function RegisterPage() {
           {password.length > 0 && (
             <div className="space-y-1.5 pl-14 max-lg:pl-3">
               <div className="flex gap-1">
-                {[1, 2, 3].map((i) => (
+                {checks.map((_, idx) => idx + 1).map((i) => (
                   <div key={i} className={cn("h-1 flex-1 rounded-full transition-all", i <= strength ? "bg-primary" : "bg-surface-tertiary")} />
                 ))}
               </div>

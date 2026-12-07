@@ -1,3 +1,5 @@
+import { emailProblem } from "../../lib/validation";
+import { PhoneField, isValidPhone, normalizePhone } from "../ui/phone-field";
 import { nameCaseOnInput } from "../../lib/name-case";
 import { useEffect, useState } from "react";
 import { Cat, Dog, Hospital, Loader2, MapPin } from "lucide-react";
@@ -106,7 +108,7 @@ export function PlaceFormDialog({
         priceMin: full.priceMin?.toString() ?? "", priceMax: full.priceMax?.toString() ?? "",
         capacity: full.capacity?.toString() ?? "", ownerName: full.ownerName ?? "",
         features: full.features, vaccinesRequired: full.vaccinesRequired, photos: full.photos ?? [],
-        clinicId: full.clinicId ?? "", sameWhatsapp: !full.whatsapp || full.whatsapp === full.phone,
+        clinicId: full.clinicId ?? "", sameWhatsapp: !full.whatsapp || normalizePhone(full.whatsapp) === normalizePhone(full.phone),
         openingHours: full.openingHours ?? null,
       }))
       .catch(() => setError(tr("bdLoadFailed")))
@@ -130,7 +132,9 @@ export function PlaceFormDialog({
     setError(null);
     if (draft.name.trim().length < 2) return setError(tr("bdErrName"));
     if (draft.address.trim().length < 3) return setError(tr("bdErrAddress"));
-    if (!/^[+\d][\d\s-]{6,}$/.test(draft.phone.trim())) return setError(tr("bdErrPhone"));
+    if (!isValidPhone(normalizePhone(draft.phone))) return setError(tr("errPhoneInvalid"));
+    if (!draft.sameWhatsapp && draft.whatsapp?.trim() && !isValidPhone(normalizePhone(draft.whatsapp))) return setError(tr("errPhoneInvalid"));
+    if (draft.email?.trim() && emailProblem(draft.email)) return setError(tr(emailProblem(draft.email)!));
     if (!draft.species.length) return setError(tr("bdErrSpecies"));
     if (role === "vet" && !draft.clinicId) return setError(tr("bdErrClinic"));
     const min = draft.priceMin === "" ? "" : Number(draft.priceMin);
@@ -151,8 +155,8 @@ export function PlaceFormDialog({
       name: draft.name.trim(),
       description: draft.description?.trim(),
       address: draft.address.trim(),
-      phone: draft.phone.trim(),
-      whatsapp: (draft.sameWhatsapp ? draft.phone : draft.whatsapp ?? "").trim(),
+      phone: normalizePhone(draft.phone),
+      whatsapp: normalizePhone(draft.sameWhatsapp ? draft.phone : draft.whatsapp ?? ""),
       email: draft.email?.trim(),
       species: draft.species,
       priceMin: min,
@@ -226,7 +230,7 @@ export function PlaceFormDialog({
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pl-phone">{tr("phone")}</Label>
-                <Input id="pl-phone" type="tel" value={draft.phone} onChange={(e) => set("phone", e.target.value)} placeholder="077 123 4567" />
+                <PhoneField id="pl-phone" value={draft.phone} onChange={(v) => set("phone", v)} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="pl-email">{tr("email")} <span className="font-normal text-accent-faint">({tr("bdOptional")})</span></Label>
@@ -237,7 +241,7 @@ export function PlaceFormDialog({
                   <input type="checkbox" checked={draft.sameWhatsapp} onChange={(e) => set("sameWhatsapp", e.target.checked)} className="h-4 w-4 accent-[rgb(var(--color-primary))]" />
                   {tr("bdWhatsappSame")}
                 </label>
-                {!draft.sameWhatsapp && <Input type="tel" aria-label="WhatsApp" value={draft.whatsapp} onChange={(e) => set("whatsapp", e.target.value)} placeholder={tr("bdWhatsappPh")} />}
+                {!draft.sameWhatsapp && <PhoneField aria-label="WhatsApp" value={draft.whatsapp ?? ""} onChange={(v) => set("whatsapp", v)} />}
               </div>
             </fieldset>
 

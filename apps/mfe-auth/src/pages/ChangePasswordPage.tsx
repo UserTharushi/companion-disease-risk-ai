@@ -11,6 +11,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { t, useLanguageStore } from "../lib/language";
 import { FieldError } from "../components/ui/field";
+import { passwordProblem } from "../lib/validation";
 
 export function ChangePasswordPage() {
   const navigate = useNavigate();
@@ -30,10 +31,9 @@ export function ChangePasswordPage() {
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-    if (newPassword.length < 8) {
-      setError(language === "si" ? "නව මුරපදය අවම වශයෙන් අකුරු 8ක් විය යුතුය." : language === "ta" ? "புதிய கடவுச்சொல் குறைந்தது 8 எழுத்துகள் இருக்க வேண்டும்." : "New password must be at least 8 characters.");
-      return;
-    }
+    const weak = passwordProblem(newPassword);
+    if (weak) { setError(t(language, weak)); return; }
+    if (newPassword === currentPassword) { setError(t(language, "errPasswordSame")); return; }
     if (newPassword !== confirmPassword) {
       setError(language === "si" ? "මුරපද නොගැලපේ." : language === "ta" ? "கடவுச்சொற்கள் பொருந்தவில்லை." : "Passwords do not match.");
       return;
@@ -47,7 +47,8 @@ export function ChangePasswordPage() {
       });
       redirectToPets(navigate);
     } catch (err: unknown) {
-      setError((err as { code?: string })?.code === "wrong_current_password" ? t(language, "errWrongCurrentPassword") : err instanceof Error ? err.message : "Password change failed");
+      const code = (err as { code?: string })?.code;
+      setError(code === "wrong_current_password" ? t(language, "errWrongCurrentPassword") : code === "password_weak" ? t(language, "errPasswordRules") : code === "password_same" ? t(language, "errPasswordSame") : err instanceof Error ? err.message : "Password change failed");
     } finally {
       setSubmitting(false);
     }

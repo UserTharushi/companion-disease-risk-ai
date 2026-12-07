@@ -98,12 +98,14 @@ approvalRouter.get("/", requireAdmin, async (req, res, next) => {
   }
 });
 
-// POST /api/approvals — a clinic or vet applying; any authenticated user may submit.
+// POST /api/approvals — a vet sign-up waiting for an admin. Clinics and boarding
+// places are added by admins themselves, so there are no clinic requests any more
+// ("clinic" stays in the model only so older rows still read).
 approvalRouter.post("/", async (req, res, next) => {
   try {
     const { type, name, notes } = req.body ?? {};
-    if (type !== "clinic" && type !== "veterinarian") {
-      return res.status(400).json({ success: false, message: "type must be 'clinic' or 'veterinarian'" });
+    if (type !== "veterinarian") {
+      return res.status(400).json({ success: false, message: "type must be 'veterinarian'" });
     }
     if (!name || typeof name !== "string") {
       return res.status(400).json({ success: false, message: "name is required" });

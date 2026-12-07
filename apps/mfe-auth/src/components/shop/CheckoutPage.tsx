@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { PhoneField, formatPhone, isValidPhone, normalizePhone } from "../ui/phone-field";
 import { scrollPageTop } from "../../lib/scroll";
 import { nameCaseOnInput } from "../../lib/name-case";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -112,7 +113,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
   const total = subtotal + deliveryFee;
   const itemCount = available.reduce((n, r) => n + qtyOf(r), 0);
 
-  const phoneOk = /^\+?\d{9,12}$/.test(delivery.phone.replace(/[\s-]/g, ""));
+  const phoneOk = isValidPhone(normalizePhone(delivery.phone));
   const deliveryOk = delivery.name.trim().length >= 2 && phoneOk && delivery.address.trim().length >= 5 && delivery.city.trim().length >= 2;
   const brand = cardBrand(card.number);
   const numberDigits = digitsOnly(card.number).length;
@@ -134,7 +135,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
         // Card or wallet on PayHere's own page; the order is held until PayHere confirms.
         const order = await placeOrder(
           available.map((r) => ({ productId: r.line.productId, qty: qtyOf(r) })),
-          { ...delivery, phone: delivery.phone.replace(/[\s-]/g, "") },
+          { ...delivery, phone: normalizePhone(delivery.phone) },
           { method: "payhere", email: await payhereEmail(), ...payhereBases() },
         );
         clear();
@@ -156,7 +157,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
       }
       const order = await placeOrder(
         available.map((r) => ({ productId: r.line.productId, qty: qtyOf(r) })),
-        { ...delivery, phone: delivery.phone.replace(/[\s-]/g, "") },
+        { ...delivery, phone: normalizePhone(delivery.phone) },
         payment,
       );
       clear();
@@ -308,7 +309,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
     const fieldBox = (invalid: boolean) => cn("flex min-h-[60px] items-center gap-3.5 rounded-[18px] border bg-[#f1f7f5] px-4 py-2 focus-within:border-[#156b55] focus-within:ring-2 focus-within:ring-[#156b55]/20 dark:bg-surface-secondary", invalid ? "border-danger" : "border-transparent dark:border-border");
     const fields: Array<{ id: string; icon: typeof User; label: string; key: "name" | "phone" | "address" | "city"; bad: boolean; props: Record<string, unknown> }> = [
       { id: "co-name", icon: User, label: tr("mnCoFullName"), key: "name", bad: touched && delivery.name.trim().length < 2, props: { autoComplete: "name", onInput: nameCaseOnInput } },
-      { id: "co-phone", icon: Phone, label: tr("shPhone"), key: "phone", bad: touched && !phoneOk, props: { autoComplete: "tel", type: "tel", inputMode: "tel", placeholder: "0712345678" } },
+      { id: "co-phone", icon: Phone, label: tr("shPhone"), key: "phone", bad: touched && !phoneOk, props: {} },
       { id: "co-address", icon: House, label: tr("shAddress"), key: "address", bad: touched && delivery.address.trim().length < 5, props: { autoComplete: "street-address" } },
       { id: "co-city", icon: Building2, label: tr("shCity"), key: "city", bad: touched && delivery.city.trim().length < 2, props: { autoComplete: "address-level2" } },
     ];
@@ -325,7 +326,9 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
                 <f.icon aria-hidden="true" className="h-6 w-6 shrink-0 text-[#3a5468] dark:text-primary" strokeWidth={1.7} />
                 <div className="min-w-0 flex-1">
                   <label htmlFor={f.id} className="block text-[12px] text-[#3a5468] dark:text-accent-muted">{f.label} <span className="text-danger-fg">*</span></label>
-                  <input id={f.id} className="h-7 w-full min-w-0 bg-transparent text-[min(3.7vw,15px)] text-[#13304a] outline-none placeholder:text-[#8593a0] dark:text-accent" value={delivery[f.key]} onChange={(e) => setDelivery({ ...delivery, [f.key]: e.target.value })} aria-invalid={f.bad || undefined} {...f.props} />
+                  {f.key === "phone"
+                    ? <PhoneField bare id={f.id} value={delivery.phone} onChange={(v) => setDelivery({ ...delivery, phone: v })} aria-invalid={f.bad || undefined} className="mt-0.5" inputClassName="h-7 text-[min(3.7vw,15px)] text-[#13304a] placeholder:text-[#8593a0] dark:text-accent" />
+                    : <input id={f.id} className="h-7 w-full min-w-0 bg-transparent text-[min(3.7vw,15px)] text-[#13304a] outline-none placeholder:text-[#8593a0] dark:text-accent" value={delivery[f.key]} onChange={(e) => setDelivery({ ...delivery, [f.key]: e.target.value })} aria-invalid={f.bad || undefined} {...f.props} />}
                 </div>
               </div>
             ))}
@@ -672,7 +675,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
           <div className="mt-2.5 flex items-start gap-3">
             <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[16px] bg-[#eef8f3] text-[#156b55] dark:bg-primary/15 dark:text-primary"><House className="h-7 w-7" strokeWidth={1.7} /></span>
             <div className="min-w-0 text-[13px]/[1.45] text-[#3a5468] dark:text-accent-muted">
-              <p className="font-semibold text-[#13304a] dark:text-accent">{delivery.name} · {delivery.phone}</p>
+              <p className="font-semibold text-[#13304a] dark:text-accent">{delivery.name} · {formatPhone(delivery.phone)}</p>
               <p>{delivery.address}, {delivery.city}</p>
               {delivery.notes ? <p className="italic">“{delivery.notes}”</p> : null}
             </div>
@@ -853,7 +856,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
                   </div>
                   <div>
                     <label htmlFor="cd-phone" className={label}>{tr("cdPhone")} *</label>
-                    <div className={cn(box, bad(!phoneOk) && boxBad)}><Phone aria-hidden="true" className={icon} /><input id="cd-phone" type="tel" inputMode="tel" className={inputCls} value={delivery.phone} onChange={(e) => setDelivery({ ...delivery, phone: e.target.value })} autoComplete="tel" placeholder="0712345678" aria-invalid={bad(!phoneOk) || undefined} /></div>
+                    <div className={cn(box, bad(!phoneOk) && boxBad)}><Phone aria-hidden="true" className={icon} /><PhoneField bare id="cd-phone" className="h-full min-w-0 flex-1" inputClassName="h-full text-[16px] text-[#13304a] placeholder:text-[#8a99a6] max-2xl:text-[15px] dark:text-accent" value={delivery.phone} onChange={(v) => setDelivery({ ...delivery, phone: v })} aria-invalid={bad(!phoneOk) || undefined} /></div>
                   </div>
                   <div className="md:col-span-2">
                     <label htmlFor="cd-address" className={label}>{tr("cdAddress")} *</label>
@@ -955,7 +958,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
                   </div>
                   <ul className="mt-3 space-y-3 pl-1 text-[16.5px] text-[#13304a] max-2xl:text-[15px] dark:text-accent">
                     <li className="flex items-center gap-3.5"><User aria-hidden="true" className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />{delivery.name}</li>
-                    <li className="flex items-center gap-3.5"><Phone aria-hidden="true" className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />{delivery.phone}</li>
+                    <li className="flex items-center gap-3.5"><Phone aria-hidden="true" className="h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" />{formatPhone(delivery.phone)}</li>
                     <li className="flex items-start gap-3.5"><MapPin aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-[#156b55] dark:text-primary" /><span className="[overflow-wrap:anywhere]">{delivery.address}, {delivery.city}</span></li>
                   </ul>
                 </section>
@@ -1066,7 +1069,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
                 <div className="space-y-1.5"><Label htmlFor="co-name">{tr("shName")} *</Label><Input id="co-name" onInput={nameCaseOnInput} className={field} value={delivery.name} onChange={(e) => setDelivery({ ...delivery, name: e.target.value })} autoComplete="name" aria-invalid={touched && delivery.name.trim().length < 2 ? true : undefined} /></div>
                 <div className="space-y-1.5">
                   <Label htmlFor="co-phone">{tr("shPhone")} *</Label>
-                  <Input id="co-phone" className={field} type="tel" inputMode="tel" value={delivery.phone} onChange={(e) => setDelivery({ ...delivery, phone: e.target.value })} autoComplete="tel" placeholder="0712345678" aria-invalid={touched && !phoneOk ? true : undefined} />
+                  <PhoneField id="co-phone" value={delivery.phone} onChange={(v) => setDelivery({ ...delivery, phone: v })} aria-invalid={touched && !phoneOk ? true : undefined} />
                 </div>
               </div>
               <div className="space-y-1.5"><Label htmlFor="co-address">{tr("shAddress")} *</Label><Input id="co-address" className={field} value={delivery.address} onChange={(e) => setDelivery({ ...delivery, address: e.target.value })} autoComplete="street-address" aria-invalid={touched && delivery.address.trim().length < 5 ? true : undefined} /></div>
@@ -1122,7 +1125,7 @@ export function CheckoutPage({ ownerName, ownerPhone, ownerAddress }: { ownerNam
           {step === 4 && (
             <div className="space-y-4">
               <ReviewBlock icon={MapPin} title={tr("shDeliverTo")} onEdit={() => goStep(2)}>
-                <p className="font-medium text-accent">{delivery.name} · {delivery.phone}</p>
+                <p className="font-medium text-accent">{delivery.name} · {formatPhone(delivery.phone)}</p>
                 <p>{delivery.address}, {delivery.city}</p>
                 {delivery.notes ? <p className="italic">“{delivery.notes}”</p> : null}
               </ReviewBlock>
@@ -1525,7 +1528,7 @@ function OrderPlaced({ order, settings, cancelled }: { order: ShopOrder; setting
 
       <section className="mt-4 rounded-2xl border border-border bg-surface p-5 shadow-xs">
         <p className="mb-2 text-sm font-semibold text-accent">{tr("shDeliverTo")}</p>
-        <p className="text-sm text-accent-muted">{order.delivery.name} · {order.delivery.phone}<br />{order.delivery.address}, {order.delivery.city}</p>
+        <p className="text-sm text-accent-muted">{order.delivery.name} · {formatPhone(order.delivery.phone)}<br />{order.delivery.address}, {order.delivery.city}</p>
       </section>
 
       <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-center">

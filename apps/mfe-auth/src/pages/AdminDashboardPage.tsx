@@ -92,7 +92,7 @@ import {
   User,
   X,
 } from "lucide-react";
-import { CircleMinus, AlarmClock, ArrowDownAZ, ArrowRight, Ban, CalendarCheck, CalendarDays, CalendarClock, Clock, Hospital, CircleCheck, CirclePause, CircleX, FileText, IdCard, LayoutGrid, Power, Settings, Star, ShieldCheck as ShieldCheckIcon, ShoppingBag as ShopBagIcon, Users, Home as HomeIcon } from "lucide-react";
+import { CircleMinus, AlarmClock, ArrowDownAZ, ArrowRight, Ban, CalendarCheck, CalendarDays, CalendarClock, Clock, Hospital, CircleCheck, CircleX, FileText, IdCard, LayoutGrid, Power, Settings, Star, ShieldCheck as ShieldCheckIcon, ShoppingBag as ShopBagIcon, Users, Home as HomeIcon } from "lucide-react";
 import { AdminSupportSection } from "../components/admin/AdminSupportSection";
 import { PhonePillTabs } from "../components/ui/role-phone";
 import { PhoneDetailPage, PhoneSearch } from "../components/ui/role-phone";
@@ -111,6 +111,7 @@ import { AdminAiAudit, type ModelInfo } from "../components/admin/AdminAiAudit";
 import { BioField, PROFILE_FIELD, ProfileDetailsCard, ProfileField, ProfileSummaryCard, openProfileEdit } from "../components/profile/ProfileLayout";
 import { OwnerAccountDesk } from "../components/owner/OwnerAccountDesk";
 import { PhoneField, formatPhone, isValidPhone, normalizePhone } from "../components/ui/phone-field";
+import { emailProblem, passwordProblem } from "../lib/validation";
 import { nameCaseOnInput } from "../lib/name-case";
 import { AdminShopSection, shopAttentionCount } from "../components/shop/AdminShopSection";
 import { ShieldCheck as VcslShield, RefreshCw as VcslRefreshIcon, FileImage as VcslCertIcon } from "lucide-react";
@@ -440,7 +441,6 @@ export function AdminDashboardPage() {
   const [vetSearch, setVetSearch] = useState("");
   const [vetSpec, setVetSpec] = useState<string>("all");
   const [vetDetails, setVetDetails] = useState<ManagedUser | null>(null);
-  const [approvalType, setApprovalType] = useState<"all" | "clinic" | "veterinarian">("all");
   const [approvalSearch, setApprovalSearch] = useState("");
   const isPhone = useIsPhone();
   const [clinicSearch, setClinicSearch] = useState("");
@@ -600,12 +600,14 @@ export function AdminDashboardPage() {
       toast({ title: tr("missingFields"), variant: "error" });
       return;
     }
+    if (clinicDraft.phone.trim() && !isValidPhone(normalizePhone(clinicDraft.phone))) { toast({ title: tr("errPhoneInvalid"), variant: "error" }); return; }
+    if (clinicDraft.email.trim() && emailProblem(clinicDraft.email)) { toast({ title: tr(emailProblem(clinicDraft.email)!), variant: "error" }); return; }
     setSavingClinic(true);
     try {
       await createClinic({
         name: clinicDraft.name.trim(),
         address: clinicDraft.address.trim(),
-        phone: clinicDraft.phone.trim() || undefined,
+        phone: normalizePhone(clinicDraft.phone) || undefined,
         email: clinicDraft.email.trim() || undefined,
         specializations: clinicDraft.specializations.split(",").map((s) => s.trim()).filter(Boolean),
         latitude: Number.parseFloat(clinicDraft.latitude) || undefined,
@@ -650,12 +652,14 @@ export function AdminDashboardPage() {
 
   async function saveClinicEdit() {
     if (!editingClinicId) return;
+    if (editingClinicDraft.phone.trim() && !isValidPhone(normalizePhone(editingClinicDraft.phone))) { toast({ title: tr("errPhoneInvalid"), variant: "error" }); return; }
+    if (editingClinicDraft.email.trim() && emailProblem(editingClinicDraft.email)) { toast({ title: tr(emailProblem(editingClinicDraft.email)!), variant: "error" }); return; }
     setSavingClinic(true);
     try {
       await updateClinic(editingClinicId, {
         name: editingClinicDraft.name.trim(),
         address: editingClinicDraft.address.trim(),
-        phone: editingClinicDraft.phone.trim(),
+        phone: normalizePhone(editingClinicDraft.phone),
         email: editingClinicDraft.email.trim(),
         specializations: editingClinicDraft.specializations.split(",").map((s) => s.trim()).filter(Boolean),
         latitude: Number.parseFloat(editingClinicDraft.latitude) || undefined,
@@ -762,10 +766,14 @@ export function AdminDashboardPage() {
       toast({ title: tr("missingFields"), variant: "error" });
       return;
     }
+    const emailKey = emailProblem(vetDraft.email);
+    if (emailKey) { toast({ title: tr(emailKey), variant: "error" }); return; }
     if (!isValidPhone(normalizePhone(vetDraft.phone))) {
       toast({ title: tr("errPhoneInvalid"), variant: "error" });
       return;
     }
+    const pwKey = passwordProblem(vetDraft.initialPassword);
+    if (pwKey) { toast({ title: tr(pwKey), variant: "error" }); return; }
     const normalizedEmail = vetDraft.email.trim().toLowerCase();
     const normalizedRegNo = vetDraft.doctorRegistrationNumber.trim().toUpperCase();
     const duplicate = veterinarians.some(
@@ -822,11 +830,12 @@ export function AdminDashboardPage() {
       toast({ title: tr("missingFields"), variant: "error" });
       return;
     }
+    if (!isValidPhone(normalizePhone(editingVetDraft.phone))) { toast({ title: tr("errPhoneInvalid"), variant: "error" }); return; }
     try {
       // Status changes go through the activate toggle or the Approvals queue,
       // never a details edit (the server refuses to activate a pending vet here).
       const { status: _status, ...details } = editingVetDraft;
-      const updated = await updateManagedUser(editingVetId, details);
+      const updated = await updateManagedUser(editingVetId, { ...details, phone: normalizePhone(details.phone) });
       setVeterinarians((prev) => prev.map((vet) => (vet.id === editingVetId ? updated : vet)));
       audit(tr("edit"), updated.name);
       setEditingVetId(null);
@@ -1175,7 +1184,6 @@ export function AdminDashboardPage() {
                 : approvalTab === "pending" ? pendingApprovalItems : decidedApprovalItems;
               const q = approvalSearch.trim().toLowerCase();
               const shownApprovals = base.filter((item) => {
-                if (approvalType !== "all" && item.type !== approvalType) return false;
                 if (!q) return true;
                 const vet = item.subjectUid ? veterinarians.find((v) => v.id === item.subjectUid) : undefined;
                 return [item.name, item.notes, vet?.email, vet?.doctorRegistrationNumber].some((v) => (v || "").toLowerCase().includes(q));
@@ -1232,8 +1240,8 @@ export function AdminDashboardPage() {
                               <button type="button" disabled={!canOpen} onClick={() => openApprovalDetails(item.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default">
                                 <span className="relative shrink-0">
                                   {vet?.photoDataUrl
-                                    ? <img src={vet.photoDataUrl} alt="" className="h-[60px] w-[60px] rounded-[18px] object-cover" />
-                                    : <span className="flex h-[60px] w-[60px] items-center justify-center rounded-[18px] bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><TypeIcon className="h-7 w-7" strokeWidth={1.8} /></span>}
+                                    ? <img src={vet.photoDataUrl} alt="" className="h-[60px] w-[60px] rounded-full object-cover" />
+                                    : <span className="flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[#e6f5ee] text-[#156b55] dark:bg-primary/15 dark:text-primary"><TypeIcon className="h-7 w-7" strokeWidth={1.8} /></span>}
                                   {vet?.vcslVerified ? <span title={tr("vcslVerifiedBadge")} className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-[#2f80ed] text-white dark:border-surface"><Check className="h-3 w-3" strokeWidth={3} /></span> : null}
                                 </span>
                                 <span className="min-w-0 flex-1">
@@ -1293,27 +1301,6 @@ export function AdminDashboardPage() {
                   </div>
 
                   <FilterBar>
-                    <FilterSelect
-                      label={tr("allTypes")}
-                      value={approvalType}
-                      onChange={setApprovalType}
-                      options={[
-                        { value: "all", label: tr("allTypes") },
-                        { value: "clinic", label: tr("clinicsWord") },
-                        { value: "veterinarian", label: tr("veterinarians") },
-                      ]}
-                    />
-                    {([["clinic", Building2, tr("clinicsWord")], ["veterinarian", Stethoscope, tr("veterinarians")]] as const).map(([value, Icon, label]) => (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={approvalType === value}
-                        onClick={() => setApprovalType(approvalType === value ? "all" : value)}
-                        className={cn("inline-flex h-11 items-center gap-2 rounded-full border px-4 text-[14px] font-medium transition-colors", approvalType === value ? "border-primary bg-primary/[0.08] text-[#156b55] dark:text-primary" : "border-[#dfece7] bg-surface text-[#13304a] hover:border-primary/40 dark:border-border dark:text-accent")}
-                      >
-                        <Icon className="h-5 w-5 text-[#156b55] dark:text-primary" />{label}
-                      </button>
-                    ))}
                     <SearchInput value={approvalSearch} onChange={setApprovalSearch} placeholder={tr("searchApprovalsPh")} className="ml-auto w-full sm:w-80" />
                     {approvalTab === "decided" && decidedApprovalItems.length > 0 ? (
                       <Button variant="dangerOutline" className="h-11" onClick={() => void handleClearDecided()}><Trash2 />{tr("k1ApprClear")}</Button>
@@ -1427,7 +1414,6 @@ export function AdminDashboardPage() {
                 if (clinicSpec !== "all" && !(c.specializations ?? []).includes(clinicSpec)) return false;
                 return !q || [c.name, c.address, c.phone, c.email, ...c.surgeons.map((sg) => sg.name)].some((v) => (v || "").toLowerCase().includes(q));
               }).sort((a, b) => (clinicSort === "rating" ? (b.ratingAvg ?? 0) - (a.ratingAvg ?? 0) || (b.ratingCount ?? 0) - (a.ratingCount ?? 0) : 0) || a.name.localeCompare(b.name));
-              const pendingClinicRequests = pendingApprovalItems.filter((a) => a.type === "clinic").length;
               return (
               <div className="space-y-4 animate-in max-sm:space-y-3">
                 {isPhone ? (
@@ -1444,11 +1430,6 @@ export function AdminDashboardPage() {
                         { key: "active", icon: CircleCheck, label: tr("active"), count: clinicsLoading ? undefined : activeClinicCount },
                         { key: "inactive", icon: Ban, tone: "text-[#13304a] dark:text-accent", label: tr("inactive"), count: clinicsLoading ? undefined : clinics.length - activeClinicCount },
                       ]} />
-                    {pendingClinicRequests > 0 && (
-                      <button type="button" onClick={() => handleSelectSection("approvals")} className="flex w-full items-center gap-2 rounded-xl bg-[#fff6e8] px-3 py-2.5 text-left text-[13px] font-medium text-[#b45309] dark:bg-warning/10 dark:text-warning-fg">
-                        <CirclePause className="h-4 w-4 shrink-0" /><span className="min-w-0 flex-1">{tr("phClinicRequestsWaiting").replace("{n}", String(pendingClinicRequests))}</span><ChevronRight className="h-4 w-4 shrink-0" />
-                      </button>
-                    )}
                   </>
                 ) : (
                 <>
@@ -1456,10 +1437,9 @@ export function AdminDashboardPage() {
                 {/* The Overview's leafy banner on every admin page (owner, Dec 4); Add Clinic sits in the search row. */}
                 <LeafBanner icon={<Hospital className="h-9 w-9" strokeWidth={1.8} />} title={tr("clinics")} subtitle={tr("vvClinicsSub")} />
 
-                <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                <div className="grid grid-cols-3 gap-3">
                   <AdminStatCard tint="mint" icon={Hospital} value={clinicsLoading ? "…" : clinics.length} label={tr("vvTotalClinics")} onClick={() => setClinicStatus("all")} />
                   <AdminStatCard tint="mint" icon={CircleCheck} value={clinicsLoading ? "…" : activeClinicCount} label={tr("vvActiveClinics")} onClick={() => setClinicStatus("active")} />
-                  <AdminStatCard tint="sun" icon={Clock} value={pendingClinicRequests} label={tr("vvAwaitingApproval")} onClick={() => handleSelectSection("approvals")} />
                   <AdminStatCard tint="rose" icon={CircleX} value={clinicsLoading ? "…" : clinics.length - activeClinicCount} label={tr("vvInactiveClinics")} onClick={() => setClinicStatus("inactive")} />
                 </div>
                 </>
@@ -1473,8 +1453,8 @@ export function AdminDashboardPage() {
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <div><Label className="text-xs">{tr("name")} *</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.name} onChange={(e) => setClinicDraft((d) => ({ ...d, name: e.target.value }))} /></div>
                       <div><Label className="text-xs">{tr("address")} *</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.address} onChange={(e) => setClinicDraft((d) => ({ ...d, address: e.target.value }))} /></div>
-                      <div><Label className="text-xs">{tr("phone")}</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.phone} onChange={(e) => setClinicDraft((d) => ({ ...d, phone: e.target.value }))} /></div>
-                      <div><Label className="text-xs">{tr("email")}</Label><input className={cn(inputClass, "mt-1")} value={clinicDraft.email} onChange={(e) => setClinicDraft((d) => ({ ...d, email: e.target.value }))} /></div>
+                      <div><Label className="text-xs">{tr("phone")}</Label><PhoneField aria-label={tr("phone")} className="mt-1" value={clinicDraft.phone} onChange={(v) => setClinicDraft((d) => ({ ...d, phone: v }))} /></div>
+                      <div><Label className="text-xs">{tr("email")}</Label><input className={cn(inputClass, "mt-1")} type="email" value={clinicDraft.email} onChange={(e) => setClinicDraft((d) => ({ ...d, email: e.target.value }))} /></div>
                       <div><Label className="text-xs">{tr("specialization")}</Label><input className={cn(inputClass, "mt-1")} placeholder={tr("specializationPlaceholder")} value={clinicDraft.specializations} onChange={(e) => setClinicDraft((d) => ({ ...d, specializations: e.target.value }))} /></div>
                       <div className="grid grid-cols-2 gap-2">
                         {/* Placeholders are marked as examples: they previously
@@ -1598,8 +1578,8 @@ export function AdminDashboardPage() {
                           <div className="grid gap-3 sm:grid-cols-2">
                             <div><Label className="text-xs">{tr("name")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.name} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, name: e.target.value }))} /></div>
                             <div><Label className="text-xs">{tr("address")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.address} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, address: e.target.value }))} /></div>
-                            <div><Label className="text-xs">{tr("phone")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.phone} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, phone: e.target.value }))} /></div>
-                            <div><Label className="text-xs">{tr("email")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.email} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, email: e.target.value }))} /></div>
+                            <div><Label className="text-xs">{tr("phone")}</Label><PhoneField aria-label={tr("phone")} className="mt-1" value={editingClinicDraft.phone} onChange={(v) => setEditingClinicDraft((d) => ({ ...d, phone: v }))} /></div>
+                            <div><Label className="text-xs">{tr("email")}</Label><input className={cn(inputClass, "mt-1")} type="email" value={editingClinicDraft.email} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, email: e.target.value }))} /></div>
                             <div><Label className="text-xs">{tr("specialization")}</Label><input className={cn(inputClass, "mt-1")} value={editingClinicDraft.specializations} onChange={(e) => setEditingClinicDraft((d) => ({ ...d, specializations: e.target.value }))} /></div>
                             {/* Coordinates were not editable at all, so a clinic
                                 saved at the wrong position could never be
@@ -1955,15 +1935,15 @@ export function AdminDashboardPage() {
                                 </div>
                               </li>
                             )}
-                            {/* Card (design): square photo | divider | name, Reg. no, email, specialization; status pill (and the
+                            {/* Card (design): round photo | divider | name, Reg. no, email, specialization; status pill (and the
                                 application date) on the right; Reject / Approve under the details while the sign-up waits.
                                 Tapping opens the vet's page, which holds every other action. */}
                             <li className={cn(AD_CARD, "p-3")}>
                               <div className="flex items-start gap-3">
                                 <button type="button" onClick={() => setVetDetails(vet)} aria-label={drName(vet.name)} className="relative shrink-0">
                                   {vet.photoDataUrl
-                                    ? <img src={vet.photoDataUrl} alt="" className="h-[72px] w-[72px] rounded-[16px] object-cover" />
-                                    : <span className="flex h-[72px] w-[72px] items-center justify-center rounded-[16px] bg-[#e6f5ee] text-[24px] font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{vet.name.replace(/^dr\.?\s*/i, "").charAt(0).toUpperCase()}</span>}
+                                    ? <img src={vet.photoDataUrl} alt="" className="h-[72px] w-[72px] rounded-full object-cover" />
+                                    : <span className="flex h-[72px] w-[72px] items-center justify-center rounded-full bg-[#e6f5ee] text-[24px] font-bold text-[#156b55] dark:bg-primary/15 dark:text-primary">{vet.name.replace(/^dr\.?\s*/i, "").charAt(0).toUpperCase()}</span>}
                                   {vet.vcslVerified ? <span title={tr("vcslVerifiedBadge")} className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-[#156b55] text-white dark:border-surface"><Check className="h-3 w-3" strokeWidth={3} /></span> : null}
                                 </button>
                                 <span aria-hidden="true" className="w-px self-stretch bg-[#cfe9dc] dark:bg-border" />
@@ -2373,7 +2353,7 @@ export function AdminDashboardPage() {
                 </div>
                 <div className="grid flex-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5"><Label>{tr("name")}</Label><Input value={editingVetDraft.name} onInput={nameCaseOnInput} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, name: e.target.value } : d))} /></div>
-                  <div className="space-y-1.5"><Label>{tr("phone")}</Label><Input value={editingVetDraft.phone} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, phone: e.target.value } : d))} /></div>
+                  <div className="space-y-1.5"><Label>{tr("phone")}</Label><PhoneField aria-label={tr("phone")} value={editingVetDraft.phone} onChange={(v) => setEditingVetDraft((d) => (d ? { ...d, phone: v } : d))} /></div>
                   <div className="space-y-1.5"><Label>{tr("specialization")}</Label><Input value={editingVetDraft.specialization} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, specialization: e.target.value } : d))} /></div>
                   <div className="space-y-1.5 sm:col-span-2"><Label>{tr("address")}</Label><Input value={editingVetDraft.address} onChange={(e) => setEditingVetDraft((d) => (d ? { ...d, address: e.target.value } : d))} /></div>
                 </div>

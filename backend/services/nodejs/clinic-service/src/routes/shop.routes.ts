@@ -462,7 +462,7 @@ shopRouter.post("/orders", requireRole("owner"), async (req, res, next) => {
       city: text(d.city, 60),
       notes: text(d.notes, 300) || undefined,
     };
-    if (delivery.name.length < 2 || !/^\+?\d{9,12}$/.test(delivery.phone) || delivery.address.length < 5 || delivery.city.length < 2) {
+    if (delivery.name.length < 2 || !/^\+?\d{8,15}$/.test(delivery.phone) || delivery.address.length < 5 || delivery.city.length < 2) {
       return fail(res, 400, "Delivery details are incomplete", "delivery_incomplete");
     }
 
